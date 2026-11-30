@@ -1,0 +1,455 @@
+#pragma once
+
+#include "../ECSCore/IntentStorage/IntentStorage.h"
+#include "../ECSCore/ComponentStorage/ComponentStorage.h"
+#include "../ECSCore/Components/JumpUpFrameComponent.h"
+#include "../Config/Match/MatchObjectConfig.h"
+#include "../Utils/AABB.h"
+#include <algorithm>
+#include "fstream"
+inline TestTrajectory& testTrajectory = TestTrajectory::getInstance();
+inline float CalculateXAtY(float a, float b, float c, float targetY, float oldX, float newX)
+{
+    float value = (targetY - c) / a;
+
+    if (value < 0.0f)
+        return oldX;
+
+    float root = std::sqrt(value);
+
+    float x1 = -b + root;
+    float x2 = -b - root;
+
+    // Chọn nghiệm nằm trên đoạn oldX -> newX
+    float minX = std::min(oldX, newX);
+    float maxX = std::max(oldX, newX);
+
+    if (x1 >= minX && x1 <= maxX)
+        return x1;
+
+    if (x2 >= minX && x2 <= maxX)
+        return x2;
+
+    // Nếu do sai số không nằm chính xác trong đoạn,
+    // chọn nghiệm gần newX hơn.
+    return std::abs(x1 - newX) < std::abs(x2 - newX) ? x1 : x2;
+}
+inline const char* GetMovementEvent(const CharacterIntent& intent)
+{
+    if (intent.moveX < 0)
+        return "MoveLeft";
+
+    if (intent.moveX > 0)
+        return "MoveRight";
+
+    return "None";
+}
+    //inline void ApplyCharacterStatus(IntentStorage* intentStorage, ComponentStorage* componentStorage)
+//{
+//    // lấy pool của CharacterStatusComponent
+//    auto& characterActionStatePool = componentStorage->GetCharacterActionStatePool();
+//    auto& characterIntentPool = intentStorage->GetCharacterIntentPool();
+//    for (auto e = GameConfig::PLAYER; e <= GameConfig::OPPONENT_3; ++e)
+//    {
+//        int index                            = e;
+//        CharacterIntent* intent                          = characterIntentPool.get(index);
+//        auto statusComp                      = characterActionStatePool.get(index);
+//        if (statusComp->status == ActionState::None && intent != nullptr)
+//        {
+//            if (intent->finalIntent == Slide)
+//            {
+//                statusComp->status      = ActionState::Slide;
+//                statusComp->remainFrame = 30;  // set số frame còn lại cho trạng thái Slide
+//            }
+//        }
+//        else
+//        {
+//            if (statusComp->remainFrame > 0)
+//            {
+//                uint8_t zero            = 0;
+//                statusComp->remainFrame = std::max(zero, statusComp->remainFrame--);
+//            }
+//            
+//            if (statusComp->remainFrame == 0)
+//            {
+//                statusComp->status = ActionState::None;
+//            }
+//        }
+//    }
+//}
+inline void ApplyJumpFrames(IntentStorage* intentStorage, ComponentStorage* componentStorage)
+{
+    // apply jump
+    auto& posPool    = componentStorage->GetCharacterPositionPool();
+    auto& jumpUpPool = componentStorage->GetJumpUpFramePool();
+
+    // chỉ cần duyệt entity đang có intent
+    const auto& jumpUpFrames = jumpUpPool.components();
+    // duyệt toàn bộ entity có trong jumpUpFramePool
+    for (auto e = GameConfig::PLAYER; e <= GameConfig::OPPONENT_3; ++e)
+    {
+        JumpUpFrameComponent* jumpUpFrame = jumpUpPool.get(e);
+        if (!jumpUpFrame)
+            continue;
+        if (jumpUpFrame->remainingFrames > 0)
+        {
+            // nếu còn frame nhảy thì giảm y xuống
+            PositionComponent* pos = posPool.get(e);
+            if (pos)
+            {
+                pos->position.y += 2 * (-1) * SystemConfig::GRAVITY;
+            }
+            jumpUpFrame->remainingFrames--;
+        }
+    }
+}
+inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStorage* componentStorage, std::ofstream* logFile) {
+    auto& posPool    = componentStorage->GetCharacterPositionPool();
+    auto& jumpUpPool = componentStorage->GetJumpUpFramePool();
+    auto BallGameplayState   = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
+    // apply move left + right
+    auto matchState = componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
+
+    Entity servingEntity;
+
+    if (matchState->servingTeam == Team::LEFT)
+    {
+        servingEntity = matchState->leftServingEntity;
+    }
+    else
+    {
+        servingEntity = matchState->rightServingEntity;
+    }
+    auto& characterIntentPool = intentStorage->GetCharacterIntentPool();
+    // lay toan bo entity co trong CharacterIntentPool
+    auto entitiesInCIP = characterIntentPool.entities();
+    for (size_t i = 0; i < entitiesInCIP.size(); ++i)
+    {
+        Entity entity                 = entitiesInCIP[i];
+        const CharacterIntent& intent = characterIntentPool.components()[i];
+        PositionComponent* pos        = posPool.get(entity);
+        bool hasEvent                    = true;
+        if (!pos)
+            continue;
+        // ===== APPLY LOGIC TỐI THIỂU =====
+        if (pos->position.y > SystemConfig::MIN_Y)
+            pos->position.x += intent.moveX / 2;
+        else
+        {
+            pos->position.x += intent.moveX;
+        }
+        // if (pos->position.y > SystemConfig::MIN_Y) // dang o tren khong trung
+        //{
+
+        //    pos->position.x += -1*(intent.moveX / abs(intent.moveX)) * SystemConfig::SPEED/2;  // giam toc do di
+        //    chuyen tren khong trung
+        //}
+        if (BallGameplayState->stateFrame == Alive)
+        {
+            if (entity < ChunkConfig::CHARACTER_PER_MATCH / 2)
+            {
+                float temp = clampf(SystemConfig::MIN_X_LEFT, pos->position.x, SystemConfig::MAX_X_LEFT);
+
+                if (temp != pos->position.x)
+                    hasEvent = false;
+
+                pos->position.x = temp;
+            }
+            else
+            {
+                float temp = clampf(SystemConfig::MIN_X_RIGHT, pos->position.x, SystemConfig::MAX_X_RIGHT);
+
+                if (temp != pos->position.x)
+                    hasEvent = false;
+
+                pos->position.x = temp;
+            }
+        }
+        else
+        {
+            ///*if (entity == servingEntity)
+            //{*/
+            //    // Người phát
+            //    if (matchState->servingTeam == Team::LEFT)
+            //    {  
+            //        pos->position.x = clampf(SystemConfig::MIN_X_LEFT, pos->position.x, BigRect::LEFT_9M_LINE_X);
+            //    }
+            //    else
+            //    {
+            //        pos->position.x = clampf(BigRect::RIGHT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_RIGHT);
+            //    }
+            ////}
+            ////else
+            ////{
+            ////    // Các người còn lại
+            ////    if (entity < ChunkConfig::CHARACTER_PER_MATCH / 2)
+            ////    {
+            ////        pos->position.x = clampf(BigRect::LEFT_9M_LINE_X, pos->position.x, BigRect::NET_X);
+            ////    }
+            ////    else
+            ////    {
+            ////        pos->position.x = clampf(BigRect::NET_X, pos->position.x, BigRect::RIGHT_9M_LINE_X);
+            ////    }
+            ////}
+            if (BallGameplayState->stateFrame == Reset)
+            {
+                if (matchState->servingTeam == Team::LEFT)
+                {
+                    if (entity == GameConfig::PLAYER)
+                    {
+                        // Player phát bóng bên trái
+                        float temp = clampf(SystemConfig::MIN_X_LEFT, pos->position.x, BigRect::LEFT_9M_LINE_X);
+
+                        if (temp != pos->position.x)
+                            hasEvent = false;
+
+                        pos->position.x = temp;
+                    }
+                    else if (entity == GameConfig::OPPONENT_1)
+                    {
+                        // Đối thủ đứng sân phải
+                        float temp = clampf(BigRect::NET_X, pos->position.x, BigRect::RIGHT_9M_LINE_X);
+
+                        if (temp != pos->position.x)
+                            hasEvent = false;
+
+                        pos->position.x = temp;
+                    }
+                }
+                else  // servingTeam == RIGHT
+                {
+                    if (entity == GameConfig::PLAYER)
+                    {
+                        // Player đứng sân trái
+                        float temp = clampf(BigRect::LEFT_9M_LINE_X, pos->position.x, BigRect::NET_X);
+
+                        if (temp != pos->position.x)
+                            hasEvent = false;
+
+                        pos->position.x = temp;
+                    }
+                    else if (entity == GameConfig::OPPONENT_1)
+                    {
+                        // Opponent phát bóng bên phải
+                        float temp = clampf(BigRect::RIGHT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_RIGHT);
+
+                        if (temp != pos->position.x)
+                            hasEvent = false;
+
+                        pos->position.x = temp;
+                    }
+                }
+            }
+        }
+        if (hasEvent && logFile && logFile->is_open())
+        {
+            auto* playerPos   = posPool.get(GameConfig::PLAYER);
+            auto* opponentPos = posPool.get(GameConfig::OPPONENT_1);
+
+            if (!playerPos || !opponentPos)
+                continue;
+
+            const char* playerEvent   = "None";
+            const char* opponentEvent = "None";
+
+            if (entity == GameConfig::PLAYER)
+            {
+                playerEvent = GetMovementEvent(intent);
+            }
+            else if (entity == GameConfig::OPPONENT_1)
+            {
+                opponentEvent = GetMovementEvent(intent);
+            }
+
+            (*logFile) << testTrajectory.frame << ',' << playerPos->position.x << ',' << playerPos->position.y << ','
+                       << playerEvent << ',' << opponentPos->position.x << ',' << opponentPos->position.y << ','
+                       << opponentEvent << '\n';
+        }
+    }
+}
+inline void ApplyVerticalVelocity(IntentStorage* intentStorage, ComponentStorage* componentStorage)
+{
+    auto& posPool           = componentStorage->GetCharacterPositionPool();
+    auto velocityIntentPool = intentStorage->GetVelocityIntentPool();
+    const auto& entities1   = velocityIntentPool.entities();
+    const auto& intents1    = velocityIntentPool.components();
+    // if(intents1.size()) AXLOG("có chạy vào apply intent  , số lượng intent=%zu", intents1.size());
+    for (size_t i = 0; i < intents1.size(); ++i)
+    {
+        Entity entity                = entities1[i];
+        const VelocityIntent& intent = intents1[i];
+        if (i == 0)
+        {
+            //AXLOG("Intent cua entity=%d => vx=%.2f vy=%.2f", entity, intent.vx, intent.vy);
+        }
+        // AXLOG("VelocityIntent => vx=%.2f vy=%.2f", intent.vx, intent.vy);
+        PositionComponent* pos = posPool.get(entity);  // lấy tọa độ
+        if (!pos)
+            continue;
+
+        // ===== APPLY LOGIC TỐI THIỂU =====
+        pos->position.y = std::max(SystemConfig::MIN_Y, pos->position.y + intent.vy);
+    }
+    if (velocityIntentPool.has(0))  // neu player co intent
+    {
+        auto Player = posPool.get(0);
+        //AXLOG("Toa do Player : %f %f", Player->position.x, Player->position.y);
+    }
+}
+inline float sqr(float a) {
+    return a * a;
+}
+inline float max(float a, float b) {
+    return a > b ? a : b;
+}
+inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
+{
+
+    auto& trajectoryPool = componentStorage->GetBallTrajectoryPool();
+    auto& positionPool   = componentStorage->GetBallPositionPool();
+
+    auto trajectory = trajectoryPool.get(GameConfig::BALL);
+    auto ball       = positionPool.get(GameConfig::BALL);
+    if (trajectory->a == 0)
+        return;
+    PositionComponent oldPos = *ball;
+    PositionComponent newPos = oldPos;
+
+    newPos.position.x += trajectory->speed;
+    newPos.position.y = trajectory->a * sqr(newPos.position.x + trajectory->b) + trajectory->c;
+
+    newPos.position.y = std::max(newPos.position.y, SystemConfig::MIN_Y);
+
+    PositionComponent avgPos;
+    avgPos.position    = (oldPos.position + newPos.position) * 0.5f;
+    CollisionFace face = AABBHelper::GetCollisionFace(avgPos.position, MatchObjectConfig::BallSize,
+                                                      MatchObjectConfig::NETPOSITION, MatchObjectConfig::NETSIZE);
+    if (face == CollisionFace::None)
+    {
+        face = AABBHelper::GetCollisionFace(newPos.position, MatchObjectConfig::BallSize,
+                                            MatchObjectConfig::NETPOSITION, MatchObjectConfig::NETSIZE);
+    }
+
+    switch (face)
+    {
+    case CollisionFace::Top:
+    {
+        AXLOG("Vi tri truoc khi va cham: x = %f, y = %f", oldPos.position.x, oldPos.position.y);
+        // Va vào mặt trên của lưới
+        float netTop = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+
+        newPos.position.x =
+            CalculateXAtY(trajectory->a, trajectory->b, trajectory->c, netTop, oldPos.position.x, newPos.position.x);
+
+        newPos.position.y = netTop;
+        AXLOG("Sau khi va cham: x = %f, y = %f", newPos.position.x, newPos.position.y);
+        AXLOG("Vi tri cua net la : x = %f, y = %f", MatchObjectConfig::NETPOSITION.x, MatchObjectConfig::NETPOSITION.y);
+        AXLOG("Co va cham phia tren , tinh lai x = %f", newPos.position.x);
+        break;
+    }
+
+    case CollisionFace::Side:
+    {
+        // Va vào cạnh bên của lưới
+        if (trajectory->speed > 0)
+        {
+            newPos.position.x = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.width;
+        }
+        else
+        {
+            newPos.position.x = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width;
+        }
+
+        // X thay đổi → tính lại Y trên trajectory
+        newPos.position.y = trajectory->a * sqr(newPos.position.x + trajectory->b) + trajectory->c;
+        AXLOG("Co va cham phia ben , tinh lai y = %f", newPos.position.y);  
+        break;
+    }
+
+    case CollisionFace::None:
+    default:
+        break;
+    }
+
+    ball->position = newPos.position;
+}
+inline void ApplyLinearTrajectory(ComponentStorage* componentStorage)
+{
+    auto& trajectoryPool = componentStorage->GetBallTrajectoryPool();
+    auto& positionPool   = componentStorage->GetBallPositionPool();
+
+    auto trajectory = trajectoryPool.get(GameConfig::BALL);
+    auto ball       = positionPool.get(GameConfig::BALL);
+
+    PositionComponent oldPos = *ball;
+    PositionComponent newPos = oldPos;
+
+    newPos.position.x += trajectory->speed;
+    newPos.position.y = trajectory->a * newPos.position.x + trajectory->b;
+
+    newPos.position.y = std::max(newPos.position.y, SystemConfig::MIN_Y);
+
+    PositionComponent avgPos;
+    avgPos.position = (oldPos.position + newPos.position) * 0.5f;
+
+    if (AABBHelper::CheckAABB(avgPos.position, MatchObjectConfig::BallSize, MatchObjectConfig::NETPOSITION,
+                          MatchObjectConfig::NETSIZE))
+    {
+        if (trajectory->speed > 0)
+        {
+            newPos.position.x = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.width;
+        }
+        else
+        {
+            newPos.position.x = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width;
+        }
+
+        newPos.position.y = trajectory->a * newPos.position.x + trajectory->b;
+    }
+
+    ball->position = newPos.position;
+}
+
+inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* componentStorage)
+{
+    auto& trajectoryPool = componentStorage->GetBallTrajectoryPool();
+    auto& gameplayPool   = componentStorage->GetBallGameplayStatePool();
+
+    auto ballTrajectory = trajectoryPool.get(GameConfig::BALL);
+    auto gameplayState  = gameplayPool.get(DEFAULT_MATCH);
+
+    //==============================
+    // Update Ball State
+    //==============================
+    if (gameplayState->stateFrame > BallStateFrame::Reset)
+    {
+        gameplayState->stateFrame--;
+    }
+
+    // AXLOG("Ball State Frame: %d", gameplayState->stateFrame);
+    switch (ballTrajectory->type)
+    {
+    case TrajectoryType::Parabolic:
+        ApplyParabolicTrajectory(componentStorage);
+        break;
+
+    case TrajectoryType::Linear:
+        ApplyLinearTrajectory(componentStorage);
+        break;
+    }
+    auto ballPos = componentStorage->GetBallPositionPool().get(GameConfig::BALL);
+    AXLOG("Ball Position: %f %f", ballPos->position.x, ballPos->position.y);
+}
+
+inline void ApplyIntentToComponent(IntentStorage* intentStorage, ComponentStorage* componentStorage, std::ofstream *logFile)
+{
+    //apply jump
+    auto stateFrame = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame;
+    //AXLOG("StateFrame hiện tại : %d", stateFrame);
+    ApplyJumpFrames(intentStorage, componentStorage);
+    ApplyHorizontalMovement(intentStorage, componentStorage, logFile);
+    ApplyVerticalVelocity(intentStorage, componentStorage);
+    //ApplyCharacterStatus(intentStorage, componentStorage);
+    ApplyBallTrajectory(intentStorage, componentStorage);
+}
+
