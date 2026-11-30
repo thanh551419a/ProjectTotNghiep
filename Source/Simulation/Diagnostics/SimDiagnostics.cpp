@@ -238,7 +238,7 @@ void SimDiagnostics::Intents(uint64_t tick, const SimStateView& view)
     w.String("intents");
     w.Key("producedByTick");
     w.Uint64(tick);
-    ForEachPool(*view.components, *view.intents, *view.statPool, [&](const PoolInfo& info, const auto& pool) {
+    ForEachPool(*view.components, *view.intents, [&](const PoolInfo& info, const auto& pool) {
         if (info.section != Section::Intents)
             return;
         w.Key(info.name);
@@ -274,7 +274,7 @@ void SimDiagnostics::Marker(const char* type, const std::string& body)
 SimDiagnostics::FlatMap SimDiagnostics::Flatten(const SimStateView& view)
 {
     FlatMap out;
-    ForEachPool(*view.components, *view.intents, *view.statPool, [&](const PoolInfo& info, const auto& pool) {
+    ForEachPool(*view.components, *view.intents, [&](const PoolInfo& info, const auto& pool) {
         const auto& keys = pool.entities();
         const auto& vals = pool.components();
         for (size_t i = 0; i < keys.size(); ++i)

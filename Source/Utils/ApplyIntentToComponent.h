@@ -235,7 +235,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                 {
                     maxXLeft = BigRect::LEFT_9M_LINE_X;
                 }
-                float temp = clampf(SystemConfig::MIN_X_LEFT, pos->position.x, maxXLeft);
+                float temp = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, maxXLeft);
 
                 if (temp != pos->position.x)
                     hasEvent = false;
@@ -252,7 +252,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                 {
                     minXRight = BigRect::RIGHT_9M_LINE_X;
                 }
-                float temp = clampf(minXRight, pos->position.x, SystemConfig::MAX_X_RIGHT);
+                float temp = ::clampf(minXRight, pos->position.x, SystemConfig::MAX_X_RIGHT);
 
                 if (temp != pos->position.x)
                     hasEvent = false;
@@ -293,7 +293,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     if (entity == GameConfig::PLAYER)
                     {
                         // Player phát bóng bên trái
-                        float temp = clampf(SystemConfig::MIN_X_LEFT, pos->position.x, BigRect::LEFT_9M_LINE_X);
+                        float temp = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, BigRect::LEFT_9M_LINE_X);
 
                         if (temp != pos->position.x)
                             hasEvent = false;
@@ -303,7 +303,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     else if (entity == GameConfig::OPPONENT_1)
                     {
                         // Đối thủ đứng sân phải
-                        float temp = clampf(BigRect::NET_X, pos->position.x, BigRect::RIGHT_9M_LINE_X);
+                        float temp = ::clampf(BigRect::NET_X, pos->position.x, BigRect::RIGHT_9M_LINE_X);
 
                         if (temp != pos->position.x)
                             hasEvent = false;
@@ -316,7 +316,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     if (entity == GameConfig::PLAYER)
                     {
                         // Player đứng sân trái (clampf tới MAX_X_LEFT để không bao giờ vượt qua lưới)
-                        float temp = clampf(BigRect::LEFT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_LEFT);
+                        float temp = ::clampf(BigRect::LEFT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_LEFT);
 
                         if (temp != pos->position.x)
                             hasEvent = false;
@@ -326,7 +326,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     else if (entity == GameConfig::OPPONENT_1)
                     {
                         // Opponent phát bóng bên phải
-                        float temp = clampf(BigRect::RIGHT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_RIGHT);
+                        float temp = ::clampf(BigRect::RIGHT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_RIGHT);
 
                         if (temp != pos->position.x)
                             hasEvent = false;
@@ -359,6 +359,62 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
             (*logFile) << testTrajectory.frame << ',' << playerPos->position.x << ',' << playerPos->position.y << ','
                        << playerEvent << ',' << opponentPos->position.x << ',' << opponentPos->position.y << ','
                        << opponentEvent << '\n';
+        }
+    }
+
+    // ===================== SLIDE PHASE 1: AUTONOMOUS HORIZONTAL SLIDE =====================
+    // PlayerInputSystem locks input during ActionState::Slide cooldown, so Phase 1 movement runs here
+    // using the latched slide direction and exact court horizontal clamps.
+    auto& actionPool = componentStorage->GetCharacterActionStatePool();
+    for (int e = 0; e < ChunkConfig::CHARACTER_PER_MATCH; ++e)
+    {
+        auto* act = actionPool.get(e);
+        if (act == nullptr || act->status != ActionState::Slide)
+            continue;
+        if (act->remainTime <= SystemConfig::SLIDE_STANDUP_REMAIN_MS)
+            continue;
+
+        PositionComponent* pos = posPool.get(e);
+        if (pos == nullptr)
+            continue;
+
+        const int slideDir = componentStorage->GetSlideDirection(e);
+        if (slideDir == 0)
+            continue;
+
+        const float baseSpeed  = SystemConfig::BASE_SPEED_STAT;
+        const float statSpeed  = componentStorage->GetCharacterSpeedStat(e);
+        const float slideSpeed = SystemConfig::SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f) *
+                                 SystemConfig::SLIDE_SPEED_MULTIPLIER;
+
+        pos->position.x += static_cast<float>(slideDir) * slideSpeed;
+
+        if (BallGameplayState->stateFrame != Reset)
+        {
+            if (e < ChunkConfig::CHARACTER_PER_MATCH / 2)
+            {
+                float maxXLeft = SystemConfig::MAX_X_LEFT;
+                if (BallGameplayState->stateFrame == BallStateFrame::Alive &&
+                    rallyState != nullptr && rallyState->touchCount == 0 &&
+                    matchState != nullptr && matchState->servingTeam == Team::LEFT &&
+                    e == GameConfig::PLAYER && pos->position.y <= SystemConfig::MIN_Y)
+                {
+                    maxXLeft = BigRect::LEFT_9M_LINE_X;
+                }
+                pos->position.x = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, maxXLeft);
+            }
+            else
+            {
+                float minXRight = SystemConfig::MIN_X_RIGHT;
+                if (BallGameplayState->stateFrame == BallStateFrame::Alive &&
+                    rallyState != nullptr && rallyState->touchCount == 0 &&
+                    matchState != nullptr && matchState->servingTeam == Team::RIGHT &&
+                    e == GameConfig::OPPONENT_1 && pos->position.y <= SystemConfig::MIN_Y)
+                {
+                    minXRight = BigRect::RIGHT_9M_LINE_X;
+                }
+                pos->position.x = ::clampf(minXRight, pos->position.x, SystemConfig::MAX_X_RIGHT);
+            }
         }
     }
 }

@@ -32,14 +32,12 @@ private:
         GoingOutOfBounds        // case 3: landingX bên sân AI nhưng ra ngoài biên -> kệ, khỏi đuổi theo
     };
 
-    // Cấu hình 1 phương án tấn công (Light / Medium / Strong), y hệt thông số
-    // dùng trong UpdateTrajectoryFromIntent.cpp để mô phỏng đúng kết quả thật.
+    // Cấu hình 1 phương án tấn công (Light / Medium / Strong), khớp 1-1 với
+    // GetSpikeShotConfig & BuildSpikeTrajectory trong UpdateTrajectoryFromIntent.cpp.
     struct AttackOption
     {
         FinalIntent intent;
-        TrajectoryData data;
-        TrajectoryBoost boost;
-        float decreaseCPercent;
+        ActionState action;
     };
 
 private:
@@ -65,11 +63,12 @@ private:
     // (khác với Player được phép tối đa MatchRuleConfig::MAX_TOUCH_PER_TEAM chạm liên tiếp).
     bool HasUsedItsTouch(const RallyState* rallyState) const;
 
-    // Dự đoán landingX nếu AI thực hiện phương án tấn công này, dùng công thức
-    // y hệt UpdateNewTrajectory nhưng KHÔNG làm thay đổi state thật (chỉ mô phỏng).
+    // Dự đoán landingX nếu AI thực hiện phương án tấn công Spike* hoặc đỡ bóng qua lưới Bump,
+    // dùng công thức y hệt UpdateTrajectoryFromIntent nhưng KHÔNG làm thay đổi state thật (chỉ mô phỏng).
     float PredictAttackLandingX(const AttackOption& option, PositionComponent* ballPos) const;
+    float PredictBumpLandingX(PositionComponent* ballPos, bool& outInBumpReach) const;
 
-    // Mỗi frame: xét cả 3 phương án Light/Medium/Strong, chỉ giữ lại phương án
-    // nào rơi TRONG sân đối phương, rồi random 1 phương án trong danh sách đó.
+    // Mỗi frame: xét các phương án đánh trả khi đứng đất (SpikeLight/Medium/Strong + Bump clear),
+    // ưu tiên phương án vừa trong tầm chạm bóng vừa qua lưới sạch rơi TRONG sân đối phương.
     FinalIntent PickAttackIntent(PositionComponent* ballPos) const;
 };

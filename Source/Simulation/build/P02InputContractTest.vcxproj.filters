@@ -57,9 +57,6 @@
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\GameRuleEvaluationSystem.obj">
       <Filter>Object Libraries</Filter>
     </Object>
-    <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\LoadStatsData.obj">
-      <Filter>Object Libraries</Filter>
-    </Object>
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\TrajectoryMath.obj">
       <Filter>Object Libraries</Filter>
     </Object>

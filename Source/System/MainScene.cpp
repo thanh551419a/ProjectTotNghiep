@@ -10,6 +10,21 @@
 using namespace std;
 using namespace ax;
 
+namespace
+{
+void SeedStandaloneMatchCharacterStats(ComponentStorage* storage)
+{
+    if (!storage)
+        return;
+    storage->SetCharacterStats(GameConfig::PLAYER,     180.0f, 100.0f, 100.0f, 170.0f);
+    storage->SetCharacterStats(GameConfig::TEAMMATE_1,  92.0f, 100.0f, 100.0f, 100.0f);
+    storage->SetCharacterStats(GameConfig::TEAMMATE_2, 180.0f, 100.0f, 100.0f, 100.0f);
+    storage->SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
+    storage->SetCharacterStats(GameConfig::OPPONENT_2,  97.0f, 100.0f, 100.0f, 100.0f);
+    storage->SetCharacterStats(GameConfig::OPPONENT_3, 175.0f, 100.0f, 100.0f, 100.0f);
+}
+} // namespace
+
 void MainScene::OpenLogFile(const std::string& fileName)
 {
     if (_logFile.is_open())
@@ -151,16 +166,12 @@ bool MainScene::init()
     // 1. tạo storage
     _storage = new ComponentStorage();
     _storage->InitComponent();
+    SeedStandaloneMatchCharacterStats(_storage);
 
     _intentStorage  = new IntentStorage();
     _generateIntent = new GenerateIntent(_intentStorage, _storage);
 
     _updateCharacterActionStateSystem = new UpdateCharacterActionStateSystem(_storage);
-    _characterStatStorage             = new CharacterStatStorage();
-
-    _loadStatsData = new LoadStatsData(_characterStatStorage);
-    _loadStatsData->LoadData();
-
 
     _testTrajectorySystem = new TestTrajectorySystem(_intentStorage, _storage);
     // 2. truyền ref xuống render system
@@ -191,8 +202,8 @@ void MainScene::update(float delta)
         AXLOG("Reset Lien tuc");
         _storage->Reset();
         _storage->InitComponent();
+        SeedStandaloneMatchCharacterStats(_storage);
         _intentStorage->clear();
-        _characterStatStorage->reset();
 
         CloseLogFile();
 
@@ -207,6 +218,15 @@ void MainScene::update(float delta)
     // AXLOG("Ket thuc Reset");
     // AXLOG("Frame hien tai la : %d", frame);
     float FIXED_TIME = delta * 1000;
+    if (_storage->GetSlowMoFramesRemaining() > 0)
+    {
+        const int remaining = _storage->DecrementSlowMoFrames();
+        if ((remaining % SystemConfig::SLOW_MO_SPEED_DIVISOR) != 0)
+        {
+            _rectSystem->update(FIXED_TIME);
+            return;
+        }
+    }
     _intentStorage->clear();
     _framePrearationSystem->update();
     // xóa intent cũ trước khi nhận intent mới

@@ -32,7 +32,7 @@
 #include "../../ECSCore/IntentComponents/CharacterIntent.h"
 #include "../../ECSCore/IntentComponents/BallIntent.h"
 #include "../../ECSCore/IntentComponents/VelocityIntent.h"
-#include "../../Gameplay/MatchData/CharacterStats.h"
+#include "../../ECSCore/Components/CharacterStatsComponent.h"
 #include "../../SimMath/Vec2.h"
 #include "../../SimMath/Size.h"
 
@@ -214,31 +214,14 @@ namespace SimSchema
         v.Float("vy", vy, TransitionMode::None);
     }
 
-    // ---- match data (CharacterStatStorage) ----
     template <class V>
-    void Visit(V& v, const CharacterStat& c)
+    void Visit(V& v, const CharacterStatsComponent& c)
     {
-        const auto& [AttackPower, DefensePower, Speed, JumpPower] = c;
-        v.Float("AttackPower", AttackPower, TransitionMode::None);
-        v.Float("DefensePower", DefensePower, TransitionMode::None);
-        v.Float("Speed", Speed, TransitionMode::None);
-        v.Float("JumpPower", JumpPower, TransitionMode::None);
-    }
-
-    template <class V>
-    void Visit(V& v, const MatchCharacterStat& c)
-    {
-        const auto& [stats] = c;
-        static_assert(std::extent_v<std::remove_reference_t<decltype(stats)>> == ChunkConfig::CHARACTER_PER_MATCH,
-                      "MatchCharacterStat::stats size changed");
-        v.BeginArray("stats");
-        for (const auto& s : stats)
-        {
-            v.BeginObject(nullptr);
-            Visit(v, s);
-            v.EndObject();
-        }
-        v.EndArray();
+        const auto& [atk, def, spd, jump] = c;
+        v.Float("atk", atk, TransitionMode::None);
+        v.Float("def", def, TransitionMode::None);
+        v.Float("spd", spd, TransitionMode::None);
+        v.Float("jump", jump, TransitionMode::None);
     }
 
     // ----------------------------------------------------------
@@ -250,14 +233,13 @@ namespace SimSchema
     template <> constexpr const char* TypeName<JumpUpFrameComponent>() { return "JumpUpFrameComponent"; }
     template <> constexpr const char* TypeName<BallTrajectoryComponent>() { return "BallTrajectoryComponent"; }
     template <> constexpr const char* TypeName<CharacterActionState>() { return "CharacterActionState"; }
+    template <> constexpr const char* TypeName<CharacterStatsComponent>() { return "CharacterStatsComponent"; }
     template <> constexpr const char* TypeName<BallGamePlayState>() { return "BallGamePlayState"; }
     template <> constexpr const char* TypeName<MatchState>() { return "MatchState"; }
     template <> constexpr const char* TypeName<RallyState>() { return "RallyState"; }
     template <> constexpr const char* TypeName<CharacterIntent>() { return "CharacterIntent"; }
     template <> constexpr const char* TypeName<BallIntent>() { return "BallIntent"; }
     template <> constexpr const char* TypeName<VelocityIntent>() { return "VelocityIntent"; }
-    template <> constexpr const char* TypeName<MatchCharacterStat>() { return "MatchCharacterStat"; }
-    template <> constexpr const char* TypeName<CharacterStat>() { return "CharacterStat"; }
 
     // ----------------------------------------------------------
     // Compile-time declared-field counter (independent of Visit)
@@ -285,9 +267,6 @@ namespace SimSchema
             return sizeof...(A);
     }
 
-    // Arrays allow brace elision, which defeats the generic counter: fixed value.
-    template <> constexpr std::size_t AggregateFieldCount<MatchCharacterStat>() { return 1; }
-
     // ----------------------------------------------------------
     // Pool registry
     // ----------------------------------------------------------
@@ -301,8 +280,7 @@ namespace SimSchema
     {
         Entities,   // persistent entity components (ComponentStorage, entity keys)
         Matches,    // persistent match state (ComponentStorage, match keys)
-        Intents,    // per-tick transient (IntentStorage)
-        MatchData   // CharacterStatStorage
+        Intents     // per-tick transient (IntentStorage)
     };
 
     inline const char* KeyKindName(KeyKind k) { return k == KeyKind::Entity ? "entity" : "match"; }
@@ -313,7 +291,6 @@ namespace SimSchema
         case Section::Entities: return "entities";
         case Section::Matches: return "matches";
         case Section::Intents: return "intents";
-        case Section::MatchData: return "matchData";
         }
         return "unknown";
     }
@@ -329,8 +306,8 @@ namespace SimSchema
     };
 
     // Calls f(const PoolInfo&, const ComponentPool<T>&) for every pool, in a fixed order.
-    template <class ComponentStorageT, class IntentStorageT, class StatPoolT, class F>
-    void ForEachPool(const ComponentStorageT& cs, const IntentStorageT& is, const StatPoolT& statPool, F&& f)
+    template <class ComponentStorageT, class IntentStorageT, class F>
+    void ForEachPool(const ComponentStorageT& cs, const IntentStorageT& is, F&& f)
     {
         f(PoolInfo{"characterPositionPool", "ComponentStorage", TypeName<PositionComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.characterPositionPool);
         f(PoolInfo{"characterSizePool", "ComponentStorage", TypeName<SizeComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.characterSizePool);
@@ -338,13 +315,13 @@ namespace SimSchema
         f(PoolInfo{"jumpUpFramePool", "ComponentStorage", TypeName<JumpUpFrameComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.jumpUpFramePool);
         f(PoolInfo{"ballTrajectoryPool", "ComponentStorage", TypeName<BallTrajectoryComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.ballTrajectoryPool);
         f(PoolInfo{"characterActionStatePool", "ComponentStorage", TypeName<CharacterActionState>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.characterActionStatePool);
+        f(PoolInfo{"characterStatsPool", "ComponentStorage", TypeName<CharacterStatsComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.characterStatsPool);
         f(PoolInfo{"ballGameplayStatePool", "ComponentStorage", TypeName<BallGamePlayState>(), KeyKind::Match, Section::Matches, "persistent"}, cs.ballGameplayStatePool);
         f(PoolInfo{"matchStatePool", "ComponentStorage", TypeName<MatchState>(), KeyKind::Match, Section::Matches, "persistent"}, cs.matchStatePool);
         f(PoolInfo{"rallyStatePool", "ComponentStorage", TypeName<RallyState>(), KeyKind::Match, Section::Matches, "persistent"}, cs.rallyStatePool);
         f(PoolInfo{"characterIntentPool", "IntentStorage", TypeName<CharacterIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.characterIntentPool);
         f(PoolInfo{"ballIntentPool", "IntentStorage", TypeName<BallIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.ballIntentPool);
         f(PoolInfo{"velocityIntentPool", "IntentStorage", TypeName<VelocityIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.velocityIntentPool);
-        f(PoolInfo{"matchStatPool", "CharacterStatStorage", TypeName<MatchCharacterStat>(), KeyKind::Match, Section::MatchData, "persistent"}, statPool);
     }
 
     inline constexpr int kPoolCount = 13;

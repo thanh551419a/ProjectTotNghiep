@@ -1,6 +1,7 @@
 #include "UpdateTrajectoryFromIntent.h"
 #include "TrajectoryUpdate.h"
 #include "RallyStateUtils.h"
+#include "../../Utils/AABB.h"
 #include <algorithm>
 #include <cmath>
 
@@ -17,6 +18,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
     testTrajectory.frame++;
 
     auto& characterIntentPool = _intentStorage->GetCharacterIntentPool();
+    auto& characterStatsPool  = _componentStorage->GetCharacterStatsPool();
     auto intent               = characterIntentPool.components();
     auto entities             = characterIntentPool.entities();
 
@@ -27,61 +29,52 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
 
     ActionState lastEvent;
     ActionState characterActionEvent;
-    TrajectoryBoost boost = TrajectoryBoost{1.0f, 1.0f};
-    int powerSpike        = 0;
     DetectionResult detectTemp;
 
     for (size_t i = 0; i < entities.size(); i++)
     {
         lastEvent            = ActionState::None;  // reset mỗi vòng (sự kiện chạm bóng thực sự)
         characterActionEvent = ActionState::None;  // trạng thái nhân vật + cooldown (cho phép nhóm Spike đánh trượt / Fake Spike)
-        int index    = entities[i];
+        int index     = entities[i];
         int direction = (index < 3) ? 1 : -1;
-        boost         = TrajectoryBoost{1.0f, 1.0f};
-        powerSpike    = 0;
-        detectTemp    = DetectPlayerBall(data, index, 7, SimMath::Size{0, 0});
+        detectTemp    = DetectPlayerBall(
+            data, index, GameConfig::BALL, SimMath::Size(0.0f, SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE));
 
         if (index == 7)
             continue;
 
-        // Mặc định 100% v0 cho các pha phát/đỡ/chuyền (Serve, Bump, Set);
-        // các pha tấn công (Spike, SpikeLight, SpikeMedium, SpikeStrong) lấy chỉ số AttackPower trong RAM của nhân vật.
-        const float characterAtk   = _componentStorage->GetCharacterAttackStat(index);
-        testTrajectory.AttackPower = 100.0f;
+        const float characterAtk = _componentStorage->GetCharacterAttackStat(index);
+
+        const auto TryHitSpike = [&](ActionState spikeAction, bool isServeSpike) -> bool {
+            if (index >= ChunkConfig::CHARACTER_PER_MATCH || ball == nullptr)
+                return false;
+
+            const TrajectoryData rawMatrix =
+                TrajectoryConfig::GetRawFromMatrix(detectTemp.distancePercent, detectTemp.angle);
+            if (rawMatrix.a == 0.0f && rawMatrix.v0 == 0.0f)
+                return false;
+
+            SpikeShotConfig shotCfg = TrajectoryConfig::GetSpikeShotConfig(spikeAction, characterAtk);
+            if (isServeSpike)
+            {
+                shotCfg.apexRatio *= TrajectoryConfig::SERVE_SPIKE_APEX_FACTOR;
+                shotCfg.slopeRatio *= TrajectoryConfig::SERVE_SPIKE_SLOPE_FACTOR;
+            }
+
+            const BallTrajectoryComponent resolved =
+                BuildSpikeTrajectory(rawMatrix, shotCfg, characterAtk, ball->position, direction);
+            ApplyBallHitTrajectory(spikeAction, resolved, _componentStorage);
+            lastEvent = spikeAction;
+            return true;
+        };
 
         // ===================== SPIKE =====================
         if (intent[i].finalIntent == Spike && stateFrame == Alive)
         {
-            testTrajectory.AttackPower = characterAtk;
-            characterActionEvent       = ActionState::Spike;
-
-            auto detection = DetectPlayerBall(data, index, 7, SimMath::Size{0, 0});
-
-            TrajectoryData newTrajectory;
-            if (index < ChunkConfig::CHARACTER_PER_MATCH)
-            {
-                newTrajectory = TrajectoryConfig::Get(detection.distancePercent, detection.angle);
-            }
-
-
-            if (newTrajectory.a != 0.0f || newTrajectory.v0 != 0.0f)
-            {
-                if (testTrajectory.AttackPower > 170)
-                {
-                    powerSpike = 1;
-                    boost      = TrajectoryBoost{SystemConfig::FIXED_V0_MULTIPLIER, 5.0f};
-                }
-                else
-                {
-                    powerSpike = -1;
-                    boost      = TrajectoryBoost{SystemConfig::FIXED_V0_MULTIPLIER, 1.0f};
-                }
-                constexpr float kMaxSpikeDistance = TrajectoryConfig::MIN_DISTANCE +
-                                                    TrajectoryConfig::DISTANCE_STEP * TrajectoryConfig::DISTANCE_COUNT;
-                TryApplyTrajectory(ActionState::Spike, detection.distancePercent, kMaxSpikeDistance,
-                                   /*inclusive=*/true, newTrajectory, boost, DECREASE_C_FOR_SPIKE, powerSpike,
-                                   direction, _componentStorage, lastEvent);
-            }
+            characterActionEvent           = ActionState::Spike;
+            const auto* rallyStateForSpike = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
+            const bool isServeSpike        = (rallyStateForSpike != nullptr && rallyStateForSpike->touchCount == 0);
+            TryHitSpike(ActionState::Spike, isServeSpike);
         }
 
         // ===================== BUMP =====================
@@ -97,19 +90,60 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             auto detection = DetectPlayerBall(
                 data, index, 7, SimMath::Size(SystemConfig::HEIGHT_PERCENT_CHANGE, SystemConfig::WIDTH_PERCENT_CHANGE));
 
-            const float baseSpeed   = DefaultCharacterStats::kReferenceBaseSpeed[index];
+            const float baseSpeed   = SystemConfig::BASE_SPEED_STAT;
             const float statSpeed   = _componentStorage->GetCharacterSpeedStat(index);
-            const float moveSpeed   = SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 1.0f);
+            const float moveSpeed   = SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
             MoveCharacterTowardLanding(_intentStorage, _componentStorage, index, ballState->landingX, moveSpeed);
 
-            const float baseDefense = DefaultCharacterStats::kTable[index].DefensePower;
+            const float baseDefense = SystemConfig::BASE_DEFENSE_STAT;
             const float statDefense = _componentStorage->GetCharacterDefenseStat(index);
-            const float bumpRadius  = SystemConfig::DISTANCE_DETECTION_BUMP * (baseDefense > 0.0f ? (statDefense / baseDefense) : 1.0f);
+            const float bumpRadius  = SystemConfig::DISTANCE_DETECTION_BUMP * (baseDefense > 0.0f ? (statDefense / baseDefense) : 0.0f);
 
-            TrajectoryData newTrajectory = TrajectoryConfig::GetBump();
-            TryApplyTrajectory(ActionState::Bump, detection.distancePercent, bumpRadius,
-                               /*inclusive=*/true, newTrajectory, boost, DECREASE_C_FOR_BUMP, powerSpike, direction,
-                               _componentStorage, lastEvent);
+            if (ball != nullptr && detection.distancePercent <= bumpRadius)
+            {
+                const TrajectoryData bumpPreset =
+                    (index >= ChunkConfig::CHARACTER_PER_MATCH / 2) ? TrajectoryConfig::GetBotClearBump()
+                                                                    : TrajectoryConfig::GetBump();
+                const BallTrajectoryComponent resolved = BuildSupportTrajectory(
+                    bumpPreset, TrajectoryBoost{1.0f, 1.0f}, DECREASE_C_FOR_BUMP,
+                    SystemConfig::BASE_ATTACK_STAT, ball->position, direction);
+                ApplyBallHitTrajectory(ActionState::Bump, resolved, _componentStorage);
+                lastEvent = ActionState::Bump;
+            }
+        }
+
+        // ===================== SLIDE (ACTIVATE 1-STATE COOLDOWN: MOVE PHASE + STAND-UP PHASE) =====================
+        if (intent[i].finalIntent == FinalIntent::Slide && stateFrame == Alive)
+        {
+            auto rallyState = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
+            if (rallyState == nullptr || rallyState->touchCount > 0)
+            {
+                int slideDir = direction;
+                if (intent[i].moveX > 0.05f)
+                {
+                    slideDir = 1;
+                }
+                else if (intent[i].moveX < -0.05f)
+                {
+                    slideDir = -1;
+                }
+                else if (ballGamePlay != nullptr && ballGamePlay->landingX > 0.0f)
+                {
+                    slideDir = (ballGamePlay->landingX >= data[index].pos.x) ? 1 : -1;
+                }
+
+                _componentStorage->StartSlide(index, slideDir);
+                if (auto* charState = _componentStorage->GetCharacterActionStatePool().get(index))
+                {
+                    charState->status     = ActionState::Slide;
+                    charState->remainTime = SystemConfig::SLIDE_DURATION_MS;
+                }
+                // Zero normal intent moveX on activation tick so ApplyHorizontalMovement's Slide Phase 1 loop moves cleanly once
+                if (auto* mutableIntent = characterIntentPool.get(index))
+                {
+                    mutableIntent->moveX = 0.0f;
+                }
+            }
         }
 
         // ===================== PREPARE / LAUNCH ATTACK SERVE (2-PHASE HOLD BUMP SERVE) =====================
@@ -212,10 +246,14 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             auto detection = DetectPlayerBall(
                 data, index, 7, SimMath::Size(SystemConfig::HEIGHT_PERCENT_CHANGE, SystemConfig::WIDTH_PERCENT_CHANGE));
 
-            TrajectoryData newTrajectory = TrajectoryConfig::GetSet();
-            TryApplyTrajectory(ActionState::Set, detection.distancePercent, SystemConfig::DISTANCE_DETECTION_SET,
-                               /*inclusive=*/true, newTrajectory, boost, DECREASE_C_FOR_BUMP, powerSpike, direction,
-                               _componentStorage, lastEvent);
+            if (ball != nullptr && detection.distancePercent <= SystemConfig::DISTANCE_DETECTION_SET)
+            {
+                const BallTrajectoryComponent resolved = BuildSupportTrajectory(
+                    TrajectoryConfig::GetSet(), TrajectoryBoost{1.0f, 1.0f}, DECREASE_C_FOR_SET,
+                    SystemConfig::BASE_ATTACK_STAT, ball->position, direction);
+                ApplyBallHitTrajectory(ActionState::Set, resolved, _componentStorage);
+                lastEvent = ActionState::Set;
+            }
         }
 
         // ===================== SERVE =====================
@@ -228,29 +266,29 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             if (entityTeam != matchState->servingTeam)
                 continue;
 
-            lastEvent                    = ActionState::Serve;
-            TrajectoryData newTrajectory = TrajectoryConfig::GetServe();
-            if (ballGamePlay->stateFrame == Reset)
-                ballGamePlay->stateFrame = Alive;
-            _componentStorage->SetLastBallAction(ActionState::Serve, BallStateFrame::Alive);
-            boost = TrajectoryConfig::GetServeBoost();
-            UpdateNewTrajectory(newTrajectory, _componentStorage, direction, DECREASE_C_FOR_SPIKE, powerSpike, boost);
+            if (ball != nullptr)
+            {
+                if (ballGamePlay->stateFrame == Reset)
+                    ballGamePlay->stateFrame = Alive;
+                const BallTrajectoryComponent resolved = BuildSupportTrajectory(
+                    TrajectoryConfig::GetServe(), TrajectoryConfig::GetServeBoost(), DECREASE_C_FOR_SPIKE,
+                    SystemConfig::BASE_ATTACK_STAT, ball->position, direction);
+                ApplyBallHitTrajectory(ActionState::Serve, resolved, _componentStorage);
+                lastEvent = ActionState::Serve;
+            }
         }
 
         // ===================== SPIKE LIGHT / MEDIUM / STRONG =====================
-        // Các event SpikeLight / SpikeMedium / SpikeStrong được phép play (cập nhật vào ActionState + Cooldown)
-        // ngay khi có lệnh truyền xuống (kể cả khi đánh trượt hoặc bóng chưa Alive), và nếu bóng đang Alive + trong tầm thì cập nhật quỹ đạo bóng:
-        constexpr float kMaxOptionSpikeDistance = TrajectoryConfig::MIN_DISTANCE +
-                                                  TrajectoryConfig::DISTANCE_STEP * TrajectoryConfig::DISTANCE_COUNT;
+        // Giữ tách riêng từng Intent: luôn cập nhật characterActionEvent (kể cả khi đánh trượt hoặc bóng chưa Alive),
+        // và nếu bóng đang Alive + trong tầm ma trận 5x5 thì giải quỹ đạo qua TryHitSpike:
         if (intent[i].finalIntent == SpikeLight)
         {
             characterActionEvent = ActionState::SpikeLight;
             if (stateFrame == Alive)
             {
-                testTrajectory.AttackPower = characterAtk;
-                TryApplyTrajectory(ActionState::SpikeLight, detectTemp.distancePercent, kMaxOptionSpikeDistance, /*inclusive=*/true,
-                                   TrajectoryConfig::GetSpikeLight(), TrajectoryConfig::GetSpikeLightBoost(), DECREASE_C_FOR_SPIKETEMP,
-                                   powerSpike, direction, _componentStorage, lastEvent);
+                const auto* rallyStateForSpike = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
+                const bool isServeSpike        = (rallyStateForSpike != nullptr && rallyStateForSpike->touchCount == 0);
+                TryHitSpike(ActionState::SpikeLight, isServeSpike);
             }
         }
         if (intent[i].finalIntent == SpikeMedium)
@@ -260,13 +298,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             {
                 const auto* rallyStateForSpike = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
                 const bool isServeSpike        = (rallyStateForSpike != nullptr && rallyStateForSpike->touchCount == 0);
-                testTrajectory.AttackPower     = characterAtk;
-                TryApplyTrajectory(
-                    ActionState::SpikeMedium, detectTemp.distancePercent, kMaxOptionSpikeDistance, /*inclusive=*/true,
-                    isServeSpike ? TrajectoryConfig::GetServeSpikeMedium() : TrajectoryConfig::GetSpikeMedium(),
-                    isServeSpike ? TrajectoryConfig::GetServeSpikeMediumBoost() : TrajectoryConfig::GetSpikeMediumBoost(),
-                    isServeSpike ? DECREASE_C_FOR_SERVE_SPIKE_MEDIUM : DECREASE_C_FOR_SPIKE_MEDIUM,
-                    powerSpike, direction, _componentStorage, lastEvent);
+                TryHitSpike(ActionState::SpikeMedium, isServeSpike);
             }
         }
         if (intent[i].finalIntent == SpikeStrong)
@@ -276,13 +308,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             {
                 const auto* rallyStateForSpike = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
                 const bool isServeSpike        = (rallyStateForSpike != nullptr && rallyStateForSpike->touchCount == 0);
-                testTrajectory.AttackPower     = characterAtk;
-                TryApplyTrajectory(
-                    ActionState::SpikeStrong, detectTemp.distancePercent, kMaxOptionSpikeDistance, /*inclusive=*/true,
-                    isServeSpike ? TrajectoryConfig::GetServeSpikeStrong() : TrajectoryConfig::GetSpikeStrong(),
-                    isServeSpike ? TrajectoryConfig::GetServeSpikeStrongBoost() : TrajectoryConfig::GetSpikeStrongBoost(),
-                    isServeSpike ? DECREASE_C_FOR_SERVE_SPIKE_STRONG : DECREASE_C_FOR_SPIKE_STRONG,
-                    powerSpike, direction, _componentStorage, lastEvent);
+                TryHitSpike(ActionState::SpikeStrong, isServeSpike);
             }
         }
 
@@ -322,6 +348,51 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             // không cập nhật quỹ đạo bóng và không tính chạm bóng (UpdateRallyTouch).
             CancelJumpAscentOnStrike(characterActionEvent);
             ApplyCharacterActionState(_componentStorage, index, characterActionEvent);
+        }
+    }
+
+    // ===================== ACTIVE SLIDE PHASE 1: TRANSFORMED HITBOX (dataTemp) AABB COLLISION =====================
+    // Runs independently of CharacterIntentPool because PlayerInputSystem locks input during Slide cooldown.
+    // Anti-double-touch lock: _slideBallConsumed[e] ensures at most ONE ball contact per Slide.
+    if (stateFrame == Alive)
+    {
+        auto* rallyState = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
+        if (rallyState == nullptr || rallyState->touchCount > 0)
+        {
+            auto& actionPool = _componentStorage->GetCharacterActionStatePool();
+            for (int e = 0; e < ChunkConfig::CHARACTER_PER_MATCH; ++e)
+            {
+                auto* act = actionPool.get(e);
+                if (act == nullptr || act->status != ActionState::Slide)
+                    continue;
+                if (act->remainTime <= SystemConfig::SLIDE_STANDUP_REMAIN_MS)
+                    continue;
+                if (_componentStorage->IsSlideBallConsumed(e))
+                    continue;
+
+                const float playerWidth  = data[e].size.width;
+                const float playerHeight = data[e].size.height;
+
+                ObjectData dataTemp{};
+                dataTemp.size.width  = playerHeight;                                         // dataTemp.Width = PlayerHeight
+                dataTemp.size.height = playerWidth * SystemConfig::SLIDE_HITBOX_HEIGHT_MULT; // dataTemp.Height = PlayerWidth * 2
+                const float centerX  = data[e].pos.x + playerWidth * 0.5f;
+                dataTemp.pos.x       = centerX - dataTemp.size.width * 0.5f;
+                dataTemp.pos.y       = data[e].pos.y;
+
+                if (ball != nullptr && AABBHelper::CheckAABB(dataTemp.pos, dataTemp.size,
+                                                             data[GameConfig::BALL].pos, data[GameConfig::BALL].size))
+                {
+                    _componentStorage->MarkSlideBallConsumed(e);
+                    const int teamDir = (e < ChunkConfig::CHARACTER_PER_MATCH / 2) ? 1 : -1;
+                    const BallTrajectoryComponent slideTraj = BuildSupportTrajectory(
+                        TrajectoryConfig::GetBump(), TrajectoryBoost{1.0f, 1.0f}, DECREASE_C_FOR_BUMP,
+                        SystemConfig::BASE_ATTACK_STAT, ball->position, teamDir);
+                    ApplyBallHitTrajectory(ActionState::Slide, slideTraj, _componentStorage);
+                    UpdateRallyTouch(_componentStorage, e, ChunkConfig::CHARACTER_PER_MATCH / 2);
+                    LogTrajectoryEvent(logFile, testTrajectory.frame, e, ActionState::Slide, _componentStorage);
+                }
+            }
         }
     }
 }

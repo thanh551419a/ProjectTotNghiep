@@ -49,9 +49,6 @@
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\GameRuleEvaluationSystem.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\LoadStatsData.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\Trajectory\TrajectoryMath.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

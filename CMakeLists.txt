@@ -44,14 +44,16 @@ set(CMAKE_MODULE_PATH
 include(AXGameEngineOptions)
 include(AXGameEngineSetup)
 
-# The common cross-platforms source files and header files
+# The common cross-platforms source files and header files (excluding Unity standalone Simulation DLL/Test harness)
 file(GLOB_RECURSE GAME_HEADER
   Source/*.h Source/*.hpp
 )
+list(FILTER GAME_HEADER EXCLUDE REGEX "[/\\\\]Source[/\\\\]Simulation[/\\\\]")
 
 file(GLOB_RECURSE GAME_SOURCE
   Source/*.cpp Source/*.c
 )
+list(FILTER GAME_SOURCE EXCLUDE REGEX "[/\\\\]Source[/\\\\]Simulation[/\\\\]")
 
 set(GAME_INC_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/Source"
@@ -114,6 +116,7 @@ if(_AX_TESTS)
 endif()
 
 # Add any libraries you need to link to the project after this point
+target_compile_definitions(${APP_NAME} PRIVATE AXMOL_ENABLED)
 
 # Default Platform-specific setup
 include(AXGamePlatformSetup)

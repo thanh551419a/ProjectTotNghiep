@@ -5,9 +5,8 @@
 
 namespace
 {
-// Ngưỡng chiều cao bóng để AI thực hiện cú đánh trả (AI ra tay khi bóng đã
-// rơi đủ thấp, trong tầm với, không cần nhảy) - giữ nguyên hành vi cũ.
-constexpr float AI_ATTACK_HEIGHT_THRESHOLD = 300.0f;
+// Ngưỡng chiều cao bóng để AI đứng dưới đất xét ra đòn đánh trả (bao phủ trọn vùng vai Spike 48% & vùng tay Bump 42%, tuyệt đối KHÔNG nhảy).
+constexpr float AI_ATTACK_HEIGHT_THRESHOLD = 420.0f;
 
 // Vị trí "thủ thế" giữa sân AI - nơi AI lùi về khi bóng chưa thực sự
 // hướng sang sân mình (case 1 & case 3 của phase Phòng Thủ).
@@ -74,59 +73,116 @@ AIInputSystem::BallTrend AIInputSystem::ClassifyBallTrend(BallGamePlayState* bal
 
 float AIInputSystem::PredictAttackLandingX(const AttackOption& option, PositionComponent* ballPos) const
 {
-    float a = option.data.a / option.boost.aFlattenFactor;
+    if (_componentStorage == nullptr || ballPos == nullptr)
+        return -1.0f;
 
-    float c = CalculateC(option.data.v0, option.decreaseCPercent);
-    if (ballPos->position.y > c)
-        c = ballPos->position.y;
+    ObjectData pairData[8]{};
+    if (const auto* aiPos = _componentStorage->GetCharacterPositionPool().get(GameConfig::OPPONENT_1))
+        pairData[GameConfig::OPPONENT_1].pos = aiPos->position;
+    if (const auto* aiSize = _componentStorage->GetCharacterSizePool().get(GameConfig::OPPONENT_1))
+        pairData[GameConfig::OPPONENT_1].size = aiSize->size;
+    pairData[GameConfig::BALL].pos  = ballPos->position;
+    pairData[GameConfig::BALL].size = MatchObjectConfig::BallSize;
 
-    // powerSpike = 0: y hệt nhánh SpikeLight/Medium/Strong trong UpdateTrajectoryFromIntent.cpp
-    float b = CalculateB(a, c, ballPos->position.x, ballPos->position.y, AI_ATTACK_DIRECTION, /*isSpike=*/0);
+    const DetectionResult det = DetectPlayerBall(
+        pairData, GameConfig::OPPONENT_1, GameConfig::BALL, SimMath::Size(0.0f, SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE));
+    const TrajectoryData rawMatrix = TrajectoryConfig::GetRawFromMatrix(det.distancePercent, det.angle);
+    if (rawMatrix.a == 0.0f && rawMatrix.v0 == 0.0f)
+        return -1.0f;
 
-    BallTrajectoryComponent simulated{};
-    simulated.type  = TrajectoryType::Parabolic;
-    simulated.a     = a;
-    simulated.b     = b;
-    simulated.c     = c;
-    simulated.speed = AI_ATTACK_DIRECTION * (option.data.v0 / 100.0f) * 4.0f * option.boost.v0Multiplier;
+    const float aiAtk              = _componentStorage->GetCharacterAttackStat(GameConfig::OPPONENT_1);
+    const SpikeShotConfig shotCfg  = TrajectoryConfig::GetSpikeShotConfig(option.action, aiAtk);
+    BallTrajectoryComponent simulated =
+        BuildSpikeTrajectory(rawMatrix, shotCfg, aiAtk, ballPos->position, AI_ATTACK_DIRECTION);
 
-    SimMath::Vec2 landing = CalculateLandingPoint(ballPos->position, &simulated, SystemConfig::MIN_Y);
+    // Kiểm tra bóng có bay cao hơn mép lưới tại NET_X hay không (khi AI đứng thấp dưới đất thì Spike* sẽ rúc lưới)
+    const float xNet    = BigRect::NET_X;
+    const float yAtNet  = simulated.a * (xNet + simulated.b) * (xNet + simulated.b) + simulated.c;
+    const float netTopY = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+    if (ballPos->position.x > xNet && (simulated.a >= 0.0f || yAtNet <= netTopY))
+        return -1.0f;
+
+    const SimMath::Vec2 landing = CalculateLandingPoint(ballPos->position, &simulated, SystemConfig::MIN_Y);
+    return landing.x;
+}
+
+float AIInputSystem::PredictBumpLandingX(PositionComponent* ballPos, bool& outInBumpReach) const
+{
+    outInBumpReach = false;
+    if (_componentStorage == nullptr || ballPos == nullptr)
+        return -1.0f;
+
+    ObjectData pairData[8]{};
+    if (const auto* aiPos = _componentStorage->GetCharacterPositionPool().get(GameConfig::OPPONENT_1))
+        pairData[GameConfig::OPPONENT_1].pos = aiPos->position;
+    if (const auto* aiSize = _componentStorage->GetCharacterSizePool().get(GameConfig::OPPONENT_1))
+        pairData[GameConfig::OPPONENT_1].size = aiSize->size;
+    pairData[GameConfig::BALL].pos  = ballPos->position;
+    pairData[GameConfig::BALL].size = MatchObjectConfig::BallSize;
+
+    const DetectionResult det = DetectPlayerBall(
+        pairData, GameConfig::OPPONENT_1, GameConfig::BALL,
+        SimMath::Size(SystemConfig::HEIGHT_PERCENT_CHANGE, SystemConfig::WIDTH_PERCENT_CHANGE));
+    const float baseDefense = SystemConfig::BASE_DEFENSE_STAT;
+    const float statDefense = _componentStorage->GetCharacterDefenseStat(GameConfig::OPPONENT_1);
+    const float bumpRadius  =
+        SystemConfig::DISTANCE_DETECTION_BUMP * (baseDefense > 0.0f ? (statDefense / baseDefense) : 0.0f);
+
+    if (det.distancePercent > bumpRadius)
+        return -1.0f;
+
+    outInBumpReach = true;
+
+    BallTrajectoryComponent simulated = BuildSupportTrajectory(
+        TrajectoryConfig::GetBotClearBump(), TrajectoryBoost{1.0f, 1.0f}, TrajectoryConfig::DECREASE_C_FOR_BUMP,
+        SystemConfig::BASE_ATTACK_STAT, ballPos->position, AI_ATTACK_DIRECTION);
+
+    const float xNet    = BigRect::NET_X;
+    const float yAtNet  = simulated.a * (xNet + simulated.b) * (xNet + simulated.b) + simulated.c;
+    const float netTopY = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+    if (ballPos->position.x > xNet && (simulated.a >= 0.0f || yAtNet <= netTopY))
+        return -1.0f;
+
+    const SimMath::Vec2 landing = CalculateLandingPoint(ballPos->position, &simulated, SystemConfig::MIN_Y);
     return landing.x;
 }
 
 FinalIntent AIInputSystem::PickAttackIntent(PositionComponent* ballPos) const
 {
-    // 3 phương án lấy trực tiếp từ TrajectoryConfig (cùng nguồn với UpdateTrajectoryFromIntent.cpp)
     const AttackOption options[3] = {
-        {FinalIntent::SpikeLight, TrajectoryConfig::GetSpikeLight(), TrajectoryConfig::GetSpikeLightBoost(),
-         TrajectoryConfig::DECREASE_C_FOR_SPIKETEMP},
-        {FinalIntent::SpikeMedium, TrajectoryConfig::GetSpikeMedium(), TrajectoryConfig::GetSpikeMediumBoost(),
-         TrajectoryConfig::DECREASE_C_FOR_SPIKE_MEDIUM},
-        {FinalIntent::SpikeStrong, TrajectoryConfig::GetSpikeStrong(), TrajectoryConfig::GetSpikeStrongBoost(),
-         TrajectoryConfig::DECREASE_C_FOR_SPIKE_STRONG},
+        {FinalIntent::SpikeLight,  ActionState::SpikeLight},
+        {FinalIntent::SpikeMedium, ActionState::SpikeMedium},
+        {FinalIntent::SpikeStrong, ActionState::SpikeStrong},
     };
 
-    // Mỗi frame build lại danh sách các phương án mà nếu đánh sẽ rơi TRONG sân đối phương
+    // Xét các phương án đứng đất (KHÔNG nhảy): SpikeLight/Medium/Strong (fan vai [-25°..+135°], <= 48%)
+    // kết hợp Bump trả bóng cao qua lưới (BOT_CLEAR_BUMP_BASE, tầm tay 42% * def/100).
     std::vector<FinalIntent> validOptions;
-    validOptions.reserve(3);
+    validOptions.reserve(4);
 
     for (const auto& option : options)
     {
-        float landingX = PredictAttackLandingX(option, ballPos);
+        const float landingX            = PredictAttackLandingX(option, ballPos);
+        const bool landsInsideLeftCourt = landingX >= BigRect::LEFT_9M_LINE_X && landingX < BigRect::NET_X;
 
-        bool landsInsideOpponentCourt = landingX >= BigRect::LEFT_9M_LINE_X && landingX < BigRect::NET_X;
-
-        if (landsInsideOpponentCourt)
+        if (landsInsideLeftCourt)
         {
             validOptions.push_back(option.intent);
         }
     }
 
+    bool inBumpReach         = false;
+    const float bumpLandingX = PredictBumpLandingX(ballPos, inBumpReach);
+    if (bumpLandingX >= BigRect::LEFT_9M_LINE_X && bumpLandingX < BigRect::NET_X)
+    {
+        validOptions.push_back(FinalIntent::Bump);
+    }
+
     if (validOptions.empty())
     {
-        // Không phương án nào chắc chắn "trong sân" (vd AI đứng vị trí xấu) ->
-        // vẫn phải đánh để không bỏ bóng, random cả 3 làm phương án dự phòng.
-        return options[std::rand() % 3].intent;
+        // Tuyệt đối không phát Spike* mù khi bóng chưa vào fan vai hoặc chắc chắn rúc lưới (tránh dính cooldown 450ms);
+        // nếu bóng đã lọt vào tầm tay Bump (42%) ở cuối sân thì vẫn đỡ dự phòng bằng Bump.
+        return inBumpReach ? FinalIntent::Bump : FinalIntent::None;
     }
 
     return validOptions[std::rand() % validOptions.size()];
@@ -170,9 +226,9 @@ void AIInputSystem::update()
     auto AI1Pos         = characterPos.get(GameConfig::OPPONENT_1);
     auto& intentPool    = _intentStorage->GetCharacterIntentPool();
     const auto& mapping   = InputMapping::GetInstance();
-    const float baseSpeed = DefaultCharacterStats::kTable[GameConfig::OPPONENT_1].Speed;
-    const float statSpeed = _componentStorage ? _componentStorage->GetCharacterSpeedStat(GameConfig::OPPONENT_1) : baseSpeed;
-    float aiSpeed         = mapping.GetAISpeed() * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 1.0f);
+    const float baseSpeed = SystemConfig::BASE_SPEED_STAT;
+    const float statSpeed = _componentStorage ? _componentStorage->GetCharacterSpeedStat(GameConfig::OPPONENT_1) : 0.0f;
+    float aiSpeed         = mapping.GetAISpeed() * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
     float attackThreshold = SystemConfig::ScaleAIAttackHeightThreshold(mapping.GetAIAttackHeightThreshold());
 
     // ====== LUẬT: AI CHỈ 1 CHẠM MỖI LƯỢT NHẬN BÓNG ======

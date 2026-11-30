@@ -9,10 +9,11 @@
 class VelocityIntentSystem
 {
     private:
-        IntentStorage* _intentStorage = nullptr;
+        IntentStorage* _intentStorage       = nullptr;
+        ComponentStorage* _componentStorage = nullptr;
 
     public:
-        VelocityIntentSystem(IntentStorage* intentStorage);
+        VelocityIntentSystem(IntentStorage* intentStorage, ComponentStorage* componentStorage);
         void update(float delta, ObjectData* data);
 };
 

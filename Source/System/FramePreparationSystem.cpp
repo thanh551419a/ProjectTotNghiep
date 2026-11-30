@@ -149,6 +149,7 @@ namespace
         }
 
         // Reset character action states & jump timers
+        componentStorage->ClearAllSlideStates();
         auto& actionPool   = componentStorage->GetCharacterActionStatePool();
         auto& airbornePool = componentStorage->GetCharacterAirborneStatePool();
         auto& jumpUpPool   = componentStorage->GetJumpUpFramePool();
@@ -242,6 +243,7 @@ void FramePreparationSystem::update()
     //    - Nếu khoảng cách <= quãng đường đi được trong 400ms: phát sự kiện MoveLeft / MoveRight mỗi tick để đi bộ về.
     if (_prevStateFrame != BallStateFrame::Reset && stateFrame == BallStateFrame::Reset)
     {
+        _componentStorage->ClearAllSlideStates();
         const float left   = SystemConfig::offsetX;
         const float bottom = SystemConfig::offsetY;
         const float netX   = left + BigRect::RECT_WIDTH * 0.5f;
@@ -327,9 +329,9 @@ void FramePreparationSystem::update()
 
             // Bước 3: Các cầu thủ trong sân (không phải người phát bóng) — tính toán trước khả năng di chuyển trong 400ms
             const float baseCfgSpeed = (e < 3) ? mapping.GetPlayerSpeed() : mapping.GetAISpeed();
-            const float baseStatSpd  = DefaultCharacterStats::kTable[e].Speed;
+            const float baseStatSpd  = SystemConfig::BASE_SPEED_STAT;
             const float curStatSpd   = _componentStorage->GetCharacterSpeedStat(e);
-            const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 1.0f);
+            const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 0.0f);
 
             const float dist             = std::fabs(targetX[e] - pos->position.x);
             const float maxReachableDist = speedPerTick * static_cast<float>(kMaxWalkBackTicks);
@@ -369,9 +371,9 @@ void FramePreparationSystem::update()
             }
 
             const float baseCfgSpeed = (e < 3) ? mapping.GetPlayerSpeed() : mapping.GetAISpeed();
-            const float baseStatSpd  = DefaultCharacterStats::kTable[e].Speed;
+            const float baseStatSpd  = SystemConfig::BASE_SPEED_STAT;
             const float curStatSpd   = _componentStorage->GetCharacterSpeedStat(e);
-            const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 1.0f);
+            const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 0.0f);
 
             const float dx   = _walkBackTargetX[e] - pos->position.x;
             const float dist = std::fabs(dx);

@@ -3,6 +3,7 @@
 #include "../Config/ECS/ChunkConfig.h"
 #include "../Config/Match/MatchRuleConfig.h"
 #include "../ECSCore/ComponentStorage/ComponentStorage.h"
+#include "../Utils/SimLog.h"
 
 #include <cstdlib>
 #include <cstring>

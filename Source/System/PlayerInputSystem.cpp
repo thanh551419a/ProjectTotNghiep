@@ -19,7 +19,7 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
     auto* playerPos  = posPool.get(GameConfig::PLAYER);
     auto* playerJump = _componentStorage->GetJumpUpFramePool().get(GameConfig::PLAYER);
     const float playerJumpStat = _componentStorage ? _componentStorage->GetCharacterJumpingStat(GameConfig::PLAYER)
-                                                   : SystemConfig::BASE_JUMP_STAT;
+                                                   : 0.0f;
     const float fullJumpDuration = SystemConfig::ComputeJumpUpDurationSeconds(playerJumpStat);
     const float maxRemainingJumpTimeForUnlock =
         (1.0f - SystemConfig::JUMP_FAST_TIME_RATIO) * fullJumpDuration;
@@ -48,9 +48,9 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
     intent.moveX       = 0.0f;
     intent.finalIntent = FinalIntent::None;
 
-    const float baseSpeed = DefaultCharacterStats::kReferenceBaseSpeed[GameConfig::PLAYER];
-    const float statSpeed = _componentStorage ? _componentStorage->GetCharacterSpeedStat(GameConfig::PLAYER) : baseSpeed;
-    float speed           = mapping.GetPlayerSpeed() * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 1.0f);
+    const float baseSpeed = SystemConfig::BASE_SPEED_STAT;
+    const float statSpeed = _componentStorage ? _componentStorage->GetCharacterSpeedStat(GameConfig::PLAYER) : 0.0f;
+    float speed           = mapping.GetPlayerSpeed() * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
 
     // Analog axis input takes precedence if provided, otherwise check digital buttons
     if (input.moveAxisX != 0.0f)
@@ -97,6 +97,11 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
         if (mapping.IsActionTriggered(input.holdingButtons, GameAction::Bump))
         {
             intent.finalIntent = FinalIntent::Bump;
+        }
+
+        if (mapping.IsActionTriggered(input.pressedButtons, GameAction::Slide))
+        {
+            intent.finalIntent = FinalIntent::Slide;
         }
 
         if (isPlayerServeReset)

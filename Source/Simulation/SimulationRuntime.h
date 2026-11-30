@@ -3,7 +3,6 @@
 #include "SpikeNativeApi.h"
 #include "../ECSCore/ComponentStorage/ComponentStorage.h"
 #include "../ECSCore/IntentStorage/IntentStorage.h"
-#include "../Gameplay/MatchData/CharacterStatStorage.h"
 #include "../Input/InputMapping.h"
 #include "../System/FramePreparationSystem.h"
 #include "../System/PlayerInputSystem.h"
@@ -13,7 +12,6 @@
 #include "../System/UpdateTrajectory.h"
 #include "../System/VelocityIntentSystem.h"
 #include "../System/GameRuleEvaluationSystem.h"
-#include "../System/LoadStatsData.h"
 #include "Diagnostics/SimDiagnostics.h"
 #include "Diagnostics/SimSnapshotJson.h"
 
@@ -46,9 +44,22 @@ public:
 
     const ComponentStorage& GetComponentStorage() const { return _storage; }
     const IntentStorage& GetIntentStorage() const { return _intentStorage; }
-    const ComponentPool<MatchCharacterStat>& GetCharacterStatPool() const
+
+    bool GetCharacterStats(uint32_t entityId, float* outAttack, float* outDefense, float* outSpeed, float* outJump) const
     {
-        return const_cast<CharacterStatStorage&>(_characterStatStorage).GetMatchStatPool();
+        return _storage.GetCharacterStats(entityId, outAttack, outDefense, outSpeed, outJump);
+    }
+    bool SetCharacterStats(uint32_t entityId, float attack, float defense, float speed, float jump)
+    {
+        if (!_storage.SetCharacterStats(entityId, attack, defense, speed, jump))
+            return false;
+        ++_stateVersion;
+        return true;
+    }
+    void ResetCharacterStats()
+    {
+        _storage.ResetCharacterStats();
+        ++_stateVersion;
     }
 
     SimDiagnostics& Diagnostics() { return _diag; }
@@ -66,11 +77,9 @@ private:
     uint64_t _stateVersion = 1;
     int64_t _intentsProducedByTick = -1;
     bool _lastUpdateFrozenByVictory = false;
-    bool _statsLoaded = false;
 
     ComponentStorage _storage;
     IntentStorage _intentStorage;
-    CharacterStatStorage _characterStatStorage;
 
     std::unique_ptr<FramePreparationSystem> _framePreparationSystem;
     std::unique_ptr<PlayerInputSystem> _playerInputSystem;
@@ -83,7 +92,6 @@ private:
     std::unique_ptr<UpdateTrajectoryByCollision> _updateTrajectoryByCollision;
     std::unique_ptr<VelocityIntentSystem> _velocityIntentSystem;
     std::unique_ptr<GameRuleEvaluationSystem> _gameRuleEvaluationSystem;
-    std::unique_ptr<LoadStatsData> _loadStatsData;
 
     SimInputFrame _currentInput;
     uint32_t _prevButtonMask = 0;

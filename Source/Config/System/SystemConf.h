@@ -38,6 +38,9 @@ namespace SystemConfig
 
     static constexpr float GRAVITY = -9.81f;
 
+    static constexpr float BASE_ATTACK_STAT         = 100.0f; // Mốc chỉ số tấn công chuẩn (100 -> 1.0x v0)
+    static constexpr float BASE_DEFENSE_STAT        = 100.0f; // Mốc chỉ số phòng thủ chuẩn (100 -> 1.0x bán kính Bump)
+    static constexpr float BASE_SPEED_STAT          = 100.0f; // Mốc chỉ số tốc độ chuẩn (100 -> 1.0x tốc độ chạy/trượt)
     static constexpr float MIN_JUMP_STAT            = 100.0f; // Chỉ số nhảy tối thiểu của nhân vật
     static constexpr float BASE_JUMP_STAT           = 170.0f; // Mốc chỉ số nhảy chuẩn (170 -> BASE_JUMP_TIME_UP = 0.45s) & ngưỡng Boom Jump
     static constexpr float MAX_REF_JUMP_STAT        = 200.0f; // Mốc chỉ số nhảy 200 ứng với độ cao nhảy tối đa 4.00m
@@ -63,6 +66,15 @@ namespace SystemConfig
     static constexpr float COOLDOWN_BUMP_RATIO      = 2.0f / 3.0f;                    // 0.6667f * 450ms = 300.0ms (chỉ cooldown khi chạm bóng)
     static constexpr float COOLDOWN_SERVE_RATIO     = 0.0f;                           // Serve không có cooldown (0.0ms)
     static constexpr float COOLDOWN_SLIDE_RATIO     = 1.75f;                          // 1.75f * 450ms = 787.5ms
+
+    // =========================================================
+    // SLIDE MECHANIC CONFIG (1-State Cooldown: Move Phase + Stand-up Phase)
+    // =========================================================
+    static constexpr float SLIDE_DURATION_MS        = 750.0f;                         // Tổng thời gian Slide (750ms = 45 ticks @ 60Hz)
+    static constexpr float SLIDE_MOVE_PHASE_RATIO   = 0.60f;                          // 60% đầu (450ms = 27 ticks): trượt ngang + check AABB dataTemp
+    static constexpr float SLIDE_STANDUP_REMAIN_MS  = SLIDE_DURATION_MS * (1.0f - SLIDE_MOVE_PHASE_RATIO); // 40% cuối (300ms = 18 ticks): nằm chờ đứng dậy
+    static constexpr float SLIDE_SPEED_MULTIPLIER   = 1.65f;                          // Hệ số tốc độ trượt ngang so với tốc độ chạy thường
+    static constexpr float SLIDE_HITBOX_HEIGHT_MULT = 2.0f;                           // dataTemp.Height = PlayerWidth * 2, dataTemp.Width = PlayerHeight
 
     static constexpr float MIN_Y = 265.0f;
 
@@ -250,6 +262,27 @@ namespace SystemConfig
     static constexpr float RATIO_C = (MAX_C - MIN_C) / (MAX_V0 - MIN_V0);
 
     // =========================================================
+    // SPIKE TRAJECTORY FORWARD PHYSICS CONFIG (Anchored at BASE_ATTACK_STAT = 100)
+    // =========================================================
+    static constexpr float BASE_SPIKE_APEX_OFFSET_PX = 160.0f; // Mốc tham chiếu độ cao đỉnh parabol chuẩn (2.00m)
+    static constexpr float ATK_APEX_DECAY_RATE       = 0.14f;  // Tỉ số giảm nhẹ chiều cao đỉnh khi atk > 100
+    static constexpr float ATK_FLATTEN_GROWTH_RATE   = 0.13f;  // Tỉ số duỗi thoải thêm độ mở parabol a khi atk > 100
+    static constexpr float ATK_SPEED_BOOST_RATE      = 1.00f;  // Tỉ số boost vận tốc theo chênh lệch atk (1.0 => nhân thẳng atk / 100)
+
+    // =========================================================
+    // MANUAL-MODE SHOULDER PIVOT & FACING FAN CONFIG (The Spike Cross)
+    // =========================================================
+    static constexpr float SPIKE_HEIGHT_PERCENT_CHANGE = 56.0f;  // Dịch tâm Spike từ bụng (0.50*h) lên vai/cổ (0.78*h)
+    static constexpr float MIN_DISTANCE                = 16.0f;
+    static constexpr float DISTANCE_STEP               = 8.0f;
+    static constexpr int   DISTANCE_COUNT              = 5;
+    static constexpr float MAX_SPIKE_DISTANCE          = 48.0f;
+    static constexpr float MIN_ANGLE                   = -25.0f;
+    static constexpr float MAX_SPIKE_ANGLE             = 135.0f;
+    static constexpr float ANGLE_STEP                  = 32.0f;
+    static constexpr int   ANGLE_COUNT                 = 5;
+
+    // =========================================================
     // DECREASE SIZE CHARACTER
     // =========================================================
 
@@ -260,8 +293,8 @@ namespace SystemConfig
     // DISTANCE DETECTION
     //=========================================================
 
-    static constexpr float DISTANCE_DETECTION_SET = 100.0f;  // khoảng cách detection của player với ball
-    static constexpr float DISTANCE_DETECTION_BUMP = 60.0f;  // khoảng cách detection của player với ball
+    static constexpr float DISTANCE_DETECTION_SET  = 100.0f; // khoảng cách detection của player với ball
+    static constexpr float DISTANCE_DETECTION_BUMP = 42.0f;  // tầm với tay đỡ bước 1 thực tế (42% chiều cao nhân vật)
 
     // =========================================================
     // FULL-WORLD SLOW-MOTION CONFIG (JumpSpike Ball Contact Only)

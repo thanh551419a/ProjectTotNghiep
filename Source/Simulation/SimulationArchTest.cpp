@@ -22,6 +22,8 @@ int main()
     // Initialize simulation runtime with Format B button mapping (1=left, 2=right, 3=bump, 4=serve)
     bool initOk = Simulation::Init();
     assert(initOk && "Simulation::Init failed");
+    Sim_SetCharacterStats(GameConfig::PLAYER,     180.0f, 100.0f, 100.0f, 170.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
     InputMapping::GetInstance().LoadFromString(
         "{\"button_1\":\"left\",\"button_2\":\"right\",\"button_3\":\"bump\",\"button_4\":\"serve\"}");
     std::printf("[PASS] Simulation initialized.\n");

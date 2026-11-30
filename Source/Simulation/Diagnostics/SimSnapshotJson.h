@@ -11,18 +11,15 @@
 
 #include "../../ECSCore/ComponentStorage/ComponentStorage.h"
 #include "../../ECSCore/IntentStorage/IntentStorage.h"
-#include "../../Gameplay/MatchData/CharacterStatStorage.h"
 #include "../../Input/InputMapping.h"
 
 struct SimStateView
 {
     const ComponentStorage* components = nullptr;
     const IntentStorage* intents       = nullptr;
-    const ComponentPool<MatchCharacterStat>* statPool = nullptr;
 
     uint64_t tick                  = 0;   // number of executed ticks (_frameNumber)
     int64_t intentsProducedByTick  = -1;  // tick index that produced current IntentStorage, -1 = none since init/reset
-    bool statsLoaded               = false;
     bool lastUpdateFrozenByVictory = false;
     bool initialized               = false;
 

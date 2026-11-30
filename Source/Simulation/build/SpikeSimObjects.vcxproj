@@ -296,7 +296,6 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\UpdateTrajectory.cpp" />
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\VelocityIntentSystem.cpp" />
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\GameRuleEvaluationSystem.cpp" />
-    <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\LoadStatsData.cpp" />
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\Trajectory\TrajectoryMath.cpp" />
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\Trajectory\TrajectoryUpdate.cpp" />
     <ClCompile Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\System\Trajectory\RallyStateUtils.cpp" />

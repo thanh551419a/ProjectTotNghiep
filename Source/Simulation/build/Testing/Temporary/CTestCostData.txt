@@ -1,4 +1,4 @@
-P02InputContractTest 16 0.00172721
-P02GetDataInputTest 16 0.00169152
-P02ConfiguredSpikeAcceptance 15 0.00235473
+P02InputContractTest 22 0.00174445
+P02GetDataInputTest 22 0.0013746
+P02ConfiguredSpikeAcceptance 20 0
 ---

@@ -32,8 +32,13 @@ void JumpStartSystem::update(float delta)
         
         if (intent.finalIntent == Jump && pos->position.y == SystemConfig::MIN_Y)
         {
+            const float jumping = _componentStorage->GetCharacterJumpingStat(entity);
+            if (jumping <= 0.0f)
+            {
+                SIM_LOG("[WARN] JumpStartSystem: Character %u has jump stat <= 0 (CharacterStatsComponent not set).", entity);
+                continue;
+            }
             // Khởi tạo thời gian nhảy lên theo công thức: jumpTime = BASE_JUMP_TIME_UP * (jump / BASE_JUMP_STAT)
-            const float jumping          = _componentStorage->GetCharacterJumpingStat(entity);
             const float jumpTimeSeconds  = SystemConfig::ComputeJumpUpDurationSeconds(jumping);
             jumpUpFrame->jumpUpTime      = jumpTimeSeconds;
             jumpUpFrame->remainingFrames = SystemConfig::ComputeJumpUpFrames(jumping);

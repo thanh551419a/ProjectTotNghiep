@@ -90,6 +90,15 @@ void PopulateCharacterEntitySnapshot(
         e.facingDirection = (team == 0) ? 1 : -1;
     }
 
+    if (act && act->status == ActionState::Slide && act->remainTime > 0.0f)
+    {
+        const int slideDir = storage.GetSlideDirection(static_cast<int>(entityId));
+        if (slideDir != 0)
+        {
+            e.facingDirection = slideDir;
+        }
+    }
+
     auto* vel = intentStorage.GetVelocityIntentPool().get(entityId);
     if (vel)
     {
@@ -119,6 +128,9 @@ void PopulateCharacterEntitySnapshot(
         case ActionState::Bump:
         case ActionState::Set:
             animId = SIM_ANIM_BUMP; // NEVER Slide
+            break;
+        case ActionState::Slide:
+            animId = SIM_ANIM_SLIDE;
             break;
         case ActionState::SpikeLight:
             animId = SIM_ANIM_SPIKE_LIGHT;
@@ -155,6 +167,7 @@ void PopulateCharacterEntitySnapshot(
 
     if (actRemainMs > 0.0f &&
         (actStatus == ActionState::Bump ||
+         actStatus == ActionState::Slide ||
          actStatus == ActionState::Spike ||
          actStatus == ActionState::SpikeLight ||
          actStatus == ActionState::SpikeMedium ||
@@ -162,10 +175,17 @@ void PopulateCharacterEntitySnapshot(
     {
         cooldownAction     = static_cast<int32_t>(actStatus);
         cooldownRemainMs   = actRemainMs;
-        const float jumpSt = storage.GetCharacterJumpingStat(entityId);
-        cooldownDurationMs = std::max(
-            actRemainMs,
-            ActionStateInfo::ComputeCooldownMsForJumpStat(actStatus, jumpSt));
+        if (actStatus == ActionState::Slide)
+        {
+            cooldownDurationMs = std::max(actRemainMs, SystemConfig::SLIDE_DURATION_MS);
+        }
+        else
+        {
+            const float jumpSt = storage.GetCharacterJumpingStat(entityId);
+            cooldownDurationMs = std::max(
+                actRemainMs,
+                ActionStateInfo::ComputeCooldownMsForJumpStat(actStatus, jumpSt));
+        }
     }
 
     e.characterPresentation.animId             = animId;
@@ -428,21 +448,21 @@ SIM_API data Get_data(Input inputSend)
 
 SIM_API int32_t Sim_GetCharacterStats(uint32_t entityId, float* outAttack, float* outDefense, float* outSpeed, float* outJump)
 {
-    if (!RuntimeCharacterStats::GetInstance().GetStat(entityId, outAttack, outDefense, outSpeed, outJump))
+    if (!SimulationRuntime::GetInstance().GetCharacterStats(entityId, outAttack, outDefense, outSpeed, outJump))
         return SIM_ERR_INVALID_ARGUMENT;
     return SIM_OK;
 }
 
 SIM_API int32_t Sim_SetCharacterStats(uint32_t entityId, float attack, float defense, float speed, float jump)
 {
-    if (!RuntimeCharacterStats::GetInstance().SetStat(entityId, attack, defense, speed, jump))
+    if (!SimulationRuntime::GetInstance().SetCharacterStats(entityId, attack, defense, speed, jump))
         return SIM_ERR_INVALID_ARGUMENT;
     return SIM_OK;
 }
 
 SIM_API int32_t Sim_ResetCharacterStats()
 {
-    RuntimeCharacterStats::GetInstance().ResetToLoaded();
+    SimulationRuntime::GetInstance().ResetCharacterStats();
     return SIM_OK;
 }
 

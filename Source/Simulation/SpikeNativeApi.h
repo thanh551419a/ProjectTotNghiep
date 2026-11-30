@@ -26,6 +26,7 @@
 #define SIM_BUTTON_SPIKE_MEDIUM (1 << 7) // 128
 #define SIM_BUTTON_SPIKE_STRONG (1 << 8) // 256
 #define SIM_BUTTON_JUMP         (1 << 9) // 512
+#define SIM_BUTTON_SLIDE        (1 << 10) // 1024
 
 // ==============================================================
 // ACTION STATE ENUMERATION
@@ -62,6 +63,7 @@ enum SimAnimId : int32_t
     SIM_ANIM_FALL         = 31,
     SIM_ANIM_SPIKE        = 40,
     SIM_ANIM_BUMP         = 50,
+    SIM_ANIM_SLIDE        = 55,
     SIM_ANIM_SPIKE_LIGHT  = 60,
     SIM_ANIM_SPIKE_MEDIUM = 70,
     SIM_ANIM_SPIKE_STRONG = 80,

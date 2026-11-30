@@ -37,8 +37,7 @@ static_assert(SimSchema::AggregateFieldCount<RallyState>() == 2);
 static_assert(SimSchema::AggregateFieldCount<CharacterIntent>() == 2);
 static_assert(SimSchema::AggregateFieldCount<BallIntent>() == 2);
 static_assert(SimSchema::AggregateFieldCount<VelocityIntent>() == 2);
-static_assert(SimSchema::AggregateFieldCount<CharacterStat>() == 4);
-static_assert(sizeof(MatchCharacterStat) == 6 * sizeof(CharacterStat));
+static_assert(SimSchema::AggregateFieldCount<CharacterStatsComponent>() == 4);
 
 namespace
 {
@@ -218,24 +217,13 @@ namespace
         o.F("vx", c.vx);
         o.F("vy", c.vy);
     }
-    void Check(Obj o, const MatchCharacterStat& c)
+    void Check(Obj o, const CharacterStatsComponent& c)
     {
-        o.Members(1);
-        const Value* arr = o.Get("stats");
-        if (!arr || !arr->IsArray() || arr->Size() != 6)
-        {
-            Fail(o.where + ".stats: expected array[6]");
-            return;
-        }
-        for (int i = 0; i < 6; ++i)
-        {
-            Obj s{&(*arr)[i], "CharacterStat", o.where + ".stats[" + std::to_string(i) + "]"};
-            s.Members(4);
-            s.F("AttackPower", c.stats[i].AttackPower);
-            s.F("DefensePower", c.stats[i].DefensePower);
-            s.F("Speed", c.stats[i].Speed);
-            s.F("JumpPower", c.stats[i].JumpPower);
-        }
+        o.Members(4);
+        o.F("atk", c.atk);
+        o.F("def", c.def);
+        o.F("spd", c.spd);
+        o.F("jump", c.jump);
     }
 
     const Value* FindEntity(const Value& doc, uint32_t id)
@@ -279,7 +267,6 @@ namespace
         auto& rt                = SimulationRuntime::GetInstance();
         const ComponentStorage& cs = rt.GetComponentStorage();
         const IntentStorage& is    = rt.GetIntentStorage();
-        const auto& statPool       = rt.GetCharacterStatPool();
 
         const std::string json = FetchSnapshotViaApi();
         if (json != rt.GetSnapshotJson())
@@ -305,7 +292,7 @@ namespace
         for (const auto& p : doc["pools"].GetArray())
             poolsInJson.insert(p["name"].GetString());
         int poolCount = 0;
-        SimSchema::ForEachPool(cs, is, statPool, [&](const SimSchema::PoolInfo& info, const auto& pool) {
+        SimSchema::ForEachPool(cs, is, [&](const SimSchema::PoolInfo& info, const auto& pool) {
             ++poolCount;
             const Value* entry = nullptr;
             for (const auto& p : doc["pools"].GetArray())
@@ -358,6 +345,7 @@ namespace
         checkEntityPool("jumpUpFramePool", cs.jumpUpFramePool);
         checkEntityPool("ballTrajectoryPool", cs.ballTrajectoryPool);
         checkEntityPool("characterActionStatePool", cs.characterActionStatePool);
+        checkEntityPool("characterStatsPool", cs.characterStatsPool);
 
         for (const auto& ent : doc["entities"].GetArray())
         {
@@ -365,7 +353,7 @@ namespace
             unsigned expected = 0;
             expected += cs.characterPositionPool.has(id) + cs.characterSizePool.has(id) + cs.ballPositionPool.has(id) +
                         cs.jumpUpFramePool.has(id) + cs.ballTrajectoryPool.has(id) +
-                        cs.characterActionStatePool.has(id);
+                        cs.characterActionStatePool.has(id) + cs.characterStatsPool.has(id);
             if (ent["components"].MemberCount() != expected)
                 Fail(at + "entity " + std::to_string(id) + ": unexpected component count");
         }
@@ -435,16 +423,6 @@ namespace
         checkIntentPool("ballIntentPool", is.ballIntentPool);
         checkIntentPool("velocityIntentPool", is.velocityIntentPool);
 
-        // ---- match data ----
-        const Value& stats = doc["matchData"]["characterStatStorage"];
-        if (stats["loaded"].GetBool() != false)
-            Fail(at + "stats loaded flag");
-        if (stats["matchStatPool"].Size() != statPool.size())
-            Fail(at + "stat pool size");
-        for (rapidjson::SizeType i = 0; i < stats["matchStatPool"].Size(); ++i)
-            Check(Obj{&stats["matchStatPool"][i]["value"], "MatchCharacterStat", at + "matchStatPool"},
-                  statPool.components()[i]);
-
         // ---- globals ----
         const TestTrajectory& tt = TestTrajectory::getInstance();
         Obj g{&doc["globals"]["testTrajectory"], "globals.testTrajectory", at + "globals.testTrajectory"};
@@ -498,6 +476,14 @@ int main(int argc, char** argv)
     Sim_SeedRandom(2024);
     Sim_Initialize(nullptr);
     VerifyCheckpoint("init");
+
+    Sim_SetCharacterStats(GameConfig::PLAYER,     180.0f, 100.0f, 100.0f, 170.0f);
+    Sim_SetCharacterStats(GameConfig::TEAMMATE_1,  92.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::TEAMMATE_2, 180.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_2,  97.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_3, 175.0f, 100.0f, 100.0f, 100.0f);
+    VerifyCheckpoint("statsSeeded");
 
     const float dt = 1.0f / 60.0f;
     auto tick = [&](uint32_t mask) {
@@ -562,13 +548,13 @@ int main(int argc, char** argv)
         {"JumpUpFrameComponent", SimSchema::AggregateFieldCount<JumpUpFrameComponent>(), Leaves<JumpUpFrameComponent>()},
         {"BallTrajectoryComponent", SimSchema::AggregateFieldCount<BallTrajectoryComponent>(), Leaves<BallTrajectoryComponent>()},
         {"CharacterActionState", SimSchema::AggregateFieldCount<CharacterActionState>(), Leaves<CharacterActionState>()},
+        {"CharacterStatsComponent", SimSchema::AggregateFieldCount<CharacterStatsComponent>(), Leaves<CharacterStatsComponent>()},
         {"BallGamePlayState", SimSchema::AggregateFieldCount<BallGamePlayState>(), Leaves<BallGamePlayState>()},
         {"MatchState", SimSchema::AggregateFieldCount<MatchState>(), Leaves<MatchState>()},
         {"RallyState", SimSchema::AggregateFieldCount<RallyState>(), Leaves<RallyState>()},
         {"CharacterIntent", SimSchema::AggregateFieldCount<CharacterIntent>(), Leaves<CharacterIntent>()},
         {"BallIntent", SimSchema::AggregateFieldCount<BallIntent>(), Leaves<BallIntent>()},
         {"VelocityIntent", SimSchema::AggregateFieldCount<VelocityIntent>(), Leaves<VelocityIntent>()},
-        {"MatchCharacterStat", SimSchema::AggregateFieldCount<MatchCharacterStat>(), Leaves<MatchCharacterStat>()},
     };
 
     std::vector<std::string> unaccounted;
@@ -580,8 +566,6 @@ int main(int argc, char** argv)
             checks = g_leafChecks["Vec2"];
         if (std::string(t.name) == "SizeComponent")
             checks = g_leafChecks["Size"];
-        if (std::string(t.name) == "MatchCharacterStat")
-            checks = g_leafChecks["CharacterStat"];
         if (checks == 0 && std::string(t.name) != "BallIntent")
             unaccounted.push_back(t.name);
     }
@@ -600,7 +584,6 @@ int main(int argc, char** argv)
             const char* leafType = t.name;
             if (std::string(t.name) == "PositionComponent") leafType = "Vec2";
             if (std::string(t.name) == "SizeComponent") leafType = "Size";
-            if (std::string(t.name) == "MatchCharacterStat") leafType = "CharacterStat";
             checks = g_leafChecks[leafType];
             std::fprintf(f,
                          "    {\"type\": \"%s\", \"declaredTopLevelFields\": %zu, \"serializedLeafFields\": %d, "
@@ -610,7 +593,7 @@ int main(int argc, char** argv)
         std::fprintf(f, "  ],\n  \"globalsValuesCompared\": %ld,\n",
                      g_leafChecks["globals.testTrajectory"] + g_leafChecks["globals.input"]);
         std::fprintf(f, "  \"notes\": [\"BallIntent pool is never written by any system: verified present and empty "
-                        "at every checkpoint\", \"MatchCharacterStat values verified (zero, loaded=false)\"],\n");
+                        "at every checkpoint\", \"CharacterStatsComponent values verified in ComponentStorage\"],\n");
         std::fprintf(f, "  \"unaccountedTypes\": [");
         for (size_t i = 0; i < unaccounted.size(); ++i)
             std::fprintf(f, "%s\"%s\"", i ? "," : "", unaccounted[i].c_str());

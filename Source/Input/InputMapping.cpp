@@ -32,23 +32,25 @@ void InputMapping::SetDefaults()
     _actionToButtonMask[GameAction::SpikeMedium] = static_cast<uint32_t>(SimButton::SpikeMedium);
     _actionToButtonMask[GameAction::SpikeStrong] = static_cast<uint32_t>(SimButton::SpikeStrong);
     _actionToButtonMask[GameAction::Jump]        = static_cast<uint32_t>(SimButton::Jump);
+    _actionToButtonMask[GameAction::Slide]       = static_cast<uint32_t>(SimButton::Slide);
 
     _buttonIdToAction.clear();
     // Default 0-based button IDs matching Unity SimButtonId & StreamingAssets/InputMapping.json
-    _buttonIdToAction[0] = GameAction::MoveLeft;
-    _buttonIdToAction[1] = GameAction::MoveRight;
-    _buttonIdToAction[2] = GameAction::JumpSpike;
-    _buttonIdToAction[3] = GameAction::Bump;
-    _buttonIdToAction[4] = GameAction::Set;
-    _buttonIdToAction[5] = GameAction::Serve;
-    _buttonIdToAction[6] = GameAction::SpikeLight;
-    _buttonIdToAction[7] = GameAction::SpikeMedium;
-    _buttonIdToAction[8] = GameAction::SpikeStrong;
-    _buttonIdToAction[9] = GameAction::Jump;
+    _buttonIdToAction[0]  = GameAction::MoveLeft;
+    _buttonIdToAction[1]  = GameAction::MoveRight;
+    _buttonIdToAction[2]  = GameAction::JumpSpike;
+    _buttonIdToAction[3]  = GameAction::Bump;
+    _buttonIdToAction[4]  = GameAction::Set;
+    _buttonIdToAction[5]  = GameAction::Serve;
+    _buttonIdToAction[6]  = GameAction::SpikeLight;
+    _buttonIdToAction[7]  = GameAction::SpikeMedium;
+    _buttonIdToAction[8]  = GameAction::SpikeStrong;
+    _buttonIdToAction[9]  = GameAction::Jump;
+    _buttonIdToAction[10] = GameAction::Slide;
 
     _playerSpeed             = 7.0f;
     _aiSpeed                 = 7.0f;
-    _aiAttackHeightThreshold = 300.0f;
+    _aiAttackHeightThreshold = 420.0f;
 }
 
 bool InputMapping::LoadFromFile(const std::string& filePath)
@@ -108,6 +110,7 @@ bool InputMapping::LoadFromString(const std::string& jsonContent)
                 parseAction("SpikeMedium", GameAction::SpikeMedium);
                 parseAction("SpikeStrong", GameAction::SpikeStrong);
                 parseAction("Jump", GameAction::Jump);
+                parseAction("Slide", GameAction::Slide);
             }
 
             if (playerObj.HasMember("speed") && playerObj["speed"].IsNumber())
@@ -137,6 +140,10 @@ bool InputMapping::LoadFromString(const std::string& jsonContent)
                 if (tempMap.find(9) == tempMap.end())
                 {
                     tempMap[9] = GameAction::JumpSpike;
+                }
+                if (tempMap.find(10) == tempMap.end())
+                {
+                    tempMap[10] = GameAction::Slide;
                 }
                 _buttonIdToAction = std::move(tempMap);
             }
@@ -227,10 +234,14 @@ bool InputMapping::LoadFromString(const std::string& jsonContent)
         return false;
     }
 
-    // Ensure buttonId 9 maps to JumpSpike even if button_mapping.json only lists button_1..button_8
+    // Ensure buttonId 9 maps to JumpSpike and buttonId 10 maps to Slide even if button_mapping.json only lists button_1..button_8
     if (tempMap.find(9) == tempMap.end())
     {
         tempMap[9] = GameAction::JumpSpike;
+    }
+    if (tempMap.find(10) == tempMap.end())
+    {
+        tempMap[10] = GameAction::Slide;
     }
 
     _buttonIdToAction = std::move(tempMap);
@@ -283,6 +294,7 @@ const char* InputMapping::ActionToString(GameAction action)
     case GameAction::SpikeMedium: return "SpikeMedium";
     case GameAction::SpikeStrong: return "SpikeStrong";
     case GameAction::Jump: return "Jump";
+    case GameAction::Slide: return "Slide";
     default: return "Unknown";
     }
 }
@@ -300,6 +312,7 @@ GameAction InputMapping::StringToAction(const std::string& rawName)
     if (name == "jump_only") return GameAction::Jump;
     if (name == "jumpspike" || name == "jump" || name == "spike") return GameAction::JumpSpike;
     if (name == "bump") return GameAction::Bump;
+    if (name == "slide") return GameAction::Slide;
     if (name == "set") return GameAction::Set;
     if (name == "serve") return GameAction::Serve;
     if (name == "spikelight") return GameAction::SpikeLight;

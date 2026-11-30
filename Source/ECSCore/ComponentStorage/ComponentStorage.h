@@ -5,12 +5,12 @@
 #include "../Components/JumpUpFrameComponent.h"
 #include "../Components/BallTrajectoryComponent.h"
 #include "../Components/CharacterComponents.h"
+#include "../Components/CharacterStatsComponent.h"
 #include "../States/ActionState.h"
 #include "../States/AirborneState.h"
 #include "../States/BallGamePlayState.h"
 #include "../States/MatchState.h"
 #include "../States/RallyState.h"
-#include "../../Gameplay/MatchData/CharacterStats.h"
 
 #include "../../Config/Match/MatchEntityConfig.h"
 #include "../../Config/Match/MatchObjectConfig.h"
@@ -33,6 +33,7 @@ public:
     ComponentPool<BallTrajectoryComponent> ballTrajectoryPool;
     ComponentPool<CharacterActionState> characterActionStatePool;
     ComponentPool<CharacterAirborneState> characterAirborneStatePool;
+    ComponentPool<CharacterStatsComponent> characterStatsPool;
 
     ComponentPool<BallGamePlayState> ballGameplayStatePool;
     ComponentPool<MatchState> matchStatePool;
@@ -46,6 +47,8 @@ public:
     ComponentPool<BallTrajectoryComponent>& GetBallTrajectoryPool() { return ballTrajectoryPool; }
     ComponentPool<CharacterActionState>& GetCharacterActionStatePool() { return characterActionStatePool; }
     ComponentPool<CharacterAirborneState>& GetCharacterAirborneStatePool() { return characterAirborneStatePool; }
+    ComponentPool<CharacterStatsComponent>& GetCharacterStatsPool() { return characterStatsPool; }
+    const ComponentPool<CharacterStatsComponent>& GetCharacterStatsPool() const { return characterStatsPool; }
 
     ComponentPool<BallGamePlayState>& GetBallGameplayStatePool() { return ballGameplayStatePool; }
     ComponentPool<MatchState>& GetMatchGamePlayStatePool() { return matchStatePool; }
@@ -53,23 +56,73 @@ public:
 
     float GetCharacterAttackStat(int entityIndex) const
     {
-        return RuntimeCharacterStats::GetInstance().GetStat(entityIndex).AttackPower;
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0.0f;
+        const auto* comp = characterStatsPool.get(static_cast<Entity>(entityIndex));
+        return (comp != nullptr) ? comp->atk : 0.0f;
     }
     float GetCharacterDefenseStat(int entityIndex) const
     {
-        return RuntimeCharacterStats::GetInstance().GetStat(entityIndex).DefensePower;
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0.0f;
+        const auto* comp = characterStatsPool.get(static_cast<Entity>(entityIndex));
+        return (comp != nullptr) ? comp->def : 0.0f;
     }
     float GetCharacterSpeedStat(int entityIndex) const
     {
-        return RuntimeCharacterStats::GetInstance().GetStat(entityIndex).Speed;
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0.0f;
+        const auto* comp = characterStatsPool.get(static_cast<Entity>(entityIndex));
+        return (comp != nullptr) ? comp->spd : 0.0f;
     }
     float GetCharacterJumpingStat(int entityIndex) const
     {
-        return RuntimeCharacterStats::GetInstance().GetStat(entityIndex).JumpPower;
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0.0f;
+        const auto* comp = characterStatsPool.get(static_cast<Entity>(entityIndex));
+        return (comp != nullptr) ? comp->jump : 0.0f;
+    }
+    bool GetCharacterStats(uint32_t entityId, float* outAttack, float* outDefense, float* outSpeed, float* outJump) const
+    {
+        if (entityId >= static_cast<uint32_t>(ChunkConfig::CHARACTER_PER_MATCH))
+            return false;
+        const auto* comp = characterStatsPool.get(static_cast<Entity>(entityId));
+        const CharacterStatsComponent fallback{};
+        const CharacterStatsComponent& s = (comp != nullptr) ? *comp : fallback;
+        if (outAttack)  *outAttack  = s.atk;
+        if (outDefense) *outDefense = s.def;
+        if (outSpeed)   *outSpeed   = s.spd;
+        if (outJump)    *outJump    = s.jump;
+        return true;
     }
     bool SetCharacterStats(uint32_t entityId, float attack, float defense, float speed, float jump)
     {
-        return RuntimeCharacterStats::GetInstance().SetStat(entityId, attack, defense, speed, jump);
+        if (entityId >= static_cast<uint32_t>(ChunkConfig::CHARACTER_PER_MATCH))
+            return false;
+        if (auto* comp = characterStatsPool.get(static_cast<Entity>(entityId)))
+        {
+            comp->atk  = attack;
+            comp->def  = defense;
+            comp->spd  = speed;
+            comp->jump = jump;
+        }
+        else
+        {
+            characterStatsPool.add(static_cast<Entity>(entityId),
+                                   CharacterStatsComponent{attack, defense, speed, jump});
+        }
+        return true;
+    }
+    void ResetCharacterStats()
+    {
+        for (int i = 0; i < ChunkConfig::CHARACTER_PER_MATCH; ++i)
+        {
+            SetCharacterStats(static_cast<uint32_t>(i), 0.0f, 0.0f, 0.0f, 0.0f);
+        }
+    }
+    void ClearCharacterStats()
+    {
+        characterStatsPool.clear();
     }
 
     SizeComponent sizeTemp;
@@ -140,6 +193,56 @@ public:
         _shouldZoomInCamera = SystemConfig::ShouldZoomInCameraForBallAction(static_cast<uint8_t>(_lastBallAction), stateFrame);
     }
 
+    // Per-character Slide runtime state (not part of serialized ECS pools -> preserves SimSnapshotCoverageTest)
+    int _slideDirection[ChunkConfig::CHARACTER_PER_MATCH]     = {0, 0, 0, 0, 0, 0};
+    bool _slideBallConsumed[ChunkConfig::CHARACTER_PER_MATCH] = {false, false, false, false, false, false};
+
+    void StartSlide(int entityIndex, int direction)
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return;
+        _slideDirection[entityIndex]    = (direction >= 0) ? 1 : -1;
+        _slideBallConsumed[entityIndex] = false;
+    }
+
+    int GetSlideDirection(int entityIndex) const
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0;
+        return _slideDirection[entityIndex];
+    }
+
+    bool IsSlideBallConsumed(int entityIndex) const
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return true;
+        return _slideBallConsumed[entityIndex];
+    }
+
+    void MarkSlideBallConsumed(int entityIndex)
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return;
+        _slideBallConsumed[entityIndex] = true;
+    }
+
+    void ClearSlideState(int entityIndex)
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return;
+        _slideDirection[entityIndex]    = 0;
+        _slideBallConsumed[entityIndex] = false;
+    }
+
+    void ClearAllSlideStates()
+    {
+        for (int i = 0; i < ChunkConfig::CHARACTER_PER_MATCH; ++i)
+        {
+            _slideDirection[i]    = 0;
+            _slideBallConsumed[i] = false;
+        }
+    }
+
     void Reset()
     {
         _slowMoFramesRemaining = 0;
@@ -150,6 +253,7 @@ public:
         _preparingAttackServe = false;
         _lastBallAction = ActionState::None;
         _shouldZoomInCamera = true;
+        ClearAllSlideStates();
         characterPositionPool.clear();
         characterSizePool.clear();
         ballPositionPool.clear();

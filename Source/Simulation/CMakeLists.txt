@@ -24,7 +24,6 @@ set(SIM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/UpdateTrajectory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/VelocityIntentSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/GameRuleEvaluationSystem.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../System/LoadStatsData.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/Trajectory/TrajectoryMath.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/Trajectory/TrajectoryUpdate.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/Trajectory/RallyStateUtils.cpp

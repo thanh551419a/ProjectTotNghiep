@@ -284,7 +284,6 @@ namespace SimSnapshotJson
 
         const ComponentStorage& cs = *view.components;
         const IntentStorage& is    = *view.intents;
-        const auto& statPool       = *view.statPool;
 
         w.StartObject();
         w.Key("schema");
@@ -307,7 +306,7 @@ namespace SimSnapshotJson
         for (uint32_t e = GameConfig::PLAYER; e <= GameConfig::BALL; ++e)
             entityIds.insert(e);
         std::set<uint32_t> matchIds;
-        ForEachPool(cs, is, statPool, [&](const PoolInfo& info, const auto& pool) {
+        ForEachPool(cs, is, [&](const PoolInfo& info, const auto& pool) {
             for (Entity k : pool.entities())
             {
                 if (info.section == Section::Entities)
@@ -332,7 +331,7 @@ namespace SimSnapshotJson
             w.String(ControllerName(id));
             w.Key("components");
             w.StartObject();
-            ForEachPool(cs, is, statPool, [&](const PoolInfo& info, const auto& pool) {
+            ForEachPool(cs, is, [&](const PoolInfo& info, const auto& pool) {
                 if (info.section != Section::Entities || !pool.has(id))
                     return;
                 w.Key(info.name);
@@ -353,7 +352,7 @@ namespace SimSnapshotJson
             w.Uint(m);
             w.Key("states");
             w.StartObject();
-            ForEachPool(cs, is, statPool, [&](const PoolInfo& info, const auto& pool) {
+            ForEachPool(cs, is, [&](const PoolInfo& info, const auto& pool) {
                 if (info.section != Section::Matches || !pool.has(m))
                     return;
                 w.Key(info.name);
@@ -376,7 +375,7 @@ namespace SimSnapshotJson
             w.Null();
         w.Key("pools");
         w.StartObject();
-        ForEachPool(cs, is, statPool, [&](const PoolInfo& info, const auto& pool) {
+        ForEachPool(cs, is, [&](const PoolInfo& info, const auto& pool) {
             if (info.section != Section::Intents)
                 return;
             w.Key(info.name);
@@ -397,38 +396,10 @@ namespace SimSnapshotJson
         w.EndObject();
         w.EndObject();
 
-        // ---------------- match data ----------------
-        w.Key("matchData");
-        w.StartObject();
-        w.Key("characterStatStorage");
-        w.StartObject();
-        w.Key("loaded");
-        w.Bool(view.statsLoaded);
-        w.Key("readBySimulation");
-        w.Bool(false);
-        w.Key("matchStatPool");
-        w.StartArray();
-        {
-            const auto& keys = statPool.entities();
-            const auto& vals = statPool.components();
-            for (size_t i = 0; i < keys.size(); ++i)
-            {
-                w.StartObject();
-                w.Key("matchId");
-                w.Uint(keys[i]);
-                w.Key("value");
-                SimJson::WriteValueObject(w, vals[i]);
-                w.EndObject();
-            }
-        }
-        w.EndArray();
-        w.EndObject();
-        w.EndObject();
-
         // ---------------- pools table (coverage / identity) ----------------
         w.Key("pools");
         w.StartArray();
-        ForEachPool(cs, is, statPool, [&](const PoolInfo& info, const auto& pool) {
+        ForEachPool(cs, is, [&](const PoolInfo& info, const auto& pool) {
             w.StartObject();
             w.Key("name");
             w.String(info.name);
@@ -518,13 +489,13 @@ namespace SimSnapshotJson
         WriteTypeSchema<JumpUpFrameComponent>(w);
         WriteTypeSchema<BallTrajectoryComponent>(w);
         WriteTypeSchema<CharacterActionState>(w);
+        WriteTypeSchema<CharacterStatsComponent>(w);
         WriteTypeSchema<BallGamePlayState>(w);
         WriteTypeSchema<MatchState>(w);
         WriteTypeSchema<RallyState>(w);
         WriteTypeSchema<CharacterIntent>(w);
         WriteTypeSchema<BallIntent>(w);
         WriteTypeSchema<VelocityIntent>(w);
-        WriteTypeSchema<MatchCharacterStat>(w);
         w.EndArray();
 
         w.Key("enums");
@@ -551,8 +522,7 @@ namespace SimSnapshotJson
         {
             static const ComponentStorage emptyCs;
             static const IntentStorage emptyIs;
-            static const ComponentPool<MatchCharacterStat> emptyStats;
-            ForEachPool(emptyCs, emptyIs, emptyStats, [&](const PoolInfo& info, const auto&) {
+            ForEachPool(emptyCs, emptyIs, [&](const PoolInfo& info, const auto&) {
                 w.StartObject();
                 w.Key("name");
                 w.String(info.name);

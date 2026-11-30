@@ -8,29 +8,9 @@
 // character/AI cần biết bóng sẽ rơi ở đâu.
 void UpdateLandingX(ComponentStorage* componentStorage);
 
-// Áp trajectory mới (a, b, c, speed) cho bóng.
-// Hàm lõi, được gọi từ tất cả các loại hành động
-// (Serve, Bump, Set, Spike, SpikeLight/Medium/Strong).
-void UpdateNewTrajectory(const TrajectoryData& trajectory,
-                         ComponentStorage* componentStorage,
-                         int reverseDirection,
-                         int decreaseC,
-                         int powerSpike,
-                         TrajectoryBoost trajectoryBoost);
-
-// Gộp pattern lặp lại nhiều lần: nếu khoảng cách nằm trong
-// ngưỡng cho phép thì set lastEvent + áp trajectory mới.
-// inclusive = true  -> so sánh "<=" (dùng cho Bump, Set)
-// inclusive = false -> so sánh "<"  (dùng cho SpikeLight/Medium/Strong)
-// Trả về true nếu đã áp dụng trajectory (có sự kiện xảy ra).
-bool TryApplyTrajectory(ActionState state,
-                        float distancePercent,
-                        float distanceThreshold,
-                        bool inclusive,
-                        const TrajectoryData& trajectoryData,
-                        TrajectoryBoost boost,
-                        int decreaseC,
-                        int powerSpike,
-                        int direction,
-                        ComponentStorage* componentStorage,
-                        ActionState& lastEvent);
+// Áp quỹ đạo bóng đã giải sẵn cho sự kiện chạm bóng thực tế (còn đúng 3 tham số):
+// Cập nhật LastBallContactPos, LastBallAction, LastSpikeContactHeight (nếu là nhóm Spike),
+// gán BallTrajectoryComponent, tính lại landingX và xét kích hoạt Slow-Motion khi JumpSpike chạm bóng.
+void ApplyBallHitTrajectory(ActionState action,
+                            const BallTrajectoryComponent& resolvedTraj,
+                            ComponentStorage* componentStorage);

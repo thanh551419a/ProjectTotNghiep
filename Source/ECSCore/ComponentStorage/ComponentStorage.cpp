@@ -130,6 +130,14 @@ void ComponentStorage::InitComponent()
         characterAirborneStatePool.add(i, CharacterAirborneState{AirborneState::Grounded});
     }
 
+    for (int i = 0; i < ChunkConfig::CHARACTER_PER_MATCH; ++i)
+    {
+        if (!characterStatsPool.has(static_cast<Entity>(i)))
+        {
+            characterStatsPool.add(static_cast<Entity>(i), CharacterStatsComponent{});
+        }
+    }
+
     InitState();
 }
 

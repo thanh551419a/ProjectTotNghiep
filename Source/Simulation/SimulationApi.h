@@ -25,6 +25,7 @@ enum SimAnimId : int32_t
     SIM_ANIM_FALL         = 31,
     SIM_ANIM_SPIKE        = 40,
     SIM_ANIM_BUMP         = 50,
+    SIM_ANIM_SLIDE        = 55,
     SIM_ANIM_SPIKE_LIGHT  = 60,
     SIM_ANIM_SPIKE_MEDIUM = 70,
     SIM_ANIM_SPIKE_STRONG = 80,

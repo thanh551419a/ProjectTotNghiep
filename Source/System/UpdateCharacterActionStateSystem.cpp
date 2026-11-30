@@ -16,11 +16,19 @@ void UpdateCharacterActionStateSystem::update(float dt) {
 
             if (actionState->remainTime == 0.0f)
             {
+                if (actionState->status == ActionState::Slide)
+                {
+                    c->ClearSlideState(i);
+                }
                 actionState->status = ActionState::None;
             }
         }
         else if (actionState->status != ActionState::None)
         {
+            if (actionState->status == ActionState::Slide)
+            {
+                c->ClearSlideState(i);
+            }
             // Các hành động không có cooldown (remainTime == 0.0f như Serve) giữ status trong 1 tick để gửi lên Unity rồi về None ở tick kế tiếp.
             actionState->status = ActionState::None;
         }

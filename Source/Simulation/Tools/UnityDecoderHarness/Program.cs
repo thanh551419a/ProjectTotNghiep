@@ -47,6 +47,8 @@ internal static class Program
         // ---------------- init ----------------
         SpikeNativeBridge.Sim_SetLegacyLogEnabled(0);
         if (!SpikeNativeBridge.Sim_Initialize(File.Exists(mapping) ? mapping : null)) { Console.WriteLine("init failed"); return 2; }
+        SpikeNativeBridge.TrySetCharacterStats(SpikeNativeBridge.PLAYER_ENTITY_ID, 300f, 80f, 300f, 300f);
+        SpikeNativeBridge.TrySetCharacterStats(SpikeNativeBridge.OPPONENT_ENTITY_ID, 20f, 85f, 85f, 90f);
         SpikeNativeBridge.Sim_SeedRandom(1);
 
         string initJson = Fetch();
@@ -84,7 +86,7 @@ internal static class Program
         results.Add(RunScenario("A_repeat_for_determinism", ScenarioReactive, 2400, new Stats(), out string hashA2));
         results.Add(Section("determinism", hashA == hashA2, $"\"sha256_run1\":{J(hashA)},\"sha256_run2\":{J(hashA2)}"));
         SpikeNativeBridge.Sim_Reset();
-        results.Add(RunScenario("B_serve_only_until_victory_and_frozen", ScenarioServeOnly, 3600, stats, out _));
+        results.Add(RunScenario("B_serve_only_until_victory_and_frozen", ScenarioServeOnly, 7200, stats, out _));
         results.Add(Section("observedStates", stats.Finished && stats.StateFrames.Contains("alive") && stats.StateFrames.Contains("countdown") && stats.StateFrames.Contains("waitServe"),
             stats.ToJson()));
 

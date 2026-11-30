@@ -345,7 +345,6 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\UpdateTrajectory.obj" />
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\VelocityIntentSystem.obj" />
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\GameRuleEvaluationSystem.obj" />
-    <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\LoadStatsData.obj" />
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\TrajectoryMath.obj" />
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\TrajectoryUpdate.obj" />
     <Object Include="Y:\Learn\ProjectTotNghiep\MyGame\Source\Simulation\build\SpikeSimObjects.dir\$(Configuration)\RallyStateUtils.obj" />

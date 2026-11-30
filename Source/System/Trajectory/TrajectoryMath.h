@@ -17,7 +17,14 @@ using namespace TrajectoryConfig;
 struct DetectionResult
 {
     float distancePercent;  // khoảng cách = ? % chiều cao player
-    float angle;            // độ, ngược chiều kim đồng hồ từ trục Ox
+    float angle;            // góc local theo hướng nhìn mặt [-180°, +180°] (0° = trước mặt, +90° = đỉnh đầu)
+};
+
+struct ParabolaGeometry
+{
+    float a = 0.0f;
+    float b = 0.0f;
+    float c = 0.0f;
 };
 
 // =====================================================
@@ -36,8 +43,32 @@ Team GetEntityTeam1(Entity entity);
 DetectionResult DetectPlayerBall(const ObjectData* data, int characterIndex, int ballIndex, SimMath::Size PercentChange);
 
 // =====================================================
-// TRAJECTORY MATH (a, b, c của parabol)
+// TRAJECTORY MATH (a, b, c & vận tốc bay của parabol)
 // =====================================================
+ParabolaGeometry BuildSpikeParabola(float rawMatrixA,
+                                    const SpikeShotConfig& shotCfg,
+                                    float atk,
+                                    const SimMath::Vec2& ballPos,
+                                    int direction);
+
+float ComputeSpikeSpeed(float matrixV0,
+                        const SpikeShotConfig& shotCfg,
+                        float atk,
+                        int direction);
+
+BallTrajectoryComponent BuildSpikeTrajectory(const TrajectoryData& rawMatrixData,
+                                             const SpikeShotConfig& shotCfg,
+                                             float atk,
+                                             const SimMath::Vec2& ballPos,
+                                             int direction);
+
+BallTrajectoryComponent BuildSupportTrajectory(const TrajectoryData& scaledPreset,
+                                               TrajectoryBoost boost,
+                                               float decreaseCPercent,
+                                               float atk,
+                                               const SimMath::Vec2& ballPos,
+                                               int direction);
+
 float CalculateC(float v0, float decreaseCPercent = 0.0f);
 float CalculateB(float a, float c, float x0, float y0, int direction, int isSpike);
 SimMath::Vec2 CalculateLandingPoint(const SimMath::Vec2& startPos, BallTrajectoryComponent* trajectory, float groundY);

@@ -23,7 +23,8 @@ enum class SimButton : uint32_t
     SpikeLight  = 1 << 6,  // 64
     SpikeMedium = 1 << 7,  // 128
     SpikeStrong = 1 << 8,  // 256
-    Jump        = 1 << 9   // 512
+    Jump        = 1 << 9,  // 512
+    Slide       = 1 << 10  // 1024
 };
 
 enum class GameAction : uint32_t
@@ -38,7 +39,8 @@ enum class GameAction : uint32_t
     SpikeLight,
     SpikeMedium,
     SpikeStrong,
-    Jump
+    Jump,
+    Slide
 };
 
 enum class SimInputState : int32_t
@@ -88,5 +90,5 @@ private:
     std::unordered_map<int32_t, GameAction> _buttonIdToAction;
     float _playerSpeed               = 7.0f;
     float _aiSpeed                   = 7.0f;
-    float _aiAttackHeightThreshold   = 300.0f;
+    float _aiAttackHeightThreshold   = 420.0f;
 };

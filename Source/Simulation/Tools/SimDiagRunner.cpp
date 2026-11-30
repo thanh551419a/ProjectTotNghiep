@@ -630,6 +630,12 @@ int main(int argc, char** argv)
         std::printf("Sim_Initialize failed\n");
         return 2;
     }
+    Sim_SetCharacterStats(GameConfig::PLAYER,     180.0f, 100.0f, 100.0f, 170.0f);
+    Sim_SetCharacterStats(GameConfig::TEAMMATE_1,  92.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::TEAMMATE_2, 180.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_2,  97.0f, 100.0f, 100.0f, 100.0f);
+    Sim_SetCharacterStats(GameConfig::OPPONENT_3, 175.0f, 100.0f, 100.0f, 100.0f);
     WriteSchema();
 
     const std::vector<std::pair<std::string, std::function<void()>>> scenarios = {

@@ -8,7 +8,7 @@ GenerateIntent::GenerateIntent(IntentStorage* intentStorage , ComponentStorage* 
     playerInputSystem  = new PlayerInputSystem(_intentStorage , componentStorage);
     player2InputSystem = new Player2InputSystem(_intentStorage, _componentStorage);
     aiInputSystem      = new AIInputSystem(_intentStorage, _componentStorage);
-    velocityIntentSystem = new VelocityIntentSystem(_intentStorage);
+    velocityIntentSystem = new VelocityIntentSystem(_intentStorage, _componentStorage);
     jumpStartSystem      = new JumpStartSystem(_intentStorage, _componentStorage);
     updateTrajectory = new UpdateTrajectory(_intentStorage, _componentStorage);
     updateCharacterActionStateSystem = new UpdateCharacterActionStateSystem(_componentStorage);

@@ -62,25 +62,52 @@ inline void Draw8Rect(ax::DrawNode* _node, const ObjectData* data, ComponentStor
 
         if (i == GameConfig::PLAYER || i == GameConfig::OPPONENT_1)
         {
-            ax::Vec2 center(p.x + s.x * 0.5f, p.y + s.y * 0.5f);
+            const ax::Vec2 supportCenter(
+                p.x + s.x * 0.5f + (s.x * SystemConfig::HEIGHT_PERCENT_CHANGE) / 200.0f,
+                p.y + s.y * 0.5f + (s.y * SystemConfig::WIDTH_PERCENT_CHANGE) / 200.0f);
 
-            // Spike (< 50%)
-            float spikeRadius = 50.0f * s.y / 100.0f;
-
-            // Bump (60%)
-            float bumpRadius = SystemConfig::DISTANCE_DETECTION_BUMP * s.y / 100.0f;
+            const float defStat    = componentStorage ? componentStorage->GetCharacterDefenseStat(i)
+                                                      : SystemConfig::BASE_DEFENSE_STAT;
+            const float defRatio   = (SystemConfig::BASE_DEFENSE_STAT > 0.0f)
+                                         ? (defStat / SystemConfig::BASE_DEFENSE_STAT)
+                                         : 1.0f;
+            const float bumpRadius = SystemConfig::DISTANCE_DETECTION_BUMP * defRatio * s.y / 100.0f;
+            const float setRadius  = SystemConfig::DISTANCE_DETECTION_SET * s.y / 100.0f;
 
             // Set (100%)
-            float setRadius = SystemConfig::DISTANCE_DETECTION_SET * s.y / 100.0f;
+            _node->drawCircle(supportCenter, setRadius, 0.0f, 64, false, Color4F::BLUE);
 
-            // Set
-            _node->drawCircle(center, setRadius, 0.0f, 64, false, Color4F::BLUE);
+            // Bump (42% * def/100)
+            _node->drawCircle(supportCenter, bumpRadius, 0.0f, 64, false, Color4F::GREEN);
 
-            // Bump
-            _node->drawCircle(center, bumpRadius, 0.0f, 64, false, Color4F::GREEN);
+            // Spike Shoulder-Pivot Facing-Aware Fan (cy = 0.78*h, <= 48%, [-25° .. +135°])
+            const ax::Vec2 shoulderCenter(
+                p.x + s.x * 0.5f,
+                p.y + s.y * (0.5f + 0.005f * SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE));
+            const float spikeRadius = SystemConfig::MAX_SPIKE_DISTANCE * s.y / 100.0f;
+            const float facingSign  = (i < ChunkConfig::CHARACTER_PER_MATCH / 2) ? 1.0f : -1.0f;
 
-            // Spike
-            _node->drawCircle(center, spikeRadius, 0.0f, 64, false, Color4F::RED);
+            constexpr int kFanSegments = 32;
+            ax::Vec2 prevPt{};
+            for (int seg = 0; seg <= kFanSegments; ++seg)
+            {
+                const float t      = static_cast<float>(seg) / static_cast<float>(kFanSegments);
+                const float deg    = SystemConfig::MIN_ANGLE + t * (SystemConfig::MAX_SPIKE_ANGLE - SystemConfig::MIN_ANGLE);
+                const float rad    = deg * static_cast<float>(SimMath::PI) / 180.0f;
+                const ax::Vec2 curPt(
+                    shoulderCenter.x + facingSign * spikeRadius * std::cos(rad),
+                    shoulderCenter.y + spikeRadius * std::sin(rad));
+                if (seg == 0 || seg == kFanSegments)
+                {
+                    _node->drawLine(shoulderCenter, curPt, Color4F::RED);
+                }
+                if (seg > 0)
+                {
+                    _node->drawLine(prevPt, curPt, Color4F::RED);
+                }
+                prevPt = curPt;
+            }
+            _node->drawDot(shoulderCenter, 4.0f, Color4F::RED);
         }
 
         // =====================================================

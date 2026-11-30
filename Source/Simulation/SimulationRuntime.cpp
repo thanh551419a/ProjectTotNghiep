@@ -23,10 +23,8 @@ SimStateView SimulationRuntime::MakeView() const
     SimStateView v;
     v.components                = &_storage;
     v.intents                   = &_intentStorage;
-    v.statPool                  = &GetCharacterStatPool();
     v.tick                      = _frameNumber;
     v.intentsProducedByTick     = _intentsProducedByTick;
-    v.statsLoaded               = _statsLoaded;
     v.lastUpdateFrozenByVictory = _lastUpdateFrozenByVictory;
     v.initialized               = _initialized;
     v.input                     = _currentInput;
@@ -185,10 +183,9 @@ bool SimulationRuntime::Initialize(const char* configJsonPath)
     _updateTrajectoryFromIntent  = std::make_unique<UpdateTrajectoryFromIntent>(&_intentStorage, &_storage);
     _updateTrajectoryByCollision = std::make_unique<UpdateTrajectoryByCollision>(&_intentStorage, &_storage);
     _legacyUpdateTrajectory      = std::make_unique<UpdateTrajectory>(&_intentStorage, &_storage);
-    _velocityIntentSystem = std::make_unique<VelocityIntentSystem>(&_intentStorage);
+    _velocityIntentSystem = std::make_unique<VelocityIntentSystem>(&_intentStorage, &_storage);
     _gameRuleEvaluationSystem =
         std::make_unique<GameRuleEvaluationSystem>(&_storage, &_intentStorage);
-    _loadStatsData = std::make_unique<LoadStatsData>(&_characterStatStorage);
 
     _frameNumber     = 0;
     _prevButtonMask  = 0;
@@ -211,7 +208,6 @@ void SimulationRuntime::Reset()
     _storage.InitComponent();
     UpdateCharacterAirborneState(_storage);
     _intentStorage.clear();
-    _characterStatStorage.reset();
     if (_framePreparationSystem)
         _framePreparationSystem->Reset();
     if (_aiInputSystem)
@@ -367,6 +363,12 @@ void SimulationRuntime::Update(float dt)
         }
     }
 
+    // Combine any latched pressed/released edges from SubmitButtonInput / frozen slow-mo frames
+    _currentInput.pressedButtons  |= _latchedPressedButtons;
+    _currentInput.releasedButtons |= _latchedReleasedButtons;
+    _latchedPressedButtons         = 0;
+    _latchedReleasedButtons        = 0;
+
     if (_useLegacyPipeline)
     {
         // Original SimulationRuntime::Update body (pre-instrumentation), kept verbatim for equivalence tests.
@@ -389,12 +391,6 @@ void SimulationRuntime::Update(float dt)
         ++_stateVersion;
         return;
     }
-
-    // Combine any latched pressed/released edges from SubmitButtonInput
-    _currentInput.pressedButtons  |= _latchedPressedButtons;
-    _currentInput.releasedButtons |= _latchedReleasedButtons;
-    _latchedPressedButtons         = 0;
-    _latchedReleasedButtons        = 0;
 
     auto* playerPosComp = _storage.GetCharacterPositionPool().get(GameConfig::PLAYER);
     auto* playerActionComp = _storage.GetCharacterActionStatePool().get(GameConfig::PLAYER);
@@ -584,8 +580,8 @@ void SimulationRuntime::Shutdown()
     _legacyUpdateTrajectory.reset();
     _velocityIntentSystem.reset();
     _gameRuleEvaluationSystem.reset();
-    _loadStatsData.reset();
     _storage.Reset();
+    _storage.ClearCharacterStats();
     _intentStorage.clear();
     _intentsProducedByTick = -1;
     ++_stateVersion;

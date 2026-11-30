@@ -1,8 +1,9 @@
 #include "VelocityIntentSystem.h"
 #include "../Utils/SimLog.h"
-VelocityIntentSystem::VelocityIntentSystem(IntentStorage* intentStorage)
+VelocityIntentSystem::VelocityIntentSystem(IntentStorage* intentStorage, ComponentStorage* componentStorage)
 {
-    _intentStorage = intentStorage;
+    _intentStorage    = intentStorage;
+    _componentStorage = componentStorage;
 }
 //inline void PrintObjectData(ObjectData* data)
 //{
@@ -27,7 +28,7 @@ void VelocityIntentSystem::update(float delta, ObjectData* data)
     {
         VelocityIntent intent;
         if (data[e].pos.y > SystemConfig::MIN_Y){ // entity nay khong o tren ground
-            const float jumping    = RuntimeCharacterStats::GetInstance().GetStat(e).JumpPower;
+            const float jumping    = _componentStorage ? _componentStorage->GetCharacterJumpingStat(e) : 0.0f;
             const float charHeight = (data[e].size.y > 0.0f)
                 ? data[e].size.y
                 : (2.0f * SystemConfig::PIXELS_PER_METER);

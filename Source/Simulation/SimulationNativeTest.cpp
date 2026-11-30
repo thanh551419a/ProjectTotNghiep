@@ -12,6 +12,8 @@ int main()
     // 1. Initialize
     bool initOk = Sim_Initialize(nullptr);
     assert(initOk && "Sim_Initialize failed!");
+    Sim_SetCharacterStats(0, 180.0f, 100.0f, 100.0f, 170.0f);
+    Sim_SetCharacterStats(3, 180.0f, 100.0f, 100.0f, 100.0f);
     std::printf("[PASS] Sim_Initialize succeeded.\n");
 
     // 2. Initial Snapshot check
