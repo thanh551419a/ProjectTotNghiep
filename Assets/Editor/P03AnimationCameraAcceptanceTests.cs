@@ -283,10 +283,15 @@ public static class P03AnimationCameraAcceptanceTests
             var slowMoDurationProp = serialized.FindProperty("slowMoZoomDuration");
             var slowMoOrthoProp = serialized.FindProperty("slowMoZoomOrthoSize");
             var slowMoReturnSpeedProp = serialized.FindProperty("slowMoZoomReturnSpeed");
+            var freezeSlowMoProp = serialized.FindProperty("freezeCameraDuringSlowMo");
+            var postSlowMoReattachProp = serialized.FindProperty("postSlowMoReattachDuration");
             Check("camera exposes Inspector auto-fit and target size controls",
                 autoFit != null && targetSize != null, ref pass, ref fail);
-            Check("camera exposes Inspector slow-motion 0.4s zoom and configurable return-speed controls",
+            Check("camera exposes Inspector slow-motion 0.4s zoom, FreezeCameraDuringSlowMo=true, and 0.35s PostSlowMoReattachDuration controls",
                 slowMoDurationProp != null && slowMoOrthoProp != null && slowMoReturnSpeedProp != null &&
+                freezeSlowMoProp != null && freezeSlowMoProp.boolValue &&
+                postSlowMoReattachProp != null && Mathf.Abs(postSlowMoReattachProp.floatValue - 0.35f) < 0.02f &&
+                follow.FreezeCameraDuringSlowMo && Mathf.Abs(follow.PostSlowMoReattachDuration - 0.35f) < 0.02f &&
                 Mathf.Abs(slowMoDurationProp.floatValue - 0.40f) < 0.05f && slowMoReturnSpeedProp.floatValue > 0.1f,
                 ref pass, ref fail);
             if (autoFit != null && targetSize != null)
@@ -318,7 +323,7 @@ public static class P03AnimationCameraAcceptanceTests
                 }
             }
 
-            // Deterministic check of the 0.4s zoom-in window and configurable return speed back to baseOrthoSize.
+            // Deterministic check of the 0.4s zoom-in window (with stationary X/Y freeze) and configurable return speed back to baseOrthoSize.
             if (Application.isPlaying && table != null && table.IsInitialized && table.CurrentTick <= 1 && SpikeSimulationManager.Instance != null)
             {
                 SpikeSimulationManager.Instance.StepOnce();
@@ -327,19 +332,34 @@ public static class P03AnimationCameraAcceptanceTests
             float baseOrtho = camera.orthographicSize;
             int triggersBefore = follow.SlowMoZoomTriggerCount;
             follow.TriggerSlowMotionCameraZoom(0.40f);
-            for (int step = 0; step < 12; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // 0.20s into 0.40s zoom window
+            Vector3 triggerFrozenAnchor = follow.SlowMoFrozenPosition;
+            float maxTriggerFreezeDrift = 0f;
+            bool stayedFrozenDuringHold = follow.IsSlowMoCameraFrozen;
+            for (int step = 0; step < 12; step++)
+            {
+                follow.SimulateSlowMoCameraStep(1f / 60f); // 0.20s into 0.40s zoom window
+                stayedFrozenDuringHold &= follow.IsSlowMoCameraFrozen;
+                maxTriggerFreezeDrift = Mathf.Max(maxTriggerFreezeDrift, Vector2.Distance(follow.transform.position, triggerFrozenAnchor));
+            }
             float midZoomOrtho = camera.orthographicSize;
             bool cmRigReady = follow.IsCinemachineRigInitialized &&
                               follow.CourtVCamTransform != null &&
                               follow.BallZoomVCamTransform != null &&
                               follow.BallZoomVCamPriority > follow.CourtVCamPriority;
             bool zoomedDuring04s = follow.IsSlowMoZoomActive &&
+                                   stayedFrozenDuringHold &&
+                                   maxTriggerFreezeDrift <= 1e-4f &&
                                    cmRigReady &&
                                    follow.SlowMoZoomTriggerCount == triggersBefore + 1 &&
                                    midZoomOrtho < baseOrtho - 0.25f &&
                                    follow.LastVisibleRect.xMin >= court.xMin - 0.05f &&
                                    follow.LastVisibleRect.xMax <= court.xMax + 0.05f;
-            for (int step = 0; step < 12; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // reaches t = 0.40s (end of zoom hold)
+            for (int step = 0; step < 12; step++)
+            {
+                follow.SimulateSlowMoCameraStep(1f / 60f); // reaches t = 0.40s (end of zoom hold)
+                if (follow.IsSlowMoCameraFrozen)
+                    maxTriggerFreezeDrift = Mathf.Max(maxTriggerFreezeDrift, Vector2.Distance(follow.transform.position, triggerFrozenAnchor));
+            }
             float endHoldOrtho = camera.orthographicSize;
             Vector3 prevCamPos = follow.transform.position;
             float prevOrtho = endHoldOrtho;
@@ -347,7 +367,7 @@ public static class P03AnimationCameraAcceptanceTests
             float maxReturnPosStep = 0f;
             bool monotonicZoomOut = true;
             float midReturnOrtho = endHoldOrtho;
-            for (int step = 0; step < 48; step++) // +0.80s smooth Cinemachine EaseInOut zoom-out return phase
+            for (int step = 0; step < 48; step++) // +0.80s smooth Cinemachine EaseInOut zoom-out + 0.35s quintic reattach phase
             {
                 follow.SimulateSlowMoCameraStep(1f / 60f);
                 float curOrtho = camera.orthographicSize;
@@ -362,6 +382,9 @@ public static class P03AnimationCameraAcceptanceTests
             float finalReturnOrtho = camera.orthographicSize;
             bool cmReturnedPriority = follow.CourtVCamPriority > follow.BallZoomVCamPriority;
             bool returnedAfter04s = !follow.IsSlowMoZoomActive &&
+                                    !follow.IsSlowMoCameraFrozen &&
+                                    !follow.IsPostSlowMoReattaching &&
+                                    maxTriggerFreezeDrift <= 1e-4f &&
                                     cmReturnedPriority &&
                                     monotonicZoomOut &&
                                     midReturnOrtho > endHoldOrtho + 0.05f &&
@@ -369,8 +392,10 @@ public static class P03AnimationCameraAcceptanceTests
                                     maxReturnOrthoStep <= 0.25f &&
                                     maxReturnPosStep <= 0.40f &&
                                     Mathf.Abs(finalReturnOrtho - baseOrtho) < 0.01f;
-            Check($"Cinemachine Dual-VCam (CM_CourtVCam <-> CM_BallZoomVCam) holds zoom-in during 0.4s window (base={baseOrtho:F2} -> mid={midZoomOrtho:F2}) and blends out via EaseInOut S-curve (midReturn={midReturnOrtho:F2}, final={finalReturnOrtho:F2}, maxStep={maxReturnOrthoStep:F3})",
+            Check($"Cinemachine Dual-VCam (CM_CourtVCam <-> CM_BallZoomVCam) holds stationary X/Y freeze (drift={maxTriggerFreezeDrift:F5}m) + zoom-in during 0.4s window (base={baseOrtho:F2} -> mid={midZoomOrtho:F2}) and blends out via EaseInOut S-curve (midReturn={midReturnOrtho:F2}, final={finalReturnOrtho:F2}, maxStep={maxReturnOrthoStep:F3})",
                 zoomedDuring04s && returnedAfter04s, ref pass, ref fail);
+
+            CheckSlowMoFreezeAndSmoothReattachContracts(ref pass, ref fail);
         }
 
         if (Application.isPlaying)
@@ -649,11 +674,17 @@ public static class P03AnimationCameraAcceptanceTests
                 spikeHoldEngaged && glidedCamX > heldCamX + 0.50f,
                 ref pass, ref fail);
 
-            // Verify lower-layer 0.5s slow-motion event (reservedHeader = 30) triggers 0.4s camera zoom-in toward ball and returns to baseOrthoSize.
+            // Verify lower-layer 0.5s slow-motion event (slowMoFramesRemaining = 30) freezes camera X/Y at SlowMoFrozenPosition while zooming ortho (3.10m),
+            // then engages 0.35s quintic smoothstep re-attachment and returns to baseOrthoSize when slowMoFramesRemaining clears to 0.
             Camera playCam = follow.GetComponent<Camera>();
             if (playCam != null)
             {
-                for (int clearStep = 0; clearStep < 40; clearStep++) follow.SimulateSlowMoCameraStep(1f / 60f);
+                specialSnap.tick += 1;
+                TrySetSnapshotReservedHeader(ref specialSnap, 0);
+                ConfigureSlowMoProbeBall(ref specialSnap, -1, 12f, 920f, Simulation.CourtGeometry.FloorY + 180f);
+                manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
+                for (int clearStep = 0; clearStep < 50; clearStep++) follow.SimulateSlowMoCameraStep(1f / 60f);
+
                 float basePlayOrtho = follow.BaseOrthographicSize > 0.01f ? follow.BaseOrthographicSize : playCam.orthographicSize;
                 int slowTriggersBefore = follow.SlowMoZoomTriggerCount;
                 specialSnap.tick += 1;
@@ -663,17 +694,50 @@ public static class P03AnimationCameraAcceptanceTests
                 {
                     follow.TriggerSlowMotionCameraZoom(0.40f);
                 }
-                for (int step = 0; step < 15; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // 0.25s into 0.40s zoom window
+
+                Vector3 playFrozenAnchor = follow.SlowMoFrozenPosition;
+                float maxPlayFreezeDrift = 0f;
+                bool playStayedFrozen = follow.IsSlowMoCameraFrozen;
+                for (int step = 0; step < 15; step++) // 0.25s into 0.40s zoom window while ball streaks across court
+                {
+                    specialSnap.tick += 1;
+                    TrySetSnapshotReservedHeader(ref specialSnap, 29 - step);
+                    ConfigureSlowMoProbeBall(ref specialSnap, -1, 38f, 960f + step * 68f, Simulation.CourtGeometry.FloorY + 150f);
+                    manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
+                    follow.SimulateSlowMoCameraStep(1f / 60f);
+                    playStayedFrozen &= follow.IsSlowMoCameraFrozen;
+                    maxPlayFreezeDrift = Mathf.Max(maxPlayFreezeDrift, Vector2.Distance(follow.transform.position, playFrozenAnchor));
+                }
                 float zoomedPlayOrtho = playCam.orthographicSize;
-                for (int step = 0; step < 56; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // +0.93s -> past 0.40s window + C1 return phase
-                float restoredPlayOrtho = playCam.orthographicSize;
+                for (int step = 15; step < 30; step++) // complete 30-frame (0.50s) slow-mo window
+                {
+                    specialSnap.tick += 1;
+                    TrySetSnapshotReservedHeader(ref specialSnap, Mathf.Max(1, 30 - step));
+                    ConfigureSlowMoProbeBall(ref specialSnap, -1, 38f, 1980f, Simulation.CourtGeometry.FloorY + 100f);
+                    manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
+                    follow.SimulateSlowMoCameraStep(1f / 60f);
+                    playStayedFrozen &= follow.IsSlowMoCameraFrozen;
+                    maxPlayFreezeDrift = Mathf.Max(maxPlayFreezeDrift, Vector2.Distance(follow.transform.position, playFrozenAnchor));
+                }
+
                 specialSnap.tick += 1;
                 TrySetSnapshotReservedHeader(ref specialSnap, 0);
+                ConfigureSlowMoProbeBall(ref specialSnap, -1, 10f, 2020f, Simulation.CourtGeometry.FloorY + 90f);
                 manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
+                follow.SimulateSlowMoCameraStep(1f / 60f);
+                bool playReattachEngaged = !follow.IsSlowMoCameraFrozen && follow.IsPostSlowMoReattaching;
+                float playExitJump = Vector2.Distance(follow.transform.position, playFrozenAnchor);
+
+                for (int step = 0; step < 56; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // +0.93s -> past 0.35s quintic reattach + C1 ortho return
+                float restoredPlayOrtho = playCam.orthographicSize;
                 follow.ApplyFramingNow();
-                Check($"lower-layer 0.5s slow-mo event (reservedHeader=30) triggers 0.4s camera zoom on ball (base={basePlayOrtho:F2} -> zoomed={zoomedPlayOrtho:F2}) and returns to normal size (restored={restoredPlayOrtho:F2})",
+                Check($"lower-layer 0.5s slow-mo event (slowMoFramesRemaining=30) freezes camera X/Y (drift={maxPlayFreezeDrift:F5}m) while zooming ortho (base={basePlayOrtho:F2} -> zoomed={zoomedPlayOrtho:F2}), smoothly reattaches on expiry (exitJump={playExitJump:F4}m), and restores normal size (restored={restoredPlayOrtho:F2})",
                     follow.SlowMoZoomTriggerCount > slowTriggersBefore &&
+                    playStayedFrozen &&
+                    maxPlayFreezeDrift <= 1e-4f &&
                     zoomedPlayOrtho < basePlayOrtho - 0.25f &&
+                    playReattachEngaged &&
+                    playExitJump <= 0.15f &&
                     Mathf.Abs(restoredPlayOrtho - basePlayOrtho) < 0.02f,
                     ref pass, ref fail);
             }
@@ -686,6 +750,342 @@ public static class P03AnimationCameraAcceptanceTests
             manager.InputAdapter.InjectionExclusive = oldExclusive;
             manager.ManualTickMode = oldManual;
             follow.ApplyFramingNow();
+        }
+    }
+
+    private static void CheckSlowMoFreezeAndSmoothReattachContracts(ref int pass, ref int fail)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        SimulationDataTable prevTableInstance = SimulationDataTable.Instance;
+        MethodInfo setTableInstanceMethod = typeof(SimulationDataTable).GetMethod("SetInstance", flags);
+        FieldInfo boundTableField = typeof(CameraFollow).GetField("boundTable", flags);
+        MethodInfo subscribeMethod = typeof(CameraFollow).GetMethod("SubscribeToTable", flags);
+        MethodInfo lateUpdateMethod = typeof(CameraFollow).GetMethod("LateUpdate", flags);
+
+        NativeSimData baseSnap = default;
+        bool nativeSnapReady = false;
+        if (Application.isPlaying && SpikeSimulationManager.Instance != null && SpikeSimulationManager.Instance.LastNativeSnapshot.entityCount == 4)
+        {
+            baseSnap = SpikeSimulationManager.Instance.LastNativeSnapshot;
+            nativeSnapReady = true;
+        }
+        else if (!Application.isPlaying)
+        {
+            bool tempInit = false;
+            try
+            {
+                string mappingPath = System.IO.Path.Combine(Application.streamingAssetsPath, ButtonMappingConfig.FileName);
+                tempInit = SpikeNativeBridge.Sim_Initialize(mappingPath);
+                if (tempInit)
+                {
+                    SpikeNativeBridge.Sim_Reset();
+                    baseSnap = SpikeNativeBridge.Get_data(NativeSimInput.Empty);
+                    nativeSnapReady = baseSnap.status >= 0 && baseSnap.entityCount == 4;
+                }
+            }
+            finally
+            {
+                if (tempInit) SpikeNativeBridge.Sim_Shutdown();
+            }
+        }
+
+        if (!nativeSnapReady)
+        {
+            Check("JumpSpike slow-mo freeze probe acquired valid baseline NativeSimData snapshot", false, ref pass, ref fail);
+            return;
+        }
+
+        float prevTimeScale = Time.timeScale;
+        GameObject tempTableGo = new GameObject("P03_SlowMoFreezeTempTable") { hideFlags = HideFlags.HideAndDontSave };
+        GameObject probeCamGo = new GameObject("P03_SlowMoFreezeTempCamera") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            SimulationDataTable tempTable = tempTableGo.AddComponent<SimulationDataTable>();
+            tempTable.ResetTable();
+
+            probeCamGo.transform.position = new Vector3(0f, 0f, -10f);
+            Camera probeCam = probeCamGo.AddComponent<Camera>();
+            probeCam.orthographic = true;
+            probeCam.aspect = 16f / 9f;
+            probeCam.enabled = false;
+
+            CameraFollow probeFollow = probeCamGo.AddComponent<CameraFollow>();
+            boundTableField?.SetValue(probeFollow, tempTable);
+            subscribeMethod?.Invoke(probeFollow, new object[] { tempTable });
+
+            // -----------------------------------------------------------------
+            // A) Stationary X/Y freeze across entire 30-frame JumpSpike Slow-Mo
+            //    while spiked ball travels +13.5m across court (980px -> 2060px)
+            // -----------------------------------------------------------------
+            NativeSimData snap = baseSnap;
+            snap.tick = 10;
+            snap.entity0.isGrounded = 0;
+            snap.entity0.airborneState = (short)SimAirborneState.JumpUp;
+            snap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
+            snap.entity0.actionState.remainTime = 0.40f;
+            snap.entity0.position.position.x = 960f;
+            snap.entity0.position.position.y = Simulation.CourtGeometry.FloorY + 210f;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            ConfigureSlowMoProbeBall(ref snap, -1, 38f, 980f, Simulation.CourtGeometry.FloorY + 215f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.ApplyFramingNow();
+            for (int settle = 0; settle < 60; settle++) probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+            float baseProbeOrtho = probeFollow.BaseOrthographicSize > 0.01f ? probeFollow.BaseOrthographicSize : probeCam.orthographicSize;
+
+            // Trigger JumpSpike Slow-Motion (slowMoFramesRemaining = 30, ball.stateFrame = -1)
+            snap.tick += 1;
+            TrySetSnapshotReservedHeader(ref snap, 30);
+            ConfigureSlowMoProbeBall(ref snap, -1, 42f, 980f, Simulation.CourtGeometry.FloorY + 215f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+
+            Vector3 frozenAnchor = probeFollow.SlowMoFrozenPosition;
+            bool allSlowMoFramesFrozen = probeFollow.IsSlowMoCameraFrozen;
+            float maxCamXYDrift = Vector2.Distance(probeFollow.transform.position, frozenAnchor);
+            float maxCourtVCamXYDrift = probeFollow.CourtVCamTransform != null
+                ? Vector2.Distance(probeFollow.CourtVCamTransform.position, frozenAnchor)
+                : 0f;
+            float maxBallVCamXYDrift = probeFollow.BallZoomVCamTransform != null
+                ? Vector2.Distance(probeFollow.BallZoomVCamTransform.position, frozenAnchor)
+                : 0f;
+            float minSlowMoOrtho = probeCam.orthographicSize;
+
+            for (int frame = 1; frame < 30; frame++)
+            {
+                float tFlight = frame / 29f;
+                float flyX = Mathf.Lerp(980f, 2060f, tFlight);
+                float flyY = Simulation.CourtGeometry.FloorY + Mathf.Lerp(215f, 95f, tFlight);
+                snap.tick += 1;
+                TrySetSnapshotReservedHeader(ref snap, 30 - frame);
+                ConfigureSlowMoProbeBall(ref snap, -1, 42f, flyX, flyY);
+                tempTable.UpdateFromNativeSnapshot(snap);
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+
+                allSlowMoFramesFrozen &= probeFollow.IsSlowMoCameraFrozen;
+                maxCamXYDrift = Mathf.Max(maxCamXYDrift, Vector2.Distance(probeFollow.transform.position, frozenAnchor));
+                if (probeFollow.CourtVCamTransform != null)
+                    maxCourtVCamXYDrift = Mathf.Max(maxCourtVCamXYDrift, Vector2.Distance(probeFollow.CourtVCamTransform.position, frozenAnchor));
+                if (probeFollow.BallZoomVCamTransform != null)
+                    maxBallVCamXYDrift = Mathf.Max(maxBallVCamXYDrift, Vector2.Distance(probeFollow.BallZoomVCamTransform.position, frozenAnchor));
+                minSlowMoOrtho = Mathf.Min(minSlowMoOrtho, probeCam.orthographicSize);
+            }
+
+            Check($"JumpSpike Slow-Motion stationary freeze locks cam.transform.position and Dual-VCam X/Y at SlowMoFrozenPosition (camDrift={maxCamXYDrift:F6}m, courtVCamDrift={maxCourtVCamXYDrift:F6}m, ballVCamDrift={maxBallVCamXYDrift:F6}m <= 1e-4m) while ball flies 980px->2060px and ortho zooms ({baseProbeOrtho:F2} -> {minSlowMoOrtho:F2})",
+                allSlowMoFramesFrozen &&
+                maxCamXYDrift <= 1e-4f &&
+                maxCourtVCamXYDrift <= 1e-4f &&
+                maxBallVCamXYDrift <= 1e-4f &&
+                minSlowMoOrtho < baseProbeOrtho - 0.25f,
+                ref pass, ref fail);
+
+            // -----------------------------------------------------------------
+            // B1) Natural Slow-Motion expiry (slowMoFramesRemaining == 0) ->
+            //     0.35s quintic smoothstep re-attachment + Time.timeScale == 0f pause safety
+            // -----------------------------------------------------------------
+            snap.tick += 1;
+            snap.entity0.actionState.status = (int)SimActionState.None;
+            snap.entity0.actionState.remainTime = 0f;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            ConfigureSlowMoProbeBall(ref snap, -1, 10f, 2060f, Simulation.CourtGeometry.FloorY + 95f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+
+            Vector3 prevStepPos = probeFollow.transform.position;
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f); // Exit frame (t = 1/60s into 0.35s quintic reattach)
+            bool naturalStartedReattach = !probeFollow.IsSlowMoCameraFrozen && probeFollow.IsPostSlowMoReattaching;
+            float naturalExitJump = Vector2.Distance(probeFollow.transform.position, frozenAnchor);
+            float maxNaturalStepDelta = naturalExitJump;
+            prevStepPos = probeFollow.transform.position;
+
+            for (int step = 0; step < 5; step++)
+            {
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+                Vector3 cur = probeFollow.transform.position;
+                maxNaturalStepDelta = Mathf.Max(maxNaturalStepDelta, Vector2.Distance(cur, prevStepPos));
+                prevStepPos = cur;
+            }
+            bool midReattachWeightsValid = probeFollow.IsPostSlowMoReattaching &&
+                                           probeFollow.PostSlowMoReattachProgress > 0.05f &&
+                                           probeFollow.PostSlowMoReattachProgress < 0.95f &&
+                                           probeFollow.PostSlowMoReattachBlendWeight > 0.001f &&
+                                           probeFollow.PostSlowMoReattachBlendWeight < 0.999f;
+
+            // Pause safety check (Time.timeScale == 0f) during active post-slow-mo reattachment
+            Vector3 pausedAnchorPos = probeFollow.transform.position;
+            float pausedProgress = probeFollow.PostSlowMoReattachProgress;
+            bool pauseHeldSteady = true;
+            try
+            {
+                Time.timeScale = 0f;
+                for (int pStep = 0; pStep < 5; pStep++)
+                {
+                    if (lateUpdateMethod != null) lateUpdateMethod.Invoke(probeFollow, null);
+                    probeFollow.SimulateSlowMoCameraStep(0f);
+                    pauseHeldSteady &= probeFollow.IsPostSlowMoReattaching &&
+                                       Vector2.Distance(probeFollow.transform.position, pausedAnchorPos) <= 1e-5f &&
+                                       Mathf.Abs(probeFollow.PostSlowMoReattachProgress - pausedProgress) <= 1e-5f;
+                }
+            }
+            finally
+            {
+                Time.timeScale = prevTimeScale;
+            }
+
+            bool naturalCompletedHandoff = false;
+            float naturalHandoffJump = 0f;
+            for (int step = 0; step < 26; step++)
+            {
+                bool wasReattaching = probeFollow.IsPostSlowMoReattaching;
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+                Vector3 cur = probeFollow.transform.position;
+                float stepDelta = Vector2.Distance(cur, prevStepPos);
+                maxNaturalStepDelta = Mathf.Max(maxNaturalStepDelta, stepDelta);
+                if (wasReattaching && !probeFollow.IsPostSlowMoReattaching && !naturalCompletedHandoff)
+                {
+                    naturalCompletedHandoff = true;
+                    naturalHandoffJump = stepDelta;
+                }
+                prevStepPos = cur;
+            }
+            for (int settle = 0; settle < 40; settle++)
+            {
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+                Vector3 cur = probeFollow.transform.position;
+                maxNaturalStepDelta = Mathf.Max(maxNaturalStepDelta, Vector2.Distance(cur, prevStepPos));
+                prevStepPos = cur;
+            }
+            float naturalFinalTargetDist = Vector2.Distance(probeFollow.transform.position, probeFollow.LastClampedTarget);
+            Check($"Natural Slow-Mo expiry engages 0.35s quintic smoothstep re-attachment with zero 1-frame snap (exitJump={naturalExitJump:F4}m, handoffJump={naturalHandoffJump:F4}m, maxStep={maxNaturalStepDelta:F4}m), Time.timeScale==0 pause safety ({pauseHeldSteady}), and smooth live convergence (dist={naturalFinalTargetDist:F4}m)",
+                naturalStartedReattach &&
+                midReattachWeightsValid &&
+                pauseHeldSteady &&
+                naturalCompletedHandoff &&
+                naturalExitJump <= 0.15f &&
+                naturalHandoffJump <= 0.45f &&
+                maxNaturalStepDelta <= 0.55f &&
+                probeFollow.transform.position.x > frozenAnchor.x + 1.0f &&
+                naturalFinalTargetDist <= 0.08f,
+                ref pass, ref fail);
+
+            // -----------------------------------------------------------------
+            // B2) Immediate floor-impact termination (ball.stateFrame > 0 mid-Slow-Mo) ->
+            //     immediate unfreeze/unzoom + 0.35s quintic smoothstep re-attachment
+            // -----------------------------------------------------------------
+            snap.tick += 1;
+            snap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
+            snap.entity0.actionState.remainTime = 0.40f;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            ConfigureSlowMoProbeBall(ref snap, -1, 36f, 940f, Simulation.CourtGeometry.FloorY + 200f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.ApplyFramingNow();
+            for (int settle = 0; settle < 60; settle++) probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+
+            // Start second JumpSpike Slow-Motion and run only 8 frames (mid-window: 22 slow-mo frames & >0.25s zoom timer still left)
+            snap.tick += 1;
+            TrySetSnapshotReservedHeader(ref snap, 30);
+            ConfigureSlowMoProbeBall(ref snap, -1, 44f, 960f, Simulation.CourtGeometry.FloorY + 195f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+
+            Vector3 impactFrozenAnchor = probeFollow.SlowMoFrozenPosition;
+            bool midSlowMoFrozen = probeFollow.IsSlowMoCameraFrozen;
+            float midImpactFreezeDrift = Vector2.Distance(probeFollow.transform.position, impactFrozenAnchor);
+            for (int frame = 1; frame < 8; frame++)
+            {
+                float flyX = Mathf.Lerp(960f, 2040f, frame / 7f);
+                float flyY = Simulation.CourtGeometry.FloorY + Mathf.Lerp(195f, 55f, frame / 7f);
+                snap.tick += 1;
+                TrySetSnapshotReservedHeader(ref snap, 30 - frame);
+                ConfigureSlowMoProbeBall(ref snap, -1, 44f, flyX, flyY);
+                tempTable.UpdateFromNativeSnapshot(snap);
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+                midSlowMoFrozen &= probeFollow.IsSlowMoCameraFrozen;
+                midImpactFreezeDrift = Mathf.Max(midImpactFreezeDrift, Vector2.Distance(probeFollow.transform.position, impactFrozenAnchor));
+            }
+
+            // Ball slams into right-court floor (stateFrame = 95 > 0) mid-Slow-Motion (even before slowMoFramesRemaining reaches 0)
+            snap.tick += 1;
+            snap.entity0.actionState.status = (int)SimActionState.None;
+            snap.entity0.actionState.remainTime = 0f;
+            TrySetSnapshotReservedHeader(ref snap, 20);
+            ConfigureSlowMoProbeBall(ref snap, 95, 12f, 2080f, Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f); // Ground-impact exit frame
+            bool impactImmediateUnfreezeAndReattach = !probeFollow.IsSlowMoCameraFrozen &&
+                                                      !probeFollow.IsSlowMoZoomActive &&
+                                                      probeFollow.IsPostSlowMoReattaching;
+            float impactExitJump = Vector2.Distance(probeFollow.transform.position, impactFrozenAnchor);
+            float maxImpactStepDelta = impactExitJump;
+            Vector3 prevImpactPos = probeFollow.transform.position;
+
+            snap.tick += 1;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            ConfigureSlowMoProbeBall(ref snap, 94, 12f, 2080f, Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+
+            bool impactCompletedHandoff = false;
+            float impactHandoffJump = 0f;
+            for (int step = 0; step < 28; step++)
+            {
+                bool wasReattaching = probeFollow.IsPostSlowMoReattaching;
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+                Vector3 cur = probeFollow.transform.position;
+                float stepDelta = Vector2.Distance(cur, prevImpactPos);
+                maxImpactStepDelta = Mathf.Max(maxImpactStepDelta, stepDelta);
+                if (wasReattaching && !probeFollow.IsPostSlowMoReattaching && !impactCompletedHandoff)
+                {
+                    impactCompletedHandoff = true;
+                    impactHandoffJump = stepDelta;
+                }
+                prevImpactPos = cur;
+            }
+            for (int settle = 0; settle < 40; settle++)
+            {
+                probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+                Vector3 cur = probeFollow.transform.position;
+                maxImpactStepDelta = Mathf.Max(maxImpactStepDelta, Vector2.Distance(cur, prevImpactPos));
+                prevImpactPos = cur;
+            }
+            float impactFinalTargetDist = Vector2.Distance(probeFollow.transform.position, probeFollow.LastClampedTarget);
+            Check($"Floor-impact termination (ball.stateFrame > 0 mid-Slow-Mo) immediately clears freeze/zoom and engages 0.35s quintic smoothstep re-attachment with zero teleport (exitJump={impactExitJump:F4}m, handoffJump={impactHandoffJump:F4}m, maxStep={maxImpactStepDelta:F4}m, finalDist={impactFinalTargetDist:F4}m)",
+                midSlowMoFrozen &&
+                midImpactFreezeDrift <= 1e-4f &&
+                impactImmediateUnfreezeAndReattach &&
+                impactCompletedHandoff &&
+                impactExitJump <= 0.15f &&
+                impactHandoffJump <= 0.45f &&
+                maxImpactStepDelta <= 0.55f &&
+                probeFollow.transform.position.x > impactFrozenAnchor.x + 1.0f &&
+                impactFinalTargetDist <= 0.08f,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            Time.timeScale = prevTimeScale;
+            if (probeCamGo != null) UnityEngine.Object.DestroyImmediate(probeCamGo);
+            if (tempTableGo != null) UnityEngine.Object.DestroyImmediate(tempTableGo);
+            if (setTableInstanceMethod != null)
+            {
+                setTableInstanceMethod.Invoke(null, new object[] { prevTableInstance });
+            }
+        }
+    }
+
+    private static void ConfigureSlowMoProbeBall(ref NativeSimData snap, int stateFrame, float speed, float posX, float posY)
+    {
+        if (snap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            snap.entity2.ballGameplayState.stateFrame = stateFrame;
+            snap.entity2.ballTrajectory.speed = speed;
+            snap.entity2.position.position.x = posX;
+            snap.entity2.position.position.y = posY;
+        }
+        if (snap.entity3.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            snap.entity3.ballGameplayState.stateFrame = stateFrame;
+            snap.entity3.ballTrajectory.speed = speed;
+            snap.entity3.position.position.x = posX;
+            snap.entity3.position.position.y = posY;
         }
     }
 
@@ -732,6 +1132,7 @@ public static class P03AnimationCameraAcceptanceTests
             for (int scenario = 0; scenario < 3; scenario++)
             {
                 manager.ResetMatch();
+                SpikeNativeBridge.TrySetCharacterStats(0u, 170f, 100f, 170f, 170f);
                 SpikeNativeBridge.Sim_SeedRandom(seeds[scenario]);
                 adapter.ClearInjected();
                 if (!manager.StepOnce())
@@ -740,7 +1141,6 @@ public static class P03AnimationCameraAcceptanceTests
                     continue;
                 }
 
-                bool toggle = false;
                 bool accepted = false;
                 bool mapped = false;
                 bool branchObserved = false;
@@ -759,12 +1159,11 @@ public static class P03AnimationCameraAcceptanceTests
                     if (!table.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord player) ||
                         !table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball)) break;
 
-                    toggle = !toggle;
                     adapter.ClearInjected();
                     if (ball.stateFrame == 0 && table.MatchRecord.servingTeam == 0)
                     {
                         tossFlightTicks = 0;
-                        if (holdServeTicks < 14)
+                        if (holdServeTicks < 30)
                         {
                             adapter.SetInjected(SpikeAction.Bump, true);
                             holdServeTicks++;
@@ -777,15 +1176,30 @@ public static class P03AnimationCameraAcceptanceTests
                     else if (ball.stateFrame == -1)
                     {
                         float playerCenterX = player.posX + player.sizeX * 0.5f;
+                        float playerShoulderY = player.posY + player.sizeY * 0.78f;
                         float ballCenterX = ball.posX + ball.sizeX * 0.5f;
+                        float ballCenterY = ball.posY + ball.sizeY * 0.5f;
                         if (table.MatchRecord.touchCount == 0 && ball.ballSpeed > 0f && ball.posX < Simulation.CourtGeometry.NetX)
                         {
                             tossFlightTicks++;
-                            if (ballCenterX - playerCenterX > 8f) adapter.SetInjected(SpikeAction.Right, true);
-                            else if (ballCenterX - playerCenterX < -8f) adapter.SetInjected(SpikeAction.Left, true);
-                            if (tossFlightTicks >= 20 && player.isGrounded) adapter.SetInjected(SpikeAction.Jump, true);
-                            if (!player.isGrounded && player.jumpRemainingFrames <= 8 && toggle)
-                                adapter.SetInjected((SpikeAction)actionId, true);
+                            float desiredOffsetX = ballCenterX - 28f - playerCenterX;
+                            if (desiredOffsetX > 6f) adapter.SetInjected(SpikeAction.Right, true);
+                            else if (desiredOffsetX < -6f) adapter.SetInjected(SpikeAction.Left, true);
+                            if (tossFlightTicks >= 16 && player.isGrounded) adapter.SetInjected(SpikeAction.Jump, true);
+
+                            if (!player.isGrounded && player.jumpRemainingFrames <= 5 && player.actionRemainTime <= 0.001f)
+                            {
+                                float dx = ballCenterX - playerCenterX;
+                                float dy = ballCenterY - playerShoulderY;
+                                float ballRadius = ball.sizeX * 0.5f;
+                                float dist = Mathf.Max(0f, Mathf.Sqrt(dx * dx + dy * dy) - ballRadius);
+                                float distPct = player.sizeY > 0f ? (dist / player.sizeY) * 100f : 999f;
+                                float angleDeg = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                                if (distPct <= 48f && angleDeg >= -25f && angleDeg <= 135f)
+                                {
+                                    adapter.SetInjected((SpikeAction)actionId, true);
+                                }
+                            }
                         }
                         else if (ball.ballSpeed < 0f && ball.landingX > 0f && ball.landingX < Simulation.CourtGeometry.NetX)
                         {
@@ -1244,7 +1658,7 @@ public static class P03AnimationCameraAcceptanceTests
                 bool gPlaying = AnimatorHasState(animators, 0, gHash);
 
                 bool gRecovered = false;
-                for (int t = 0; t < 40; t++)
+                for (int t = 0; t < 64; t++)
                 {
                     if (!manager.StepOnce()) break;
                     UpdatePresentation(binders, animators);

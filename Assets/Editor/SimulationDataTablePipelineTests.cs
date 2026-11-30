@@ -37,6 +37,8 @@ public static class SimulationDataTablePipelineTests
         string mappingPath = System.IO.Path.Combine(Application.streamingAssetsPath, ButtonMappingConfig.FileName);
         var mapping = ButtonMappingConfig.Parse(System.IO.File.ReadAllText(mappingPath), mappingPath);
         bool initOk = NativeAbiLayout.Validate() == null && SpikeNativeBridge.Sim_Initialize(mappingPath);
+        SpikeNativeBridge.TrySetCharacterStats(SpikeNativeBridge.PLAYER_ENTITY_ID, 300f, 80f, 300f, 300f);
+        SpikeNativeBridge.TrySetCharacterStats(SpikeNativeBridge.OPPONENT_ENTITY_ID, 20f, 85f, 85f, 90f);
         SpikeNativeBridge.Sim_Reset();
         var snap0 = SpikeNativeBridge.Get_data(NativeSimInput.Empty);
 

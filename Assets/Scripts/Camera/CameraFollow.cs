@@ -129,6 +129,12 @@ namespace Presentation.CameraSystem
         [Tooltip("Blend weight [0..1] focusing the camera position toward the ball (X, Y) during slow-motion zoom.")]
         [Range(0f, 1f)]
         [SerializeField] private float slowMoBallFocusWeight = 0.85f;
+        [Header("Slow-Motion Camera Freeze & Smooth Re-Attach")]
+        [Tooltip("Freeze the camera world X/Y position stationary at the spot where JumpSpike slow-motion begins instead of following the flying ball.")]
+        [SerializeField] private bool freezeCameraDuringSlowMo = true;
+        [Tooltip("Duration in seconds for the zero-teleport quintic S-curve catch-up from the frozen slow-motion position back to live camera tracking after slow-motion ends.")]
+        [Min(0.05f)]
+        [SerializeField] private float postSlowMoReattachDuration = DefaultPostSlowMoReattachDuration;
         [Header("Cinemachine Dual-VCam Zoom Blend")]
         [Tooltip("Drive slow-motion camera zoom using the Cinemachine Dual-VCam (CM_CourtVCam <-> CM_BallZoomVCam) EaseInOut blend rig.")]
         [SerializeField] private bool useCinemachineZoomBlend = true;
@@ -191,6 +197,7 @@ namespace Presentation.CameraSystem
         private const float DefaultPrepZoomInOrthoRatio = 0.80f;
         private const float DefaultAttackNormalOrthoRatio = 1.00f;
         private const float DefaultLastActZoomSmoothTime = 0.22f;
+        private const float DefaultPostSlowMoReattachDuration = 0.35f;
 
         private const float GroundLockSnapEpsilon = 0.002f;
         public const string OffScreenBallArrowObjectName = "P03_OffScreenBallArrow";
@@ -257,6 +264,15 @@ namespace Presentation.CameraSystem
         public int LastBallActionState { get; private set; }
         public bool IsPrepZoomInActive { get; private set; }
         public float CurrentLastActOrthoRatio { get; private set; } = DefaultAttackNormalOrthoRatio;
+        public bool FreezeCameraDuringSlowMo => freezeCameraDuringSlowMo;
+        public bool IsSlowMoCameraFrozen => isSlowMoCameraFrozen;
+        public Vector3 SlowMoFrozenPosition => slowMoFrozenWorldPos;
+        public bool IsPostSlowMoReattaching => isPostSlowMoReattaching;
+        public float PostSlowMoReattachDuration => postSlowMoReattachDuration;
+        public float PostSlowMoReattachElapsed => postSlowMoReattachElapsed;
+        public float PostSlowMoReattachProgress => postSlowMoReattachProgress;
+        public float PostSlowMoReattachBlendWeight => postSlowMoReattachBlendWeight;
+        public int SlowMoFreezeCount { get; private set; }
 
         private Camera cam;
         private float cameraZ;
@@ -290,6 +306,16 @@ namespace Presentation.CameraSystem
         private bool slowMoBurstLatched;
         private bool isApplyingSlowMoOrtho;
         private bool isSlowMoZoomRecovering;
+        private bool isSlowMoCameraFrozen;
+        private bool hasSlowMoFrozenPos;
+        private bool slowMoFreezeDrivenByTable;
+        private Vector3 slowMoFrozenWorldPos;
+        private bool isPostSlowMoReattaching;
+        private bool pendingPostSlowMoLiveSeed;
+        private Vector3 postSlowMoReattachStartPos;
+        private float postSlowMoReattachElapsed;
+        private float postSlowMoReattachProgress;
+        private float postSlowMoReattachBlendWeight;
         private SimulationDataTable subscribedTable;
 
         private bool cinemachineRigInitialized;
@@ -415,6 +441,7 @@ namespace Presentation.CameraSystem
             prepZoomInOrthoRatio = Mathf.Clamp(prepZoomInOrthoRatio, 0.5f, 1.2f);
             attackNormalOrthoRatio = Mathf.Clamp(attackNormalOrthoRatio, 0.5f, 1.5f);
             lastActZoomSmoothTime = Mathf.Max(0.01f, lastActZoomSmoothTime);
+            postSlowMoReattachDuration = Mathf.Max(0.05f, postSlowMoReattachDuration);
             if (cam == null) cam = GetComponent<Camera>();
             if (!autoFitCourt && cam != null)
             {
@@ -447,7 +474,7 @@ namespace Presentation.CameraSystem
             {
                 return true;
             }
-            if (Application.isPlaying && Time.timeScale <= 0.0001f)
+            if (Time.timeScale <= 0.0001f)
             {
                 return true;
             }
@@ -458,11 +485,16 @@ namespace Presentation.CameraSystem
         public void ApplyFramingNow() => UpdateFraming(0f);
 
         /// <summary>
-        /// Triggers the 0.4s slow-motion camera zoom-in toward the ball, after which the camera smoothly
-        /// returns to its normal orthographic size at slowMoZoomReturnSpeed.
+        /// Triggers the 0.4s slow-motion camera zoom-in on the frozen camera spot (when freezeCameraDuringSlowMo is enabled),
+        /// after which the camera smoothly returns to its normal orthographic size and live tracking.
         /// </summary>
         public void TriggerSlowMotionCameraZoom(float zoomHoldDuration = -1f)
         {
+            if (freezeCameraDuringSlowMo && !IsCurrentBallDeadOnFloorBounce())
+            {
+                BeginSlowMotionCameraFreeze(drivenByTable: false);
+            }
+
             if (!enableSlowMoCameraZoom)
             {
                 return;
@@ -488,7 +520,8 @@ namespace Presentation.CameraSystem
         {
             if (cam == null) cam = GetComponent<Camera>();
             BindSceneTable();
-            UpdateFraming(Mathf.Max(0f, dt));
+            IsPausedWithSimulation = IsSimulationLayerPaused();
+            UpdateFraming(IsPausedWithSimulation ? 0f : Mathf.Max(0f, dt));
         }
 
         private void OnTableSnapshotCommitted(ulong tick)
@@ -552,6 +585,10 @@ namespace Presentation.CameraSystem
                 ? (baseHalfHeight * lastActRatio)
                 : baseHalfHeight;
             float halfHeight = AdvanceSlowMotionZoom(effectiveBaseHalfHeight, deltaTime);
+            if (isSlowMoCameraFrozen && !slowMoFreezeDrivenByTable && slowMoZoomTimer <= 0f)
+            {
+                EndSlowMotionCameraFreeze();
+            }
             appliedOrthographicSize = halfHeight;
             cam.orthographicSize = halfHeight;
             LastCharacterScreenHeightFraction = LastCharacterWorldSize.y / (2f * halfHeight);
@@ -609,14 +646,30 @@ namespace Presentation.CameraSystem
                 // Camera strictly follows horizontal X only; Y stays floor-anchored at GroundLockedY (baseFramedY).
                 goal.y = baseFramedY;
 
-                // When slow-motion camera zoom is active or returning, blend horizontal X between CM_CourtVCam and CM_BallZoomVCam
-                // using Cinemachine's EaseInOut blend weight and Framing Transposer deadzone/softzone damping while keeping Y floor-locked.
-                Vector3 proxyBallTarget = new Vector3(smoothedProxyBallX, ballTarget.y, ballTarget.z);
-                Vector3 ballVCamTarget = ComposeCinemachineBallFramingTransposer(proxyBallTarget, goal, halfHeight, aspect, deltaTime);
-                if (slowMoZoomTimer > 0f || slowMoZoomBlend > 0.0001f)
+                if (freezeCameraDuringSlowMo)
                 {
-                    float focusT = Mathf.Clamp01(slowMoBallFocusWeight * slowMoZoomBlend);
-                    goal.x = Mathf.Lerp(goal.x, ballVCamTarget.x, focusT);
+                    // Anchor CM_BallZoomVCam on the frozen slow-mo camera spot instead of attaching to the moving ball.
+                    if (hasSlowMoFrozenPos && (isSlowMoCameraFrozen || isPostSlowMoReattaching || slowMoZoomBlend > 0.0001f))
+                    {
+                        ballZoomVCamDampedPos = slowMoFrozenWorldPos;
+                    }
+                    else
+                    {
+                        ballZoomVCamDampedPos = new Vector3(goal.x, baseFramedY, cameraZ);
+                    }
+                    ballZoomVCamVelocity = Vector3.zero;
+                    hasBallZoomVCamPos = true;
+                }
+                else
+                {
+                    // Legacy fallback when freezeCameraDuringSlowMo is disabled in Inspector.
+                    Vector3 proxyBallTarget = new Vector3(smoothedProxyBallX, ballTarget.y, ballTarget.z);
+                    Vector3 ballVCamTarget = ComposeCinemachineBallFramingTransposer(proxyBallTarget, goal, halfHeight, aspect, deltaTime);
+                    if (slowMoZoomTimer > 0f || slowMoZoomBlend > 0.0001f)
+                    {
+                        float focusT = Mathf.Clamp01(slowMoBallFocusWeight * slowMoZoomBlend);
+                        goal.x = Mathf.Lerp(goal.x, ballVCamTarget.x, focusT);
+                    }
                 }
             }
             else
@@ -638,55 +691,112 @@ namespace Presentation.CameraSystem
             goal.y = baseFramedY;
             LastClampedTarget = goal;
 
-            if (!hasSmoothedPosition)
+            Vector3 finalPosition;
+            if (freezeCameraDuringSlowMo && isSlowMoCameraFrozen && hasSlowMoFrozenPos)
             {
-                smoothedPosition = BallTargetAvailable ? goal : new Vector3(current.x, baseFramedY, cameraZ);
+                // Freeze camera X/Y stationary right at slowMoFrozenWorldPos throughout the entire JumpSpike slow-motion window.
+                slowMoFrozenWorldPos.z = cameraZ;
+                smoothedPosition = slowMoFrozenWorldPos;
+                smoothingVelocity = Vector3.zero;
                 hasSmoothedPosition = true;
-            }
-
-            if (activeHorizontalSmoothTime <= 0f || deltaTime <= 0f)
-            {
-                // Keep the established court framing immediately available to editor capture tools.
-                // Runtime follow uses LateUpdate with a positive unscaled delta.
-                if (BallTargetAvailable && activeHorizontalSmoothTime <= 0f) smoothedPosition = goal;
-                else if (!BallTargetAvailable) smoothedPosition = framed;
-                smoothedPosition.y = baseFramedY;
-                smoothingVelocity.y = 0f;
+                LastShakeOffset = Vector3.zero;
+                finalPosition = slowMoFrozenWorldPos;
             }
             else
             {
-                smoothedPosition = Vector3.SmoothDamp(
-                    smoothedPosition,
-                    goal,
-                    ref smoothingVelocity,
-                    activeHorizontalSmoothTime,
-                    activeMaxHorizontalSpeed,
-                    deltaTime);
-                smoothedPosition.y = baseFramedY;
-                smoothingVelocity.y = 0f;
-            }
-
-            // Re-clamp the smoothed value so viewport resize/reset cannot temporarily reveal beyond
-            // the court bounds, and synchronize smoothingVelocity if a bound is touched during zoom-out expansion.
-            Vector3 preClampSmoothed = smoothedPosition;
-            smoothedPosition = ClampToCourtBounds(smoothedPosition, halfHeight, aspect, required, framed);
-            smoothedPosition.y = baseFramedY;
-            if (Mathf.Abs(smoothedPosition.x - preClampSmoothed.x) > 0.0001f)
-            {
-                if ((smoothedPosition.x > preClampSmoothed.x && smoothingVelocity.x < 0f) ||
-                    (smoothedPosition.x < preClampSmoothed.x && smoothingVelocity.x > 0f))
+                if (pendingPostSlowMoLiveSeed)
                 {
-                    smoothingVelocity.x = 0f;
+                    smoothedPosition = BallTargetAvailable ? goal : framed;
+                    smoothedPosition.y = baseFramedY;
+                    smoothedPosition.z = cameraZ;
+                    smoothingVelocity = Vector3.zero;
+                    hasSmoothedPosition = true;
+                    pendingPostSlowMoLiveSeed = false;
+                }
+                else if (!hasSmoothedPosition)
+                {
+                    smoothedPosition = BallTargetAvailable ? goal : new Vector3(current.x, baseFramedY, cameraZ);
+                    hasSmoothedPosition = true;
+                }
+
+                if (activeHorizontalSmoothTime <= 0f || deltaTime <= 0f)
+                {
+                    // Keep the established court framing immediately available to editor capture tools.
+                    // Runtime follow uses LateUpdate with a positive unscaled delta.
+                    if (BallTargetAvailable && activeHorizontalSmoothTime <= 0f) smoothedPosition = goal;
+                    else if (!BallTargetAvailable) smoothedPosition = framed;
+                    smoothedPosition.y = baseFramedY;
+                    smoothingVelocity.y = 0f;
+                }
+                else
+                {
+                    smoothedPosition = Vector3.SmoothDamp(
+                        smoothedPosition,
+                        goal,
+                        ref smoothingVelocity,
+                        activeHorizontalSmoothTime,
+                        activeMaxHorizontalSpeed,
+                        deltaTime);
+                    smoothedPosition.y = baseFramedY;
+                    smoothingVelocity.y = 0f;
+                }
+
+                // Re-clamp the smoothed value so viewport resize/reset cannot temporarily reveal beyond
+                // the court bounds, and synchronize smoothingVelocity if a bound is touched during zoom-out expansion.
+                Vector3 preClampSmoothed = smoothedPosition;
+                smoothedPosition = ClampToCourtBounds(smoothedPosition, halfHeight, aspect, required, framed);
+                smoothedPosition.y = baseFramedY;
+                if (Mathf.Abs(smoothedPosition.x - preClampSmoothed.x) > 0.0001f)
+                {
+                    if ((smoothedPosition.x > preClampSmoothed.x && smoothingVelocity.x < 0f) ||
+                        (smoothedPosition.x < preClampSmoothed.x && smoothingVelocity.x > 0f))
+                    {
+                        smoothingVelocity.x = 0f;
+                    }
+                }
+                smoothingVelocity.y = 0f;
+                smoothedPosition.z = cameraZ;
+
+                Vector3 livePosition = ApplyImpactShakeOffset(smoothedPosition, deltaTime, halfHeight, aspect, required, framed);
+                livePosition.y = baseFramedY;
+                livePosition.z = cameraZ;
+
+                if (freezeCameraDuringSlowMo && isPostSlowMoReattaching)
+                {
+                    float reattachDuration = Mathf.Max(0.05f, postSlowMoReattachDuration);
+                    if (deltaTime > 0f)
+                    {
+                        postSlowMoReattachElapsed = Mathf.Min(reattachDuration, postSlowMoReattachElapsed + deltaTime);
+                    }
+
+                    postSlowMoReattachProgress = Mathf.Clamp01(postSlowMoReattachElapsed / reattachDuration);
+                    postSlowMoReattachBlendWeight = EvaluateQuinticSmoothStep(postSlowMoReattachProgress);
+                    Vector3 frozenStart = new Vector3(postSlowMoReattachStartPos.x, postSlowMoReattachStartPos.y, cameraZ);
+                    finalPosition = Vector3.Lerp(frozenStart, livePosition, postSlowMoReattachBlendWeight);
+                    finalPosition.z = cameraZ;
+
+                    if (postSlowMoReattachProgress >= 0.9999f)
+                    {
+                        finalPosition = livePosition;
+                        isPostSlowMoReattaching = false;
+                        postSlowMoReattachProgress = 1f;
+                        postSlowMoReattachBlendWeight = 1f;
+                    }
+                }
+                else
+                {
+                    finalPosition = livePosition;
                 }
             }
-            smoothingVelocity.y = 0f;
-            smoothedPosition.z = cameraZ;
 
-            Vector3 finalPosition = ApplyImpactShakeOffset(smoothedPosition, deltaTime, halfHeight, aspect, required, framed);
-            finalPosition.y = baseFramedY;
-            finalPosition.z = cameraZ;
             transform.position = finalPosition;
-            SyncCinemachineVirtualCameras(framed, hasBallZoomVCamPos ? ballZoomVCamDampedPos : finalPosition, effectiveBaseHalfHeight);
+            Vector3 courtVCamSyncPos = (freezeCameraDuringSlowMo && (isSlowMoCameraFrozen || isPostSlowMoReattaching))
+                ? finalPosition
+                : framed;
+            Vector3 ballVCamSyncPos = (freezeCameraDuringSlowMo && hasSlowMoFrozenPos && (isSlowMoCameraFrozen || isPostSlowMoReattaching || slowMoZoomBlend > 0.0001f))
+                ? slowMoFrozenWorldPos
+                : (hasBallZoomVCamPos ? ballZoomVCamDampedPos : finalPosition);
+            SyncCinemachineVirtualCameras(courtVCamSyncPos, ballVCamSyncPos, effectiveBaseHalfHeight);
 
             float visibleHeight = halfHeight * 2f;
             float visibleWidth = visibleHeight * aspect;
@@ -1067,7 +1177,7 @@ namespace Presentation.CameraSystem
                             1f,
                             deltaTime / effectiveBlendIn);
                     }
-                    else if (cinemachineBlendProgress <= 0.0001f)
+                    else if (cinemachineBlendProgress <= 0.0001f && !IsPausedWithSimulation)
                     {
                         cinemachineBlendProgress = Mathf.MoveTowards(0f, 1f, (1f / 60f) / effectiveBlendIn);
                     }
@@ -1172,6 +1282,16 @@ namespace Presentation.CameraSystem
             float cubic = u * u * (3f - 2f * u);
             float quintic = u * u * u * (u * (u * 6f - 15f) + 10f);
             return Mathf.Lerp(cubic, quintic, 0.55f);
+        }
+
+        /// <summary>
+        /// Evaluates C2-continuous quintic Perlin smoothstep w(u) = u^3 * (6u^2 - 15u + 10)
+        /// with w(0)=0, w(1)=1, and zero first & second derivatives at both endpoints for teleport-free camera re-attachment.
+        /// </summary>
+        private static float EvaluateQuinticSmoothStep(float t)
+        {
+            float u = Mathf.Clamp01(t);
+            return u * u * u * (u * (u * 6f - 15f) + 10f);
         }
 
         private Vector3 ComposeCinemachineBallFramingTransposer(
@@ -1503,8 +1623,15 @@ namespace Presentation.CameraSystem
             }
             if (ballZoomTargetProxy != null)
             {
-                float proxyX = BallTargetAvailable ? activeProxyTargetWorldX : LastBallTargetWorld.x;
-                ballZoomTargetProxy.position = new Vector3(proxyX, LastBallTargetWorld.y, 0f);
+                if (freezeCameraDuringSlowMo && hasSlowMoFrozenPos && (isSlowMoCameraFrozen || isPostSlowMoReattaching || slowMoZoomBlend > 0.0001f))
+                {
+                    ballZoomTargetProxy.position = new Vector3(slowMoFrozenWorldPos.x, slowMoFrozenWorldPos.y, 0f);
+                }
+                else
+                {
+                    float proxyX = BallTargetAvailable ? activeProxyTargetWorldX : LastBallTargetWorld.x;
+                    ballZoomTargetProxy.position = new Vector3(proxyX, LastBallTargetWorld.y, 0f);
+                }
             }
 
             if (cinemachinePackageBound)
@@ -1619,6 +1746,76 @@ namespace Presentation.CameraSystem
             }
         }
 
+        private Vector3 GetCurrentCameraWorldPos()
+        {
+            if (!cameraZInitialized)
+            {
+                cameraZ = transform.position.z;
+                cameraZInitialized = true;
+            }
+            return new Vector3(transform.position.x, transform.position.y, cameraZ);
+        }
+
+        private bool IsCurrentBallDeadOnFloorBounce()
+        {
+            return TryReadBallRecord(out SimulationEntityRecord ball) &&
+                   ball.hasBallGameplayState &&
+                   ball.stateFrame > 0;
+        }
+
+        private void BeginSlowMotionCameraFreeze(bool drivenByTable, bool isFreshRetrigger = false)
+        {
+            Vector3 currentCamPos = GetCurrentCameraWorldPos();
+            if (!isSlowMoCameraFrozen || isFreshRetrigger)
+            {
+                slowMoFrozenWorldPos = currentCamPos;
+                hasSlowMoFrozenPos = true;
+                SlowMoFreezeCount++;
+            }
+
+            isSlowMoCameraFrozen = true;
+            slowMoFreezeDrivenByTable = slowMoFreezeDrivenByTable || drivenByTable;
+            isPostSlowMoReattaching = false;
+            pendingPostSlowMoLiveSeed = false;
+            postSlowMoReattachElapsed = 0f;
+            postSlowMoReattachProgress = 0f;
+            postSlowMoReattachBlendWeight = 0f;
+            smoothedPosition = slowMoFrozenWorldPos;
+            smoothingVelocity = Vector3.zero;
+            hasSmoothedPosition = true;
+            ballZoomVCamDampedPos = slowMoFrozenWorldPos;
+            ballZoomVCamVelocity = Vector3.zero;
+            hasBallZoomVCamPos = true;
+        }
+
+        private void EndSlowMotionCameraFreeze()
+        {
+            if (!isSlowMoCameraFrozen)
+            {
+                return;
+            }
+
+            isSlowMoCameraFrozen = false;
+            slowMoFreezeDrivenByTable = false;
+            postSlowMoReattachStartPos = hasSlowMoFrozenPos ? slowMoFrozenWorldPos : GetCurrentCameraWorldPos();
+            isPostSlowMoReattaching = true;
+            pendingPostSlowMoLiveSeed = true;
+            postSlowMoReattachElapsed = 0f;
+            postSlowMoReattachProgress = 0f;
+            postSlowMoReattachBlendWeight = 0f;
+        }
+
+        private void ResetSlowMotionCameraFreezeState()
+        {
+            isSlowMoCameraFrozen = false;
+            slowMoFreezeDrivenByTable = false;
+            isPostSlowMoReattaching = false;
+            pendingPostSlowMoLiveSeed = false;
+            postSlowMoReattachElapsed = 0f;
+            postSlowMoReattachProgress = 0f;
+            postSlowMoReattachBlendWeight = 0f;
+        }
+
         private void EvaluateSlowMotionCameraEvent()
         {
             if (boundTable == null && SimulationDataTable.Instance != null)
@@ -1646,6 +1843,7 @@ namespace Presentation.CameraSystem
                 cinemachineBlendProgress = 0f;
                 courtVCamPriority = VCamBaseCourtPriority;
                 ballZoomVCamPriority = VCamInactiveBallZoomPriority;
+                ResetSlowMotionCameraFreezeState();
                 if (lastBaseOrthographicSize > 0.01f)
                 {
                     currentSlowMoOrthoSize = lastBaseOrthographicSize;
@@ -1660,6 +1858,10 @@ namespace Presentation.CameraSystem
                 if (slowMoZoomTimer > 0f)
                 {
                     slowMoZoomTimer = 0f;
+                }
+                if (isSlowMoCameraFrozen)
+                {
+                    EndSlowMotionCameraFreeze();
                 }
                 slowMoBurstLatched = true;
                 lastObservedReservedHeader = currentReserved;
@@ -1676,16 +1878,34 @@ namespace Presentation.CameraSystem
             bool risingFromTable = didTriggerFlag || (currentReserved > 0 && (previousReserved == 0 || currentReserved > previousReserved));
             bool risingFromObserved = currentReserved > 0 && (lastObservedReservedHeader == 0 || currentReserved > lastObservedReservedHeader);
             bool freshRetriggerWhileActive = currentReserved > 0 && lastObservedReservedHeader > 0 && currentReserved > lastObservedReservedHeader;
+            bool shouldStartSlowMoBurst = ((!slowMoBurstLatched && (risingFromTable || risingFromObserved)) || freshRetriggerWhileActive);
 
-            if (enableSlowMoCameraZoom &&
-                ((!slowMoBurstLatched && (risingFromTable || risingFromObserved)) || freshRetriggerWhileActive))
+            if (shouldStartSlowMoBurst)
             {
                 slowMoBurstLatched = true;
-                TriggerSlowMotionCameraZoom(slowMoZoomDuration);
+                if (freezeCameraDuringSlowMo)
+                {
+                    BeginSlowMotionCameraFreeze(drivenByTable: true, isFreshRetrigger: freshRetriggerWhileActive);
+                }
+                if (enableSlowMoCameraZoom)
+                {
+                    TriggerSlowMotionCameraZoom(slowMoZoomDuration);
+                }
+            }
+            else if (currentReserved > 0)
+            {
+                if (freezeCameraDuringSlowMo && isSlowMoCameraFrozen)
+                {
+                    slowMoFreezeDrivenByTable = true;
+                }
             }
             else if (currentReserved <= 0 && !didTriggerFlag)
             {
                 slowMoBurstLatched = false;
+                if (isSlowMoCameraFrozen && slowMoFreezeDrivenByTable)
+                {
+                    EndSlowMotionCameraFreeze();
+                }
             }
 
             lastObservedReservedHeader = currentReserved;

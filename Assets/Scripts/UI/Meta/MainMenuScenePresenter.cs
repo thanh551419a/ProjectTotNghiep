@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using Spike.Meta;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Spike.UI.Meta
+{
+    // =========================================================================
+    // 1. MAIN MENU SCENE PRESENTER — v0.2.0 OPEN COURT HUB
+    //    (Assets/Scenes/MainMenu.unity)
+    //    >75% Vivid Open Court + Top-Left Featured S-Poster + Center Athlete
+    //    + Compact Bottom-Right Corner Play Cluster (PvP + Stage Chip + Play)
+    // =========================================================================
+    [DisallowMultipleComponent]
+    public sealed class MainMenuScenePresenter : MonoBehaviour
+    {
+        [Header("Core Scene Refs")]
+        [SerializeField] private SpikeSceneRouter router;
+        [SerializeField] private Image arenaBackdropImage;
+        [SerializeField] private SerializedCharacterStageRig stageRig;
+
+        [Header("Top-Left Featured S-Rank Poster (Opens Scouting)")]
+        [SerializeField] private Button featuredPosterBtn;
+        [SerializeField] private Image featuredPosterPoseImg;
+        [SerializeField] private SerializedRarityBadge featuredPosterRarityBadge;
+        [SerializeField] private Text featuredPosterNameText;
+        [SerializeField] private Text featuredPosterSubText;
+
+        [Header("Center Equipped Hero Identity Pill (Opens Roster)")]
+        [SerializeField] private SerializedRarityBadge equippedRarityBadge;
+        [SerializeField] private Text equippedNameText;
+        [SerializeField] private GameObject equippedBtBadgeObj;
+        [SerializeField] private Text equippedBtBadgeText;
+        [SerializeField] private Text equippedMetaSubText;
+        [SerializeField] private Text equippedStatsText;
+        [SerializeField] private Button manageEquippedBtn;
+
+        [Header("Bottom-Right Compact Corner Play Cluster")]
+        [SerializeField] private Button stageChipBtn;
+        [SerializeField] private Text playPvEStageSubText;
+        [SerializeField] private SerializedStarRow playPvEStageStars;
+        [SerializeField] private Button playPvETicketBtn;
+        [SerializeField] private Button playPvPCardBtn;
+        [SerializeField] private Text playPvPStakeBadgeText;
+
+        [Header("Top-Dock Navigation Refs (Persistent UnityEvents)")]
+        [SerializeField] private Button shopScoutingBtn;
+        [SerializeField] private Text shopDiamondHintText;
+        [SerializeField] private Button playerManagementBtn;
+        [SerializeField] private Text playerOwnedHintText;
+        [SerializeField] private Button inventoryVaultBtn;
+        [SerializeField] private Text inventoryStonesHintText;
+
+        private SpikeMetaDataService subscribedService;
+
+        public Button FeaturedPosterBtn => featuredPosterBtn;
+        public Button ManageEquippedBtn => manageEquippedBtn;
+        public Button StageChipBtn => stageChipBtn;
+        public Button PlayPvETicketBtn => playPvETicketBtn;
+        public Button PlayPvPCardBtn => playPvPCardBtn;
+        public Button ShopScoutingBtn => shopScoutingBtn;
+        public Button PlayerManagementBtn => playerManagementBtn;
+        public Button InventoryVaultBtn => inventoryVaultBtn;
+
+        public void AssignEditorReferences(
+            SpikeSceneRouter sceneRouter,
+            Image arenaBg,
+            SerializedCharacterStageRig rig,
+            Button posterBtn,
+            Image posterPose,
+            SerializedRarityBadge posterRar,
+            Text posterName,
+            Text posterSub,
+            SerializedRarityBadge rarBadge,
+            Text eqName,
+            GameObject btObj,
+            Text btTxt,
+            Text eqSub,
+            Text eqStats,
+            Button manageBtn,
+            Button stgChipBtn,
+            Text pveSub,
+            SerializedStarRow pveStars,
+            Button pveBtn,
+            Button pvpBtn,
+            Text pvpBadge,
+            Button shopBtn,
+            Text shopHint,
+            Button rosterBtn,
+            Text rosterHint,
+            Button invBtn,
+            Text invHint)
+        {
+            router = sceneRouter;
+            arenaBackdropImage = arenaBg;
+            stageRig = rig;
+            featuredPosterBtn = posterBtn;
+            featuredPosterPoseImg = posterPose;
+            featuredPosterRarityBadge = posterRar;
+            featuredPosterNameText = posterName;
+            featuredPosterSubText = posterSub;
+            equippedRarityBadge = rarBadge;
+            equippedNameText = eqName;
+            equippedBtBadgeObj = btObj;
+            equippedBtBadgeText = btTxt;
+            equippedMetaSubText = eqSub;
+            equippedStatsText = eqStats;
+            manageEquippedBtn = manageBtn;
+            stageChipBtn = stgChipBtn;
+            playPvEStageSubText = pveSub;
+            playPvEStageStars = pveStars;
+            playPvETicketBtn = pveBtn;
+            playPvPCardBtn = pvpBtn;
+            playPvPStakeBadgeText = pvpBadge;
+            shopScoutingBtn = shopBtn;
+            shopDiamondHintText = shopHint;
+            playerManagementBtn = rosterBtn;
+            playerOwnedHintText = rosterHint;
+            inventoryVaultBtn = invBtn;
+            inventoryStonesHintText = invHint;
+        }
+
+        private void OnEnable()
+        {
+            subscribedService = SpikeMetaDataService.Instance;
+            subscribedService.EnsureInitialized();
+            subscribedService.OnPlayerDataChanged -= Refresh;
+            subscribedService.OnPlayerDataChanged += Refresh;
+            Refresh();
+        }
+
+        private void OnDisable()
+        {
+            if (subscribedService != null)
+            {
+                subscribedService.OnPlayerDataChanged -= Refresh;
+                subscribedService = null;
+            }
+        }
+
+        public void Refresh()
+        {
+            SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            if (svc == null) return;
+            svc.EnsureInitialized();
+
+            if (arenaBackdropImage != null)
+            {
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Gym");
+            }
+
+            // 1. Bind Featured S-Rank Poster (Top-Left)
+            CharacterBaseData featuredAce = FindFeaturedBannerCharacter(svc);
+            if (featuredAce != null)
+            {
+                if (featuredPosterPoseImg != null)
+                {
+                    featuredPosterPoseImg.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(featuredAce.spritePose);
+                }
+                if (featuredPosterRarityBadge.background != null)
+                {
+                    featuredPosterRarityBadge.Bind(svc.BaseData, featuredAce.rarity);
+                }
+                if (featuredPosterNameText != null)
+                {
+                    featuredPosterNameText.text = featuredAce.name;
+                }
+                if (featuredPosterSubText != null)
+                {
+                    featuredPosterSubText.text = $"{featuredAce.DisplayClassCode}  ·  SCOUT ›";
+                }
+            }
+
+            // 2. Bind Center Equipped Athlete + Floating Identity Pill
+            OwnedCharacterData eqOwned = svc.GetEquippedOwnedCharacter();
+            CharacterBaseData eqBase = svc.GetEquippedBaseCharacter();
+            int jersey = eqBase != null ? eqBase.jerseyNumber : 7;
+            string rawPose = eqBase != null ? eqBase.spritePose : "serve";
+            string homePose = string.IsNullOrWhiteSpace(rawPose) || string.Equals(rawPose, "idle", StringComparison.OrdinalIgnoreCase)
+                ? "serve"
+                : rawPose;
+            stageRig.Bind(homePose, $"{jersey:00}", warmLighting: true, mirrorX: false);
+
+            if (eqBase != null && eqOwned != null)
+            {
+                if (equippedRarityBadge.background != null)
+                {
+                    equippedRarityBadge.Bind(svc.BaseData, eqBase.rarity);
+                }
+                if (equippedNameText != null)
+                {
+                    equippedNameText.text = eqBase.name;
+                }
+                if (equippedBtBadgeObj != null)
+                {
+                    equippedBtBadgeObj.SetActive(eqOwned.breakthroughTier > 0);
+                }
+                if (equippedBtBadgeText != null)
+                {
+                    equippedBtBadgeText.text = $"+{eqOwned.breakthroughTier}";
+                }
+                if (equippedMetaSubText != null)
+                {
+                    equippedMetaSubText.text = $"{eqBase.DisplayClassCode}  ·  #{eqBase.jerseyNumber:00}  ·  LV.{eqOwned.level:00}  ·  <color=#F0B64C>OVR {eqOwned.Overall}</color>";
+                }
+                if (equippedStatsText != null)
+                {
+                    equippedStatsText.text = $"ATK {eqOwned.attack}  DEF {eqOwned.defense}  SPD {eqOwned.speed}  JMP {eqOwned.jump}";
+                }
+            }
+
+            // 3. Bind Bottom-Right Stage Chip & PvP Stake Badge
+            StageBaseData highestStage = FindHighestUnlockedStage(svc);
+            if (highestStage != null)
+            {
+                StageProgressData stgProg = svc.GetStageProgress(highestStage.id);
+                int stars = stgProg != null ? stgProg.bestStars : 0;
+                if (playPvEStageSubText != null)
+                {
+                    playPvEStageSubText.text = $"STAGE {highestStage.stageNumber:00}";
+                }
+                playPvEStageStars.SetStars(stars);
+            }
+
+            MatchRulesConfig rules = svc.BaseData.matchRules ?? new MatchRulesConfig();
+            if (playPvPStakeBadgeText != null)
+            {
+                playPvPStakeBadgeText.text = $"{rules.pvpMinStake}–{rules.pvpMaxStake} <color=#9BD4F5>◆</color>";
+            }
+        }
+
+        private static CharacterBaseData FindFeaturedBannerCharacter(SpikeMetaDataService svc)
+        {
+            List<CharacterBaseData> list = svc?.BaseData?.characters;
+            if (list == null || list.Count == 0) return null;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i] != null && string.Equals(list[i].rarity, "S", StringComparison.OrdinalIgnoreCase))
+                    return list[i];
+            }
+            return list[list.Count - 1];
+        }
+
+        private static StageBaseData FindHighestUnlockedStage(SpikeMetaDataService svc)
+        {
+            if (svc?.BaseData?.stages == null || svc.BaseData.stages.Count == 0) return null;
+            StageBaseData best = svc.BaseData.stages[0];
+            for (int i = 0; i < svc.BaseData.stages.Count; i++)
+            {
+                StageBaseData s = svc.BaseData.stages[i];
+                if (s == null) continue;
+                StageProgressData prog = svc.GetStageProgress(s.id);
+                if (prog != null && prog.unlocked) best = s;
+            }
+            return best;
+        }
+
+        // Persistent UnityEvent Methods
+        public void OnClickPlayPvE()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
+            if (router != null) router.OpenPvECampaign();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PvECampaignSceneName, true, true);
+        }
+
+        public void OnClickPlayPvP()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
+            if (router != null) router.OpenPvPArena();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PvPArenaSceneName, true, true);
+        }
+
+        public void OnClickShopScouting()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (router != null) router.OpenShopScouting();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.ShopScoutingSceneName, true, true);
+        }
+
+        public void OnClickPlayerManagement()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (router != null) router.OpenPlayerManagement();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PlayerManagementSceneName, true, true);
+        }
+
+        public void OnClickManageEquipped()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            string eqId = SpikeMetaDataService.Instance.PlayerData.equippedCharacterId;
+            SpikeMetaSession.SelectedCharacterId = eqId;
+            if (router != null) router.OpenPlayerManagementForCharacter(eqId);
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PlayerManagementSceneName, true, true);
+        }
+
+        public void OnClickInventoryVault()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (router != null) router.OpenInventoryVault();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, true, true);
+        }
+    }
+}

@@ -70,20 +70,20 @@ namespace Simulation
             "MOVEMENT SLIDER"
         };
 
-        // "The Spike Cross" Broadcast Obsidian & Electric Cyan/Gold Palette
-        private static readonly Color32 ToggleNormalColor = new Color32(14, 21, 37, 238);     // #0E1525 @ 93%
-        private static readonly Color32 ToggleActiveColor = new Color32(16, 185, 129, 248);   // Emerald #10B981 when Done/Active
-        private static readonly Color32 ToggleOutlineNormal = new Color32(56, 189, 248, 210); // Electric Cyan #38BDF8
-        private static readonly Color32 ToggleOutlineActive = new Color32(245, 158, 11, 255); // Warm Gold #F59E0B
-        private static readonly Color32 ToolbarBgColor = new Color32(14, 21, 37, 242);        // #0E1525 @ 95%
-        private static readonly Color32 ToolbarBorderColor = new Color32(56, 189, 248, 180);  // Cyan border
-        private static readonly Color32 ToolbarAccentStripeColor = new Color32(245, 158, 11, 255); // Gold top bar
-        private static readonly Color32 ToolbarBtnColor = new Color32(30, 41, 59, 248);       // Slate pill #1E293B
-        private static readonly Color32 ToolbarAccentBtnColor = new Color32(16, 185, 129, 248); // Emerald #10B981
-        private static readonly Color32 ToolbarWarnBtnColor = new Color32(239, 68, 68, 245);  // Coral Red #EF4444
-        private static readonly Color32 SliderTrackColor = new Color32(15, 23, 42, 255);
-        private static readonly Color32 SliderFillColor = new Color32(56, 189, 248, 255);     // Electric Cyan #38BDF8
-        private static readonly Color32 SliderKnobColor = new Color32(245, 158, 11, 255);     // Warm Gold #F59E0B
+        // "Night Ticket" Atmospheric Dark Matte & Restrained Gold Palette (v0.1.0)
+        private static readonly Color32 ToggleNormalColor = new Color32(16, 19, 24, 224);       // rgba(16,19,24,0.88)
+        private static readonly Color32 ToggleActiveColor = new Color32(99, 210, 151, 244);     // Emerald #63D297 when Done/Active
+        private static readonly Color32 ToggleOutlineNormal = new Color32(255, 255, 255, 48);   // Crisp 1px subtle hairline
+        private static readonly Color32 ToggleOutlineActive = new Color32(240, 182, 76, 255);   // Restrained Gold #F0B64C
+        private static readonly Color32 ToolbarBgColor = new Color32(16, 19, 24, 242);          // rgba(16,19,24,0.95)
+        private static readonly Color32 ToolbarBorderColor = new Color32(255, 255, 255, 48);    // Subtle white border
+        private static readonly Color32 ToolbarAccentStripeColor = new Color32(240, 182, 76, 255); // Gold top bar #F0B64C
+        private static readonly Color32 ToolbarBtnColor = new Color32(26, 30, 38, 245);         // Matte keycap #1A1E26
+        private static readonly Color32 ToolbarAccentBtnColor = new Color32(99, 210, 151, 245); // Emerald #63D297
+        private static readonly Color32 ToolbarWarnBtnColor = new Color32(228, 88, 88, 242);    // Crimson #E45858
+        private static readonly Color32 SliderTrackColor = new Color32(12, 14, 18, 245);
+        private static readonly Color32 SliderFillColor = new Color32(167, 172, 178, 255);      // Neutral Gray #A7ACB2
+        private static readonly Color32 SliderKnobColor = new Color32(240, 182, 76, 255);       // Gold #F0B64C
 
         private Canvas canvas;
         private RectTransform canvasRect;
@@ -1112,11 +1112,12 @@ namespace Simulation
                 toggleButtonLabel = toggleButtonRect.GetComponentInChildren<Text>(true);
             }
 
-            // Dock Toggle Button in Top-Left utility slot #1 (completely separate from Top-Center Scoreboard & Top-Right BGM/Pause)
+            // Dock Toggle Button in Top-Left utility slot #1 (inside >= 39dp notch-safe area)
+            Rect effectiveSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
             PositionScreenPoint(
                 toggleButtonRect,
-                Screen.safeArea.xMin + 104f * uiScale,
-                Screen.safeArea.yMax - 38f * uiScale);
+                effectiveSafe.xMin + 104f * uiScale,
+                effectiveSafe.yMax - 38f * uiScale);
 
             Transform existingToolbar = transform.Find(ToolbarPanelName);
             if (existingToolbar == null)
@@ -1278,8 +1279,8 @@ namespace Simulation
             // Dock LayoutEditorToolbar cleanly BELOW the Top-Center Scoreboard (zero overlap with Scoreboard or Top-Left/Top-Right buttons)
             PositionScreenPoint(
                 toolbarRect,
-                Screen.safeArea.center.x,
-                Screen.safeArea.yMax - 176f * uiScale);
+                effectiveSafe.center.x,
+                effectiveSafe.yMax - 176f * uiScale);
 
             EnsureMovementSliderHud(layer, invScale);
             EnsureRamStatsHud(layer, invScale, topPillSize);
@@ -1298,8 +1299,8 @@ namespace Simulation
 
             Vector2 capsuleTrackSize = new Vector2(336f * invScale, 128f * invScale);
             Vector2 circleKnobSize = new Vector2(114f * invScale, 114f * invScale);
-            Color capsuleTrackColor = new Color(0.08f, 0.10f, 0.13f, 0.46f);
-            Color idleKnobColor = new Color(0.06f, 0.08f, 0.10f, 0.68f);
+            Color capsuleTrackColor = new Color(0.059f, 0.067f, 0.082f, 0.54f);
+            Color idleKnobColor = new Color(0.095f, 0.108f, 0.132f, 0.82f);
 
             Transform existingSlider = transform.Find(MovementSliderName);
             if (existingSlider == null)
@@ -1392,11 +1393,13 @@ namespace Simulation
                 }
             }
 
-            // Bottom-Left movement zone (220f, 108f) matching The Spike Cross stadium capsule placement
+            // Bottom-Left movement zone (220f, 108f) inside >= 39dp notch-safe area + subtle ◀ / ▶ visual chevrons
+            EnsureMovementChevronHints(movementSliderRect, layer, invScale);
+            Rect sliderSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
             PositionScreenPoint(
                 movementSliderRect,
-                Screen.safeArea.xMin + 220f * uiScale,
-                Screen.safeArea.yMin + 108f * uiScale);
+                sliderSafe.xMin + 220f * uiScale,
+                sliderSafe.yMin + 108f * uiScale);
 
             defaultSliderAnchoredPosition = movementSliderRect.anchoredPosition;
             currentSliderAnchoredPosition = defaultSliderAnchoredPosition;
@@ -1419,6 +1422,47 @@ namespace Simulation
                 sliderDragHandle = movementSliderRect.gameObject.AddComponent<ActionButtonDragHandle>();
             }
             sliderDragHandle.Configure(this, MovementSliderControlId);
+        }
+
+        private void EnsureMovementChevronHints(RectTransform sliderRoot, int layer, float invScale)
+        {
+            if (sliderRoot == null) return;
+            EnsureSingleChevronHint(sliderRoot, "LeftArrowHint", "◀", new Vector2(-118f * invScale, 0f), layer, invScale);
+            EnsureSingleChevronHint(sliderRoot, "RightArrowHint", "▶", new Vector2(118f * invScale, 0f), layer, invScale);
+        }
+
+        private void EnsureSingleChevronHint(RectTransform parent, string objName, string symbol, Vector2 anchoredPos, int layer, float invScale)
+        {
+            Transform tr = parent.Find(objName);
+            Text txt;
+            if (tr == null)
+            {
+                var go = new GameObject(objName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+                go.layer = layer;
+                tr = go.transform;
+                tr.SetParent(parent, false);
+                tr.SetAsFirstSibling();
+                txt = go.GetComponent<Text>();
+            }
+            else
+            {
+                txt = tr.GetComponent<Text>();
+            }
+            var rt = (RectTransform)tr;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = new Vector2(54f * invScale, 54f * invScale);
+            if (txt != null)
+            {
+                txt.font = uiFont;
+                txt.fontStyle = FontStyle.Bold;
+                txt.fontSize = Mathf.Max(16, Mathf.RoundToInt(28f * invScale));
+                txt.alignment = TextAnchor.MiddleCenter;
+                txt.color = new Color(0.95f, 0.94f, 0.90f, 0.52f);
+                txt.text = symbol;
+                txt.raycastTarget = false;
+            }
         }
 
         private void EnsureRamStatsHud(int layer, float invScale, Vector2 topPillSize)
@@ -1450,11 +1494,12 @@ namespace Simulation
                 ramStatsToggleLabel = ramStatsToggleButtonRect.GetComponentInChildren<Text>(true);
             }
 
-            // Top-Left utility slot #2 (182x56 at x=294, shifted cleanly into the freed slot well left of Top-Center Scoreboard)
+            // Top-Left utility slot #2 inside >= 39dp notch-safe area
+            Rect ramSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
             PositionScreenPoint(
                 ramStatsToggleButtonRect,
-                Screen.safeArea.xMin + 294f * uiScale,
-                Screen.safeArea.yMax - 38f * uiScale);
+                ramSafe.xMin + 294f * uiScale,
+                ramSafe.yMax - 38f * uiScale);
 
             string[] rowNames = { "ATK", "JMP", "SPD", "DEF" };
             string[] sliderNames = { "AtkSlider", "JmpSlider", "SpdSlider", "DefSlider" };
@@ -2137,8 +2182,8 @@ namespace Simulation
     [DisallowMultipleComponent]
     public sealed class MovementHorizontalSliderControl : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
-        private static readonly Color IdleKnobColor = new Color(0.06f, 0.08f, 0.10f, 0.68f);
-        private static readonly Color ActiveKnobColor = new Color(0.14f, 0.18f, 0.24f, 0.82f);
+        private static readonly Color IdleKnobColor = new Color(0.095f, 0.108f, 0.132f, 0.82f);
+        private static readonly Color ActiveKnobColor = new Color(0.941f, 0.714f, 0.298f, 0.90f); // Gold #F0B64C active thumb
 
         private RectTransform trackRect;
         private RectTransform handleRect;

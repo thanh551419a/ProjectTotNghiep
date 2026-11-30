@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Assets.Table;
 using Native;
 using Native.Snapshot;
+using Spike.Meta;
 using UnityEngine;
 using UnityEngine.Networking;
 using BallFeedbackPresenter = Presentation.Feedback.BallFeedbackPresenter;
@@ -54,7 +55,7 @@ namespace Simulation
         private const float TopUtilityMinScale = 0.25f, TopUtilityMaxScale = 2.2f;
         private const float PlayerBadgeWidth = 58f, PlayerBadgeHeight = 22f;
         private const float PointBannerWidth = 340f, PointBannerHeight = 34f;
-        private const float PauseModalWidth = 492f, PauseModalHeight = 388f;
+        private const float PauseModalWidth = 492f, PauseModalHeight = 434f;
         private const float PauseModalMaxSafeWidthFraction = 0.90f, PauseModalMaxSafeHeightFraction = 0.86f;
         private const float PauseMixerInsetX = 24f, PauseMixerLabelWidth = 84f, PauseMixerPercentWidth = 48f;
         private const float PauseMixerMuteBtnWidth = 88f, PauseMixerMuteBtnHeight = 32f, PauseMixerColGap = 8f;
@@ -64,7 +65,7 @@ namespace Simulation
         private const float PauseActionBtnWidth = 292f, PauseActionBtnHeight = 38f;
         private const float PauseActionStartTop = 168f, PauseActionStepY = 46f;
         private const int PauseMixerFontSize = 14, PauseActionBtnFontSize = 15;
-        private const float DefaultFallbackBgmVolume = 0.16f, DefaultFallbackSfxVolume = 1.00f;
+        private const float DefaultFallbackBgmVolume = 0.80f, DefaultFallbackSfxVolume = 0.85f;
         private const float VolumeSliderUnmuteThreshold = 0.005f, VolumeChangeEpsilon = 0.0005f;
         private const int VolumePercentStepCount = 101;
         private const string TopUtilityPauseLabel = "⏸ PAUSE";
@@ -82,12 +83,13 @@ namespace Simulation
         private const string PauseGuideBtnLabel = "📖  HƯỚNG DẪN CHƠI";
         private const string PauseCustomHudBtnLabel = "⚙  CUSTOMIZE HUD LAYOUT";
         private const string PauseRestartBtnLabel = "↻  RESTART MATCH (R)";
-        private const string HudPanelColor = "#101827";
-        private const string HudPlayerColor = "#176A83";
-        private const string HudOpponentColor = "#7A3D39";
-        private const string HudAccentColor = "#FFB547";
-        private const string StartButtonColor = "#FF6B2B";
-        private const string LobbyBackdropColor = "#080D18E6";
+        private const string PauseMainMenuBtnLabel = "⌂  VỀ MENU CHÍNH (MAIN MENU)";
+        private const string HudPanelColor = "#0F1114D8";
+        private const string HudPlayerColor = "#1B2028E6";
+        private const string HudOpponentColor = "#241C1FE6";
+        private const string HudAccentColor = "#F0B64C";
+        private const string StartButtonColor = "#F0B64C";
+        private const string LobbyBackdropColor = "#101318F5";
 
         // Start-of-Game 90% Black Opacity Interactive Tutorial Spotlight Overlay (7 Steps)
         public const int TutorialTotalStepCount = 7;
@@ -189,6 +191,22 @@ namespace Simulation
         private const float DefaultAttackServeTotalStep = 60.0f;
         private const float DefaultAttackServeTossV0 = 56.0f;
 
+        private const uint PlayerEntityId = 0u;
+        private const uint Teammate1EntityId = 1u;
+        private const uint Teammate2EntityId = 2u;
+        private const uint Opponent1EntityId = 3u;
+        private const uint Opponent2EntityId = 4u;
+        private const uint Opponent3EntityId = 5u;
+        private const float DefaultDirectPlayerAttack = 300.0f;
+        private const float DefaultDirectPlayerDefense = 80.0f;
+        private const float DefaultDirectPlayerSpeed = 300.0f;
+        private const float DefaultDirectPlayerJump = 300.0f;
+        private const float DefaultBenchCharacterStat = 100.0f;
+        private const float DefaultDirectOpponentAttack = 20.0f;
+        private const float DefaultDirectOpponentDefense = 85.0f;
+        private const float DefaultDirectOpponentSpeed = 85.0f;
+        private const float DefaultDirectOpponentJump = 90.0f;
+
         public enum RunState { Starting, Running, Failed, Stopped }
 
         /// <summary>Per-tick trace used by HUD, diagnostics and the development self-test.</summary>
@@ -250,6 +268,7 @@ namespace Simulation
         private bool nativeInitialized;
         private bool matchStarted;
         private bool isPaused;
+        private bool isMetaResultActive;
         private bool manualTickMode;
         private bool fallbackBgmMuted;
         private bool fallbackSfxMuted;
@@ -308,7 +327,8 @@ namespace Simulation
         public bool ShowHud { get => showHud; set => showHud = value; }
         public bool ShowInputTraceHud => showInputTraceHud;
         public bool MatchStarted => matchStarted;
-        public bool IsPaused => isPaused || isTutorialActive;
+        public bool IsPaused => isPaused || isTutorialActive || isMetaResultActive;
+        public bool IsMetaResultActive => isMetaResultActive;
         public bool IsTutorialActive => isTutorialActive;
         public int CurrentTutorialStepIndex => tutorialStepIndex;
         public bool IsBgmMuted => ResolveIsBgmMuted();
@@ -355,6 +375,7 @@ namespace Simulation
             state = RunState.Starting;
             fatalError = null;
             isPaused = false;
+            isMetaResultActive = false;
             isTutorialActive = false;
             tutorialPendingAutoOpen = false;
             hasAutoShownTutorialThisPlaySession = false;
@@ -438,6 +459,8 @@ namespace Simulation
             {
                 SpikeNativeBridge.SetMultiplierReality(parsedMultiplier);
                 SpikeNativeBridge.Sim_Reset();
+                ApplyMatchStatsToNative();
+                ApplyPersistentAudioSettings();
                 InitializeAndSyncAttackServeConfigWithCppRam();
                 StepOnce();
                 ScheduleStartOfGameTutorialIfEligible();
@@ -504,6 +527,8 @@ namespace Simulation
             consecutiveRejects = 0;
             state = RunState.Running;
             matchStarted = true;
+            ApplyMatchStatsToNative();
+            ApplyPersistentAudioSettings();
             InitializeAndSyncAttackServeConfigWithCppRam();
             if (!deferInitialStep)
             {
@@ -526,6 +551,12 @@ namespace Simulation
             // Debug.Log("[SpikeSimulationManager] Match started by player.");
         }
 
+        public bool IsMatchStarted => matchStarted;
+        public bool PublicIsBgmMuted => ResolveIsBgmMuted();
+        public bool PublicIsSfxMuted => ResolveIsSfxMuted();
+        public float PublicBgmVolume => ResolveBgmVolume();
+        public float PublicSfxVolume => ResolveSfxVolume();
+
         public void SetPaused(bool paused)
         {
             if (state != RunState.Running) return;
@@ -533,9 +564,128 @@ namespace Simulation
             SyncUnityTimeScaleWithPauseState();
         }
 
+        public void EnterCustomHudEditMode()
+        {
+            isPaused = false;
+            UIButtonInputTest.SetLayoutEditMode(true);
+            SyncUnityTimeScaleWithPauseState();
+        }
+
+        public void ExitMatchToMainMenu()
+        {
+            isPaused = false;
+            isMetaResultActive = false;
+            Time.timeScale = 1f;
+            SpikeMetaSession.ClearActiveMatch();
+            SpikeMetaSession.ReturnToMainMenu(MetaReturnPanel.Home);
+        }
+
+        public void EnterMetaMatchResultFreeze()
+        {
+            isPaused = false;
+            isMetaResultActive = true;
+            if (inputAdapter != null)
+            {
+                inputAdapter.ClearInjected();
+            }
+            SetGameplayHudRaycastBlocked(true);
+            SyncUnityTimeScaleWithPauseState();
+        }
+
+        public void ExitMetaMatchResultFreeze()
+        {
+            isMetaResultActive = false;
+            SetGameplayHudRaycastBlocked(false);
+            SyncUnityTimeScaleWithPauseState();
+        }
+
+        public void RestartActiveMetaMatchInPlace()
+        {
+            isPaused = false;
+            isMetaResultActive = false;
+            SetGameplayHudRaycastBlocked(false);
+            SyncUnityTimeScaleWithPauseState();
+            ResetMatch();
+            StepOnce();
+        }
+
+        private void ApplyMatchStatsToNative()
+        {
+            SpikeNativeBridge.TrySetCharacterStats(
+                Teammate1EntityId,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat);
+            SpikeNativeBridge.TrySetCharacterStats(
+                Teammate2EntityId,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat);
+            SpikeNativeBridge.TrySetCharacterStats(
+                Opponent2EntityId,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat);
+            SpikeNativeBridge.TrySetCharacterStats(
+                Opponent3EntityId,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat,
+                DefaultBenchCharacterStat);
+
+            if (SpikeMetaSession.IsMetaMatchActive && SpikeMetaSession.ApplySessionStatsToNative())
+            {
+                return;
+            }
+
+            SpikeNativeBridge.TrySetCharacterStats(
+                PlayerEntityId,
+                DefaultDirectPlayerAttack,
+                DefaultDirectPlayerDefense,
+                DefaultDirectPlayerSpeed,
+                DefaultDirectPlayerJump);
+            SpikeNativeBridge.TrySetCharacterStats(
+                Opponent1EntityId,
+                DefaultDirectOpponentAttack,
+                DefaultDirectOpponentDefense,
+                DefaultDirectOpponentSpeed,
+                DefaultDirectOpponentJump);
+        }
+
+        private void ApplyPersistentAudioSettings()
+        {
+            Spike.Meta.SpikeSettingsData cfg = Spike.Meta.SpikeSettingsService.Instance.Current;
+            if (cfg == null) return;
+
+            float bgmVol = Mathf.Clamp01(cfg.bgmVolume);
+            float sfxVol = Mathf.Clamp01(cfg.sfxVolume);
+            fallbackBgmVolume = bgmVol;
+            fallbackBgmMuted = cfg.bgmMuted;
+            fallbackSfxVolume = sfxVol;
+            fallbackSfxMuted = cfg.sfxMuted;
+
+            BallFeedbackPresenter presenter = BallFeedbackPresenter.Instance;
+            if (presenter != null)
+            {
+                presenter.SetBgmVolume(bgmVol);
+                presenter.SetBgmMuted(cfg.bgmMuted);
+                presenter.SetSfxVolume(sfxVol);
+                presenter.SetSfxMuted(cfg.sfxMuted);
+                hasPendingFallbackAudioSync = false;
+                hasInitializedFromAudioPresenter = true;
+            }
+            else
+            {
+                hasPendingFallbackAudioSync = true;
+            }
+        }
+
         public void TogglePause()
         {
-            if (!matchStarted || state != RunState.Running) return;
+            if (!matchStarted || state != RunState.Running || isMetaResultActive) return;
             if (isTutorialActive)
             {
                 DismissTutorial();
@@ -583,6 +733,7 @@ namespace Simulation
 
         private void ScheduleStartOfGameTutorialIfEligible()
         {
+            if (SpikeMetaSession.IsMetaMatchActive) return;
             if (hasAutoShownTutorialThisPlaySession) return;
             hasAutoShownTutorialThisPlaySession = true;
             if (!Application.isPlaying || ManualTickMode || Application.isBatchMode || !matchStarted)
@@ -629,7 +780,7 @@ namespace Simulation
         {
             if (!Application.isPlaying) return;
             bool shouldPauseTime = !ManualTickMode && state == RunState.Running &&
-                                   (isPaused || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode);
+                                   (isPaused || isMetaResultActive || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode);
             if (shouldPauseTime)
             {
                 if (Time.timeScale > 0f) Time.timeScale = 0f;
@@ -724,6 +875,7 @@ namespace Simulation
             {
                 hasPendingFallbackAudioSync = true;
             }
+            Spike.Meta.SpikeSettingsService.Instance.SetBgmMuted(muted);
         }
 
         public void ToggleBgmMuted()
@@ -746,6 +898,7 @@ namespace Simulation
             {
                 hasPendingFallbackAudioSync = true;
             }
+            Spike.Meta.SpikeSettingsService.Instance.SetBgmVolume(clamped);
         }
 
         public void SetSfxMuted(bool muted)
@@ -762,6 +915,7 @@ namespace Simulation
             {
                 hasPendingFallbackAudioSync = true;
             }
+            Spike.Meta.SpikeSettingsService.Instance.SetSfxMuted(muted);
         }
 
         public void ToggleSfxMuted()
@@ -784,6 +938,7 @@ namespace Simulation
             {
                 hasPendingFallbackAudioSync = true;
             }
+            Spike.Meta.SpikeSettingsService.Instance.SetSfxVolume(clamped);
         }
 
         public void ToggleAudioMute()
@@ -796,7 +951,7 @@ namespace Simulation
         private void FixedUpdate()
         {
             if (state != RunState.Running || ManualTickMode || !matchStarted ||
-                isPaused || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode)
+                isPaused || isMetaResultActive || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode)
             {
                 return;
             }
@@ -832,6 +987,7 @@ namespace Simulation
                 }
                 if (resetResult == 1)
                 {
+                    ApplyMatchStatsToNative();
                     dataTable.ResetTable();
                     hudSnapshotReady = false;
                     consecutiveRejects = 0;
@@ -876,6 +1032,17 @@ namespace Simulation
                 rejectReason = committed ? null : dataTable.LastRejectReason
             };
             OnTick?.Invoke(lastTick);
+            if (committed && SpikeMetaSession.IsMetaMatchActive && !SpikeMetaSession.MatchSettled && dataTable != null && dataTable.IsInitialized)
+            {
+                var matchRec = dataTable.MatchRecord;
+                int targetScore = Mathf.Max(1, SpikeMetaSession.TargetScore);
+                if (matchRec.leftScore >= targetScore || matchRec.rightScore >= targetScore)
+                {
+                    SpikeMetaSession.SettleActiveMatch(SpikeMetaDataService.Instance, matchRec.leftScore, matchRec.rightScore);
+                    EnterMetaMatchResultFreeze();
+                    Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
+                }
+            }
             if (Environment.GetEnvironmentVariable("SPIKE_INPUT_TRACE") == "1")
             {
                 bool hasPlayerAfter = dataTable.TryGetEntity(0, out var playerAfter);
@@ -894,6 +1061,8 @@ namespace Simulation
         /// <summary>Restarts the match: native Sim_Reset + empty table (tick restarts from 0).</summary>
         public void ResetMatch()
         {
+            Spike.UI.Meta.SpikeMatchResultOverlay.DismissIfPresent();
+            isMetaResultActive = false;
             if (Application.isPlaying && !isPaused && !isTutorialActive && !tutorialPendingAutoOpen &&
                 !UIButtonInputTest.IsLayoutEditMode && Time.timeScale == 0f)
             {
@@ -901,6 +1070,8 @@ namespace Simulation
             }
             if (!nativeInitialized) return;
             SpikeNativeBridge.Sim_Reset();
+            ApplyMatchStatsToNative();
+            ApplyPersistentAudioSettings();
             PushInspectorAttackServeConfigToCppRamIfChanged();
             dataTable.ResetTable();
             hudSnapshotReady = false;
@@ -947,6 +1118,11 @@ namespace Simulation
             }
 
             SyncUnityTimeScaleWithPauseState();
+
+            if (isMetaResultActive)
+            {
+                return;
+            }
 
             if (isTutorialActive)
             {
@@ -1181,29 +1357,29 @@ namespace Simulation
             opponentTex = MakeTex(opponentColor);
             startBtnTex = MakeTex(startBtnColor);
             lobbyBackdropTex = MakeTex(lobbyBgColor);
-            utilityBtnTex = MakeTex(new Color(0.09f, 0.14f, 0.24f, 0.92f));
+            utilityBtnTex = MakeTex(new Color(0.063f, 0.075f, 0.094f, 0.88f));
             tutorialDimTex = MakeTex(new Color(0f, 0f, 0f, TutorialBackdropAlpha));
-            tutorialCardTex = MakeTex(new Color(0.05f, 0.09f, 0.16f, 0.98f));
-            tutorialGlowTex = MakeTex(new Color(0.38f, 0.86f, 1.00f, 0.42f));
-            tutorialDividerTex = MakeTex(new Color(0.26f, 0.40f, 0.58f, 0.45f));
-            tutorialDotInactiveTex = MakeTex(new Color(0.26f, 0.34f, 0.48f, 0.85f));
-            tutorialSkipBtnTex = MakeTex(new Color(0.16f, 0.20f, 0.30f, 0.96f));
+            tutorialCardTex = MakeTex(new Color(0.063f, 0.075f, 0.094f, 0.96f));
+            tutorialGlowTex = MakeTex(new Color(0.941f, 0.714f, 0.298f, 0.34f));
+            tutorialDividerTex = MakeTex(new Color(1f, 1f, 1f, 0.14f));
+            tutorialDotInactiveTex = MakeTex(new Color(0.32f, 0.36f, 0.42f, 0.82f));
+            tutorialSkipBtnTex = MakeTex(new Color(0.09f, 0.11f, 0.14f, 0.94f));
             scoreStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            scoreStyle.normal.textColor = Color.white;
+            scoreStyle.normal.textColor = new Color32(246, 243, 236, 255);
             smallStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, richText = true };
-            smallStyle.normal.textColor = new Color(0.88f, 0.93f, 1f);
+            smallStyle.normal.textColor = new Color32(198, 203, 210, 255);
             teamStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            teamStyle.normal.textColor = new Color(0.96f, 0.97f, 0.99f);
+            teamStyle.normal.textColor = new Color32(246, 243, 236, 255);
             bannerStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
-            bannerStyle.normal.textColor = Color.white;
+            bannerStyle.normal.textColor = new Color32(246, 243, 236, 255);
             lobbyTitleStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, richText = true };
-            lobbyTitleStyle.normal.textColor = Color.white;
+            lobbyTitleStyle.normal.textColor = new Color32(246, 243, 236, 255);
             lobbyVsStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             lobbyVsStyle.normal.textColor = accentColor;
-            Color hoverDarkText = new Color(0.06f, 0.09f, 0.15f, 1f);
+            Color hoverDarkText = new Color32(20, 22, 26, 255);
             startBtnStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             startBtnStyle.normal.background = startBtnTex;
-            startBtnStyle.normal.textColor = Color.white;
+            startBtnStyle.normal.textColor = hoverDarkText;
             startBtnStyle.hover.background = accentTex;
             startBtnStyle.hover.textColor = hoverDarkText;
             startBtnStyle.active.background = accentTex;
@@ -1270,6 +1446,8 @@ namespace Simulation
         private void OnDisable()
         {
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigRamChanged;
+            isMetaResultActive = false;
+            Spike.UI.Meta.SpikeMatchResultOverlay.DismissIfPresent();
             SetGameplayHudRaycastBlocked(false);
             if (Application.isPlaying && Time.timeScale == 0f)
             {
@@ -1440,7 +1618,29 @@ namespace Simulation
 
             float w = HudWidth * k, h = HudHeight * k;
             var panel = new Rect(safe.center.x - w * 0.5f, safeTop + margin, w, h);
+
+            if (Spike.UI.Meta.SpikeGameplayHudPresenter.HasActiveHudInScene)
+            {
+                ComputeTopRightUtilityBarLayout(
+                    safe, safeTop, margin, panel.xMax,
+                    out _, out _, out _,
+                    out Rect bgmClusterR, out Rect sfxClusterR, out Rect pauseClusterR);
+                float clusterRight = matchStarted ? pauseClusterR.xMax : sfxClusterR.xMax;
+                lastUtilityAudioPauseClusterRect = Rect.MinMaxRect(bgmClusterR.xMin, bgmClusterR.yMin, clusterRight, bgmClusterR.yMax);
+
+                if (matchStarted && !isPaused && !isTutorialActive && !UIButtonInputTest.IsLayoutEditMode)
+                {
+                    DrawWorldTrackingIndicators(k);
+                }
+                if (isTutorialActive && state == RunState.Running && !ManualTickMode && !Application.isBatchMode)
+                {
+                    DrawTutorialSpotlightOverlay(safe, safeTop, margin, k);
+                }
+                return;
+            }
+
             GUI.Box(panel, GUIContent.none, boxStyle);
+            DrawRectBorder(panel, 1f, tutorialDividerTex);
             GUI.DrawTexture(new Rect(panel.x, panel.y, w, Mathf.Max(HudAccentMinHeight, HudAccentHeight * k)), accentTex);
             GUI.DrawTexture(new Rect(panel.x + HudCardInset * k, panel.y + HudCardInset * k, HudCardWidth * k, HudCardHeight * k), playerTex);
             GUI.DrawTexture(new Rect(panel.x + HudCardRightX * k, panel.y + HudCardInset * k, HudCardWidth * k, HudCardHeight * k), opponentTex);
@@ -1725,14 +1925,13 @@ namespace Simulation
             var card = new Rect(safe.center.x - cardW * 0.5f, safe.center.y - cardH * 0.5f, cardW, cardH);
 
             GUI.Box(card, GUIContent.none, lobbyBackdropStyle);
-            GUI.DrawTexture(new Rect(card.x, card.y, cardW, Mathf.Max(3f, 4f * mk)), accentTex);
-            float bottomBarH = Mathf.Max(2f, 3f * mk);
-            GUI.DrawTexture(new Rect(card.x, card.yMax - bottomBarH, cardW, bottomBarH), accentTex);
+            DrawRectBorder(card, 1f, tutorialDividerTex);
+            GUI.DrawTexture(new Rect(card.x, card.y, cardW, Mathf.Max(2.5f, 3.5f * mk)), accentTex);
 
             GUI.Label(new Rect(card.x, card.y + 12f * mk, cardW, 30f * mk),
-                "MATCH <color=#FFB547>PAUSED</color>", pauseTitleStyle);
+                "MATCH <color=#F0B64C>PAUSED</color>", pauseTitleStyle);
             GUI.Label(new Rect(card.x, card.y + 42f * mk, cardW, 18f * mk),
-                "<color=#7FD3FF>AUDIO MIXER & GAMEPLAY OPTIONS</color>", pauseSubStyle);
+                "<color=#C6CBD2>AUDIO MIXER & GAMEPLAY OPTIONS</color>", pauseSubStyle);
 
             DrawPauseAudioChannelRow(
                 card,
@@ -1786,6 +1985,15 @@ namespace Simulation
                 isPaused = false;
                 ResetMatch();
                 StepOnce();
+            }
+
+            if (GUI.Button(new Rect(card.center.x - btnW * 0.5f, startY + stepY * 4f, btnW, btnH), PauseMainMenuBtnLabel, pauseActionBtnStyle))
+            {
+                isPaused = false;
+                isMetaResultActive = false;
+                Time.timeScale = 1f;
+                SpikeMetaSession.ClearActiveMatch();
+                SpikeMetaSession.ReturnToMainMenu(MetaReturnPanel.Home);
             }
         }
 

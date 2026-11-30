@@ -1,0 +1,353 @@
+using System;
+using System.Collections.Generic;
+using Spike.Meta;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace Spike.UI.Meta
+{
+    /// <summary>
+    /// v0.2.0 Floating Transparent Top HUD:
+    /// - Left: Home Account Level Circle + EXP bar OR compact Pill Back Button + Scene Tag
+    /// - Center: 4-Icon Floating Dock (Home, Scouting, Players w/ owned pip, Bag w/ stone pip + gold active bar)
+    /// - Right: EXP, Gold, Diamond pills + Circular Gear Settings button (zero verbose text)
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class SpikeTopHudBarView : MonoBehaviour
+    {
+        [Header("Mode Configuration")]
+        [SerializeField] private bool isHomeHeader;
+        [SerializeField] private string configuredTitle = "HOME";
+
+        [Header("Home Cluster")]
+        [SerializeField] private GameObject homeAccountGroup;
+        [SerializeField] private Text accountLvBadgeText;
+        [SerializeField] private Image accountLvRingFill;
+        [SerializeField] private Text accountLvLabelText;
+        [SerializeField] private Text accountExpDetailText;
+        [SerializeField] private Image accountExpBarFill;
+
+        [Header("Sub-Scene Back + Title Cluster")]
+        [SerializeField] private GameObject subSceneNavGroup;
+        [SerializeField] private Button backButton;
+        [SerializeField] private Text backButtonLabelText;
+        [SerializeField] private GameObject titlePlaqueRoot;
+        [SerializeField] private Text sceneTitleText;
+
+        [Header("Center 4-Icon Floating Dock (v0.2.0)")]
+        [SerializeField] private Button homeDockButton;
+        [SerializeField] private Image homeDockIcon;
+        [SerializeField] private GameObject homeDockActiveBar;
+        [SerializeField] private Button scoutingDockButton;
+        [SerializeField] private Image scoutingDockIcon;
+        [SerializeField] private GameObject scoutingDockActiveBar;
+        [SerializeField] private Button playersDockButton;
+        [SerializeField] private Image playersDockIcon;
+        [SerializeField] private GameObject playersDockActiveBar;
+        [SerializeField] private GameObject playersOwnedPipRoot;
+        [SerializeField] private Text playersOwnedPipText;
+        [SerializeField] private Button bagDockButton;
+        [SerializeField] private Image bagDockIcon;
+        [SerializeField] private GameObject bagDockActiveBar;
+        [SerializeField] private GameObject bagStonesPipRoot;
+        [SerializeField] private Text bagStonesPipText;
+
+        [Header("Right Resource & Utility Cluster")]
+        [SerializeField] private Text expValueText;
+        [SerializeField] private Text goldValueText;
+        [SerializeField] private Button diamondPillButton;
+        [SerializeField] private Text diamondValueText;
+        [SerializeField] private Button stoneBagButton;
+        [SerializeField] private Text stoneBagLabelText;
+        [SerializeField] private Button fullScreenButton;
+        [SerializeField] private Text fullScreenLabelText;
+        [SerializeField] private Button settingsButton;
+
+        private SpikeMetaDataService subscribedService;
+
+        public Button BackButton => backButton;
+        public Button HomeDockButton => homeDockButton;
+        public Button ScoutingDockButton => scoutingDockButton;
+        public Button PlayersDockButton => playersDockButton;
+        public Button BagDockButton => bagDockButton;
+        public Button DiamondPillButton => diamondPillButton;
+        public Button StoneBagButton => stoneBagButton != null ? stoneBagButton : bagDockButton;
+        public Button FullScreenButton => fullScreenButton;
+        public Button SettingsButton => settingsButton;
+
+        public void AssignEditorReferences(
+            bool homeMode,
+            string title,
+            GameObject homeGrp,
+            Text accBadge,
+            Image accRing,
+            Text accLabel,
+            Text accExpDetail,
+            Image accExpFill,
+            GameObject navGrp,
+            Button backBtn,
+            GameObject plaqueObj,
+            Text titleTxt,
+            Text expTxt,
+            Text goldTxt,
+            Button diamondBtn,
+            Text diamondTxt,
+            Button bagBtn,
+            Text bagTxt,
+            Button fsBtn,
+            Text fsTxt,
+            Button setBtn)
+        {
+            isHomeHeader = homeMode;
+            configuredTitle = title;
+            homeAccountGroup = homeGrp;
+            accountLvBadgeText = accBadge;
+            accountLvRingFill = accRing;
+            accountLvLabelText = accLabel;
+            accountExpDetailText = accExpDetail;
+            accountExpBarFill = accExpFill;
+            subSceneNavGroup = navGrp;
+            backButton = backBtn;
+            titlePlaqueRoot = plaqueObj;
+            sceneTitleText = titleTxt;
+            expValueText = expTxt;
+            goldValueText = goldTxt;
+            diamondPillButton = diamondBtn;
+            diamondValueText = diamondTxt;
+            stoneBagButton = bagBtn;
+            stoneBagLabelText = bagTxt;
+            fullScreenButton = fsBtn;
+            fullScreenLabelText = fsTxt;
+            settingsButton = setBtn;
+            if (stoneBagButton != null && stoneBagButton != bagDockButton) stoneBagButton.gameObject.SetActive(false);
+            if (fullScreenButton != null) fullScreenButton.gameObject.SetActive(false);
+            ApplyModeVisibility();
+        }
+
+        public void AssignDockReferences(
+            Text backBtnLbl,
+            Button homeBtn, Image homeIc, GameObject homeBar,
+            Button scoutBtn, Image scoutIc, GameObject scoutBar,
+            Button playersBtn, Image playersIc, GameObject playersBar, GameObject playersPipObj, Text playersPipTxt,
+            Button bagBtn, Image bagIc, GameObject bagBar, GameObject bagPipObj, Text bagPipTxt)
+        {
+            backButtonLabelText = backBtnLbl;
+            homeDockButton = homeBtn;
+            homeDockIcon = homeIc;
+            homeDockActiveBar = homeBar;
+            scoutingDockButton = scoutBtn;
+            scoutingDockIcon = scoutIc;
+            scoutingDockActiveBar = scoutBar;
+            playersDockButton = playersBtn;
+            playersDockIcon = playersIc;
+            playersDockActiveBar = playersBar;
+            playersOwnedPipRoot = playersPipObj;
+            playersOwnedPipText = playersPipTxt;
+            bagDockButton = bagBtn;
+            bagDockIcon = bagIc;
+            bagDockActiveBar = bagBar;
+            bagStonesPipRoot = bagPipObj;
+            bagStonesPipText = bagPipTxt;
+        }
+
+        public void ConfigureForScene(bool homeMode, string title, bool showBagButton = false, string customBackLabel = null)
+        {
+            isHomeHeader = homeMode;
+            configuredTitle = title;
+            if (backButtonLabelText != null)
+            {
+                backButtonLabelText.text = string.IsNullOrWhiteSpace(customBackLabel) ? "   HOME" : $"   {customBackLabel}";
+            }
+            if (stoneBagButton != null && stoneBagButton != bagDockButton)
+            {
+                stoneBagButton.gameObject.SetActive(false);
+            }
+            if (fullScreenButton != null)
+            {
+                fullScreenButton.gameObject.SetActive(false);
+            }
+            ApplyModeVisibility();
+        }
+
+        private void ApplyModeVisibility()
+        {
+            if (homeAccountGroup != null) homeAccountGroup.SetActive(isHomeHeader);
+            if (subSceneNavGroup != null) subSceneNavGroup.SetActive(!isHomeHeader);
+            if (sceneTitleText != null && !string.IsNullOrEmpty(configuredTitle))
+            {
+                sceneTitleText.text = configuredTitle;
+            }
+            RefreshActiveDockHighlight();
+        }
+
+        private void RefreshActiveDockHighlight()
+        {
+            string activeScene = SceneManager.GetActiveScene().name ?? string.Empty;
+            bool onHome = isHomeHeader || string.Equals(activeScene, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase);
+            bool onScout = string.Equals(activeScene, SpikeMetaSession.ShopScoutingSceneName, StringComparison.OrdinalIgnoreCase);
+            bool onPlayers = string.Equals(activeScene, SpikeMetaSession.PlayerManagementSceneName, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(activeScene, SpikeMetaSession.PlayerUpgradeSceneName, StringComparison.OrdinalIgnoreCase);
+            bool onBag = string.Equals(activeScene, SpikeMetaSession.InventoryVaultSceneName, StringComparison.OrdinalIgnoreCase);
+
+            ApplyDockTabState(homeDockIcon, homeDockActiveBar, onHome);
+            ApplyDockTabState(scoutingDockIcon, scoutingDockActiveBar, onScout);
+            ApplyDockTabState(playersDockIcon, playersDockActiveBar, onPlayers);
+            ApplyDockTabState(bagDockIcon, bagDockActiveBar, onBag);
+        }
+
+        private static void ApplyDockTabState(Image icon, GameObject activeBar, bool active)
+        {
+            if (icon != null)
+            {
+                icon.color = active ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
+            }
+            if (activeBar != null)
+            {
+                activeBar.SetActive(active);
+            }
+        }
+
+        private void OnEnable()
+        {
+            ApplyModeVisibility();
+            subscribedService = SpikeMetaDataService.Instance;
+            if (subscribedService != null)
+            {
+                subscribedService.EnsureInitialized();
+                subscribedService.OnPlayerDataChanged -= Refresh;
+                subscribedService.OnPlayerDataChanged += Refresh;
+            }
+            Refresh();
+        }
+
+        private void OnDisable()
+        {
+            if (subscribedService != null)
+            {
+                subscribedService.OnPlayerDataChanged -= Refresh;
+                subscribedService = null;
+            }
+        }
+
+        public void SetTitle(string dynamicTitle)
+        {
+            configuredTitle = dynamicTitle;
+            if (sceneTitleText != null)
+            {
+                sceneTitleText.text = dynamicTitle ?? string.Empty;
+            }
+        }
+
+        public void RefreshFullScreenLabel()
+        {
+            if (fullScreenLabelText != null)
+            {
+                fullScreenLabelText.text = Screen.fullScreen ? "EXIT" : "FULL";
+            }
+        }
+
+        public void Refresh()
+        {
+            SpikeMetaDataService service = subscribedService ?? SpikeMetaDataService.Instance;
+            if (service == null) return;
+            service.EnsureInitialized();
+
+            PlayerSaveData p = service.PlayerData;
+            if (goldValueText != null) goldValueText.text = FormatCompactNumber(p.gold);
+            if (expValueText != null) expValueText.text = FormatCompactNumber(p.upgradeExp);
+            if (diamondValueText != null) diamondValueText.text = p.diamonds.ToString("N0");
+
+            if (accountLvBadgeText != null)
+            {
+                int req = Mathf.Max(1, service.GetAccountExpRequiredForNextLevel());
+                float ratio = Mathf.Clamp01(p.accountExp / (float)req);
+                accountLvBadgeText.text = p.accountLevel.ToString("00");
+                if (accountLvLabelText != null) accountLvLabelText.text = $"LV.{p.accountLevel:00}";
+                if (accountExpDetailText != null) accountExpDetailText.text = $"{p.accountExp}/{req}";
+                if (accountLvRingFill != null) accountLvRingFill.fillAmount = Mathf.Max(0.12f, ratio);
+                if (accountExpBarFill != null) accountExpBarFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.06f, ratio), 1f);
+            }
+
+            int ownedCount = p.ownedCharacters != null ? p.ownedCharacters.Count : 0;
+            if (playersOwnedPipRoot != null) playersOwnedPipRoot.SetActive(ownedCount > 0);
+            if (playersOwnedPipText != null) playersOwnedPipText.text = ownedCount.ToString();
+
+            int stoneTotal = CountOwnedStones(service);
+            if (bagStonesPipRoot != null) bagStonesPipRoot.SetActive(stoneTotal > 0);
+            if (bagStonesPipText != null) bagStonesPipText.text = stoneTotal > 99 ? "99+" : stoneTotal.ToString();
+
+            RefreshActiveDockHighlight();
+        }
+
+        private static string FormatCompactNumber(int val)
+        {
+            if (val >= 1000000) return $"{val / 1000000f:0.0}M";
+            if (val >= 10000) return $"{val / 1000f:0.0}K";
+            return val.ToString("N0");
+        }
+
+        public static int CountOwnedStones(SpikeMetaDataService service)
+        {
+            if (service?.PlayerData?.breakthroughMaterials == null) return 0;
+            int sum = 0;
+            List<BreakthroughMaterialEntry> list = service.PlayerData.breakthroughMaterials;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null && list[i].count > 0)
+                {
+                    sum += list[i].count;
+                }
+            }
+            return sum;
+        }
+
+        public void OnClickBack()
+        {
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.GoBack();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.MainMenuSceneName, false, false);
+        }
+
+        public void OnClickOpenHome()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenMainMenu();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.MainMenuSceneName, false, false);
+        }
+
+        public void OnClickOpenShop()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenShopScouting();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.ShopScoutingSceneName, true, true);
+        }
+
+        public void OnClickOpenPlayers()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenPlayerManagement();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PlayerManagementSceneName, true, true);
+        }
+
+        public void OnClickOpenInventory()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenInventoryVault();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, true, true);
+        }
+
+        public void OnClickOpenSettings()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenSettings();
+            else FindAnyObjectByType<SpikeSharedModalsPresenter>(FindObjectsInactive.Include)?.OpenSettingsModal();
+        }
+
+        public void OnClickToggleFullScreen()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            Screen.fullScreen = !Screen.fullScreen;
+            RefreshFullScreenLabel();
+        }
+    }
+}

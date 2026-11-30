@@ -88,7 +88,7 @@ namespace Native.Snapshot
         public string Storage;
         public string Type;
         public string Key;       // entity | match
-        public string Section;   // entities | matches | intents | matchData
+        public string Section;   // entities | matches | intents
         public string Lifetime;  // persistent | tick
     }
 
@@ -246,16 +246,13 @@ namespace Native.Snapshot
         public static readonly string[] TopLevelKeys =
         {
             "schema", "schemaVersion", "apiVersion", "initialized", "tick", "chunk", "matchId",
-            "entities", "matches", "intents", "matchData", "pools", "globals", "world"
+            "entities", "matches", "intents", "pools", "globals", "world"
         };
 
         public static readonly string[] EntityKeys = { "id", "role", "team", "controller", "components" };
         public static readonly string[] MatchKeys = { "matchId", "states" };
         public static readonly string[] IntentSectionKeys = { "lifetime", "producedByTick", "pools" };
         public static readonly string[] IntentEntryKeys = { "entity", "value" };
-        public static readonly string[] MatchDataKeys = { "characterStatStorage" };
-        public static readonly string[] StatStorageKeys = { "loaded", "readBySimulation", "matchStatPool" };
-        public static readonly string[] StatEntryKeys = { "matchId", "value" };
         public static readonly string[] PoolTableKeys = { "name", "storage", "type", "key", "section", "lifetime", "count", "keys" };
 
         private static SimFieldSchema F(string n) => SimFieldSchema.Leaf(n, "float");

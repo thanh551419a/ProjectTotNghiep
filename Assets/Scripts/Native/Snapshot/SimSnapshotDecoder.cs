@@ -11,7 +11,7 @@
 //    the schema/envelope are reported in Validation.UnknownFields; declared
 //    fields that are absent are reported in Validation.MissingFields.
 //  - The pool table (`pools`) is cross-checked against the actual presence
-//    of components, states, intents and match data (identity preservation).
+//    of components, states and intents (identity preservation).
 //  - Absent components are distinguishable from zero values (Has* flags).
 //
 // No UnityEngine dependency (shared with the out-of-Unity harness).
@@ -41,13 +41,13 @@ namespace Native.Snapshot
         public const string JumpUpFrame = "jumpUpFramePool";
         public const string BallTrajectory = "ballTrajectoryPool";
         public const string CharacterActionState = "characterActionStatePool";
+        public const string CharacterStats = "characterStatsPool";
         public const string BallGameplayState = "ballGameplayStatePool";
         public const string MatchState = "matchStatePool";
         public const string RallyState = "rallyStatePool";
         public const string CharacterIntent = "characterIntentPool";
         public const string BallIntent = "ballIntentPool";
         public const string VelocityIntent = "velocityIntentPool";
-        public const string MatchStat = "matchStatPool";
     }
 
     public sealed class SimEntityRecord
@@ -96,14 +96,23 @@ namespace Native.Snapshot
         public int TotalEntries => Pools.Values.Sum(l => l.Count);
     }
 
+    public struct SimCharacterStats
+    {
+        public float Atk;
+        public float Def;
+        public float Spd;
+        public float Jump;
+    }
+
     public struct SimCharacterState
     {
         public int Id;
         public string Role, Team, Controller;
         public bool HasPosition; public SimVec2 Position;         // AABB bottom-left, px
         public bool HasSize; public SimVec2 Size;                 // hitbox w/h, px
-        public bool HasJumpUpFrame; public int JumpRemainingFrames;
+        public bool HasJumpUpFrame; public int JumpRemainingFrames; public float JumpUpTime, ApexHangTime;
         public bool HasAction; public int ActionStatus; public float ActionRemainTimeMs;
+        public bool HasStats; public SimCharacterStats Stats;
         public bool HasIntent; public float IntentMoveX; public int IntentFinal;          // tick-scoped
         public bool HasVelocityIntent; public float VelocityVx, VelocityVy;               // tick-scoped
     }
@@ -154,17 +163,17 @@ namespace Native.Snapshot
 
         public int EntityCount;
         public int ComponentInstances;
+        public int CharacterStatsInstances;
         public int StateInstances;
         public int IntentEntries;
-        public int MatchDataEntries;
         public int LeafFieldsValidated;
         public int NonFiniteFloats;
 
         public bool Ok => Errors.Count == 0 && UnknownFields.Count == 0 && MissingFields.Count == 0;
 
         public string Summary() =>
-            $"{(Ok ? "OK" : "INVALID")} entities={EntityCount} components={ComponentInstances} states={StateInstances} " +
-            $"intents={IntentEntries} matchData={MatchDataEntries} leaves={LeafFieldsValidated} nonFinite={NonFiniteFloats} " +
+            $"{(Ok ? "OK" : "INVALID")} entities={EntityCount} components={ComponentInstances} characterStats={CharacterStatsInstances} states={StateInstances} " +
+            $"intents={IntentEntries} leaves={LeafFieldsValidated} nonFinite={NonFiniteFloats} " +
             $"errors={Errors.Count} unknown={UnknownFields.Count} missing={MissingFields.Count} warnings={Warnings.Count}";
     }
 
@@ -187,7 +196,6 @@ namespace Native.Snapshot
         public readonly List<SimEntityRecord> Entities = new List<SimEntityRecord>();
         public readonly List<SimMatchRecord> Matches = new List<SimMatchRecord>();
         public readonly SimIntentSection Intents = new SimIntentSection();
-        public JsonObject MatchData;
         public List<object> PoolTable;
         public JsonObject Globals;
         public JsonObject World;
@@ -211,6 +219,19 @@ namespace Native.Snapshot
         public SimMatchRecord GetMatch(int id) => matchById.TryGetValue(id, out var m) ? m : null;
 
         // ---- typed views ----
+        public bool TryGetCharacterStats(int id, out SimCharacterStats stats)
+        {
+            stats = default;
+            var e = GetEntity(id);
+            var cs = e?.Get(SimPools.CharacterStats);
+            if (cs == null) return false;
+            stats.Atk = SimJson.GetFloat(cs, "atk");
+            stats.Def = SimJson.GetFloat(cs, "def");
+            stats.Spd = SimJson.GetFloat(cs, "spd");
+            stats.Jump = SimJson.GetFloat(cs, "jump");
+            return true;
+        }
+
         public bool TryGetCharacter(int id, out SimCharacterState c)
         {
             c = default;
@@ -223,9 +244,16 @@ namespace Native.Snapshot
             var size = e.Get(SimPools.CharacterSize);
             if (size != null) { c.HasSize = true; c.Size = ReadVec2(SimJson.GetObject(size, "size")); }
             var jump = e.Get(SimPools.JumpUpFrame);
-            if (jump != null) { c.HasJumpUpFrame = true; c.JumpRemainingFrames = (int)SimJson.GetLong(jump, "remainingFrames"); }
+            if (jump != null)
+            {
+                c.HasJumpUpFrame = true;
+                c.JumpRemainingFrames = (int)SimJson.GetLong(jump, "remainingFrames");
+                c.JumpUpTime = SimJson.GetFloat(jump, "jumpUpTime");
+                c.ApexHangTime = SimJson.GetFloat(jump, "apexHangTime");
+            }
             var act = e.Get(SimPools.CharacterActionState);
             if (act != null) { c.HasAction = true; c.ActionStatus = (int)SimJson.GetLong(act, "status"); c.ActionRemainTimeMs = SimJson.GetFloat(act, "remainTime"); }
+            if (TryGetCharacterStats(id, out var st)) { c.HasStats = true; c.Stats = st; }
 
             if (Intents.TryGet(SimPools.CharacterIntent, id, out var ci))
             { c.HasIntent = true; c.IntentMoveX = SimJson.GetFloat(ci, "moveX"); c.IntentFinal = (int)SimJson.GetLong(ci, "finalIntent"); }
@@ -412,6 +440,7 @@ namespace Native.Snapshot
                         if (!schema.PoolsByName.TryGetValue(kv.Key, out var pool)) { rep.UnknownFields.Add(cpath + " (unknown component pool)"); continue; }
                         if (pool.Section != "entities") { rep.Errors.Add($"{cpath}: pool belongs to section '{pool.Section}'"); continue; }
                         ValidateTyped(kv.Value, schema.TypeOfPool(kv.Key), schema, cpath, rep);
+                        if (kv.Key == SimPools.CharacterStats) rep.CharacterStatsInstances++;
                         presence[kv.Key].Add(rec.Id);
                         rep.ComponentInstances++;
                     }
@@ -499,37 +528,6 @@ namespace Native.Snapshot
                 else if (d.Intents.TotalEntries > 0)
                 {
                     rep.Errors.Add("intents present but producedByTick is null");
-                }
-            }
-
-            // ---------------- match data ----------------
-            d.MatchData = SimJson.GetObject(root, "matchData");
-            if (d.MatchData == null) rep.Errors.Add("matchData: missing or not an object");
-            else
-            {
-                ReportEnvelopeKeys(d.MatchData, SimEnvelopeContract.MatchDataKeys, "matchData.", rep);
-                var css = SimJson.GetObject(d.MatchData, "characterStatStorage");
-                if (css == null) rep.MissingFields.Add("matchData.characterStatStorage");
-                else
-                {
-                    ReportEnvelopeKeys(css, SimEnvelopeContract.StatStorageKeys, "matchData.characterStatStorage.", rep);
-                    if (!(css["loaded"] is bool)) rep.Errors.Add("matchData.characterStatStorage.loaded: not a bool");
-                    if (!(css["readBySimulation"] is bool)) rep.Errors.Add("matchData.characterStatStorage.readBySimulation: not a bool");
-                    var arr = SimJson.GetArray(css, SimPools.MatchStat);
-                    if (arr == null) rep.Errors.Add("matchData.characterStatStorage.matchStatPool: missing or not an array");
-                    else
-                    {
-                        for (int i = 0; i < arr.Count; i++)
-                        {
-                            string epath = $"matchData.characterStatStorage.matchStatPool[{i}]";
-                            if (!(arr[i] is JsonObject so)) { rep.Errors.Add(epath + ": not an object"); continue; }
-                            ReportEnvelopeKeys(so, SimEnvelopeContract.StatEntryKeys, epath + ".", rep);
-                            if (!SimJson.TryGetULong(so["matchId"], out ulong mid)) { rep.Errors.Add(epath + ".matchId: not an unsigned integer"); continue; }
-                            ValidateTyped(so["value"], schema.TypeOfPool(SimPools.MatchStat), schema, epath + ".value", rep);
-                            if (presence.ContainsKey(SimPools.MatchStat)) presence[SimPools.MatchStat].Add((long)mid);
-                            rep.MatchDataEntries++;
-                        }
-                    }
                 }
             }
 

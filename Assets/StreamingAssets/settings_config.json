@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "bgmMuted": false,
+  "sfxMuted": false,
+  "bgmVolume": 0.80,
+  "sfxVolume": 0.85,
+  "useTouchControls": true
+}

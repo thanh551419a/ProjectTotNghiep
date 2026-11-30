@@ -1,0 +1,480 @@
+using System;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+namespace Spike.Meta
+{
+    [Serializable]
+    public sealed class SpikeSettingsData
+    {
+        public const int CurrentSettingsVersion = 1;
+
+        public int version = CurrentSettingsVersion;
+        public bool bgmMuted = false;
+        public bool sfxMuted = false;
+        public float bgmVolume = 0.80f;
+        public float sfxVolume = 0.85f;
+        public bool useTouchControls = true;
+
+        public float EffectiveBgmVolume => bgmMuted ? 0f : Mathf.Clamp01(bgmVolume);
+        public float EffectiveSfxVolume => sfxMuted ? 0f : Mathf.Clamp01(sfxVolume);
+
+        public SpikeSettingsData Clone()
+        {
+            return new SpikeSettingsData
+            {
+                version = version,
+                bgmMuted = bgmMuted,
+                sfxMuted = sfxMuted,
+                bgmVolume = bgmVolume,
+                sfxVolume = sfxVolume,
+                useTouchControls = useTouchControls
+            };
+        }
+
+        public void Sanitize()
+        {
+            if (version <= 0)
+            {
+                version = CurrentSettingsVersion;
+            }
+
+            bgmVolume = Mathf.Clamp01(float.IsNaN(bgmVolume) ? 0.80f : bgmVolume);
+            sfxVolume = Mathf.Clamp01(float.IsNaN(sfxVolume) ? 0.85f : sfxVolume);
+        }
+    }
+
+    public sealed class SpikeSettingsService
+    {
+        public const string SettingsFileName = "settings_config.json";
+        public const string LegacyPlayerSaveFileName = "player_data.json";
+
+        private static SpikeSettingsService sharedInstance;
+
+        public static SpikeSettingsService Instance
+        {
+            get
+            {
+                if (sharedInstance == null)
+                {
+                    sharedInstance = new SpikeSettingsService();
+                    sharedInstance.EnsureInitialized();
+                }
+
+                return sharedInstance;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticSingleton()
+        {
+            sharedInstance = null;
+        }
+
+        private readonly string customSavePath;
+        private readonly SpikeSettingsData injectedSeed;
+        private readonly bool persistToDisk;
+        private SpikeSettingsData settingsData;
+        private SpikeSettingsData qaOverrideData;
+        private bool isQaOverrideActive;
+        private bool initialized;
+        private bool isInitializing;
+
+        public event Action<SpikeSettingsData> OnSettingsChanged;
+
+        public string SaveFilePath => !string.IsNullOrEmpty(customSavePath)
+            ? customSavePath
+            : Path.Combine(Application.persistentDataPath, SettingsFileName);
+
+        public bool IsQaOverrideActive => isQaOverrideActive;
+
+        public SpikeSettingsData Current
+        {
+            get
+            {
+                EnsureInitialized();
+                return isQaOverrideActive && qaOverrideData != null ? qaOverrideData : settingsData;
+            }
+        }
+
+        public SpikeSettingsData UserSettings
+        {
+            get
+            {
+                EnsureInitialized();
+                return settingsData;
+            }
+        }
+
+        public SpikeSettingsService()
+        {
+            persistToDisk = true;
+        }
+
+        public SpikeSettingsService(string customSavePath, SpikeSettingsData initialSeed = null, bool enableDiskPersistence = true)
+        {
+            this.customSavePath = customSavePath;
+            injectedSeed = initialSeed != null ? initialSeed.Clone() : null;
+            persistToDisk = enableDiskPersistence;
+            EnsureInitialized();
+        }
+
+        public void EnsureInitialized()
+        {
+            if ((initialized && settingsData != null) || isInitializing)
+            {
+                return;
+            }
+
+            isInitializing = true;
+            try
+            {
+                bool canAccessDisk = persistToDisk || !string.IsNullOrEmpty(customSavePath);
+                if (canAccessDisk)
+                {
+                    SpikeSettingsData loaded = TryReadSettingsFromDisk(SaveFilePath);
+                    if (loaded != null)
+                    {
+                        settingsData = loaded;
+                        initialized = true;
+                        return;
+                    }
+                }
+
+                SpikeSettingsData seed = injectedSeed != null
+                    ? injectedSeed.Clone()
+                    : ReadStreamingAssetsSeedOrDefault();
+                seed.Sanitize();
+
+                if (canAccessDisk)
+                {
+                    TryMigrateLegacyPlayerSave(seed);
+                }
+
+                seed.Sanitize();
+                settingsData = seed;
+                initialized = true;
+
+                if (persistToDisk)
+                {
+                    WriteSettingsToDisk();
+                }
+            }
+            finally
+            {
+                isInitializing = false;
+            }
+        }
+
+        public void SetBgmMuted(bool muted, bool autoSave = true)
+        {
+            EnsureInitialized();
+            settingsData.bgmMuted = muted;
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public bool ToggleBgmMuted(bool autoSave = true)
+        {
+            EnsureInitialized();
+            bool nextMuted = !settingsData.bgmMuted;
+            SetBgmMuted(nextMuted, autoSave);
+            return nextMuted;
+        }
+
+        public void SetSfxMuted(bool muted, bool autoSave = true)
+        {
+            EnsureInitialized();
+            settingsData.sfxMuted = muted;
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public bool ToggleSfxMuted(bool autoSave = true)
+        {
+            EnsureInitialized();
+            bool nextMuted = !settingsData.sfxMuted;
+            SetSfxMuted(nextMuted, autoSave);
+            return nextMuted;
+        }
+
+        public void SetBgmVolume(float volume01, bool autoUnmuteIfPositive = false, bool autoSave = true)
+        {
+            EnsureInitialized();
+            float clamped = Mathf.Clamp01(float.IsNaN(volume01) ? 0f : volume01);
+            settingsData.bgmVolume = clamped;
+            if (autoUnmuteIfPositive && clamped > 0f && settingsData.bgmMuted)
+            {
+                settingsData.bgmMuted = false;
+            }
+
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public void SetSfxVolume(float volume01, bool autoUnmuteIfPositive = false, bool autoSave = true)
+        {
+            EnsureInitialized();
+            float clamped = Mathf.Clamp01(float.IsNaN(volume01) ? 0f : volume01);
+            settingsData.sfxVolume = clamped;
+            if (autoUnmuteIfPositive && clamped > 0f && settingsData.sfxMuted)
+            {
+                settingsData.sfxMuted = false;
+            }
+
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public void SetUseTouchControls(bool useTouch, bool autoSave = true)
+        {
+            EnsureInitialized();
+            settingsData.useTouchControls = useTouch;
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public void UpdateAll(bool bgmMuted, bool sfxMuted, float bgmVolume01, float sfxVolume01, bool useTouchControls, bool autoSave = true)
+        {
+            EnsureInitialized();
+            settingsData.bgmMuted = bgmMuted;
+            settingsData.sfxMuted = sfxMuted;
+            settingsData.bgmVolume = Mathf.Clamp01(float.IsNaN(bgmVolume01) ? 0f : bgmVolume01);
+            settingsData.sfxVolume = Mathf.Clamp01(float.IsNaN(sfxVolume01) ? 0f : sfxVolume01);
+            settingsData.useTouchControls = useTouchControls;
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public void Save()
+        {
+            EnsureInitialized();
+            settingsData.Sanitize();
+            WriteSettingsToDisk();
+        }
+
+        public void ReloadFromDisk()
+        {
+            EnsureInitialized();
+            bool canAccessDisk = persistToDisk || !string.IsNullOrEmpty(customSavePath);
+            if (canAccessDisk)
+            {
+                SpikeSettingsData loaded = TryReadSettingsFromDisk(SaveFilePath);
+                if (loaded != null)
+                {
+                    settingsData = loaded;
+                }
+            }
+
+            NotifySettingsChanged();
+        }
+
+        public void PushTemporaryQaOverride(SpikeSettingsData qaSettings = null)
+        {
+            EnsureInitialized();
+            if (qaSettings != null)
+            {
+                qaOverrideData = qaSettings.Clone();
+                qaOverrideData.Sanitize();
+            }
+            else
+            {
+                qaOverrideData = new SpikeSettingsData
+                {
+                    version = SpikeSettingsData.CurrentSettingsVersion,
+                    bgmMuted = false,
+                    sfxMuted = false,
+                    bgmVolume = 0.80f,
+                    sfxVolume = 1.00f,
+                    useTouchControls = settingsData != null ? settingsData.useTouchControls : true
+                };
+            }
+
+            isQaOverrideActive = true;
+            NotifySettingsChanged();
+        }
+
+        public void PopTemporaryQaOverride()
+        {
+            EnsureInitialized();
+            isQaOverrideActive = false;
+            qaOverrideData = null;
+            NotifySettingsChanged();
+        }
+
+        private void NotifySettingsChanged()
+        {
+            OnSettingsChanged?.Invoke(Current);
+        }
+
+        private void WriteSettingsToDisk()
+        {
+            if (!persistToDisk || settingsData == null)
+            {
+                return;
+            }
+
+            try
+            {
+                string path = SaveFilePath;
+                if (string.IsNullOrEmpty(path))
+                {
+                    return;
+                }
+
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                string json = JsonUtility.ToJson(settingsData, prettyPrint: true);
+                File.WriteAllText(path, json, Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeSettingsService] Failed to write settings_config.json: " + ex.Message);
+            }
+        }
+
+        private static SpikeSettingsData TryReadSettingsFromDisk(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+            {
+                return null;
+            }
+
+            try
+            {
+                string json = File.ReadAllText(filePath, Encoding.UTF8);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return null;
+                }
+
+                SpikeSettingsData parsed = JsonUtility.FromJson<SpikeSettingsData>(json);
+                if (parsed == null)
+                {
+                    return null;
+                }
+
+                parsed.Sanitize();
+                return parsed;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeSettingsService] Failed to read settings_config.json: " + ex.Message);
+                return null;
+            }
+        }
+
+        private static SpikeSettingsData ReadStreamingAssetsSeedOrDefault()
+        {
+            try
+            {
+                string streamingDir = Application.streamingAssetsPath;
+                if (!string.IsNullOrEmpty(streamingDir) && !streamingDir.Contains("://") && !streamingDir.Contains(":///"))
+                {
+                    string seedPath = Path.Combine(streamingDir, SettingsFileName);
+                    if (File.Exists(seedPath))
+                    {
+                        string json = File.ReadAllText(seedPath, Encoding.UTF8);
+                        if (!string.IsNullOrWhiteSpace(json))
+                        {
+                            SpikeSettingsData parsed = JsonUtility.FromJson<SpikeSettingsData>(json);
+                            if (parsed != null)
+                            {
+                                parsed.Sanitize();
+                                return parsed;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeSettingsService] Failed to read StreamingAssets/settings_config.json: " + ex.Message);
+            }
+
+            SpikeSettingsData fallback = new SpikeSettingsData();
+            fallback.Sanitize();
+            return fallback;
+        }
+
+        private void TryMigrateLegacyPlayerSave(SpikeSettingsData targetSeed)
+        {
+            if (targetSeed == null)
+            {
+                return;
+            }
+
+            try
+            {
+                string saveDir = !string.IsNullOrEmpty(customSavePath)
+                    ? Path.GetDirectoryName(customSavePath)
+                    : Application.persistentDataPath;
+                if (string.IsNullOrEmpty(saveDir))
+                {
+                    return;
+                }
+
+                string legacyPath = Path.Combine(saveDir, LegacyPlayerSaveFileName);
+                if (!File.Exists(legacyPath))
+                {
+                    return;
+                }
+
+                string legacyJson = File.ReadAllText(legacyPath, Encoding.UTF8);
+                if (string.IsNullOrWhiteSpace(legacyJson))
+                {
+                    return;
+                }
+
+                PlayerSaveData legacySave = JsonUtility.FromJson<PlayerSaveData>(legacyJson);
+                if (legacySave == null)
+                {
+                    return;
+                }
+
+                targetSeed.bgmVolume = Mathf.Clamp01(float.IsNaN(legacySave.bgmVolume) ? targetSeed.bgmVolume : legacySave.bgmVolume);
+                targetSeed.sfxVolume = Mathf.Clamp01(float.IsNaN(legacySave.sfxVolume) ? targetSeed.sfxVolume : legacySave.sfxVolume);
+                targetSeed.useTouchControls = legacySave.useTouchControls;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeSettingsService] Failed to migrate legacy player_data.json settings: " + ex.Message);
+            }
+        }
+    }
+}

@@ -11,6 +11,7 @@ namespace Simulation
     {
         public const string RootName = "SpikeActionButtons";
         public const string DedicatedSpikeName = "DedicatedSpike";
+        public const string ActionIconName = "ActionIcon";
         public const string CooldownOverlayName = "CooldownOverlay";
         public const string CooldownTimerName = "CooldownTimer";
         public const float PrimaryDiameterPixels = 236f;
@@ -26,43 +27,64 @@ namespace Simulation
         private const float DiscRingWidthPixels = 10f;
         private const float LabelInsetPixels = 10f;
         private const float OutlineOffsetPixels = 2f;
-        private const int PrimaryFontSize = 30;
-        private const int SecondaryFontSize = 20;
-        private const int NewButtonFontSize = 20;
-        private const int PrimaryCooldownFontSize = 22;
-        private const int SecondaryCooldownFontSize = 16;
-        private const int MinimumFontSize = 12;
+        private const int PrimaryFontSize = 36;
+        private const int SecondaryFontSize = 26;
+        private const int NewButtonFontSize = 26;
+        private const int PrimaryCooldownFontSize = 26;
+        private const int SecondaryCooldownFontSize = 20;
+        private const int MinimumFontSize = 16;
         private const float LegacyRowWidthPixels = 408f;
         private const float LegacyRowHeightPixels = 72f;
         private const float LegacyBottomBandFraction = 0.16f;
-        private const int DefenseStyle = 0;
-        private const int JumpStyle = 1;
-        private const int SpikeStyle = 2;
-        private const int SelectorStyle = 3;
-        private static readonly Sprite[] DiscSprites = new Sprite[4];
-        private static readonly Color32 DiscInnerFill = new Color32(28, 48, 78, 248);
-        private static readonly Color32 DiscOuterFill = new Color32(12, 21, 36, 248);
-        private static readonly Color32 LabelColor = new Color32(248, 252, 255, 255);
-        internal static readonly Color32 CooldownOverlayColor = new Color32(8, 12, 22, 185);
-        internal static readonly Color32 CooldownTimerColor = new Color32(255, 224, 130, 255);
+        private const int BumpStyle = 0;
+        private const int ServeStyle = 1;
+        private const int JumpStyle = 2;
+        private const int SpikeStyle = 3;
+        private const int SelectorStyle = 4;
+        private static readonly Sprite[] DiscSprites = new Sprite[5];
+        private static readonly Color32 DiscInnerFill = new Color32(24, 28, 35, 236);
+        private static readonly Color32 DiscOuterFill = new Color32(12, 14, 18, 244);
+        private static readonly Color32 SpikeInnerFill = new Color32(46, 34, 14, 244);
+        private static readonly Color32 SpikeOuterFill = new Color32(22, 17, 8, 248);
+        private static readonly Color32 LabelColor = new Color32(246, 243, 236, 255);          // #F6F3EC Ivory
+        internal static readonly Color32 CooldownOverlayColor = new Color32(10, 12, 15, 198);
+        internal static readonly Color32 CooldownTimerColor = new Color32(240, 182, 76, 255);  // #F0B64C Gold
         private static readonly Vector2 CooldownTimerAnchorMin = new Vector2(0.10f, 0.12f);
         private static readonly Vector2 CooldownTimerAnchorMax = new Vector2(0.90f, 0.44f);
         private static readonly Color32[] RingColors =
         {
-            new Color32(111, 164, 255, 255),
-            new Color32(255, 210, 93, 255),
-            new Color32(255, 112, 93, 255),
-            new Color32(255, 174, 113, 255)
+            new Color32(99, 210, 151, 255),   // Bump: Emerald #63D297
+            new Color32(103, 183, 232, 255),  // Serve: Sky #67B7E8
+            new Color32(198, 203, 210, 255),  // Jump: Crisp Silver Ivory #C6CBD2
+            new Color32(240, 182, 76, 255),   // DedicatedSpike: Restrained Gold #F0B64C
+            new Color32(218, 158, 56, 255)    // Spike Fan Selector: Warm Amber #DA9E38
         };
+        public const string MainMenuSceneName = "MainMenu";
+        public const string GameplaySceneName = "New Scene";
         private const string FallbackGameplayScenePath = "Assets/Resources/New Scene.unity";
+        private const string MainMenuSceneSuffix = "MainMenu.unity";
+        private const string MainMenuControllerName = "SpikeMainMenuController";
+        private const string MetaHubRootName = "SpikeMetaHubRoot";
         private static Font labelFont;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticSceneHooks()
+        {
+            SceneManager.sceneLoaded -= OnRuntimeSceneLoaded;
+            SceneManager.sceneLoaded -= OnFallbackSceneLoaded;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AfterSceneLoad()
         {
+            SceneManager.sceneLoaded -= OnRuntimeSceneLoaded;
+            SceneManager.sceneLoaded += OnRuntimeSceneLoaded;
+
             var activeScene = SceneManager.GetActiveScene();
+            if (IsMetaMenuScene(activeScene)) return;
             if (EnsureButtons(activeScene, out var error)) return;
-            if (activeScene.path != FallbackGameplayScenePath &&
+            if (activeScene.name != GameplaySceneName &&
+                activeScene.path != FallbackGameplayScenePath &&
                 UnityEngine.Object.FindAnyObjectByType<SpikeSimulationManager>() == null)
             {
                 SceneManager.sceneLoaded -= OnFallbackSceneLoaded;
@@ -71,11 +93,71 @@ namespace Simulation
                 UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
                     FallbackGameplayScenePath, new LoadSceneParameters(LoadSceneMode.Single));
 #else
-                SceneManager.LoadScene(0);
+                SceneManager.LoadScene(GameplaySceneName);
 #endif
                 return;
             }
             // Debug.LogError("[P02ActionButtonBootstrap] " + error);
+        }
+
+        private static void OnRuntimeSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (IsMetaMenuScene(scene)) return;
+            EnsureButtons(scene, out _);
+        }
+
+        public static bool IsMetaMenuScene(Scene scene)
+        {
+            if (!scene.IsValid()) return false;
+            if (Spike.Meta.SpikeMetaSession.IsMetaSceneName(scene.name))
+                return true;
+            if (!string.IsNullOrEmpty(scene.path))
+            {
+                if (scene.path.EndsWith(MainMenuSceneSuffix, System.StringComparison.OrdinalIgnoreCase) ||
+                    scene.path.IndexOf("Assets/Scenes/", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+            if (!scene.isLoaded) return false;
+
+            var roots = scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                GameObject root = roots[i];
+                if (root == null) continue;
+                if (ContainsMetaHubMarker(root.transform))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ContainsMetaHubMarker(Transform root)
+        {
+            if (root == null) return false;
+            if (root.name == MainMenuControllerName || root.name == MetaHubRootName || root.name == "SpikeSceneRouter")
+                return true;
+
+            var behaviours = root.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour mb = behaviours[i];
+                if (mb == null) continue;
+                if (mb.gameObject.name == MainMenuControllerName || mb.gameObject.name == MetaHubRootName || mb.gameObject.name == "SpikeSceneRouter")
+                    return true;
+                string typeName = mb.GetType().Name;
+                if (typeName == MainMenuControllerName || typeName == MetaHubRootName || typeName == "SpikeSceneRouter")
+                    return true;
+            }
+
+            var transforms = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                Transform tr = transforms[i];
+                if (tr != null && (tr.name == MainMenuControllerName || tr.name == MetaHubRootName || tr.name == "SpikeSceneRouter"))
+                    return true;
+            }
+            return false;
         }
 
         private static void OnFallbackSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -152,7 +234,8 @@ namespace Simulation
             for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiDedicatedSpike; id++)
                 if (Count(buttons, id) != 1) return Fail("Expected exactly one touch control ID " + id, out error);
 
-            float widthScale = Mathf.Max(1f, Screen.safeArea.width) / ReferenceScreenWidth;
+            Rect effectiveSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
+            float widthScale = Mathf.Max(1f, effectiveSafe.width) / ReferenceScreenWidth;
             float heightScale = Mathf.Max(1f, Screen.height) / ReferenceScreenHeight;
             float uiScale = Mathf.Clamp(Mathf.Min(widthScale, heightScale), 0.35f, 2.5f);
             float primaryDiameter = PrimaryDiameterPixels * uiScale;
@@ -161,9 +244,9 @@ namespace Simulation
             float rightMargin = RightSideMarginPixels * uiScale;
             float rightBottom = RightBottomMarginPixels * uiScale;
 
-            // All secondary controls share one exact diameter in screen pixels (70% of Jump).
-            float right = Screen.safeArea.xMax;
-            float bottom = Screen.safeArea.yMin;
+            // All secondary controls share one exact diameter in screen pixels (70% of Jump) inside notch-safe area.
+            float right = effectiveSafe.xMax;
+            float bottom = effectiveSafe.yMin;
             float primaryX = right - rightMargin - 0.5f * primaryDiameter;
             float primaryY = bottom + rightBottom + 0.5f * primaryDiameter;
             float orbit = 0.5f * (primaryDiameter + secondaryDiameter) + 1.35f * gap;
@@ -262,17 +345,41 @@ namespace Simulation
         {
             switch (action)
             {
-                case SpikeAction.SpikeLight: return "Spike Light";
-                case SpikeAction.SpikeStrong: return "Spike Strong";
-                default: return "Spike Medium";
+                case SpikeAction.SpikeLight: return "SPIKE L";
+                case SpikeAction.SpikeStrong: return "SPIKE S";
+                default: return "SPIKE M";
             }
+        }
+
+        internal static Sprite GetActionIconSprite(int id, bool primaryIsSpike = false)
+        {
+            if (id == SpikeInputAdapter.UiBump)
+                return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleyBump);
+            if (id == SpikeInputAdapter.UiServe)
+                return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleySet);
+            if (id == SpikeInputAdapter.UiJump)
+                return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(primaryIsSpike
+                    ? Spike.UI.Meta.MetaIconKind.VolleySpike
+                    : Spike.UI.Meta.MetaIconKind.VolleyJump);
+            return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleySpike);
+        }
+
+        internal static Color32 GetActionIconTint(int id, bool primaryIsSpike = false)
+        {
+            if (id == SpikeInputAdapter.UiBump) return new Color32(130, 232, 178, 255);
+            if (id == SpikeInputAdapter.UiServe) return new Color32(142, 212, 250, 255);
+            if (id == SpikeInputAdapter.UiJump)
+                return primaryIsSpike ? new Color32(252, 206, 108, 255) : new Color32(236, 240, 246, 255);
+            return new Color32(252, 206, 108, 255);
         }
 
         private static int StyleForId(int id)
         {
-            return id <= SpikeInputAdapter.UiServe ? DefenseStyle :
-                id == SpikeInputAdapter.UiJump ? JumpStyle :
-                id == SpikeInputAdapter.UiDedicatedSpike ? SpikeStyle : SelectorStyle;
+            if (id == SpikeInputAdapter.UiBump) return BumpStyle;
+            if (id == SpikeInputAdapter.UiServe) return ServeStyle;
+            if (id == SpikeInputAdapter.UiJump) return JumpStyle;
+            if (id == SpikeInputAdapter.UiDedicatedSpike) return SpikeStyle;
+            return SelectorStyle;
         }
 
         internal static Text FindMainLabel(UIButtonInputTest button)
@@ -307,9 +414,34 @@ namespace Simulation
 
             foreach (var childImg in button.GetComponentsInChildren<Image>(true))
             {
-                if (childImg != image && childImg.gameObject.name != CooldownOverlayName)
+                if (childImg != image &&
+                    childImg.gameObject.name != CooldownOverlayName &&
+                    childImg.gameObject.name != ActionIconName)
+                {
                     childImg.enabled = false;
+                }
             }
+
+            // Illustrated Volleyball Action Icon inside top/center of round medallion (v0.2.0)
+            Transform iconTr = button.transform.Find(ActionIconName);
+            if (iconTr == null)
+            {
+                var iconObj = new GameObject(ActionIconName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                iconObj.layer = button.gameObject.layer;
+                iconTr = iconObj.transform;
+                iconTr.SetParent(button.transform, false);
+            }
+            var iconRect = (RectTransform)iconTr;
+            iconRect.anchorMin = new Vector2(0.22f, 0.34f);
+            iconRect.anchorMax = new Vector2(0.78f, 0.84f);
+            iconRect.offsetMin = Vector2.zero;
+            iconRect.offsetMax = Vector2.zero;
+            var iconImg = iconTr.GetComponent<Image>();
+            iconImg.sprite = GetActionIconSprite(id, false);
+            iconImg.color = GetActionIconTint(id, false);
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            iconImg.enabled = true;
 
             var label = FindMainLabel(button);
             if (label == null)
@@ -317,29 +449,32 @@ namespace Simulation
                 var textObject = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
                 textObject.layer = button.gameObject.layer;
                 textObject.transform.SetParent(button.transform, false);
-                var textRect = (RectTransform)textObject.transform;
-                textRect.anchorMin = Vector2.zero;
-                textRect.anchorMax = Vector2.one;
-                textRect.offsetMin = Vector2.one * LabelInsetPixels;
-                textRect.offsetMax = -Vector2.one * LabelInsetPixels;
                 label = textObject.GetComponent<Text>();
             }
-            label.transform.SetAsFirstSibling();
+            var labelRect = label.rectTransform;
+            labelRect.anchorMin = new Vector2(0.10f, 0.10f);
+            labelRect.anchorMax = new Vector2(0.90f, 0.36f);
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+
+            iconTr.SetAsFirstSibling();
+            label.transform.SetSiblingIndex(1);
             label.font = LabelFont();
             label.fontStyle = FontStyle.Bold;
-            label.fontSize = id == 4 ? PrimaryFontSize : SecondaryFontSize;
+            label.fontSize = id == 4 ? 28 : 22;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = MinimumFontSize;
-            label.resizeTextMaxSize = id == 4 ? PrimaryFontSize : SecondaryFontSize;
+            label.resizeTextMinSize = 14;
+            label.resizeTextMaxSize = id == 4 ? 28 : 22;
             label.alignment = TextAnchor.MiddleCenter;
             label.color = LabelColor;
             label.raycastTarget = false;
-            if (id == SpikeInputAdapter.UiBump) label.text = "Bump";
-            else if (id == SpikeInputAdapter.UiServe) label.text = "SERVE";
-            else if (id == SpikeInputAdapter.UiSpikeLight) label.text = "Spike Light";
-            else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "Spike Medium";
-            else if (id == SpikeInputAdapter.UiSpikeStrong) label.text = "Spike Strong";
-            else if (id == SpikeInputAdapter.UiDedicatedSpike) label.text = "Spike Medium";
+            if (id == SpikeInputAdapter.UiBump) label.text = "BUMP";
+            else if (id == SpikeInputAdapter.UiServe) label.text = "SET / SRV";
+            else if (id == SpikeInputAdapter.UiJump) label.text = "JUMP";
+            else if (id == SpikeInputAdapter.UiSpikeLight) label.text = "LIGHT";
+            else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "MED";
+            else if (id == SpikeInputAdapter.UiSpikeStrong) label.text = "STRONG";
+            else if (id == SpikeInputAdapter.UiDedicatedSpike) label.text = "SPIKE M";
         }
 
         internal static void BuildOrCacheCooldownWidgets(UIButtonInputTest button, int id, out Image overlayImage, out Text timerText)
@@ -449,13 +584,18 @@ namespace Simulation
                 }
 
                 float radialT = Mathf.Clamp01(distance / Mathf.Max(1f, ringInner));
-                Color32 baseFill = Color32.Lerp(DiscInnerFill, DiscOuterFill, radialT * radialT);
+                Color32 innerCol = style == SpikeStyle ? SpikeInnerFill : DiscInnerFill;
+                Color32 outerCol = style == SpikeStyle ? SpikeOuterFill : DiscOuterFill;
+                Color32 baseFill = Color32.Lerp(innerCol, outerCol, radialT * radialT);
 
-                // Subtle top glass highlight inside the medallion
+                // Subtle top matte-glass highlight inside the Night Ticket medallion
                 if (dy > 0f && distance < subRingInner)
                 {
-                    float gloss = Mathf.Clamp01(dy / subRingInner) * (1f - radialT * 0.65f) * 0.22f;
-                    baseFill = Color32.Lerp(baseFill, new Color32(180, 225, 255, 248), gloss);
+                    float gloss = Mathf.Clamp01(dy / subRingInner) * (1f - radialT * 0.65f) * 0.16f;
+                    Color32 specTint = style == SpikeStyle
+                        ? new Color32(255, 224, 156, 248)
+                        : new Color32(226, 232, 240, 244);
+                    baseFill = Color32.Lerp(baseFill, specTint, gloss);
                 }
 
                 Color32 color = baseFill;
@@ -534,6 +674,7 @@ namespace Simulation
         private UIButtonInputTest primary;
         private Text primaryLabel;
         private Image primaryImage;
+        private Image primaryIconImage;
         private Image primaryOverlayImage;
         private UIButtonInputTest dedicatedSpike;
         private Text dedicatedSpikeLabel;
@@ -582,6 +723,8 @@ namespace Simulation
             primary = FindById(allButtons, SpikeInputAdapter.UiJump);
             primaryLabel = P02ActionButtonBootstrap.FindMainLabel(primary);
             primaryImage = primary != null ? primary.GetComponent<Image>() : null;
+            Transform primIconTr = primary != null ? primary.transform.Find(P02ActionButtonBootstrap.ActionIconName) : null;
+            primaryIconImage = primIconTr != null ? primIconTr.GetComponent<Image>() : null;
             dedicatedSpike = FindById(allButtons, SpikeInputAdapter.UiDedicatedSpike);
             dedicatedSpikeLabel = P02ActionButtonBootstrap.FindMainLabel(dedicatedSpike);
             jumpSprite = P02ActionButtonBootstrap.PrimarySprite(false);
@@ -757,10 +900,15 @@ namespace Simulation
         {
             if (primary == null) return;
             bool spike = adapter != null && adapter.PrimaryIsSpike;
-            if (primaryLabel != null) primaryLabel.text = spike ? "Spike" : "Jump";
+            if (primaryLabel != null) primaryLabel.text = spike ? "SPIKE" : "JUMP";
             Sprite activeSprite = spike ? spikeSprite : jumpSprite;
             if (primaryImage != null) primaryImage.sprite = activeSprite;
             if (primaryOverlayImage != null) primaryOverlayImage.sprite = activeSprite;
+            if (primaryIconImage != null)
+            {
+                primaryIconImage.sprite = P02ActionButtonBootstrap.GetActionIconSprite(SpikeInputAdapter.UiJump, spike);
+                primaryIconImage.color = P02ActionButtonBootstrap.GetActionIconTint(SpikeInputAdapter.UiJump, spike);
+            }
         }
 
         private void UpdateDedicatedSpikeLabel()

@@ -20,6 +20,7 @@ namespace Native
         public const uint SpikeMedium = 1 << 7; // 128
         public const uint SpikeStrong = 1 << 8; // 256
         public const uint Jump        = 1 << 9; // 512 (mask, not configured input ID)
+        public const uint Slide       = 1 << 10; // 1024 (configured native button ID 10)
     }
 
     // ==============================================================
@@ -77,6 +78,7 @@ namespace Native
         Fall        = 31,
         Spike       = 40,
         Bump        = 50,
+        Slide       = 55,
         SpikeLight  = 60,
         SpikeMedium = 70,
         SpikeStrong = 80,
@@ -546,12 +548,15 @@ namespace Native
         private const float DefaultMultiplierReality = 1.0f;
         private const float MinValidMultiplierReality = 0.01f;
 
+        public const int MAX_INPUT_BUTTONS = 8;
         public const int ENTITY_PLAYER = 0;
         public const int ENTITY_PLAYER_LEFT = 0;
         public const int ENTITY_OPPONENT_1 = 3;
         public const int ENTITY_PLAYER_RIGHT = 3;
         public const int ENTITY_NET = 6;
         public const int ENTITY_BALL = 7;
+        public const uint PLAYER_ENTITY_ID = 0u;
+        public const uint OPPONENT_ENTITY_ID = 3u;
 
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
@@ -693,6 +698,7 @@ namespace Native
         {
             hasUserAttackServeConfigOverride = false;
             hasLoggedAttackServeRamConfig = false;
+            RamStatsMirror.Clear();
         }
 #endif
 
@@ -846,6 +852,22 @@ namespace Native
                 {
                     hotReloadedSinceLastCommit = true;
                     try { fn_Sim_Initialize(lastConfigJsonPath); } catch { }
+                    if (fn_Sim_SetCharacterStats != null && RamStatsMirror.Count > 0)
+                    {
+                        foreach (var kvp in RamStatsMirror)
+                        {
+                            try
+                            {
+                                fn_Sim_SetCharacterStats(
+                                    kvp.Key,
+                                    kvp.Value.attack,
+                                    kvp.Value.defense,
+                                    kvp.Value.speed,
+                                    kvp.Value.jump);
+                            }
+                            catch { }
+                        }
+                    }
                     if (fn_Sim_GetAttackServeConfigPtr != null)
                     {
                         try
@@ -872,6 +894,7 @@ namespace Native
         public static bool Sim_Initialize(string configJsonPath)
         {
             lastConfigJsonPath = configJsonPath;
+            RamStatsMirror.Clear();
             EnsureNativeLibraryLoaded(checkDiskTimestamp: true);
             if (fn_Sim_Initialize != null) return fn_Sim_Initialize(configJsonPath);
             return PInvoke_Sim_Initialize(configJsonPath);
@@ -943,6 +966,7 @@ namespace Native
 
         public static void Sim_Shutdown()
         {
+            RamStatsMirror.Clear();
             EnsureNativeLibraryLoaded();
             if (fn_Sim_Shutdown != null) { fn_Sim_Shutdown(); return; }
             PInvoke_Sim_Shutdown();
@@ -1188,9 +1212,22 @@ namespace Native
         public static int Sim_SetCharacterStats(uint entityId, float attack, float defense, float speed, float jump)
         {
             EnsureNativeLibraryLoaded();
-            if (fn_Sim_SetCharacterStats != null) return fn_Sim_SetCharacterStats(entityId, attack, defense, speed, jump);
-            if (hotModuleHandle != IntPtr.Zero) throw new EntryPointNotFoundException(nameof(Sim_SetCharacterStats));
-            return PInvoke_Sim_SetCharacterStats(entityId, attack, defense, speed, jump);
+            int rc = fn_Sim_SetCharacterStats != null
+                ? fn_Sim_SetCharacterStats(entityId, attack, defense, speed, jump)
+                : (hotModuleHandle != IntPtr.Zero
+                    ? throw new EntryPointNotFoundException(nameof(Sim_SetCharacterStats))
+                    : PInvoke_Sim_SetCharacterStats(entityId, attack, defense, speed, jump));
+            if (rc >= 0)
+            {
+                RamStatsMirror[entityId] = new RamCharacterStatsEntry
+                {
+                    attack = attack,
+                    defense = defense,
+                    speed = speed,
+                    jump = jump
+                };
+            }
+            return rc;
         }
 
         [DllImport(DLL_NAME, EntryPoint = "Sim_ResetCharacterStats", CallingConvention = CallingConvention.Cdecl)]
@@ -1199,6 +1236,7 @@ namespace Native
         public static int Sim_ResetCharacterStats()
         {
             EnsureNativeLibraryLoaded();
+            RamStatsMirror.Clear();
             if (fn_Sim_ResetCharacterStats != null) return fn_Sim_ResetCharacterStats();
             if (hotModuleHandle != IntPtr.Zero) throw new EntryPointNotFoundException(nameof(Sim_ResetCharacterStats));
             return PInvoke_Sim_ResetCharacterStats();
@@ -1217,30 +1255,63 @@ namespace Native
 
         private static RamCharacterStatsEntry GetDefaultCharacterStats(uint entityId)
         {
-            // Matches native Player (ID 0: atk=300, def=80, spd=300, jmp=300) / Opponent (ID 3: atk=20, def=85, spd=85, jmp=90) baseline stats
-            return entityId == 3u
+            // Matches native Player/Left-team (ID 0..2: atk=300, def=80, spd=300, jmp=300) /
+            // Opponent/Right-team (ID 3..5: atk=20, def=85, spd=85, jmp=90) baseline stats
+            return (entityId >= 3u && entityId <= 5u)
                 ? new RamCharacterStatsEntry { attack = 20f, defense = 85f, speed = 85f, jump = 90f }
                 : new RamCharacterStatsEntry { attack = 300f, defense = 80f, speed = 300f, jump = 300f };
         }
 
+        /// <summary>
+        /// Pushes GetDefaultCharacterStats(e) via TrySetCharacterStats for characters 0..5
+        /// (PLAYER 0 = 300/80/300/300, OPPONENT_1 3 = 20/85/85/90) directly into native C++ RAM
+        /// so direct New Scene Play Mode never starts with unseeded {0,0,0,0} stats.
+        /// </summary>
+        public static void ApplyDefaultDirectSceneStats()
+        {
+            for (uint entityId = 0u; entityId <= 5u; entityId++)
+            {
+                RamCharacterStatsEntry defaults = GetDefaultCharacterStats(entityId);
+                TrySetCharacterStats(entityId, defaults.attack, defaults.defense, defaults.speed, defaults.jump);
+            }
+        }
+
+        public static void SeedDefaultDirectSceneStats() => ApplyDefaultDirectSceneStats();
+
         public static bool TryGetCharacterStats(uint entityId, out float attack, out float defense, out float speed, out float jump)
         {
+            bool nativeInitializedAndUnseeded = false;
             try
             {
                 int rc = Sim_GetCharacterStats(entityId, out float nativeAtk, out float nativeDef, out float nativeSpd, out float nativeJmp);
-                if (rc >= 0 && (nativeAtk > 0f || nativeDef > 0f || nativeSpd > 0f || nativeJmp > 0f))
+                if (rc >= 0)
                 {
-                    attack = nativeAtk;
-                    defense = nativeDef;
-                    speed = nativeSpd;
-                    jump = nativeJmp;
-                    RamStatsMirror[entityId] = new RamCharacterStatsEntry
+                    if (nativeAtk > 0f || nativeDef > 0f || nativeSpd > 0f || nativeJmp > 0f)
                     {
-                        attack = attack,
-                        defense = defense,
-                        speed = speed,
-                        jump = jump
-                    };
+                        attack = nativeAtk;
+                        defense = nativeDef;
+                        speed = nativeSpd;
+                        jump = nativeJmp;
+                        RamStatsMirror[entityId] = new RamCharacterStatsEntry
+                        {
+                            attack = attack,
+                            defense = defense,
+                            speed = speed,
+                            jump = jump
+                        };
+                        return true;
+                    }
+                    nativeInitializedAndUnseeded = true;
+                }
+                else
+                {
+                    RamCharacterStatsEntry fallback = RamStatsMirror.TryGetValue(entityId, out RamCharacterStatsEntry uninitCached)
+                        ? uninitCached
+                        : GetDefaultCharacterStats(entityId);
+                    attack = fallback.attack;
+                    defense = fallback.defense;
+                    speed = fallback.speed;
+                    jump = fallback.jump;
                     return true;
                 }
             }
@@ -1250,6 +1321,13 @@ namespace Native
             if (!RamStatsMirror.TryGetValue(entityId, out RamCharacterStatsEntry cached))
             {
                 cached = GetDefaultCharacterStats(entityId);
+            }
+            if (nativeInitializedAndUnseeded)
+            {
+                TrySetCharacterStats(entityId, cached.attack, cached.defense, cached.speed, cached.jump);
+            }
+            else
+            {
                 RamStatsMirror[entityId] = cached;
             }
             attack = cached.attack;
@@ -1261,13 +1339,6 @@ namespace Native
 
         public static bool TrySetCharacterStats(uint entityId, float attack, float defense, float speed, float jump)
         {
-            RamStatsMirror[entityId] = new RamCharacterStatsEntry
-            {
-                attack = attack,
-                defense = defense,
-                speed = speed,
-                jump = jump
-            };
             try
             {
                 int rc = Sim_SetCharacterStats(entityId, attack, defense, speed, jump);
@@ -1275,10 +1346,24 @@ namespace Native
             }
             catch (EntryPointNotFoundException)
             {
+                RamStatsMirror[entityId] = new RamCharacterStatsEntry
+                {
+                    attack = attack,
+                    defense = defense,
+                    speed = speed,
+                    jump = jump
+                };
                 return true;
             }
             catch (DllNotFoundException)
             {
+                RamStatsMirror[entityId] = new RamCharacterStatsEntry
+                {
+                    attack = attack,
+                    defense = defense,
+                    speed = speed,
+                    jump = jump
+                };
                 return true;
             }
         }
@@ -1289,7 +1374,16 @@ namespace Native
             try
             {
                 int rc = Sim_ResetCharacterStats();
-                return rc >= 0;
+                if (rc < 0)
+                {
+                    return false;
+                }
+                if (Sim_GetCharacterStats(PLAYER_ENTITY_ID, out float pAtk, out float pDef, out float pSpd, out float pJmp) >= 0 &&
+                    pAtk <= 0f && pDef <= 0f && pSpd <= 0f && pJmp <= 0f)
+                {
+                    ApplyDefaultDirectSceneStats();
+                }
+                return true;
             }
             catch (EntryPointNotFoundException)
             {

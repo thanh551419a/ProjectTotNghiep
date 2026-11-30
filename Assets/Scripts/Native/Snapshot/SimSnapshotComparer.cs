@@ -129,17 +129,32 @@ namespace Native.Snapshot
             {
                 var e = d.Entities[i];
                 string p = $"entities[{i}].components.";
+                bool hasStats = d.TryGetCharacterStats(e.Id, out var st);
+                Presence(r, e, SimPools.CharacterStats, hasStats);
+                if (hasStats)
+                {
+                    F(r, leaves, p + "characterStatsPool.atk", st.Atk);
+                    F(r, leaves, p + "characterStatsPool.def", st.Def);
+                    F(r, leaves, p + "characterStatsPool.spd", st.Spd);
+                    F(r, leaves, p + "characterStatsPool.jump", st.Jump);
+                }
                 if (d.TryGetCharacter(e.Id, out var c))
                 {
                     if (c.HasPosition) { F(r, leaves, p + "characterPositionPool.position.x", c.Position.X); F(r, leaves, p + "characterPositionPool.position.y", c.Position.Y); }
                     if (c.HasSize) { F(r, leaves, p + "characterSizePool.size.x", c.Size.X); F(r, leaves, p + "characterSizePool.size.y", c.Size.Y); }
-                    if (c.HasJumpUpFrame) L(r, leaves, p + "jumpUpFramePool.remainingFrames", c.JumpRemainingFrames);
+                    if (c.HasJumpUpFrame)
+                    {
+                        L(r, leaves, p + "jumpUpFramePool.remainingFrames", c.JumpRemainingFrames);
+                        F(r, leaves, p + "jumpUpFramePool.jumpUpTime", c.JumpUpTime);
+                        F(r, leaves, p + "jumpUpFramePool.apexHangTime", c.ApexHangTime);
+                    }
                     if (c.HasAction) { L(r, leaves, p + "characterActionStatePool.status", c.ActionStatus); F(r, leaves, p + "characterActionStatePool.remainTime", c.ActionRemainTimeMs); }
                     // presence flags must match the raw component keys exactly (absent != zero)
                     Presence(r, e, SimPools.CharacterPosition, c.HasPosition);
                     Presence(r, e, SimPools.CharacterSize, c.HasSize);
                     Presence(r, e, SimPools.JumpUpFrame, c.HasJumpUpFrame);
                     Presence(r, e, SimPools.CharacterActionState, c.HasAction);
+                    Presence(r, e, SimPools.CharacterStats, c.HasStats);
                     if (c.HasIntent) CompareIntent(d, r, leaves, SimPools.CharacterIntent, e.Id, "moveX", c.IntentMoveX, "finalIntent", c.IntentFinal);
                     if (c.HasVelocityIntent) CompareIntentF(d, r, leaves, SimPools.VelocityIntent, e.Id, "vx", c.VelocityVx, "vy", c.VelocityVy);
                 }

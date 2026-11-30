@@ -1,0 +1,1678 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace Spike.Meta
+{
+    public sealed class SpikeMetaDataService
+    {
+        public const string BaseDataFileName = "base_data.json";
+        public const string PlayerSaveFileName = "player_data.json";
+        public const string DefaultStarterEquippedId = "char_k_tanaka";
+        public const string DefaultStarterSecondaryId = "char_m_sato";
+        public const int NewPlayerStarterGold = 1500;
+        public const int NewPlayerStarterUpgradeExp = 600;
+        public const int NewPlayerStarterDiamonds = 8;
+        public const int UpgradeStepPoints = 10;
+        public const int GlobalMaxUpgradeAttributeCap = 200;
+        public const int StoneFusionCostPerUnit = 3;
+
+        private static SpikeMetaDataService sharedInstance;
+
+        public static SpikeMetaDataService Instance
+        {
+            get
+            {
+                if (sharedInstance == null)
+                {
+                    sharedInstance = new SpikeMetaDataService();
+                    sharedInstance.EnsureInitialized();
+                }
+                return sharedInstance;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticSingleton()
+        {
+            sharedInstance = null;
+        }
+
+        private BaseDataRoot baseData;
+        private PlayerSaveData playerData;
+        private readonly string customSavePath;
+        private readonly bool persistToDisk;
+        private System.Random rng;
+        private bool initialized;
+        private bool isInitializing;
+
+        public event Action OnPlayerDataChanged;
+
+        public BaseDataRoot BaseData
+        {
+            get
+            {
+                EnsureInitialized();
+                return baseData;
+            }
+        }
+
+        public PlayerSaveData PlayerData
+        {
+            get
+            {
+                EnsureInitialized();
+                return playerData;
+            }
+        }
+
+        public string SaveFilePath => !string.IsNullOrEmpty(customSavePath)
+            ? customSavePath
+            : Path.Combine(Application.persistentDataPath, PlayerSaveFileName);
+
+        public SpikeMetaDataService()
+        {
+            persistToDisk = true;
+            rng = new System.Random();
+        }
+
+        public SpikeMetaDataService(BaseDataRoot injectedBaseData, string saveFilePath = null, bool enableDiskPersistence = false, int? randomSeed = null)
+        {
+            baseData = injectedBaseData;
+            customSavePath = saveFilePath;
+            persistToDisk = enableDiskPersistence;
+            rng = randomSeed.HasValue ? new System.Random(randomSeed.Value) : new System.Random();
+            if (baseData != null)
+            {
+                LoadOrCreatePlayerData();
+                initialized = true;
+            }
+        }
+
+        public void SetRandomSeed(int seed)
+        {
+            rng = new System.Random(seed);
+        }
+
+        public void EnsureInitialized()
+        {
+            if ((initialized && baseData != null && playerData != null) || isInitializing) return;
+
+            isInitializing = true;
+            try
+            {
+                if (baseData == null)
+                {
+                    string json = ReadStreamingAssetBaseDataSync();
+                    baseData = !string.IsNullOrWhiteSpace(json)
+                        ? JsonUtility.FromJson<BaseDataRoot>(json)
+                        : new BaseDataRoot();
+                    if (baseData == null) baseData = new BaseDataRoot();
+                }
+
+                LoadOrCreatePlayerData();
+                initialized = true;
+            }
+            finally
+            {
+                isInitializing = false;
+            }
+        }
+
+        public IEnumerator InitializeAsync(Action onCompleted = null)
+        {
+            if (initialized && baseData != null && playerData != null)
+            {
+                onCompleted?.Invoke();
+                yield break;
+            }
+
+            string streamingPath = Path.Combine(Application.streamingAssetsPath, BaseDataFileName);
+            if (streamingPath.Contains("://") || streamingPath.Contains(":///"))
+            {
+                using (UnityWebRequest request = UnityWebRequest.Get(streamingPath))
+                {
+                    yield return request.SendWebRequest();
+                    if (request.result == UnityWebRequest.Result.Success && !string.IsNullOrWhiteSpace(request.downloadHandler.text))
+                    {
+                        baseData = JsonUtility.FromJson<BaseDataRoot>(request.downloadHandler.text);
+                    }
+                }
+            }
+
+            EnsureInitialized();
+            onCompleted?.Invoke();
+        }
+
+        private static string ReadStreamingAssetBaseDataSync()
+        {
+            string streamingPath = Path.Combine(Application.streamingAssetsPath, BaseDataFileName);
+            if (!streamingPath.Contains("://") && !streamingPath.Contains(":///") && File.Exists(streamingPath))
+            {
+                return File.ReadAllText(streamingPath, Encoding.UTF8);
+            }
+
+            using (UnityWebRequest request = UnityWebRequest.Get(streamingPath))
+            {
+                UnityWebRequestAsyncOperation op = request.SendWebRequest();
+                while (!op.isDone) { }
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    return request.downloadHandler.text;
+                }
+            }
+            return string.Empty;
+        }
+
+        private void LoadOrCreatePlayerData()
+        {
+            string path = SaveFilePath;
+            if (persistToDisk && File.Exists(path))
+            {
+                try
+                {
+                    string raw = File.ReadAllText(path, Encoding.UTF8);
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        playerData = JsonUtility.FromJson<PlayerSaveData>(raw);
+                    }
+                }
+                catch
+                {
+                    playerData = null;
+                }
+            }
+
+            if (playerData == null)
+            {
+                playerData = BuildDefaultNewPlayerSave();
+                initialized = true;
+                WritePlayerDataToDisk();
+                OnPlayerDataChanged?.Invoke();
+            }
+            else
+            {
+                bool migrated = playerData.saveVersion < PlayerSaveData.CurrentSaveVersion;
+                SanitizeLoadedPlayerData(playerData);
+                initialized = true;
+                if (migrated && persistToDisk)
+                {
+                    WritePlayerDataToDisk();
+                    OnPlayerDataChanged?.Invoke();
+                }
+            }
+        }
+
+        public PlayerSaveData BuildDefaultNewPlayerSave()
+        {
+            var fresh = new PlayerSaveData
+            {
+                saveVersion = PlayerSaveData.CurrentSaveVersion,
+                accountLevel = 1,
+                accountExp = 0,
+                gold = NewPlayerStarterGold,
+                upgradeExp = NewPlayerStarterUpgradeExp,
+                diamonds = NewPlayerStarterDiamonds,
+                bgmVolume = 0.80f,
+                sfxVolume = 0.85f,
+                useTouchControls = true,
+                activePvpEscrowDiamonds = 0,
+                ownedCharacters = new List<OwnedCharacterData>(),
+                breakthroughMaterials = new List<BreakthroughMaterialEntry>(),
+                stageProgress = new List<StageProgressData>()
+            };
+
+            CharacterBaseData primaryStarter = baseData.GetCharacter(DefaultStarterEquippedId);
+            CharacterBaseData secondaryStarter = baseData.GetCharacter(DefaultStarterSecondaryId);
+
+            if (primaryStarter == null && baseData.characters != null && baseData.characters.Count > 0)
+                primaryStarter = baseData.characters[0];
+            if (secondaryStarter == null && baseData.characters != null && baseData.characters.Count > 1)
+                secondaryStarter = baseData.characters[1];
+
+            if (primaryStarter != null)
+            {
+                fresh.ownedCharacters.Add(OwnedCharacterData.CreateFromBase(primaryStarter));
+                fresh.equippedCharacterId = primaryStarter.id;
+            }
+
+            if (secondaryStarter != null && (primaryStarter == null || secondaryStarter.id != primaryStarter.id))
+            {
+                fresh.ownedCharacters.Add(OwnedCharacterData.CreateFromBase(secondaryStarter));
+            }
+
+            EnsureStageProgressEntries(fresh);
+            return fresh;
+        }
+
+        private void SanitizeLoadedPlayerData(PlayerSaveData save)
+        {
+            NormalizeLoadedPlayerData(save);
+        }
+
+        public void NormalizeLoadedPlayerData(PlayerSaveData save)
+        {
+            if (save == null) return;
+            bool isLegacySave = save.saveVersion < PlayerSaveData.CurrentSaveVersion;
+
+            if (save.accountLevel < 1) save.accountLevel = 1;
+            if (save.accountExp < 0) save.accountExp = 0;
+            if (save.gold < 0) save.gold = 0;
+            if (save.upgradeExp < 0) save.upgradeExp = 0;
+            if (save.diamonds < 0) save.diamonds = 0;
+            save.bgmVolume = Mathf.Clamp01(save.bgmVolume);
+            save.sfxVolume = Mathf.Clamp01(save.sfxVolume);
+            if (save.ownedCharacters == null) save.ownedCharacters = new List<OwnedCharacterData>();
+            if (save.breakthroughMaterials == null) save.breakthroughMaterials = new List<BreakthroughMaterialEntry>();
+            if (save.stageProgress == null) save.stageProgress = new List<StageProgressData>();
+
+            if (save.ownedCharacters.Count == 0 && baseData.characters != null && baseData.characters.Count > 0)
+            {
+                CharacterBaseData fallback = baseData.GetCharacter(DefaultStarterEquippedId) ?? baseData.characters[0];
+                save.ownedCharacters.Add(OwnedCharacterData.CreateFromBase(fallback));
+            }
+
+            int maxBtTier = baseData?.matchRules != null ? Mathf.Max(0, baseData.matchRules.maxBreakthroughTier) : 5;
+            int stepPoints = GetConfiguredStepPoints();
+
+            for (int i = 0; i < save.ownedCharacters.Count; i++)
+            {
+                OwnedCharacterData owned = save.ownedCharacters[i];
+                if (owned == null) continue;
+
+                owned.breakthroughTier = Mathf.Clamp(owned.breakthroughTier, 0, maxBtTier);
+                owned.bonusAtkFromBt = Mathf.Max(0, owned.bonusAtkFromBt);
+                owned.bonusDefFromBt = Mathf.Max(0, owned.bonusDefFromBt);
+                owned.bonusSpdFromBt = Mathf.Max(0, owned.bonusSpdFromBt);
+                owned.bonusJmpFromBt = Mathf.Max(0, owned.bonusJmpFromBt);
+
+                CharacterBaseData baseChar = baseData?.GetCharacter(owned.characterId);
+                if (baseChar == null)
+                {
+                    if (owned.level < 1) owned.level = 1;
+                    continue;
+                }
+
+                int pointCap = GetPerStatPointCap(baseChar);
+                int maxPool = GetMaxUpgradePointPool(baseChar);
+
+                int rawSpentAtk = Mathf.Max(0, owned.spentAtkPoints);
+                int rawSpentDef = Mathf.Max(0, owned.spentDefPoints);
+                int rawSpentSpd = Mathf.Max(0, owned.spentSpdPoints);
+                int rawSpentJmp = Mathf.Max(0, owned.spentJmpPoints);
+
+                if (!isLegacySave &&
+                    rawSpentAtk == 0 && rawSpentDef == 0 && rawSpentSpd == 0 && rawSpentJmp == 0 &&
+                    owned.level > 1)
+                {
+                    rawSpentAtk = Mathf.Max(0, owned.attack - baseChar.baseAttack - owned.bonusAtkFromBt);
+                    rawSpentDef = Mathf.Max(0, owned.defense - baseChar.baseDefense - owned.bonusDefFromBt);
+                    rawSpentSpd = Mathf.Max(0, owned.speed - baseChar.baseSpeed - owned.bonusSpdFromBt);
+                    rawSpentJmp = Mathf.Max(0, owned.jump - baseChar.baseJump - owned.bonusJmpFromBt);
+                }
+
+                int spentAtk = FloorToStepMultiple(Mathf.Min(rawSpentAtk, Mathf.Max(0, pointCap - baseChar.baseAttack)), stepPoints);
+                int spentDef = FloorToStepMultiple(Mathf.Min(rawSpentDef, Mathf.Max(0, pointCap - baseChar.baseDefense)), stepPoints);
+                int spentSpd = FloorToStepMultiple(Mathf.Min(rawSpentSpd, Mathf.Max(0, pointCap - baseChar.baseSpeed)), stepPoints);
+                int spentJmp = FloorToStepMultiple(Mathf.Min(rawSpentJmp, Mathf.Max(0, pointCap - baseChar.baseJump)), stepPoints);
+
+                while (spentAtk + spentDef + spentSpd + spentJmp > maxPool)
+                {
+                    if (spentJmp >= stepPoints) spentJmp -= stepPoints;
+                    else if (spentSpd >= stepPoints) spentSpd -= stepPoints;
+                    else if (spentDef >= stepPoints) spentDef -= stepPoints;
+                    else if (spentAtk >= stepPoints) spentAtk -= stepPoints;
+                    else break;
+                }
+
+                owned.spentAtkPoints = spentAtk;
+                owned.spentDefPoints = spentDef;
+                owned.spentSpdPoints = spentSpd;
+                owned.spentJmpPoints = spentJmp;
+
+                owned.attack = baseChar.baseAttack + spentAtk + owned.bonusAtkFromBt;
+                owned.defense = baseChar.baseDefense + spentDef + owned.bonusDefFromBt;
+                owned.speed = baseChar.baseSpeed + spentSpd + owned.bonusSpdFromBt;
+                owned.jump = baseChar.baseJump + spentJmp + owned.bonusJmpFromBt;
+                owned.level = 1 + (owned.SpentUpgradePoints / stepPoints);
+            }
+
+            if (save.FindOwnedCharacter(save.equippedCharacterId) == null && save.ownedCharacters.Count > 0)
+            {
+                save.equippedCharacterId = save.ownedCharacters[0].characterId;
+            }
+
+            save.saveVersion = PlayerSaveData.CurrentSaveVersion;
+            EnsureStageProgressEntries(save);
+        }
+
+        private int GetConfiguredStepPoints()
+        {
+            if (baseData?.upgradeCostConfig != null && baseData.upgradeCostConfig.upgradeStepPoints > 0)
+                return baseData.upgradeCostConfig.upgradeStepPoints;
+            if (baseData?.matchRules != null && baseData.matchRules.upgradeStepPoints > 0)
+                return baseData.matchRules.upgradeStepPoints;
+            return UpgradeStepPoints;
+        }
+
+        private int GetConfiguredGlobalMaxAttributeCap()
+        {
+            if (baseData?.upgradeCostConfig != null && baseData.upgradeCostConfig.maxUpgradeAttributeCap > 0)
+                return Mathf.Min(GlobalMaxUpgradeAttributeCap, baseData.upgradeCostConfig.maxUpgradeAttributeCap);
+            if (baseData?.matchRules != null && baseData.matchRules.maxUpgradeAttributeCap > 0)
+                return Mathf.Min(GlobalMaxUpgradeAttributeCap, baseData.matchRules.maxUpgradeAttributeCap);
+            return GlobalMaxUpgradeAttributeCap;
+        }
+
+        private static int FloorToStepMultiple(int value, int step)
+        {
+            if (value <= 0 || step <= 1) return Mathf.Max(0, value);
+            return (value / step) * step;
+        }
+
+        private void EnsureStageProgressEntries(PlayerSaveData save)
+        {
+            if (baseData?.stages == null) return;
+            for (int i = 0; i < baseData.stages.Count; i++)
+            {
+                StageBaseData stage = baseData.stages[i];
+                if (stage == null) continue;
+                StageProgressData progress = save.FindStageProgress(stage.id);
+                if (progress == null)
+                {
+                    bool previousCleared = i > 0 && save.FindStageProgress(baseData.stages[i - 1].id)?.bestStars >= 1;
+                    save.stageProgress.Add(new StageProgressData
+                    {
+                        stageId = stage.id,
+                        unlocked = i == 0 || previousCleared,
+                        bestStars = 0,
+                        threeStarDiamondClaimed = false,
+                        clearCount = 0
+                    });
+                }
+                else if (i == 0)
+                {
+                    progress.unlocked = true;
+                }
+            }
+        }
+
+        public void SavePlayerData()
+        {
+            EnsureInitialized();
+            WritePlayerDataToDisk();
+            OnPlayerDataChanged?.Invoke();
+        }
+
+        private void WritePlayerDataToDisk()
+        {
+            if (persistToDisk && playerData != null)
+            {
+                try
+                {
+                    string path = SaveFilePath;
+                    string dir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                        Directory.CreateDirectory(dir);
+                    string json = JsonUtility.ToJson(playerData, prettyPrint: true);
+                    File.WriteAllText(path, json, Encoding.UTF8);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning("[SpikeMetaDataService] Failed to write player_data.json: " + ex.Message);
+                }
+            }
+        }
+
+        public void ResetToNewPlayerSave()
+        {
+            EnsureInitialized();
+            SpikeSettingsData preservedSettings = SpikeSettingsService.Instance.Current;
+            playerData = BuildDefaultNewPlayerSave();
+            if (preservedSettings != null)
+            {
+                playerData.bgmVolume = Mathf.Clamp01(preservedSettings.bgmVolume);
+                playerData.sfxVolume = Mathf.Clamp01(preservedSettings.sfxVolume);
+                playerData.useTouchControls = preservedSettings.useTouchControls;
+            }
+            SavePlayerData();
+        }
+
+        public void UpdateSettings(float bgmVolume, float sfxVolume, bool useTouchControls)
+        {
+            EnsureInitialized();
+            SpikeSettingsData existingSettings = SpikeSettingsService.Instance.UserSettings;
+            bool bgmMuted = existingSettings != null && existingSettings.bgmMuted;
+            bool sfxMuted = existingSettings != null && existingSettings.sfxMuted;
+            UpdateSettings(bgmMuted, sfxMuted, bgmVolume, sfxVolume, useTouchControls);
+        }
+
+        public void UpdateSettings(bool bgmMuted, bool sfxMuted, float bgmVolume, float sfxVolume, bool useTouchControls)
+        {
+            EnsureInitialized();
+            float clampedBgm = Mathf.Clamp01(bgmVolume);
+            float clampedSfx = Mathf.Clamp01(sfxVolume);
+            playerData.bgmVolume = clampedBgm;
+            playerData.sfxVolume = clampedSfx;
+            playerData.useTouchControls = useTouchControls;
+
+            bool saveSettingsToDisk = persistToDisk && string.IsNullOrEmpty(customSavePath);
+            SpikeSettingsService.Instance.UpdateAll(
+                bgmMuted,
+                sfxMuted,
+                clampedBgm,
+                clampedSfx,
+                useTouchControls,
+                autoSave: saveSettingsToDisk);
+
+            SavePlayerData();
+        }
+
+        // ==============================================================
+        // CHARACTER QUERIES & EQUIP
+        // ==============================================================
+        public bool IsCharacterOwned(string characterId)
+        {
+            EnsureInitialized();
+            return playerData.FindOwnedCharacter(characterId) != null;
+        }
+
+        public OwnedCharacterData GetOwnedCharacter(string characterId)
+        {
+            EnsureInitialized();
+            return playerData.FindOwnedCharacter(characterId);
+        }
+
+        public OwnedCharacterData GetEquippedOwnedCharacter()
+        {
+            EnsureInitialized();
+            OwnedCharacterData equipped = playerData.FindOwnedCharacter(playerData.equippedCharacterId);
+            if (equipped == null && playerData.ownedCharacters.Count > 0)
+            {
+                equipped = playerData.ownedCharacters[0];
+                playerData.equippedCharacterId = equipped.characterId;
+            }
+            return equipped;
+        }
+
+        public CharacterBaseData GetEquippedBaseCharacter()
+        {
+            OwnedCharacterData owned = GetEquippedOwnedCharacter();
+            return owned != null ? baseData.GetCharacter(owned.characterId) : null;
+        }
+
+        public bool TryEquipCharacter(string characterId)
+        {
+            EnsureInitialized();
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            if (owned == null) return false;
+            playerData.equippedCharacterId = owned.characterId;
+            SavePlayerData();
+            return true;
+        }
+
+        public int GetMaterialCount(string materialKey)
+        {
+            EnsureInitialized();
+            BreakthroughMaterialEntry entry = playerData.FindMaterial(materialKey);
+            return entry != null ? Mathf.Max(0, entry.count) : 0;
+        }
+
+        public int GetMaterialCountForCharacter(string characterId)
+        {
+            EnsureInitialized();
+            CharacterBaseData baseChar = baseData.GetCharacter(characterId);
+            return baseChar != null ? GetMaterialCount(baseChar.MaterialKey) : 0;
+        }
+
+        public StageProgressData GetStageProgress(string stageId)
+        {
+            EnsureInitialized();
+            return playerData.FindStageProgress(stageId);
+        }
+
+        public int GetAccountExpRequiredForNextLevel()
+        {
+            EnsureInitialized();
+            return GetAccountExpRequiredForLevel(playerData.accountLevel);
+        }
+
+        public int GetAccountExpRequiredForLevel(int currentLevel)
+        {
+            EnsureInitialized();
+            MatchRulesConfig rules = baseData.matchRules ?? new MatchRulesConfig();
+            return Mathf.Max(100, rules.accountBaseExpPerLevel + Mathf.Max(0, currentLevel - 1) * rules.accountExpGrowthPerLevel);
+        }
+
+        public int GetPerStatPointCap(string characterId)
+        {
+            EnsureInitialized();
+            return GetPerStatPointCap(baseData.GetCharacter(characterId));
+        }
+
+        public int GetPerStatPointCap(CharacterBaseData baseChar)
+        {
+            int hardCeiling = GetConfiguredGlobalMaxAttributeCap();
+            RarityTierConfig rarityCfg = baseChar != null ? baseData?.GetRarityConfig(baseChar.rarity) : null;
+            int rawCap = (baseChar != null && baseChar.customStatCap > 0)
+                ? baseChar.customStatCap
+                : (rarityCfg != null && rarityCfg.statCap > 0 ? rarityCfg.statCap : hardCeiling);
+            return Mathf.Clamp(rawCap, UpgradeStepPoints, hardCeiling);
+        }
+
+        public int GetMaxUpgradePointPool(string characterId)
+        {
+            EnsureInitialized();
+            return GetMaxUpgradePointPool(baseData.GetCharacter(characterId));
+        }
+
+        public int GetMaxUpgradePointPool(CharacterBaseData baseChar)
+        {
+            int stepPoints = GetConfiguredStepPoints();
+            RarityTierConfig rarityCfg = baseChar != null ? baseData?.GetRarityConfig(baseChar.rarity) : null;
+            int rawPool = (baseChar != null && baseChar.customUpgradePointPool > 0)
+                ? baseChar.customUpgradePointPool
+                : (rarityCfg != null ? Mathf.Max(0, rarityCfg.maxUpgradePointPool) : 0);
+            return FloorToStepMultiple(rawPool, stepPoints);
+        }
+
+        public void GetCharacterUpgradePoolInfo(
+            string characterId,
+            out int spentPoints,
+            out int remainingPoints,
+            out int maxPoolPoints,
+            out int perStatPointCap)
+        {
+            EnsureInitialized();
+            CharacterBaseData baseChar = baseData.GetCharacter(characterId);
+            maxPoolPoints = GetMaxUpgradePointPool(baseChar);
+            perStatPointCap = GetPerStatPointCap(baseChar);
+
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            spentPoints = owned != null ? Mathf.Clamp(owned.SpentUpgradePoints, 0, maxPoolPoints) : 0;
+            remainingPoints = Mathf.Max(0, maxPoolPoints - spentPoints);
+        }
+
+        public void GetEffectiveStatCaps(string characterId, out int atkCap, out int defCap, out int spdCap, out int jmpCap)
+        {
+            EnsureInitialized();
+            int baseCap = GetPerStatPointCap(characterId);
+
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            if (owned != null)
+            {
+                atkCap = baseCap + Mathf.Max(0, owned.bonusAtkFromBt);
+                defCap = baseCap + Mathf.Max(0, owned.bonusDefFromBt);
+                spdCap = baseCap + Mathf.Max(0, owned.bonusSpdFromBt);
+                jmpCap = baseCap + Mathf.Max(0, owned.bonusJmpFromBt);
+            }
+            else
+            {
+                atkCap = defCap = spdCap = jmpCap = baseCap;
+            }
+        }
+
+        // ==============================================================
+        // GACHA RECRUITMENT (1x OR 10x -> NEW ATHLETE OR "WS - <RARITY>" MATERIAL)
+        // ==============================================================
+        public int GetTenPullDiamondCost()
+        {
+            EnsureInitialized();
+            return baseData?.matchRules != null && baseData.matchRules.gachaTenPullCostDiamonds > 0
+                ? baseData.matchRules.gachaTenPullCostDiamonds
+                : 10;
+        }
+
+        public RecruitmentOutcome RecruitOne()
+        {
+            EnsureInitialized();
+            MatchRulesConfig rules = baseData.matchRules ?? new MatchRulesConfig();
+            int cost = Mathf.Max(1, rules.gachaCostDiamonds);
+
+            if (playerData.diamonds < cost)
+            {
+                return new RecruitmentOutcome
+                {
+                    success = false,
+                    errorMessage = "Not enough Diamonds.",
+                    remainingDiamonds = playerData.diamonds
+                };
+            }
+
+            CharacterBaseData rolledBase = RollWeightedCharacter();
+            if (rolledBase == null)
+            {
+                return new RecruitmentOutcome
+                {
+                    success = false,
+                    errorMessage = "Character catalog is empty.",
+                    remainingDiamonds = playerData.diamonds
+                };
+            }
+
+            playerData.diamonds -= cost;
+            RecruitmentOutcome outcome = ApplyRolledCharacterInMemory(rolledBase, playerData.diamonds);
+            SavePlayerData();
+            return outcome;
+        }
+
+        public BatchRecruitmentOutcome RecruitTen()
+        {
+            return RecruitBatch(10);
+        }
+
+        public BatchRecruitmentOutcome RecruitBatch(int pullCount)
+        {
+            EnsureInitialized();
+            if (pullCount <= 0)
+            {
+                return new BatchRecruitmentOutcome
+                {
+                    success = false,
+                    errorMessage = "Pull count must be greater than zero.",
+                    pullCount = 0,
+                    remainingDiamonds = playerData.diamonds
+                };
+            }
+
+            if (baseData.characters == null || baseData.characters.Count == 0)
+            {
+                return new BatchRecruitmentOutcome
+                {
+                    success = false,
+                    errorMessage = "Character catalog is empty.",
+                    pullCount = pullCount,
+                    remainingDiamonds = playerData.diamonds
+                };
+            }
+
+            MatchRulesConfig rules = baseData.matchRules ?? new MatchRulesConfig();
+            int singlePullCost = Mathf.Max(1, rules.gachaCostDiamonds);
+            int totalCost = pullCount == 10 ? GetTenPullDiamondCost() : pullCount * singlePullCost;
+
+            if (playerData.diamonds < totalCost)
+            {
+                return new BatchRecruitmentOutcome
+                {
+                    success = false,
+                    errorMessage = $"Not enough Diamonds ({playerData.diamonds}/{totalCost}).",
+                    pullCount = pullCount,
+                    remainingDiamonds = playerData.diamonds
+                };
+            }
+
+            playerData.diamonds -= totalCost;
+
+            var batch = new BatchRecruitmentOutcome
+            {
+                success = true,
+                pullCount = pullCount,
+                totalDiamondsSpent = totalCost,
+                remainingDiamonds = playerData.diamonds,
+                results = new List<RecruitmentOutcome>(pullCount),
+                aggregatedStones = new List<BreakthroughMaterialEntry>()
+            };
+
+            var stoneAccumulator = new Dictionary<string, BreakthroughMaterialEntry>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < pullCount; i++)
+            {
+                CharacterBaseData rolledBase = RollWeightedCharacter();
+                if (rolledBase == null) continue;
+
+                RecruitmentOutcome single = ApplyRolledCharacterInMemory(rolledBase, playerData.diamonds);
+                batch.results.Add(single);
+
+                if (!single.isDuplicate)
+                {
+                    batch.newCharactersCount++;
+                }
+                else if (single.overflowConverted)
+                {
+                    batch.overflowGoldTotal += single.overflowGoldAwarded;
+                    batch.overflowExpTotal += single.overflowExpAwarded;
+                }
+                else if (single.materialAwarded > 0)
+                {
+                    batch.duplicateStonesCount += single.materialAwarded;
+                    if (!stoneAccumulator.TryGetValue(single.materialKey, out BreakthroughMaterialEntry aggEntry))
+                    {
+                        aggEntry = new BreakthroughMaterialEntry
+                        {
+                            materialKey = single.materialKey,
+                            position = string.IsNullOrWhiteSpace(rolledBase.position) ? "WS" : rolledBase.position.Trim().ToUpperInvariant(),
+                            rarity = string.IsNullOrWhiteSpace(rolledBase.rarity) ? "D" : rolledBase.rarity.Trim().ToUpperInvariant(),
+                            count = 0
+                        };
+                        stoneAccumulator[single.materialKey] = aggEntry;
+                        batch.aggregatedStones.Add(aggEntry);
+                    }
+                    aggEntry.count += single.materialAwarded;
+                }
+            }
+
+            batch.aggregatedStones.Sort((a, b) =>
+                baseData.GetRaritySortOrder(b.rarity).CompareTo(baseData.GetRaritySortOrder(a.rarity)));
+
+            SavePlayerData();
+            return batch;
+        }
+
+        private RecruitmentOutcome ApplyRolledCharacterInMemory(CharacterBaseData rolledBase, int remainingDiamondsAfterSpend)
+        {
+            OwnedCharacterData existing = playerData.FindOwnedCharacter(rolledBase.id);
+            if (existing == null)
+            {
+                OwnedCharacterData newlyOwned = OwnedCharacterData.CreateFromBase(rolledBase);
+                playerData.ownedCharacters.Add(newlyOwned);
+                return new RecruitmentOutcome
+                {
+                    success = true,
+                    isDuplicate = false,
+                    characterBase = rolledBase,
+                    ownedInstance = newlyOwned,
+                    materialKey = rolledBase.MaterialKey,
+                    materialAwarded = 0,
+                    newMaterialCount = GetMaterialCount(rolledBase.MaterialKey),
+                    remainingDiamonds = remainingDiamondsAfterSpend
+                };
+            }
+
+            string matKey = BreakthroughMaterialEntry.GetMaterialKey(rolledBase.position, rolledBase.rarity);
+            bool allSameRarityMaxed = AreAllCatalogAthletesOfGroupAtMaxBreakthrough(rolledBase.position, rolledBase.rarity);
+
+            if (allSameRarityMaxed)
+            {
+                RarityTierConfig rarityCfg = baseData.GetRarityConfig(rolledBase.rarity);
+                int bonusGold = rarityCfg != null ? rarityCfg.maxTierDuplicateGold : 200;
+                int bonusExp = rarityCfg != null ? rarityCfg.maxTierDuplicateExp : 100;
+                playerData.gold += bonusGold;
+                playerData.upgradeExp += bonusExp;
+
+                return new RecruitmentOutcome
+                {
+                    success = true,
+                    isDuplicate = true,
+                    characterBase = rolledBase,
+                    ownedInstance = existing,
+                    materialKey = matKey,
+                    materialAwarded = 0,
+                    newMaterialCount = GetMaterialCount(matKey),
+                    overflowConverted = true,
+                    overflowGoldAwarded = bonusGold,
+                    overflowExpAwarded = bonusExp,
+                    remainingDiamonds = remainingDiamondsAfterSpend
+                };
+            }
+
+            int updatedCount = AddBreakthroughMaterialInternal(rolledBase.position, rolledBase.rarity, 1);
+            return new RecruitmentOutcome
+            {
+                success = true,
+                isDuplicate = true,
+                characterBase = rolledBase,
+                ownedInstance = existing,
+                materialKey = matKey,
+                materialAwarded = 1,
+                newMaterialCount = updatedCount,
+                overflowConverted = false,
+                remainingDiamonds = remainingDiamondsAfterSpend
+            };
+        }
+
+        public List<BreakthroughStoneSlotInfo> GetBreakthroughStoneInventory(string position = "WS")
+        {
+            EnsureInitialized();
+            string cleanPos = string.IsNullOrWhiteSpace(position) ? "WS" : position.Trim().ToUpperInvariant();
+            var slots = new List<BreakthroughStoneSlotInfo>();
+
+            if (baseData.rarityConfigs == null) return slots;
+
+            for (int i = baseData.rarityConfigs.Count - 1; i >= 0; i--)
+            {
+                RarityTierConfig rc = baseData.rarityConfigs[i];
+                if (rc == null || string.IsNullOrWhiteSpace(rc.rarity)) continue;
+
+                string matKey = BreakthroughMaterialEntry.GetMaterialKey(cleanPos, rc.rarity);
+                var compatible = new List<CharacterBaseData>();
+                int ownedMatching = 0;
+
+                if (baseData.characters != null)
+                {
+                    for (int c = 0; c < baseData.characters.Count; c++)
+                    {
+                        CharacterBaseData candidate = baseData.characters[c];
+                        if (candidate == null) continue;
+                        if (!string.Equals(candidate.position, cleanPos, StringComparison.OrdinalIgnoreCase) ||
+                            !string.Equals(candidate.rarity, rc.rarity, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        compatible.Add(candidate);
+                        if (playerData.FindOwnedCharacter(candidate.id) != null)
+                            ownedMatching++;
+                    }
+                }
+
+                slots.Add(new BreakthroughStoneSlotInfo
+                {
+                    materialKey = matKey,
+                    position = cleanPos,
+                    rarity = rc.rarity,
+                    colorHex = rc.colorHex,
+                    ownedCount = GetMaterialCount(matKey),
+                    totalMatchingAthletes = compatible.Count,
+                    ownedMatchingAthletes = ownedMatching,
+                    allCatalogAthletesMaxed = AreAllCatalogAthletesOfGroupAtMaxBreakthrough(cleanPos, rc.rarity),
+                    compatibleCharacters = compatible
+                });
+            }
+
+            return slots;
+        }
+
+        private bool AreAllCatalogAthletesOfGroupAtMaxBreakthrough(string position, string rarity)
+        {
+            if (baseData.characters == null || baseData.characters.Count == 0) return false;
+            int maxTier = baseData.matchRules != null ? baseData.matchRules.maxBreakthroughTier : 5;
+            bool foundAny = false;
+
+            for (int i = 0; i < baseData.characters.Count; i++)
+            {
+                CharacterBaseData candidate = baseData.characters[i];
+                if (candidate == null) continue;
+                if (!string.Equals(candidate.position, position, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(candidate.rarity, rarity, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                foundAny = true;
+                OwnedCharacterData owned = playerData.FindOwnedCharacter(candidate.id);
+                if (owned == null || owned.breakthroughTier < maxTier)
+                    return false;
+            }
+            return foundAny;
+        }
+
+        public int AddBreakthroughMaterial(string position, string rarity, int deltaCount)
+        {
+            EnsureInitialized();
+            int count = AddBreakthroughMaterialInternal(position, rarity, deltaCount);
+            SavePlayerData();
+            return count;
+        }
+
+        private int AddBreakthroughMaterialInternal(string position, string rarity, int deltaCount)
+        {
+            string key = BreakthroughMaterialEntry.GetMaterialKey(position, rarity);
+            BreakthroughMaterialEntry entry = playerData.FindMaterial(key);
+            if (entry == null)
+            {
+                entry = new BreakthroughMaterialEntry
+                {
+                    materialKey = key,
+                    position = string.IsNullOrWhiteSpace(position) ? "WS" : position.Trim().ToUpperInvariant(),
+                    rarity = string.IsNullOrWhiteSpace(rarity) ? "D" : rarity.Trim().ToUpperInvariant(),
+                    count = 0
+                };
+                playerData.breakthroughMaterials.Add(entry);
+            }
+            entry.count = Mathf.Max(0, entry.count + deltaCount);
+            return entry.count;
+        }
+
+        public bool TryConvertExcessMaterial(string materialKey, int countToConvert, out int goldAwarded, out int expAwarded)
+        {
+            EnsureInitialized();
+            goldAwarded = 0;
+            expAwarded = 0;
+            if (countToConvert <= 0) return false;
+
+            BreakthroughMaterialEntry entry = playerData.FindMaterial(materialKey);
+            if (entry == null || entry.count < countToConvert) return false;
+
+            RarityTierConfig rarityCfg = baseData.GetRarityConfig(entry.rarity);
+            int goldPerUnit = rarityCfg != null ? rarityCfg.maxTierDuplicateGold : 200;
+            int expPerUnit = rarityCfg != null ? rarityCfg.maxTierDuplicateExp : 100;
+
+            entry.count -= countToConvert;
+            goldAwarded = goldPerUnit * countToConvert;
+            expAwarded = expPerUnit * countToConvert;
+            playerData.gold += goldAwarded;
+            playerData.upgradeExp += expAwarded;
+            SavePlayerData();
+            return true;
+        }
+
+        // ==============================================================
+        // STONE FUSION: 3 SMALLER STONES -> 1 NEXT-TIER STONE (100% RATE)
+        // ==============================================================
+        public bool TryGetNextStoneRarity(string currentRarity, out string nextRarity)
+        {
+            EnsureInitialized();
+            nextRarity = null;
+            if (string.IsNullOrWhiteSpace(currentRarity) || baseData?.rarityConfigs == null || baseData.rarityConfigs.Count < 2)
+                return false;
+
+            int idx = baseData.GetRaritySortOrder(currentRarity.Trim());
+            if (idx < 0 || idx + 1 >= baseData.rarityConfigs.Count)
+                return false;
+
+            RarityTierConfig nextCfg = baseData.rarityConfigs[idx + 1];
+            if (nextCfg == null || string.IsNullOrWhiteSpace(nextCfg.rarity))
+                return false;
+
+            nextRarity = nextCfg.rarity.Trim();
+            return true;
+        }
+
+        public static void ParseMaterialKey(string materialKey, out string position, out string rarity)
+        {
+            position = "WS";
+            rarity = "D-";
+            if (string.IsNullOrWhiteSpace(materialKey)) return;
+
+            int dashIdx = materialKey.IndexOf(" - ", StringComparison.Ordinal);
+            if (dashIdx > 0)
+            {
+                string p = materialKey.Substring(0, dashIdx).Trim();
+                string r = materialKey.Substring(dashIdx + 3).Trim();
+                if (!string.IsNullOrEmpty(p)) position = p.ToUpperInvariant();
+                if (!string.IsNullOrEmpty(r)) rarity = r.ToUpperInvariant();
+                return;
+            }
+
+            string[] parts = materialKey.Split('-');
+            if (parts.Length >= 2)
+            {
+                position = parts[0].Trim().ToUpperInvariant();
+                rarity = materialKey.Substring(materialKey.IndexOf('-') + 1).Trim().ToUpperInvariant();
+            }
+        }
+
+        public bool CanFuseStoneTierUp(
+            string sourceMaterialKey,
+            out string targetMaterialKey,
+            out string targetRarity,
+            out int maxCraftableBatches,
+            out string blockReason)
+        {
+            EnsureInitialized();
+            targetMaterialKey = null;
+            targetRarity = null;
+            maxCraftableBatches = 0;
+
+            if (string.IsNullOrWhiteSpace(sourceMaterialKey))
+            {
+                blockReason = "Chưa chọn loại đá nguồn.";
+                return false;
+            }
+
+            BreakthroughMaterialEntry existingEntry = playerData.FindMaterial(sourceMaterialKey);
+            string pos;
+            string srcRarity;
+            if (existingEntry != null)
+            {
+                pos = string.IsNullOrWhiteSpace(existingEntry.position) ? "WS" : existingEntry.position.Trim().ToUpperInvariant();
+                srcRarity = string.IsNullOrWhiteSpace(existingEntry.rarity) ? "D-" : existingEntry.rarity.Trim().ToUpperInvariant();
+            }
+            else
+            {
+                ParseMaterialKey(sourceMaterialKey, out pos, out srcRarity);
+            }
+
+            if (!TryGetNextStoneRarity(srcRarity, out string nextRar))
+            {
+                blockReason = $"Đá [{pos} - {srcRarity}] đã ở phẩm chất tối đa, không thể ghép cao hơn.";
+                return false;
+            }
+
+            targetRarity = nextRar;
+            targetMaterialKey = BreakthroughMaterialEntry.GetMaterialKey(pos, nextRar);
+            int owned = GetMaterialCount(BreakthroughMaterialEntry.GetMaterialKey(pos, srcRarity));
+            maxCraftableBatches = owned / StoneFusionCostPerUnit;
+
+            if (maxCraftableBatches <= 0)
+            {
+                blockReason = $"Cần tối thiểu {StoneFusionCostPerUnit} viên [{pos} - {srcRarity}] để ghép thành 1 viên [{targetMaterialKey}] (Hiện có: {owned}/{StoneFusionCostPerUnit}).";
+                return false;
+            }
+
+            blockReason = null;
+            return true;
+        }
+
+        public bool TryFuseStoneTierUp(string sourceMaterialKey, int batchCount, out StoneFusionResult result)
+        {
+            EnsureInitialized();
+            result = default;
+
+            if (batchCount <= 0)
+            {
+                result.success = false;
+                result.errorMessage = "Số lần ghép phải lớn hơn 0.";
+                return false;
+            }
+
+            if (!CanFuseStoneTierUp(sourceMaterialKey, out string targetKey, out string nextRarity, out int maxBatches, out string blockReason))
+            {
+                result.success = false;
+                result.errorMessage = blockReason;
+                result.sourceMaterialKey = sourceMaterialKey;
+                result.targetMaterialKey = targetKey;
+                return false;
+            }
+
+            int actualBatches = Mathf.Clamp(batchCount, 1, maxBatches);
+            ParseMaterialKey(sourceMaterialKey, out string pos, out string srcRarity);
+            BreakthroughMaterialEntry existing = playerData.FindMaterial(sourceMaterialKey);
+            if (existing != null)
+            {
+                if (!string.IsNullOrWhiteSpace(existing.position)) pos = existing.position.Trim().ToUpperInvariant();
+                if (!string.IsNullOrWhiteSpace(existing.rarity)) srcRarity = existing.rarity.Trim().ToUpperInvariant();
+            }
+
+            int consumed = actualBatches * StoneFusionCostPerUnit;
+            int remSrc = AddBreakthroughMaterialInternal(pos, srcRarity, -consumed);
+            int newDst = AddBreakthroughMaterialInternal(pos, nextRarity, actualBatches);
+            SavePlayerData();
+
+            result = new StoneFusionResult
+            {
+                success = true,
+                sourceMaterialKey = BreakthroughMaterialEntry.GetMaterialKey(pos, srcRarity),
+                targetMaterialKey = targetKey,
+                position = pos,
+                sourceRarity = srcRarity,
+                targetRarity = nextRarity,
+                consumedCount = consumed,
+                createdCount = actualBatches,
+                remainingSourceCount = remSrc,
+                newTargetCount = newDst
+            };
+            return true;
+        }
+
+        private CharacterBaseData RollWeightedCharacter()
+        {
+            if (baseData.characters == null || baseData.characters.Count == 0)
+                return null;
+
+            float totalWeight = 0f;
+            var activeRarities = new List<RarityTierConfig>();
+            if (baseData.rarityConfigs != null)
+            {
+                for (int i = 0; i < baseData.rarityConfigs.Count; i++)
+                {
+                    RarityTierConfig rc = baseData.rarityConfigs[i];
+                    if (rc == null || rc.gachaWeightPercent <= 0f) continue;
+                    if (HasAnyCharacterOfRarity(rc.rarity))
+                    {
+                        activeRarities.Add(rc);
+                        totalWeight += rc.gachaWeightPercent;
+                    }
+                }
+            }
+
+            string chosenRarity = null;
+            if (activeRarities.Count > 0 && totalWeight > 0f)
+            {
+                double sample = rng.NextDouble() * totalWeight;
+                float cumulative = 0f;
+                for (int i = 0; i < activeRarities.Count; i++)
+                {
+                    cumulative += activeRarities[i].gachaWeightPercent;
+                    if (sample <= cumulative || i == activeRarities.Count - 1)
+                    {
+                        chosenRarity = activeRarities[i].rarity;
+                        break;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(chosenRarity))
+            {
+                var pool = new List<CharacterBaseData>();
+                for (int i = 0; i < baseData.characters.Count; i++)
+                {
+                    CharacterBaseData c = baseData.characters[i];
+                    if (c != null && string.Equals(c.rarity, chosenRarity, StringComparison.OrdinalIgnoreCase))
+                        pool.Add(c);
+                }
+                if (pool.Count > 0)
+                {
+                    return pool[rng.Next(pool.Count)];
+                }
+            }
+
+            return baseData.characters[rng.Next(baseData.characters.Count)];
+        }
+
+        private bool HasAnyCharacterOfRarity(string rarity)
+        {
+            for (int i = 0; i < baseData.characters.Count; i++)
+            {
+                CharacterBaseData c = baseData.characters[i];
+                if (c != null && string.Equals(c.rarity, rarity, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        // ==============================================================
+        // STAT UPGRADE (+10 PER STEP, LIMITED UPGRADE POINT POOL & <= 200 CAP)
+        // ==============================================================
+        public UpgradePreviewResult PreviewUpgrade(string characterId, int atkSteps, int defSteps, int spdSteps, int jmpSteps)
+        {
+            EnsureInitialized();
+            int stepPoints = GetConfiguredStepPoints();
+            var preview = new UpgradePreviewResult
+            {
+                stepSize = stepPoints,
+                currentGold = playerData.gold,
+                currentUpgradeExp = playerData.upgradeExp
+            };
+
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            if (owned == null)
+            {
+                preview.blockReason = "Character is not owned.";
+                return preview;
+            }
+
+            CharacterBaseData baseChar = baseData.GetCharacter(characterId);
+            if (baseChar == null)
+            {
+                preview.blockReason = "Character base definition not found.";
+                return preview;
+            }
+
+            int pointCap = GetPerStatPointCap(baseChar);
+            int maxPool = GetMaxUpgradePointPool(baseChar);
+            int currentSpent = Mathf.Clamp(owned.SpentUpgradePoints, 0, maxPool);
+            int currentRemaining = Mathf.Max(0, maxPool - currentSpent);
+
+            preview.maxPoolPoints = maxPool;
+            preview.currentSpentPoints = currentSpent;
+            preview.currentRemainingPoints = currentRemaining;
+            preview.perStatPointCap = pointCap;
+            preview.pointAttackCap = pointCap;
+            preview.pointDefenseCap = pointCap;
+            preview.pointSpeedCap = pointCap;
+            preview.pointJumpCap = pointCap;
+
+            GetEffectiveStatCaps(characterId,
+                out preview.effectiveAttackCap,
+                out preview.effectiveDefenseCap,
+                out preview.effectiveSpeedCap,
+                out preview.effectiveJumpCap);
+
+            int currentPointAtk = baseChar.baseAttack + Mathf.Max(0, owned.spentAtkPoints);
+            int currentPointDef = baseChar.baseDefense + Mathf.Max(0, owned.spentDefPoints);
+            int currentPointSpd = baseChar.baseSpeed + Mathf.Max(0, owned.spentSpdPoints);
+            int currentPointJmp = baseChar.baseJump + Mathf.Max(0, owned.spentJmpPoints);
+
+            if (atkSteps < 0 || defSteps < 0 || spdSteps < 0 || jmpSteps < 0)
+            {
+                preview.projectedRemainingPoints = currentRemaining;
+                preview.isPoolExhausted = currentRemaining < stepPoints;
+                preview.projectedPointAttack = currentPointAtk;
+                preview.projectedPointDefense = currentPointDef;
+                preview.projectedPointSpeed = currentPointSpd;
+                preview.projectedPointJump = currentPointJmp;
+                preview.projectedAttack = owned.attack;
+                preview.projectedDefense = owned.defense;
+                preview.projectedSpeed = owned.speed;
+                preview.projectedJump = owned.jump;
+                preview.projectedLevel = owned.level;
+                preview.canAddAttackStep = currentRemaining >= stepPoints && currentPointAtk + stepPoints <= pointCap;
+                preview.canAddDefenseStep = currentRemaining >= stepPoints && currentPointDef + stepPoints <= pointCap;
+                preview.canAddSpeedStep = currentRemaining >= stepPoints && currentPointSpd + stepPoints <= pointCap;
+                preview.canAddJumpStep = currentRemaining >= stepPoints && currentPointJmp + stepPoints <= pointCap;
+                preview.blockReason = "Upgrade steps cannot be negative.";
+                return preview;
+            }
+
+            preview.totalSteps = atkSteps + defSteps + spdSteps + jmpSteps;
+            preview.pointsSpentInPreview = preview.totalSteps * stepPoints;
+            preview.projectedRemainingPoints = currentRemaining - preview.pointsSpentInPreview;
+            preview.isPoolExhausted = preview.projectedRemainingPoints < stepPoints;
+
+            preview.projectedPointAttack = currentPointAtk + atkSteps * stepPoints;
+            preview.projectedPointDefense = currentPointDef + defSteps * stepPoints;
+            preview.projectedPointSpeed = currentPointSpd + spdSteps * stepPoints;
+            preview.projectedPointJump = currentPointJmp + jmpSteps * stepPoints;
+
+            preview.projectedAttack = preview.projectedPointAttack + Mathf.Max(0, owned.bonusAtkFromBt);
+            preview.projectedDefense = preview.projectedPointDefense + Mathf.Max(0, owned.bonusDefFromBt);
+            preview.projectedSpeed = preview.projectedPointSpeed + Mathf.Max(0, owned.bonusSpdFromBt);
+            preview.projectedJump = preview.projectedPointJump + Mathf.Max(0, owned.bonusJmpFromBt);
+            preview.projectedLevel = 1 + ((currentSpent + preview.pointsSpentInPreview) / stepPoints);
+
+            preview.canAddAttackStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointAttack + stepPoints <= pointCap;
+            preview.canAddDefenseStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointDefense + stepPoints <= pointCap;
+            preview.canAddSpeedStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointSpeed + stepPoints <= pointCap;
+            preview.canAddJumpStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointJump + stepPoints <= pointCap;
+
+            if (preview.totalSteps <= 0)
+            {
+                preview.projectedRemainingPoints = currentRemaining;
+                preview.blockReason = currentRemaining < stepPoints
+                    ? "Upgrade point pool exhausted."
+                    : "Select at least +1 upgrade step.";
+                return preview;
+            }
+
+            if (preview.pointsSpentInPreview > currentRemaining)
+            {
+                preview.blockReason = currentRemaining < stepPoints
+                    ? "Upgrade point pool exhausted."
+                    : "Exceeds remaining upgrade point pool.";
+                return preview;
+            }
+
+            if (preview.projectedPointAttack > pointCap ||
+                preview.projectedPointDefense > pointCap ||
+                preview.projectedPointSpeed > pointCap ||
+                preview.projectedPointJump > pointCap)
+            {
+                preview.blockReason = "Attribute upgrade cap reached.";
+                return preview;
+            }
+
+            UpgradeCostConfig costCfg = baseData.upgradeCostConfig ?? new UpgradeCostConfig();
+            int runningLevel = 1 + (currentSpent / stepPoints);
+            int totalGold = 0;
+            int totalExp = 0;
+
+            AccumulateStatSteps(costCfg, currentPointAtk, atkSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            AccumulateStatSteps(costCfg, currentPointDef, defSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            AccumulateStatSteps(costCfg, currentPointSpd, spdSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            AccumulateStatSteps(costCfg, currentPointJmp, jmpSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+
+            preview.goldCost = totalGold;
+            preview.upgradeExpCost = totalExp;
+
+            if (playerData.gold < totalGold && playerData.upgradeExp < totalExp)
+            {
+                preview.blockReason = "Insufficient Gold and Upgrade EXP.";
+                return preview;
+            }
+            if (playerData.gold < totalGold)
+            {
+                preview.blockReason = "Insufficient Gold.";
+                return preview;
+            }
+            if (playerData.upgradeExp < totalExp)
+            {
+                preview.blockReason = "Insufficient Upgrade EXP.";
+                return preview;
+            }
+
+            preview.canCommit = true;
+            return preview;
+        }
+
+        private static void AccumulateStatSteps(
+            UpgradeCostConfig cfg,
+            int startStat,
+            int steps,
+            int stepPoints,
+            ref int runningLevel,
+            ref int totalGold,
+            ref int totalExp)
+        {
+            for (int s = 0; s < steps; s++)
+            {
+                runningLevel++;
+                cfg.ComputeSingleStepCost(startStat + s * stepPoints, runningLevel, out int stepGold, out int stepExp);
+                totalGold += stepGold;
+                totalExp += stepExp;
+            }
+        }
+
+        public bool TryCommitUpgrade(string characterId, int atkSteps, int defSteps, int spdSteps, int jmpSteps, out UpgradePreviewResult summary)
+        {
+            summary = PreviewUpgrade(characterId, atkSteps, defSteps, spdSteps, jmpSteps);
+            if (!summary.canCommit) return false;
+
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            if (owned == null) return false;
+
+            int stepPoints = summary.stepSize > 0 ? summary.stepSize : GetConfiguredStepPoints();
+            playerData.gold -= summary.goldCost;
+            playerData.upgradeExp -= summary.upgradeExpCost;
+
+            owned.spentAtkPoints += atkSteps * stepPoints;
+            owned.spentDefPoints += defSteps * stepPoints;
+            owned.spentSpdPoints += spdSteps * stepPoints;
+            owned.spentJmpPoints += jmpSteps * stepPoints;
+
+            owned.attack = summary.projectedAttack;
+            owned.defense = summary.projectedDefense;
+            owned.speed = summary.projectedSpeed;
+            owned.jump = summary.projectedJump;
+            owned.level = summary.projectedLevel;
+
+            summary.currentGold = playerData.gold;
+            summary.currentUpgradeExp = playerData.upgradeExp;
+            summary.currentSpentPoints = owned.SpentUpgradePoints;
+            summary.currentRemainingPoints = summary.projectedRemainingPoints;
+            SavePlayerData();
+            return true;
+        }
+
+        public bool TryCommitUpgrade(string characterId, int atkSteps, int defSteps, int spdSteps, int jmpSteps)
+        {
+            return TryCommitUpgrade(characterId, atkSteps, defSteps, spdSteps, jmpSteps, out _);
+        }
+
+        // ==============================================================
+        // BREAKTHROUGH (+1 .. +5 USING SHARED "WS - <RARITY>" MATERIAL)
+        // ==============================================================
+        public bool CanBreakthroughCharacter(string characterId, out string reason)
+        {
+            EnsureInitialized();
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            if (owned == null)
+            {
+                reason = "Character is not owned.";
+                return false;
+            }
+
+            CharacterBaseData baseChar = baseData.GetCharacter(characterId);
+            if (baseChar == null)
+            {
+                reason = "Character base definition not found.";
+                return false;
+            }
+
+            int maxTier = baseData.matchRules != null ? baseData.matchRules.maxBreakthroughTier : 5;
+            if (owned.breakthroughTier >= maxTier)
+            {
+                reason = $"Already at MAX Breakthrough (+{maxTier}).";
+                return false;
+            }
+
+            string matKey = BreakthroughMaterialEntry.GetMaterialKey(baseChar.position, baseChar.rarity);
+            if (GetMaterialCount(matKey) < 1)
+            {
+                reason = $"Requires 1x [{matKey}] material.";
+                return false;
+            }
+
+            reason = null;
+            return true;
+        }
+
+        public bool TryBreakthroughCharacter(string characterId, out BreakthroughResult result)
+        {
+            EnsureInitialized();
+            result = default;
+
+            if (!CanBreakthroughCharacter(characterId, out string blockReason))
+            {
+                result.success = false;
+                result.errorMessage = blockReason;
+                result.characterId = characterId;
+                return false;
+            }
+
+            OwnedCharacterData owned = playerData.FindOwnedCharacter(characterId);
+            CharacterBaseData baseChar = baseData.GetCharacter(characterId);
+            RarityTierConfig rarityCfg = baseData.GetRarityConfig(baseChar.rarity);
+
+            string matKey = BreakthroughMaterialEntry.GetMaterialKey(baseChar.position, baseChar.rarity);
+            int remainingMat = AddBreakthroughMaterialInternal(baseChar.position, baseChar.rarity, -1);
+
+            int totalPoints = rarityCfg != null ? Mathf.Max(1, rarityCfg.breakthroughRandomPointsPerTier) : 4;
+            int addAtk = 0;
+            int addDef = 0;
+            int addSpd = 0;
+            int addJmp = 0;
+
+            for (int p = 0; p < totalPoints; p++)
+            {
+                switch (rng.Next(4))
+                {
+                    case 0: addAtk++; break;
+                    case 1: addDef++; break;
+                    case 2: addSpd++; break;
+                    default: addJmp++; break;
+                }
+            }
+
+            int prevTier = owned.breakthroughTier;
+            owned.breakthroughTier = prevTier + 1;
+            owned.attack += addAtk;
+            owned.defense += addDef;
+            owned.speed += addSpd;
+            owned.jump += addJmp;
+            owned.bonusAtkFromBt += addAtk;
+            owned.bonusDefFromBt += addDef;
+            owned.bonusSpdFromBt += addSpd;
+            owned.bonusJmpFromBt += addJmp;
+
+            result = new BreakthroughResult
+            {
+                success = true,
+                characterId = characterId,
+                materialKey = matKey,
+                previousTier = prevTier,
+                newTier = owned.breakthroughTier,
+                remainingMaterialCount = remainingMat,
+                addedAttack = addAtk,
+                addedDefense = addDef,
+                addedSpeed = addSpd,
+                addedJump = addJmp,
+                totalPointsAdded = totalPoints
+            };
+
+            SavePlayerData();
+            return true;
+        }
+
+        // ==============================================================
+        // PVE MATCH SETTLEMENT (11 PTS, 1-3 STARS, FIRST-3-STAR DIAMOND, ACCOUNT LV UP)
+        // ==============================================================
+        public MatchSettlementResult SettlePvEMatch(string stageId, int playerScore, int opponentScore)
+        {
+            EnsureInitialized();
+            MatchRulesConfig rules = baseData.matchRules ?? new MatchRulesConfig();
+            StageBaseData stage = baseData.GetStage(stageId);
+            if (stage == null && baseData.stages != null && baseData.stages.Count > 0)
+            {
+                stage = baseData.stages[0];
+                stageId = stage.id;
+            }
+
+            int targetScore = Mathf.Max(1, rules.targetScore);
+            bool won = playerScore >= targetScore && playerScore > opponentScore;
+
+            StageProgressData progress = stage != null ? playerData.FindStageProgress(stage.id) : null;
+            if (progress == null && stage != null)
+            {
+                progress = new StageProgressData { stageId = stage.id, unlocked = true };
+                playerData.stageProgress.Add(progress);
+            }
+
+            int prevBestStars = progress != null ? progress.bestStars : 0;
+            int prevAccountLevel = playerData.accountLevel;
+
+            var outcome = new MatchSettlementResult
+            {
+                stageId = stageId,
+                playerWon = won,
+                playerScore = playerScore,
+                opponentScore = opponentScore,
+                starsEarned = 0,
+                previousBestStars = prevBestStars,
+                newBestStars = prevBestStars,
+                previousAccountLevel = prevAccountLevel,
+                newAccountLevel = prevAccountLevel
+            };
+
+            if (!won || stage == null)
+            {
+                SavePlayerData();
+                return outcome;
+            }
+
+            int stars;
+            if (opponentScore <= rules.threeStarMaxLostPoints)
+                stars = 3;
+            else if (opponentScore <= rules.twoStarMaxLostPoints)
+                stars = 2;
+            else
+                stars = 1;
+
+            outcome.starsEarned = stars;
+            outcome.goldEarned = Mathf.Max(0, stage.goldReward);
+            playerData.gold += outcome.goldEarned;
+
+            if (stars >= 2)
+            {
+                outcome.upgradeExpEarned = Mathf.Max(0, stage.upgradeExpReward);
+                outcome.accountExpEarned = Mathf.Max(0, stage.accountExpReward);
+                playerData.upgradeExp += outcome.upgradeExpEarned;
+                playerData.accountExp += outcome.accountExpEarned;
+            }
+
+            if (stars == 3 && progress != null && !progress.threeStarDiamondClaimed)
+            {
+                int firstClearDiamonds = Mathf.Max(1, stage.firstThreeStarDiamonds);
+                outcome.firstThreeStarDiamondEarned = firstClearDiamonds;
+                playerData.diamonds += firstClearDiamonds;
+                progress.threeStarDiamondClaimed = true;
+            }
+
+            if (progress != null)
+            {
+                progress.clearCount++;
+                progress.bestStars = Mathf.Max(progress.bestStars, stars);
+                outcome.newBestStars = progress.bestStars;
+            }
+
+            StageBaseData nextStage = baseData.GetNextStage(stage.id);
+            if (nextStage != null)
+            {
+                StageProgressData nextProgress = playerData.FindStageProgress(nextStage.id);
+                if (nextProgress == null)
+                {
+                    nextProgress = new StageProgressData { stageId = nextStage.id, unlocked = true };
+                    playerData.stageProgress.Add(nextProgress);
+                    outcome.unlockedNextStageId = nextStage.id;
+                }
+                else if (!nextProgress.unlocked)
+                {
+                    nextProgress.unlocked = true;
+                    outcome.unlockedNextStageId = nextStage.id;
+                }
+            }
+
+            int levelUpDiamondPerLevel = Mathf.Max(1, rules.accountLevelUpDiamondReward);
+            while (playerData.accountExp >= GetAccountExpRequiredForLevel(playerData.accountLevel))
+            {
+                playerData.accountExp -= GetAccountExpRequiredForLevel(playerData.accountLevel);
+                playerData.accountLevel++;
+                playerData.diamonds += levelUpDiamondPerLevel;
+                outcome.accountLevelsGained++;
+                outcome.levelUpDiamondsEarned += levelUpDiamondPerLevel;
+            }
+            outcome.newAccountLevel = playerData.accountLevel;
+
+            SavePlayerData();
+            return outcome;
+        }
+
+        // ==============================================================
+        // SIMULATED PVP STAKE & SETTLEMENT (3..10 DIAMONDS, DEDUCTED UPFRONT)
+        // ==============================================================
+        public bool TryBeginPvPStake(int stakeDiamonds, out string error)
+        {
+            EnsureInitialized();
+            MatchRulesConfig rules = baseData.matchRules ?? new MatchRulesConfig();
+            if (stakeDiamonds < rules.pvpMinStake || stakeDiamonds > rules.pvpMaxStake)
+            {
+                error = $"Stake must be between {rules.pvpMinStake} and {rules.pvpMaxStake} Diamonds.";
+                return false;
+            }
+
+            if (playerData.diamonds < stakeDiamonds)
+            {
+                error = "Not enough Diamonds for this stake.";
+                return false;
+            }
+
+            playerData.diamonds -= stakeDiamonds;
+            playerData.activePvpEscrowDiamonds = stakeDiamonds;
+            SavePlayerData();
+            error = null;
+            return true;
+        }
+
+        public bool TryBeginPvPStake(int stakeDiamonds)
+        {
+            return TryBeginPvPStake(stakeDiamonds, out _);
+        }
+
+        public bool ForfeitActivePvPEscrow()
+        {
+            EnsureInitialized();
+            if (playerData.activePvpEscrowDiamonds <= 0)
+                return false;
+
+            playerData.activePvpEscrowDiamonds = 0;
+            SavePlayerData();
+            return true;
+        }
+
+        public PvPSettlementResult SettlePvPMatch(int stakeDiamonds, int playerScore, int opponentScore)
+        {
+            EnsureInitialized();
+            MatchRulesConfig rules = baseData.matchRules ?? new MatchRulesConfig();
+            int effectiveStake = stakeDiamonds > 0 ? stakeDiamonds : playerData.activePvpEscrowDiamonds;
+            if (effectiveStake <= 0)
+            {
+                return new PvPSettlementResult
+                {
+                    valid = false,
+                    playerScore = playerScore,
+                    opponentScore = opponentScore,
+                    remainingDiamonds = playerData.diamonds
+                };
+            }
+
+            // If SettlePvPMatch was called directly in a test without TryBeginPvPStake, deduct upfront stake if still un-escrowed.
+            if (playerData.activePvpEscrowDiamonds <= 0 && playerData.diamonds >= effectiveStake)
+            {
+                playerData.diamonds -= effectiveStake;
+            }
+            playerData.activePvpEscrowDiamonds = 0;
+
+            int targetScore = Mathf.Max(1, rules.targetScore);
+            bool won = playerScore >= targetScore && playerScore > opponentScore;
+            int totalPool = won ? effectiveStake * 2 : 0;
+
+            if (won)
+            {
+                playerData.diamonds += totalPool;
+            }
+
+            SavePlayerData();
+            return new PvPSettlementResult
+            {
+                valid = true,
+                playerWon = won,
+                stakeDiamonds = effectiveStake,
+                playerScore = playerScore,
+                opponentScore = opponentScore,
+                payoutDiamonds = totalPool,
+                netDiamondDelta = won ? effectiveStake : -effectiveStake,
+                remainingDiamonds = playerData.diamonds
+            };
+        }
+    }
+}

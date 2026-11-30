@@ -41,6 +41,8 @@ public static class P02InputAcceptanceTests
             if (!SpikeNativeBridge.Sim_Initialize(path))
                 throw new InvalidOperationException("Sim_Initialize returned false");
             initialized = true;
+            SpikeNativeBridge.TrySetCharacterStats(0, 180f, 80f, 90f, 95f);
+            SpikeNativeBridge.TrySetCharacterStats(3, 20f, 85f, 85f, 90f);
             table = SimulationDataTable.GetOrCreateInstance();
 
             SpikeNativeBridge.Sim_Reset(); table.ResetTable();
@@ -444,14 +446,23 @@ public static class P02InputAcceptanceTests
                     var customJump = Step(map, table, map.JumpId);
                     float customFirstTickDeltaY = customJump.entity0.position.position.y - customBase.entity0.position.position.y;
 
+                    int rawResetRc = SpikeNativeBridge.Sim_ResetCharacterStats();
+                    int zeroRc0 = SpikeNativeBridge.Sim_GetCharacterStats(0, out float zAtk, out float zDef, out float zSpd, out float zJmp);
+                    int zeroRc3 = SpikeNativeBridge.Sim_GetCharacterStats(3, out float zoAtk, out float zoDef, out float zoSpd, out float zoJmp);
+                    bool rawZeroVerified = rawResetRc >= 0 && zeroRc0 >= 0 && zeroRc3 >= 0 &&
+                                           Mathf.Approximately(zAtk, 0f) && Mathf.Approximately(zDef, 0f) &&
+                                           Mathf.Approximately(zSpd, 0f) && Mathf.Approximately(zJmp, 0f) &&
+                                           Mathf.Approximately(zoAtk, 0f) && Mathf.Approximately(zoDef, 0f) &&
+                                           Mathf.Approximately(zoSpd, 0f) && Mathf.Approximately(zoJmp, 0f);
+
                     bool resetOk = SpikeNativeBridge.TryResetCharacterStats();
-                    bool getDefOk = SpikeNativeBridge.TryGetCharacterStats(0, out float rAtk, out float rDef, out float rSpd, out float rJmp);
-                    bool defaultsRestored = resetOk && getDefOk &&
-                                            ((Mathf.Approximately(rAtk, 300f) && Mathf.Approximately(rDef, 80f) &&
-                                              Mathf.Approximately(rSpd, 300f) && Mathf.Approximately(rJmp, 300f)) ||
-                                             (Mathf.Approximately(rAtk, 180f) && Mathf.Approximately(rDef, 80f) &&
-                                              Mathf.Approximately(rSpd, 90f) &&
-                                              (Mathf.Approximately(rJmp, 170f) || Mathf.Approximately(rJmp, 95f))));
+                    int rawRc0 = SpikeNativeBridge.Sim_GetCharacterStats(0, out float rAtk, out float rDef, out float rSpd, out float rJmp);
+                    int rawRc3 = SpikeNativeBridge.Sim_GetCharacterStats(3, out float oAtk, out float oDef, out float oSpd, out float oJmp);
+                    bool defaultsRestored = rawZeroVerified && resetOk && rawRc0 >= 0 && rawRc3 >= 0 &&
+                                            Mathf.Approximately(rAtk, 300f) && Mathf.Approximately(rDef, 80f) &&
+                                            Mathf.Approximately(rSpd, 300f) && Mathf.Approximately(rJmp, 300f) &&
+                                            Mathf.Approximately(oAtk, 20f) && Mathf.Approximately(oDef, 85f) &&
+                                            Mathf.Approximately(oSpd, 85f) && Mathf.Approximately(oJmp, 90f);
 
                     ramStatsOk = valuesMatch &&
                                  defaultFirstTickDeltaY > 4.0f &&
@@ -462,10 +473,11 @@ public static class P02InputAcceptanceTests
                 }
                 finally
                 {
-                    SpikeNativeBridge.TryResetCharacterStats();
+                    SpikeNativeBridge.TrySetCharacterStats(0, 180f, 80f, 90f, 95f);
+                    SpikeNativeBridge.TrySetCharacterStats(3, 20f, 85f, 85f, 90f);
                 }
             }
-            Check("Sim_SetCharacterStats updates RAM stats (80,85,95,120), scales jumpUpTime frames (15 -> 18 remaining), and Sim_ResetCharacterStats restores (180,80,90,95)",
+            Check("Sim_SetCharacterStats updates RAM stats (80,85,95,120), Sim_ResetCharacterStats zeroes C++ RAM (0,0,0,0), and TryResetCharacterStats re-seeds direct-scene defaults (300/80/300/300 & 20/85/85/90)",
                 ramStatsOk, ref pass, ref fail);
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
@@ -535,6 +547,13 @@ public static class P02InputAcceptanceTests
     private static void TestGeometry(ref int pass, ref int fail)
     {
         if (!Application.isPlaying) return;
+        Canvas.ForceUpdateCanvases();
+        P02ActionButtonBootstrap.EnsureButtons(SceneManager.GetActiveScene(), out _);
+        if (ActionButtonLayoutController.Instance != null && ActionButtonLayoutController.HasSavedCustomLayout)
+        {
+            ActionButtonLayoutController.Instance.ResetAllButtons();
+        }
+        Canvas.ForceUpdateCanvases();
         var buttons = UnityEngine.Object.FindObjectsByType<UIButtonInputTest>(FindObjectsInactive.Include);
         RectTransform primary = null;
         RectTransform receive = null, dedicatedSpike = null, serve = null;
@@ -562,10 +581,22 @@ public static class P02InputAcceptanceTests
             foreach (var sec in secondaries)
                 ratio &= sec != null && Mathf.Abs(sec.rect.width / primary.rect.width - 0.70f) < 0.001f;
         Check("all 6 secondary action button diameters are exactly 0.70 of primary Jump/Spike button and legacy Left/Right buttons are absent", ratio, ref pass, ref fail);
-        bool arcOrder = receive != null && dedicatedSpike != null && serve != null &&
-                        receive.position.y < dedicatedSpike.position.y &&
-                        dedicatedSpike.position.y < serve.position.y &&
-                        primary.position.x > Screen.width * 0.5f;
+        if (ActionButtonLayoutController.Instance != null && ActionButtonLayoutController.HasSavedCustomLayout)
+        {
+            ActionButtonLayoutController.Instance.ResetAllButtons();
+        }
+        Canvas parentCanvas = primary != null ? primary.GetComponentInParent<Canvas>() : null;
+        Camera uiCam = (parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            ? parentCanvas.worldCamera
+            : null;
+        Vector2 recvSp = receive != null ? RectTransformUtility.WorldToScreenPoint(uiCam, receive.position) : Vector2.zero;
+        Vector2 spikeSp = dedicatedSpike != null ? RectTransformUtility.WorldToScreenPoint(uiCam, dedicatedSpike.position) : Vector2.zero;
+        Vector2 serveSp = serve != null ? RectTransformUtility.WorldToScreenPoint(uiCam, serve.position) : Vector2.zero;
+        Vector2 primSp = primary != null ? RectTransformUtility.WorldToScreenPoint(uiCam, primary.position) : Vector2.zero;
+        bool arcOrder = receive != null && dedicatedSpike != null && serve != null && primary != null &&
+                        recvSp.y < spikeSp.y &&
+                        spikeSp.y < serveSp.y &&
+                        primSp.x > Screen.width * 0.5f;
         Check("right-side Arena of Valor cluster orders Receive (bottom) < Spike (middle) < Serve (top)", arcOrder, ref pass, ref fail);
     }
 
@@ -714,9 +745,14 @@ public static class P02InputAcceptanceTests
                         RectTransform toolbarRt = layoutController.ToolbarRect;
                         bool hudRefsValid = toggleRt != null && toolbarRt != null && toolbarRt.gameObject.activeSelf && layoutController.ScaleSlider != null;
                         // Top-left toggle is left of center scoreboard; floating toolbar is below top-center scoreboard (top 10% of screen)
+                        Camera dockCam = (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                            ? canvas.worldCamera
+                            : null;
+                        Vector2 toggleSp = hudRefsValid ? RectTransformUtility.WorldToScreenPoint(dockCam, toggleRt.position) : Vector2.zero;
+                        Vector2 toolbarSp = hudRefsValid ? RectTransformUtility.WorldToScreenPoint(dockCam, toolbarRt.position) : Vector2.zero;
                         bool nonOverlappingDock = hudRefsValid &&
-                                                  toggleRt.position.x < Screen.width * 0.35f &&
-                                                  toolbarRt.position.y < Screen.height * 0.90f;
+                                                  toggleSp.x < Screen.safeArea.xMin + Screen.safeArea.width * 0.45f &&
+                                                  toolbarSp.y < Screen.safeArea.yMax - 40f;
 
                         layoutController.ResetAllButtons();
                         layoutController.SelectButton(4);

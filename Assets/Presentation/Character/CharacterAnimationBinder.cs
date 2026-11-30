@@ -24,6 +24,7 @@ namespace Presentation.Character
         private const int ServeHoldTicks = 30;       // 6 frames @ 12 FPS = 0.500s
         private const int SpikeHoldTicks = 30;       // 6 frames @ 12 FPS = 0.500s
         private const int BumpHoldTicks = 25;        // 5 frames @ 12 FPS = 0.417s
+        private const int SlideHoldTicks = 45;       // 0.750s @ 60 Hz (9 frames @ 12 FPS or 18 frames @ 24 FPS)
         private const int SpikeLightHoldTicks = 27;  // 5 frames @ 11 FPS = 0.455s
         private const int SpikeMediumHoldTicks = 25; // 5 frames @ 12 FPS = 0.417s
         private const int SpikeStrongHoldTicks = 22; // 5 frames @ 14 FPS = 0.357s
@@ -887,6 +888,7 @@ namespace Presentation.Character
             {
                 case SimAnimId.Spike: return CharacterState.Spike;
                 case SimAnimId.Bump: return CharacterState.Bump;
+                case SimAnimId.Slide: return CharacterState.Slide;
                 case SimAnimId.SpikeLight: return CharacterState.SpikeLight;
                 case SimAnimId.SpikeMedium: return CharacterState.SpikeMedium;
                 case SimAnimId.SpikeStrong: return CharacterState.SpikeStrong;
@@ -902,6 +904,7 @@ namespace Presentation.Character
                 case ServeVisualState: return ServeHoldTicks;
                 case CharacterState.Spike: return SpikeHoldTicks;
                 case CharacterState.Bump: return BumpHoldTicks;
+                case CharacterState.Slide: return SlideHoldTicks;
                 case CharacterState.SpikeLight: return SpikeLightHoldTicks;
                 case CharacterState.SpikeMedium: return SpikeMediumHoldTicks;
                 case CharacterState.SpikeStrong: return SpikeStrongHoldTicks;
@@ -911,7 +914,7 @@ namespace Presentation.Character
 
         private static bool IsOneShotAction(CharacterState state)
         {
-            return state == CharacterState.Bump || state == ServeVisualState ||
+            return state == CharacterState.Bump || state == CharacterState.Slide || state == ServeVisualState ||
                    state == CharacterState.Spike || state == CharacterState.SpikeLight ||
                    state == CharacterState.SpikeMedium || state == CharacterState.SpikeStrong;
         }
@@ -927,6 +930,7 @@ namespace Presentation.Character
             switch (state)
             {
                 case CharacterState.Bump: return BumpShortHash;
+                case CharacterState.Slide: return BumpShortHash; // Placeholder until KnightSlide clip is added
                 case ServeVisualState: return ServeShortHash;
                 case CharacterState.Spike: return SpikeShortHash;
                 case CharacterState.SpikeLight: return SpikeLightShortHash;

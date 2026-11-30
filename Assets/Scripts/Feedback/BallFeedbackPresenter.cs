@@ -138,10 +138,14 @@ namespace Presentation.Feedback
         private const float TrailSubdivisionTargetSpacingMeters = 0.035f;
         private const int TrailSubdivisionMinSteps = 2;
         private const int TrailSubdivisionMaxSteps = 36;
+        public const float PausedTrailHoldSeconds = 3600f;
+        private const float FixedSimTickSeconds = 1f / 60f;
+        private const float MaxSlowMoTrailLifetimeExtension = 0.45f;
+        private const float MaxActiveRallyTrailTime = 0.95f;
+        private const float SimPauseDetectionThresholdSeconds = 0.065f;
         private const float TrailWidthShrinkLerpRate = 7.5f;
         private const float TrailPostBounceDecayDuration = 0.55f;
-        private const float TrailSlowMoExtensionMaxPostFlightWindow = 0.48f;
-        private const float TrailSlowMoExtensionDecayRate = 2.8f;
+        private const float TrailSlowMoExtensionDecayRate = 2.4f;
 
         // Attack Serve Trajectory Preview (PrepareAttackServe / Receive-hold in Reset) constants in C++ Sim Units (1.0x Source-of-Truth)
         private const float DefaultAttackServeBaseA = -13.0f;
@@ -224,7 +228,7 @@ namespace Presentation.Feedback
         [Tooltip("Enable or mute Arena Background Music (BGM) independently of gameplay SFX.")]
         [SerializeField] private bool enableBgm = true;
         [Tooltip("Master volume (0..1) for Arena Background Music (BGM) only.")]
-        [SerializeField, Range(0f, 1f)] private float arenaBgmVolume = 0.16f;
+        [SerializeField, Range(0f, 1f)] private float arenaBgmVolume = 0.80f;
         [Space(4f)]
         [Tooltip("Enable or mute gameplay Sound Effects (SFX) independently of Arena BGM.")]
         [SerializeField] private bool enableSfx = true;
@@ -273,6 +277,7 @@ namespace Presentation.Feedback
         private const string BoomJumpResourcePath = "Audio/BoomJump";
         private const string BoomJumpRelativeWavPath = "/Resources/Audio/BoomJump.wav";
         private const float BoomJumpPlaybackVolumeScale = 1.0f;
+        private const float ArenaBgmMasterGain = 0.22f;
         private const int SfxPolyphonyChannelCount = 8;
 
         private static Sprite cachedIronSphereSprite;
@@ -321,9 +326,10 @@ namespace Presentation.Feedback
         private int nextPolyphonicChannelCursor;
         private AudioSource bgmAudioSource;
         private bool lastSyncedEnableBgm = true;
-        private float lastSyncedBgmVolume = 0.16f;
+        private float lastSyncedBgmVolume = 0.80f;
         private bool lastSyncedEnableSfx = true;
         private float lastSyncedSfxMasterVolume = 1.0f;
+        private Spike.Meta.SpikeSettingsService subscribedSettingsService;
         private AudioClip spikeClip;
         private AudioClip bumpClip;
         private AudioClip groundClip;
@@ -474,6 +480,10 @@ namespace Presentation.Feedback
         private bool hasPreviousRenderedBallWorldPos;
         private float baseTrailTime = HighSpeedConnectingTrailDuration;
         private float pausedTrailLifetimeExtension;
+        private float scaledTimeSinceLastSimTick;
+        private bool isTimeScalePausedInFlight;
+        private bool isHighSpeedServeFlight;
+        private bool spikeAcceptedThisTick;
         private bool didTickAdvanceThisFrame;
         private bool isLastTickSimFrozen;
         private bool hadSlowMoDuringCurrentFlight;
@@ -516,7 +526,7 @@ namespace Presentation.Feedback
         public float SlowTrailDuration { get => slowTrailDuration; set => slowTrailDuration = Mathf.Max(0.05f, value); }
         public float FastTrailDuration { get => fastTrailDuration; set => fastTrailDuration = Mathf.Max(0.05f, value); }
         public float LastEffectiveBallSpeed => lastActiveBallSpeed;
-        public float PausedTrailLifetimeExtension => pausedTrailLifetimeExtension;
+        public float PausedTrailLifetimeExtension => isTimeScalePausedInFlight ? PausedTrailHoldSeconds : pausedTrailLifetimeExtension;
         public bool IsSimLayerPausedOrFrozen { get; private set; }
         public float GroundSonicWaveMaxRadius { get => groundSonicWaveMaxRadius; set => groundSonicWaveMaxRadius = Mathf.Max(0.2f, value); }
         public float JumpSpikeGroundSonicWaveMaxRadius { get => jumpSpikeGroundSonicWaveMaxRadius; set => jumpSpikeGroundSonicWaveMaxRadius = Mathf.Max(0.2f, value); }
@@ -1012,6 +1022,7 @@ namespace Presentation.Feedback
                 ApplyMedievalIronSphere(GetComponent<SpriteRenderer>());
                 return;
             }
+            SyncPersistentAudioSettingsBeforeInit();
             if (trail == null) CreateTrail();
             if (impactParticles == null) CreateImpactParticles();
             if (sonicCrescentRenderer == null) CreateSpikeAndImpactOverlays();
@@ -1032,6 +1043,11 @@ namespace Presentation.Feedback
         private void OnDisable()
         {
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigChanged;
+            if (subscribedSettingsService != null)
+            {
+                subscribedSettingsService.OnSettingsChanged -= HandlePersistentSettingsChanged;
+                subscribedSettingsService = null;
+            }
             if (!Application.isPlaying) return;
             Camera.onPreCull -= OnCameraPreCullTilt;
             RenderPipelineManager.beginCameraRendering -= OnBeginCameraRenderingTilt;
@@ -1114,36 +1130,64 @@ namespace Presentation.Feedback
                 hasPreviousRenderedBallWorldPos = false;
             }
 
-            // Synchronize Pause & 1000ms Slow-Motion between Sim layer and Presentation layer:
-            // When the Sim layer is paused (!didTickAdvanceThisFrame), on a frozen slow-motion tick, or while SlowMoFramesRemaining > 0
-            // during active flight / post-score bounce (stateFrame != 0), extend trail.time by Time.deltaTime so the trail NEVER disappears!
-            bool inActiveSlowMoWindow = hasPreviousBall && previousBall.stateFrame != 0 &&
-                                        boundTable != null && boundTable.SlowMoFramesRemaining > 0;
-            bool simPausedInActiveFlight = hasPreviousBall && previousBall.stateFrame != 0 &&
-                                           (!didTickAdvanceThisFrame || isLastTickSimFrozen);
+            // Synchronize Two-Layer Pause (Time.timeScale == 0f -> 3600s hold) and bounded 1/6 Slow-Motion extension:
+            // Never treat normal >60 FPS render frames (!didTickAdvanceThisFrame) as paused, never add unscaled pause
+            // seconds onto scaled trail.time, and always decay slow-mo extension all the way back to 0.0f after slow-mo ends.
+            bool activeFlightOrBounce = hasPreviousBall && previousBall.stateFrame != 0;
+            bool timeScaleZeroPaused = Time.timeScale <= 0.0001f;
+            isTimeScalePausedInFlight = activeFlightOrBounce && timeScaleZeroPaused;
             float renderFrameDt = Time.deltaTime > 0.0001f ? Time.deltaTime : Time.unscaledDeltaTime;
-            if (simPausedInActiveFlight || inActiveSlowMoWindow)
+
+            if (!didTickAdvanceThisFrame && activeFlightOrBounce && !timeScaleZeroPaused)
             {
-                if (simPausedInActiveFlight)
-                    IsSimLayerPausedOrFrozen = true;
-                pausedTrailLifetimeExtension += renderFrameDt;
+                scaledTimeSinceLastSimTick += Time.deltaTime;
+            }
+
+            bool inActiveSlowMoWindow = activeFlightOrBounce &&
+                                        boundTable != null && boundTable.SlowMoFramesRemaining > 0;
+            bool isExternallySimPaused = activeFlightOrBounce && !timeScaleZeroPaused &&
+                                         scaledTimeSinceLastSimTick >= SimPauseDetectionThresholdSeconds;
+
+            if (isTimeScalePausedInFlight)
+            {
+                IsSimLayerPausedOrFrozen = true;
                 if (trail != null)
                 {
-                    trail.time = baseTrailTime + pausedTrailLifetimeExtension;
+                    trail.time = PausedTrailHoldSeconds;
                 }
             }
-            else if (pausedTrailLifetimeExtension > 0f && hasPreviousBall && previousBall.stateFrame != 0 && trail != null)
+            else if (isExternallySimPaused)
             {
-                // Keep trail.time stable or decay any surplus above TrailSlowMoExtensionMaxPostFlightWindow smoothly
-                // so trail.time never snaps downward when SlowMoFramesRemaining transitions > 0 -> 0.
-                if (pausedTrailLifetimeExtension > TrailSlowMoExtensionMaxPostFlightWindow)
+                IsSimLayerPausedOrFrozen = true;
+                if (trail != null)
+                {
+                    trail.time = Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
+                }
+            }
+            else if (activeFlightOrBounce)
+            {
+                if (!isLastTickSimFrozen && !inActiveSlowMoWindow && pausedTrailLifetimeExtension > 0f)
                 {
                     pausedTrailLifetimeExtension = Mathf.MoveTowards(
                         pausedTrailLifetimeExtension,
-                        TrailSlowMoExtensionMaxPostFlightWindow,
-                        renderFrameDt * TrailSlowMoExtensionDecayRate);
+                        0f,
+                        Time.deltaTime * TrailSlowMoExtensionDecayRate);
                 }
-                trail.time = baseTrailTime + pausedTrailLifetimeExtension;
+
+                if (trail != null)
+                {
+                    trail.time = Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
+                }
+            }
+            else
+            {
+                isTimeScalePausedInFlight = false;
+                scaledTimeSinceLastSimTick = 0f;
+                pausedTrailLifetimeExtension = 0f;
+                if (trail != null)
+                {
+                    trail.time = Mathf.Max(0.05f, slowTrailDuration);
+                }
             }
 
             // Smooth per-render-frame (60-144 FPS) trail width shrinking curve during post-ground-impact decay (stateFrame > 0)
@@ -1237,6 +1281,8 @@ namespace Presentation.Feedback
             lastProcessedTick = tick;
             hasProcessedTick = true;
             didTickAdvanceThisFrame = true;
+            scaledTimeSinceLastSimTick = 0f;
+            isTimeScalePausedInFlight = false;
 
             if (!boundTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball) ||
                 !ball.hasPosition || !ball.hasSize || !ball.hasBallGameplayState)
@@ -1266,6 +1312,7 @@ namespace Presentation.Feedback
             bool wasAttackServePreviewActive = isAttackServePreviewActive;
             bool ballTrajectoryChangedThisTick = hasPreviousBall && DidBallTrajectoryChange(previousBall, ball);
             strikeExplosionTriggeredThisTick = false;
+            spikeAcceptedThisTick = false;
             int acceptedTouchEntity = ProcessAcceptedActionSounds(boundTable, matchBefore.lastTouchEntity, ball,
                 ballTrajectoryChangedThisTick);
             bool maxTouchEndedThisTick = hasMatchBefore &&
@@ -1287,23 +1334,71 @@ namespace Presentation.Feedback
                                     acceptedTouchEntity < 0 &&
                                     (frameDelta.sqrMagnitude < 0.000001f ||
                                      (Mathf.Abs(ball.ballSpeed) < 0.0001f && lastActiveBallSpeed >= minimumTrailSpeed));
+            bool midRallyTrajectoryChanged = ball.stateFrame == -1 && hasPreviousBall && previousBall.stateFrame == -1 &&
+                                             !serveOrReset && !teleported && !frozenSlowMoTick &&
+                                             (acceptedTouchEntity >= 0 || ballTrajectoryChangedThisTick);
             isLastTickSimFrozen = frozenSlowMoTick;
-            if (frozenSlowMoTick)
-            {
-                hadSlowMoDuringCurrentFlight = true;
-                IsSimLayerPausedOrFrozen = true;
-                pausedTrailLifetimeExtension += Mathf.Max(Time.deltaTime, 1f / 60f);
-            }
-            else if (enteredResetThisTick || teleported)
+            if (enteredResetThisTick || teleported)
             {
                 pausedTrailLifetimeExtension = 0f;
                 IsSimLayerPausedOrFrozen = false;
                 hadSlowMoDuringCurrentFlight = false;
+                activeSpikeTier = 0;
+                isHighSpeedServeFlight = false;
+            }
+            else if (serveOrReset)
+            {
+                pausedTrailLifetimeExtension = 0f;
+                IsSimLayerPausedOrFrozen = false;
+                hadSlowMoDuringCurrentFlight = boundTable != null && boundTable.SlowMoFramesRemaining > 0;
+                if (!spikeAcceptedThisTick)
+                    activeSpikeTier = 0;
+                isHighSpeedServeFlight = !spikeAcceptedThisTick &&
+                                         Mathf.Abs(ball.ballSpeed) >= HighSpeedConnectingThresholdSim;
+            }
+            else if (midRallyTrajectoryChanged)
+            {
+                pausedTrailLifetimeExtension = 0f;
+                IsSimLayerPausedOrFrozen = false;
+                hadSlowMoDuringCurrentFlight = boundTable != null && boundTable.SlowMoFramesRemaining > 0;
+                isHighSpeedServeFlight = false;
+                if (!spikeAcceptedThisTick)
+                {
+                    activeSpikeTier = 0;
+                    lastActiveBallSpeed = Mathf.Abs(ball.ballSpeed);
+                    if (previousBall.ballSpeed * ball.ballSpeed < -0.01f)
+                    {
+                        spikeBeamTimer = 0f;
+                        if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
+                        if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
+                    }
+                }
+                else if (trail != null)
+                {
+                    // Purge pre-spike Set / incoming opponent vertices so the wide golden Spike ribbon and
+                    // 1/6 slow-motion extension start cleanly from the spiker's hand instead of inflating old trajectories.
+                    trail.Clear();
+                    if (Vector2.Distance(previousAnchor, anchor) <= TrailSubdivisionMaxStepMeters)
+                    {
+                        previousRenderedBallWorldPos = previousAnchor;
+                        hasPreviousRenderedBallWorldPos = true;
+                    }
+                    else
+                    {
+                        hasPreviousRenderedBallWorldPos = false;
+                    }
+                }
+            }
+            else if (frozenSlowMoTick)
+            {
+                hadSlowMoDuringCurrentFlight = true;
+                IsSimLayerPausedOrFrozen = true;
+                pausedTrailLifetimeExtension = Mathf.Min(
+                    MaxSlowMoTrailLifetimeExtension,
+                    pausedTrailLifetimeExtension + FixedSimTickSeconds);
             }
             else
             {
-                // Preserve pausedTrailLifetimeExtension for the entire remaining flight and post-impact bounce
-                // so trail vertices emitted during the 1000ms slow-motion window are NEVER prematurely culled!
                 if (activeBall && boundTable != null && boundTable.SlowMoFramesRemaining > 0)
                 {
                     hadSlowMoDuringCurrentFlight = true;
@@ -1314,6 +1409,7 @@ namespace Presentation.Feedback
             if (hasPreviousBall && IsGroundImpactTransition(previousBall, ball, maxTouchEndedThisTick,
                     CourtGeometry.FloorY))
             {
+                isHighSpeedServeFlight = false;
                 DisarmStrikeFlightSonicTracking();
                 EmitGroundImpact(ball, tick);
             }
@@ -1587,6 +1683,7 @@ namespace Presentation.Feedback
                                 acceptedTouchEntity = entityId;
                             DisarmStrikeFlightSonicTracking();
                             activeSpikeTier = 0;
+                            isHighSpeedServeFlight = false;
                             LastSpikeDisplayedPathSpeedKmh = 0f;
                             spikeBeamTimer = 0f;
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
@@ -1608,6 +1705,7 @@ namespace Presentation.Feedback
                                 acceptedTouchEntity = entityId;
                             DisarmStrikeFlightSonicTracking();
                             activeSpikeTier = 0;
+                            isHighSpeedServeFlight = false;
                             LastSpikeDisplayedPathSpeedKmh = 0f;
                             spikeBeamTimer = 0f;
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
@@ -1639,6 +1737,8 @@ namespace Presentation.Feedback
                                 SpikeSoundCount++;
                                 spikeSoundCountsByEntity[entityId]++;
                             }
+                            spikeAcceptedThisTick = true;
+                            isHighSpeedServeFlight = false;
                             ApplySpikeTierTrail(state);
                             EmitSpikeShockwave(character, currentBall, state);
                         }
@@ -1718,8 +1818,11 @@ namespace Presentation.Feedback
                 lastActiveBallSpeed = candidateSpeed;
             }
 
-            // Preserve latched C++ Sim flight speed during slow-motion frozen ticks or post-impact bounces
-            float simSpeed = (active && candidateSpeed < minimumTrailSpeed && lastActiveBallSpeed >= minimumTrailSpeed)
+            // Preserve latched C++ Sim flight speed ONLY during slow-motion frozen ticks or post-impact bounces (stateFrame > 0),
+            // never on a live slow vertical Set/Bump!
+            bool allowLatchedFlightSpeed = isLastTickSimFrozen || ball.stateFrame > 0;
+            float simSpeed = (active && allowLatchedFlightSpeed && candidateSpeed < minimumTrailSpeed &&
+                              lastActiveBallSpeed >= minimumTrailSpeed)
                 ? lastActiveBallSpeed
                 : candidateSpeed;
 
@@ -1727,6 +1830,10 @@ namespace Presentation.Feedback
             trail.emitting = emit;
             if (!emit)
             {
+                baseTrailTime = Mathf.Max(0.05f, slowTrailDuration);
+                trail.time = isTimeScalePausedInFlight
+                    ? PausedTrailHoldSeconds
+                    : Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
                 if (!active && ball.stateFrame == 0 && trail.positionCount > 0)
                     trail.Clear();
                 return;
@@ -1747,23 +1854,28 @@ namespace Presentation.Feedback
                 postImpactTrailShrinkTimer = TrailPostBounceDecayDuration;
             }
 
-            if (activeSpikeTier > 0 || simSpeed >= HighSpeedConnectingThresholdSim)
+            if (activeSpikeTier > 0)
             {
                 baseTrailTime = Mathf.Max(0.05f, fastTrailDuration);
-                if (activeSpikeTier == 0 && highSpeedServeTrailGradient != null)
+            }
+            else if (isHighSpeedServeFlight && simSpeed >= HighSpeedConnectingThresholdSim)
+            {
+                baseTrailTime = Mathf.Max(0.05f, fastTrailDuration);
+                if (highSpeedServeTrailGradient != null)
                     trail.colorGradient = highSpeedServeTrailGradient;
             }
             else
             {
                 float lowSpeedT = Mathf.Clamp01(simSpeed / HighSpeedConnectingThresholdSim);
                 float minLowTime = Mathf.Max(0.05f, slowTrailDuration);
-                float maxLowTime = Mathf.Max(minLowTime, fastTrailDuration * 0.76f);
+                float maxLowTime = Mathf.Max(minLowTime, fastTrailDuration * 0.72f);
                 baseTrailTime = Mathf.Lerp(minLowTime, maxLowTime, lowSpeedT);
                 if (defaultTrailGradient != null)
                     trail.colorGradient = defaultTrailGradient;
             }
 
-            trail.time = baseTrailTime + pausedTrailLifetimeExtension;
+            float activeTrailTime = Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
+            trail.time = isTimeScalePausedInFlight ? PausedTrailHoldSeconds : activeTrailTime;
 
             // The SimulationEntityReader owns the rendered transform; this observer never writes it.
             if (entityReader == null) entityReader = GetComponent<SimulationEntityReader>();
@@ -2135,7 +2247,9 @@ namespace Presentation.Feedback
             bgmAudioSource.playOnAwake = false;
             bgmAudioSource.loop = true;
             bgmAudioSource.spatialBlend = 0f;
-            bgmAudioSource.volume = arenaBgmVolume;
+            bool initialMuted = !enableBgm || arenaBgmVolume <= 0.0001f;
+            bgmAudioSource.mute = initialMuted;
+            bgmAudioSource.volume = !initialMuted ? Mathf.Clamp01(arenaBgmVolume) * ArenaBgmMasterGain : 0f;
 
             if (arenaBgmClip == null)
             {
@@ -2207,6 +2321,61 @@ namespace Presentation.Feedback
             ApplyBgmAudioSettings();
         }
 
+        private void SyncPersistentAudioSettingsBeforeInit()
+        {
+            Spike.Meta.SpikeSettingsService service = Spike.Meta.SpikeSettingsService.Instance;
+            if (service == null)
+            {
+                return;
+            }
+
+            if (subscribedSettingsService != service)
+            {
+                if (subscribedSettingsService != null)
+                {
+                    subscribedSettingsService.OnSettingsChanged -= HandlePersistentSettingsChanged;
+                }
+
+                subscribedSettingsService = service;
+            }
+
+            subscribedSettingsService.OnSettingsChanged -= HandlePersistentSettingsChanged;
+            subscribedSettingsService.OnSettingsChanged += HandlePersistentSettingsChanged;
+
+            Spike.Meta.SpikeSettingsData cfg = service.Current;
+            if (cfg != null)
+            {
+                enableBgm = !cfg.bgmMuted;
+                enableSfx = !cfg.sfxMuted;
+                arenaBgmVolume = Mathf.Clamp01(cfg.bgmVolume);
+                sfxMasterVolume = Mathf.Clamp01(cfg.sfxVolume);
+                lastSyncedEnableBgm = enableBgm;
+                lastSyncedBgmVolume = arenaBgmVolume;
+                lastSyncedEnableSfx = enableSfx;
+                lastSyncedSfxMasterVolume = sfxMasterVolume;
+            }
+        }
+
+        private void HandlePersistentSettingsChanged(Spike.Meta.SpikeSettingsData cfg)
+        {
+            if (cfg == null)
+            {
+                return;
+            }
+
+            enableBgm = !cfg.bgmMuted;
+            enableSfx = !cfg.sfxMuted;
+            arenaBgmVolume = Mathf.Clamp01(cfg.bgmVolume);
+            sfxMasterVolume = Mathf.Clamp01(cfg.sfxVolume);
+            lastSyncedEnableBgm = enableBgm;
+            lastSyncedBgmVolume = arenaBgmVolume;
+            lastSyncedEnableSfx = enableSfx;
+            lastSyncedSfxMasterVolume = sfxMasterVolume;
+
+            ApplyBgmAudioSettings();
+            ApplySfxAudioSettings();
+        }
+
         private void SyncInspectorAudioSettingsIfChanged()
         {
             if (enableBgm != lastSyncedEnableBgm || !Mathf.Approximately(arenaBgmVolume, lastSyncedBgmVolume))
@@ -2234,11 +2403,20 @@ namespace Presentation.Feedback
                 return;
             }
 
-            bool muted = !enableBgm;
+            bool muted = !enableBgm || arenaBgmVolume <= 0.0001f;
             bgmAudioSource.mute = muted;
-            bgmAudioSource.volume = arenaBgmVolume;
+            bgmAudioSource.volume = !muted ? Mathf.Clamp01(arenaBgmVolume) * ArenaBgmMasterGain : 0f;
 
-            if (Application.isPlaying && isActiveAndEnabled && !muted && arenaBgmVolume > 0.0001f)
+            if (muted)
+            {
+                if (bgmAudioSource.isPlaying)
+                {
+                    bgmAudioSource.Pause();
+                }
+                return;
+            }
+
+            if (Application.isPlaying && isActiveAndEnabled)
             {
                 if (bgmAudioSource.clip == null && arenaBgmClip != null)
                 {
@@ -2257,11 +2435,12 @@ namespace Presentation.Feedback
             lastSyncedEnableSfx = enableSfx;
             lastSyncedSfxMasterVolume = sfxMasterVolume;
 
-            bool muted = !enableSfx;
+            bool muted = !enableSfx || sfxMasterVolume <= 0.0001f;
+            float effectiveVolume = !muted ? sfxMasterVolume : 0f;
             if (audioSource != null)
             {
                 audioSource.mute = muted;
-                audioSource.volume = sfxMasterVolume;
+                audioSource.volume = effectiveVolume;
             }
             for (int i = 0; i < SfxPolyphonyChannelCount; i++)
             {
@@ -2269,7 +2448,7 @@ namespace Presentation.Feedback
                 if (channel != null)
                 {
                     channel.mute = muted;
-                    channel.volume = sfxMasterVolume;
+                    channel.volume = effectiveVolume;
                 }
             }
         }
@@ -2599,19 +2778,19 @@ namespace Presentation.Feedback
 
         private static Gradient CreateHighSpeedServeTrailGradient()
         {
-            // High-speed Golden-Yellow Lightning Connecting Ribbon (#FFF68F -> #FFD82E -> #C87A08)
+            // High-speed Golden-Yellow Lightning Connecting Ribbon (#FFF68F -> #FFD82E -> #C87A08) with progressive tail fade
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[]
                 {
                     new GradientColorKey(new Color(1.00f, 0.96f, 0.56f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.85f, 0.18f), 0.58f),
+                    new GradientColorKey(new Color(1.00f, 0.85f, 0.18f), 0.52f),
                     new GradientColorKey(new Color(0.78f, 0.48f, 0.03f), 1f)
                 },
                 new[]
                 {
-                    new GradientAlphaKey(0.96f, 0f),
-                    new GradientAlphaKey(0.86f, 0.70f),
+                    new GradientAlphaKey(0.95f, 0f),
+                    new GradientAlphaKey(0.48f, 0.48f),
                     new GradientAlphaKey(0f, 1f)
                 });
             return gradient;
@@ -2619,19 +2798,19 @@ namespace Presentation.Feedback
 
         private static Gradient CreateSpikeLightTrailGradient()
         {
-            // SpikeLight: Bright White-Gold -> Golden-Yellow connecting ribbon (#FFFAA8 -> #FFD82E -> #B86E05)
+            // SpikeLight: Bright White-Gold -> Golden-Yellow connecting ribbon (#FFFAA8 -> #FFD82E -> #B86E05) with progressive tail fade
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[]
                 {
                     new GradientColorKey(new Color(1.00f, 0.98f, 0.66f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.85f, 0.18f), 0.55f),
+                    new GradientColorKey(new Color(1.00f, 0.85f, 0.18f), 0.50f),
                     new GradientColorKey(new Color(0.72f, 0.43f, 0.02f), 1f)
                 },
                 new[]
                 {
                     new GradientAlphaKey(0.95f, 0f),
-                    new GradientAlphaKey(0.84f, 0.70f),
+                    new GradientAlphaKey(0.50f, 0.48f),
                     new GradientAlphaKey(0f, 1f)
                 });
             return gradient;
@@ -2639,19 +2818,19 @@ namespace Presentation.Feedback
 
         private static Gradient CreateSpikeMediumTrailGradient()
         {
-            // SpikeMedium: Electric Golden-Yellow -> Warm Amber connecting ribbon (#FFF066 -> #FFCC14 -> #9E5804)
+            // SpikeMedium: Electric Golden-Yellow -> Warm Amber connecting ribbon (#FFF066 -> #FFCC14 -> #9E5804) with progressive tail fade
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[]
                 {
                     new GradientColorKey(new Color(1.00f, 0.94f, 0.40f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.80f, 0.08f), 0.52f),
+                    new GradientColorKey(new Color(1.00f, 0.80f, 0.08f), 0.50f),
                     new GradientColorKey(new Color(0.62f, 0.35f, 0.02f), 1f)
                 },
                 new[]
                 {
                     new GradientAlphaKey(0.97f, 0f),
-                    new GradientAlphaKey(0.86f, 0.70f),
+                    new GradientAlphaKey(0.52f, 0.50f),
                     new GradientAlphaKey(0f, 1f)
                 });
             return gradient;
@@ -2659,19 +2838,19 @@ namespace Presentation.Feedback
 
         private static Gradient CreateSpikeStrongTrailGradient()
         {
-            // SpikeStrong / Spike (matching reference image Golden-Yellow Lightning Streak #FFD82E -> #F5B800 -> #7A4204)
+            // SpikeStrong / Spike (Golden-Yellow Lightning Streak #FFD82E -> #F5B800 -> #7A4204) with progressive tail fade
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[]
                 {
                     new GradientColorKey(new Color(1.00f, 0.94f, 0.36f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.82f, 0.08f), 0.58f),
+                    new GradientColorKey(new Color(1.00f, 0.82f, 0.08f), 0.52f),
                     new GradientColorKey(new Color(0.56f, 0.30f, 0.02f), 1f)
                 },
                 new[]
                 {
                     new GradientAlphaKey(0.98f, 0f),
-                    new GradientAlphaKey(0.90f, 0.72f),
+                    new GradientAlphaKey(0.55f, 0.52f),
                     new GradientAlphaKey(0f, 1f)
                 });
             return gradient;
@@ -4409,6 +4588,10 @@ namespace Presentation.Feedback
             postImpactTrailShrinkTimer = 0f;
             hasPreviousRenderedBallWorldPos = false;
             pausedTrailLifetimeExtension = 0f;
+            scaledTimeSinceLastSimTick = 0f;
+            isTimeScalePausedInFlight = false;
+            isHighSpeedServeFlight = false;
+            spikeAcceptedThisTick = false;
             isLastTickSimFrozen = false;
             hadSlowMoDuringCurrentFlight = false;
             IsSimLayerPausedOrFrozen = false;

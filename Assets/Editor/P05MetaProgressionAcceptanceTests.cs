@@ -1,0 +1,2106 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using Native;
+using Simulation;
+using Spike.Meta;
+using Spike.UI.Meta;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>
+/// P05 Meta Progression 100% Log-Only Acceptance Suite (M01..M10).
+/// Zero screenshots/video, zero pollution of the user's real player_data.json or settings_config.json save files.
+/// </summary>
+public static class P05MetaProgressionAcceptanceTests
+{
+    private const string StandaloneStageKey = "SpikeP05StandaloneStage";
+    private const string GameplayScenePath = "Assets/Resources/New Scene.unity";
+    private const string MainMenuScenePath = "Assets/Scenes/MainMenu.unity";
+
+    private static int _editPass;
+    private static int _editFail;
+    private static int _playPass;
+    private static int _playFail;
+    private static int _playBlocked;
+
+    private static bool _backupCaptured;
+    private static bool _realSaveExisted;
+    private static byte[] _realSaveBytes;
+    private static string _realSavePath;
+    private static bool _realSettingsExisted;
+    private static byte[] _realSettingsBytes;
+    private static string _realSettingsPath;
+
+    private static int _smokeTick;
+    private static int _smokeViewIndex;
+    private static int _smokeErrorCount;
+    private static string _firstSmokeError;
+    private static bool _logHookActive;
+    private static int _m08SlideStep;
+    private static int _m08StepSubTick;
+    private static double _m08StepStartTime;
+    private static bool _m08DirectionalSlidesAllZero;
+
+    private static readonly string[] AllDedicatedMetaSceneNames =
+    {
+        SpikeMetaSession.MainMenuSceneName,
+        SpikeMetaSession.PvECampaignSceneName,
+        SpikeMetaSession.PvPArenaSceneName,
+        SpikeMetaSession.ShopScoutingSceneName,
+        SpikeMetaSession.PlayerManagementSceneName,
+        SpikeMetaSession.PlayerUpgradeSceneName,
+        SpikeMetaSession.InventoryVaultSceneName
+    };
+
+    private static bool _wakePumpRunning;
+    private static uint _mainThreadId;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [InitializeOnLoadMethod]
+    private static void RegisterStandaloneHooks()
+    {
+        _mainThreadId = GetCurrentThreadId();
+        EditorApplication.update -= OnStandaloneEditorUpdate;
+        EditorApplication.update += OnStandaloneEditorUpdate;
+    }
+
+    private static void EnsureWakePump()
+    {
+        if (_mainThreadId == 0) _mainThreadId = GetCurrentThreadId();
+        if (_wakePumpRunning) return;
+        _wakePumpRunning = true;
+        var t = new System.Threading.Thread(() =>
+        {
+            while (_wakePumpRunning)
+            {
+                System.Threading.Thread.Sleep(4);
+                if (_mainThreadId != 0)
+                    PostThreadMessage(_mainThreadId, 0u, IntPtr.Zero, IntPtr.Zero);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "SpikeP05QaWakePump"
+        };
+        t.Start();
+    }
+
+    [MenuItem("Spike/Run P05 Meta Progression Acceptance Tests")]
+    public static void RunAll()
+    {
+        ResetCounters();
+        RunDeterministicEditModeChecks(ref _editPass, ref _editFail);
+        Debug.Log($"[META_QA_EDITMODE_SUMMARY] pass={_editPass},fail={_editFail}");
+
+        if (EditorApplication.isPlaying)
+        {
+            RunM07NativeStatsBridgeChecks(ref _playPass, ref _playFail, ref _playBlocked);
+            Debug.Log($"[META_QA_PLAYMODE_SUMMARY] pass={_playPass},fail={_playFail},blocked={_playBlocked}");
+            Debug.Log($"[META_QA_SUMMARY] pass={_editPass + _playPass},fail={_editFail + _playFail},blocked={_playBlocked}");
+            if (_editFail + _playFail > 0)
+                throw new InvalidOperationException($"P05 Meta Progression acceptance failed ({_editFail + _playFail} failures).");
+            return;
+        }
+
+        // Launch full automated PlayMode verification (New Scene native bridge -> MainMenu 6-scene smoke -> restore MainMenu)
+        Application.runInBackground = true;
+        EnsureWakePump();
+        SyncCountersToSessionState();
+        SessionState.SetInt(StandaloneStageKey, 1);
+        SpikePlayModeStartSceneBootstrap.SuspendForAutomatedQa();
+        EditorSceneManager.OpenScene(GameplayScenePath);
+        EditorApplication.isPlaying = true;
+    }
+
+    public static void RunFromCli()
+    {
+        RunAll();
+    }
+
+    // =========================================================================
+    // CLI INTEGRATION HOOKS FOR P04BallFeedbackAcceptanceTests
+    // =========================================================================
+    public static void RunEditModeSuiteForCli()
+    {
+        ResetCounters();
+        RunDeterministicEditModeChecks(ref _editPass, ref _editFail);
+        SyncCountersToSessionState();
+        Debug.Log($"[META_QA_EDITMODE_SUMMARY] pass={_editPass},fail={_editFail}");
+        if (_editFail > 0)
+            SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + _editFail);
+    }
+
+    public static void RunM07NativeStatsBridgeCheckForCli()
+    {
+        LoadCountersFromSessionState();
+        RunM07NativeStatsBridgeChecks(ref _playPass, ref _playFail, ref _playBlocked);
+        SyncCountersToSessionState();
+        if (_playFail > 0)
+            SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + _playFail);
+    }
+
+    public static void BeginMainMenuPlayModeSmokeForCli()
+    {
+        LoadCountersFromSessionState();
+        BackupRealPlayerSaveAndResetSingleton();
+        SpikeMetaSession.ClearActiveMatch(resetNativeStats: false);
+        SpikeMetaSession.PendingReturnPanel = MetaReturnPanel.Home;
+        SpikeMetaSession.PendingInspectCharacterId = null;
+
+        _smokeTick = 0;
+        _smokeViewIndex = 0;
+        _smokeErrorCount = 0;
+        _firstSmokeError = null;
+        _m08SlideStep = 0;
+        _m08StepSubTick = 0;
+        _m08StepStartTime = 0.0;
+        _m08DirectionalSlidesAllZero = true;
+        AttachSmokeLogHook(true);
+
+        SpikePlayModeStartSceneBootstrap.SuspendForAutomatedQa();
+        EditorSceneManager.OpenScene(MainMenuScenePath);
+        EditorApplication.isPlaying = true;
+    }
+
+    /// <summary>
+    /// Returns true once the MainMenu PlayMode smoke test has completed and requested PlayMode stop.
+    /// </summary>
+    public static bool TickMainMenuPlayModeSmokeForCli()
+    {
+        if (!EditorApplication.isPlaying)
+            return false;
+
+        Scene activeScene = SceneManager.GetActiveScene();
+        if (!activeScene.IsValid() || !activeScene.isLoaded)
+            return false;
+
+        _smokeTick++;
+
+        // Wait 12 ticks after PlayMode startup so any [RuntimeInitializeOnLoadMethod] hooks settle.
+        if (_smokeTick < 12)
+            return false;
+
+        if (_smokeTick == 12)
+        {
+            LoadCountersFromSessionState();
+            AttachSmokeLogHook(true);
+            SpikeSceneSlideTransition.ForceImmediateLoadForTests = true;
+
+            bool notHijacked = string.Equals(activeScene.name, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase) &&
+                               SpikeSimulationManager.Instance == null;
+            Check("M07: Opening MainMenu.unity in PlayMode is NOT hijacked into New Scene.unity by P02ActionButtonBootstrap",
+                notHijacked, ref _playPass, ref _playFail);
+
+            SpikeSceneRouter router = SpikeSceneRouter.Instance ?? UnityEngine.Object.FindAnyObjectByType<SpikeSceneRouter>();
+            MainMenuScenePresenter homePresenter = UnityEngine.Object.FindAnyObjectByType<MainMenuScenePresenter>();
+            bool hasPersistentHomeEvents = homePresenter != null &&
+                                           homePresenter.PlayPvETicketBtn != null &&
+                                           homePresenter.PlayPvETicketBtn.onClick.GetPersistentEventCount() > 0 &&
+                                           homePresenter.PlayPvPCardBtn != null &&
+                                           homePresenter.PlayPvPCardBtn.onClick.GetPersistentEventCount() > 0 &&
+                                           homePresenter.ShopScoutingBtn != null &&
+                                           homePresenter.ShopScoutingBtn.onClick.GetPersistentEventCount() > 0 &&
+                                           homePresenter.PlayerManagementBtn != null &&
+                                           homePresenter.PlayerManagementBtn.onClick.GetPersistentEventCount() > 0 &&
+                                           homePresenter.InventoryVaultBtn != null &&
+                                           homePresenter.InventoryVaultBtn.onClick.GetPersistentEventCount() > 0;
+
+            Check("M07: MainMenu.unity contains serialized SpikeSceneRouter + MainMenuScenePresenter with persistent Inspector Button.onClick UnityEvents",
+                router != null && homePresenter != null && hasPersistentHomeEvents, ref _playPass, ref _playFail);
+
+            bool allScenesRegistered = true;
+            for (int i = 0; i < AllDedicatedMetaSceneNames.Length; i++)
+            {
+                allScenesRegistered &= Application.CanStreamedLevelBeLoaded(AllDedicatedMetaSceneNames[i]);
+            }
+            Check($"M07: EditorBuildSettings registers all {AllDedicatedMetaSceneNames.Length} dedicated serialized Meta .unity scenes",
+                allScenesRegistered, ref _playPass, ref _playFail);
+
+            SpikeMetaAudioController lobbyAudio = SpikeMetaAudioController.Instance ?? SpikeMetaAudioController.EnsureInstance();
+            SpikeSceneSlideTransition shutter = SpikeSceneSlideTransition.EnsureInstance();
+            Check("M08: Lobby BGM starts in MainMenu (IsLobbyBgmPlaying == true) and SpikeSceneSlideTransition shutter + CustomSceneLoader initialize cleanly",
+                lobbyAudio != null && lobbyAudio.IsLobbyBgmPlaying && shutter != null && SpikeMetaSession.CustomSceneLoader != null,
+                ref _playPass, ref _playFail);
+            return false;
+        }
+
+        // Cycle through all 6 dedicated .unity Meta scenes (10 ticks per scene)
+        int viewStepTick = _smokeTick - 13;
+        int totalViewPhaseTicks = AllDedicatedMetaSceneNames.Length * 10;
+        if (viewStepTick < totalViewPhaseTicks)
+        {
+            int idx = viewStepTick / 10;
+            int subTick = viewStepTick % 10;
+            string targetSceneName = AllDedicatedMetaSceneNames[idx];
+
+            if (subTick == 0)
+            {
+                _smokeViewIndex = idx;
+                SpikeSceneSlideTransition.ForceImmediateLoadForTests = true;
+                if (!string.Equals(activeScene.name, targetSceneName, StringComparison.OrdinalIgnoreCase))
+                {
+                    SpikeSceneRouter.NavigateToScene(targetSceneName, pushCurrentToHistory: true, slideRightToLeft: true);
+                }
+            }
+            else if (subTick == 7)
+            {
+                bool sceneMatched = string.Equals(activeScene.name, targetSceneName, StringComparison.OrdinalIgnoreCase) &&
+                                    SpikeSimulationManager.Instance == null;
+                bool presenterValid = VerifySerializedMetaScenePresenterAndEvents(targetSceneName);
+                Check($"M07/M09: Dedicated Meta scene [{targetSceneName}.unity] loads cleanly with serialized Presenter & persistent Button.onClick events",
+                    sceneMatched && presenterValid && _smokeErrorCount == 0, ref _playPass, ref _playFail);
+            }
+            return false;
+        }
+
+        // Return to MainMenu.unity and verify Settings Modal persistent open/save/close
+        int modalPhaseTick = viewStepTick - totalViewPhaseTicks;
+        if (modalPhaseTick == 0)
+        {
+            SpikeSceneSlideTransition.ForceImmediateLoadForTests = true;
+            SpikeSceneRouter.NavigateToScene(SpikeMetaSession.MainMenuSceneName, pushCurrentToHistory: false, slideRightToLeft: false);
+            return false;
+        }
+
+        if (modalPhaseTick < 12)
+        {
+            return false;
+        }
+
+        if (modalPhaseTick == 12)
+        {
+            SpikeSceneRouter router = SpikeSceneRouter.Instance ?? UnityEngine.Object.FindAnyObjectByType<SpikeSceneRouter>();
+            router?.OpenSettings();
+            return false;
+        }
+
+        if (modalPhaseTick == 15)
+        {
+            SpikeSharedModalsPresenter modals = SpikeSharedModalsPresenter.Instance ?? UnityEngine.Object.FindAnyObjectByType<SpikeSharedModalsPresenter>(FindObjectsInactive.Include);
+            RectTransform settingsModal = modals != null ? modals.SettingsModalRoot : null;
+            bool opened = settingsModal != null && settingsModal.gameObject.activeSelf;
+            Check("M07: Settings modal opens cleanly from SharedSystemModals prefab in MainMenu.unity",
+                opened, ref _playPass, ref _playFail);
+
+            Button saveCloseBtn = modals != null ? modals.SaveAndCloseBtn : null;
+            if (saveCloseBtn != null)
+            {
+                saveCloseBtn.onClick.Invoke();
+            }
+            return false;
+        }
+
+        if (modalPhaseTick == 18)
+        {
+            SpikeSharedModalsPresenter modals = SpikeSharedModalsPresenter.Instance ?? UnityEngine.Object.FindAnyObjectByType<SpikeSharedModalsPresenter>(FindObjectsInactive.Include);
+            RectTransform settingsModal = modals != null ? modals.SettingsModalRoot : null;
+            bool closed = settingsModal != null && !settingsModal.gameObject.activeSelf;
+            Check("M07: Settings modal saves and closes cleanly via persistent SaveAndCloseBtn UnityEvent",
+                closed, ref _playPass, ref _playFail);
+
+            bool wipeCallbackExecuted = false;
+            SpikeSceneSlideTransition.ForceImmediateLoadForTests = true;
+            try
+            {
+                SpikeSceneSlideTransition.PlayShutterWipe("M08 SHUTTER CHECK", slideRightToLeft: true, onCovered: () => wipeCallbackExecuted = true);
+            }
+            finally
+            {
+                SpikeSceneSlideTransition.ForceImmediateLoadForTests = false;
+            }
+
+            SpikeMetaAudioController audioCtrl = SpikeMetaAudioController.EnsureInstance();
+            SpikeMetaAudioController.StartLobbyBgm(0f);
+            bool bgmWasPlaying = audioCtrl != null && audioCtrl.IsLobbyBgmPlaying;
+            SpikeMetaAudioController.StopLobbyBgm(0f);
+            bool bgmStoppedForCourt = audioCtrl != null && !audioCtrl.IsLobbyBgmPlaying;
+            SpikeMetaAudioController.StartLobbyBgm(0f);
+            bool bgmResumedInHub = audioCtrl != null && audioCtrl.IsLobbyBgmPlaying;
+
+            Check("M08: StopLobbyBgm stops Lobby BGM cleanly for court transition, StartLobbyBgm resumes, and SpikeSceneSlideTransition shutter wipe executes cleanly",
+                wipeCallbackExecuted && bgmWasPlaying && bgmStoppedForCourt && bgmResumedInHub, ref _playPass, ref _playFail);
+
+            Check($"M07: Full 6-scene serialized navigation + Settings + M08 audio/shutter smoke run produced 0 runtime errors/exceptions (errors={_smokeErrorCount}{(_firstSmokeError != null ? ": " + _firstSmokeError : string.Empty)})",
+                _smokeErrorCount == 0, ref _playPass, ref _playFail);
+
+            SyncCountersToSessionState();
+            AttachSmokeLogHook(false);
+            EditorApplication.isPlaying = false;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool VerifySerializedMetaScenePresenterAndEvents(string sceneName)
+    {
+        SpikeSceneRouter router = SpikeSceneRouter.Instance ?? UnityEngine.Object.FindAnyObjectByType<SpikeSceneRouter>();
+        SpikeTopHudBarView topHud = UnityEngine.Object.FindAnyObjectByType<SpikeTopHudBarView>();
+        if (router == null || topHud == null || topHud.SettingsButton == null || topHud.SettingsButton.onClick.GetPersistentEventCount() == 0)
+            return false;
+
+        if (string.Equals(sceneName, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<MainMenuScenePresenter>();
+            return p != null && p.PlayPvETicketBtn != null && p.PlayPvETicketBtn.onClick.GetPersistentEventCount() > 0;
+        }
+        if (string.Equals(sceneName, SpikeMetaSession.PvECampaignSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<PvECampaignScenePresenter>();
+            return p != null && p.StartStageBtn != null && p.StartStageBtn.onClick.GetPersistentEventCount() > 0 &&
+                   p.OppDetailsBtn != null && p.OppDetailsBtn.onClick.GetPersistentEventCount() > 0;
+        }
+        if (string.Equals(sceneName, SpikeMetaSession.PvPArenaSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<PvPArenaScenePresenter>();
+            return p != null && p.EnterArenaBtn != null && p.EnterArenaBtn.onClick.GetPersistentEventCount() > 0;
+        }
+        if (string.Equals(sceneName, SpikeMetaSession.ShopScoutingSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<ShopScoutingScenePresenter>();
+            return p != null && p.ScoutOneBtn != null && p.ScoutOneBtn.onClick.GetPersistentEventCount() > 0 &&
+                   p.ScoutTenBtn != null && p.ScoutTenBtn.onClick.GetPersistentEventCount() > 0;
+        }
+        if (string.Equals(sceneName, SpikeMetaSession.PlayerManagementSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<PlayerManagementScenePresenter>();
+            return p != null && p.ScoutNewBtn != null && p.ScoutNewBtn.onClick.GetPersistentEventCount() > 0 &&
+                   p.OwnedCards != null && p.OwnedCards.Length == 18 &&
+                   p.OwnedCards[0].button != null && p.OwnedCards[0].button.onClick.GetPersistentEventCount() > 0;
+        }
+        if (string.Equals(sceneName, SpikeMetaSession.PlayerUpgradeSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<PlayerUpgradeScenePresenter>();
+            return p != null && p.CommitUpgradeBtn != null && p.CommitUpgradeBtn.onClick.GetPersistentEventCount() > 0 &&
+                   p.BreakthroughBtn != null && p.BreakthroughBtn.onClick.GetPersistentEventCount() > 0 &&
+                   p.EquipBtn != null && p.EquipBtn.onClick.GetPersistentEventCount() > 0 &&
+                   p.StatRows != null && p.StatRows.Length == 4 &&
+                   p.StatRows[0].plusStepBtn != null && p.StatRows[0].plusStepBtn.onClick.GetPersistentEventCount() > 0;
+        }
+        if (string.Equals(sceneName, SpikeMetaSession.InventoryVaultSceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            var p = UnityEngine.Object.FindAnyObjectByType<InventoryVaultScenePresenter>();
+            return p != null && p.ExecuteFusionBtn != null && p.ExecuteFusionBtn.onClick.GetPersistentEventCount() > 0;
+        }
+        return false;
+    }
+
+    public static void FinalizeMainMenuSmokeAndRestoreNewSceneForCli()
+    {
+        LoadCountersFromSessionState();
+        AttachSmokeLogHook(false);
+        SpikeMetaSession.ClearActiveMatch(resetNativeStats: false);
+        RestoreRealPlayerSaveAndResetSingleton();
+        SpikePlayModeStartSceneBootstrap.RestoreAfterAutomatedQa();
+
+        Scene activeScene = SceneManager.GetActiveScene();
+        string startScenePath = EditorSceneManager.playModeStartScene != null
+            ? AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene)
+            : string.Empty;
+        string playerSavePath = Path.Combine(Application.persistentDataPath, SpikeMetaDataService.PlayerSaveFileName);
+        bool restoredMainMenuOk = activeScene.IsValid() &&
+                                  string.Equals(activeScene.path, MainMenuScenePath, StringComparison.OrdinalIgnoreCase) &&
+                                  (!SpikePlayModeStartSceneBootstrap.StartFromMainMenuEnabled ||
+                                   string.Equals(startScenePath, MainMenuScenePath, StringComparison.OrdinalIgnoreCase)) &&
+                                  File.Exists(playerSavePath);
+        Check("M07: Restores Assets/Scenes/MainMenu.unity, playModeStartScene, and initial player_data.json cleanly after MainMenu smoke verification",
+            restoredMainMenuOk, ref _playPass, ref _playFail);
+        SyncCountersToSessionState();
+
+        if (_playFail > 0)
+            SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + _playFail);
+
+        Debug.Log($"[META_QA_PLAYMODE_SUMMARY] pass={_playPass},fail={_playFail},blocked={_playBlocked}");
+        Debug.Log($"[META_QA_SUMMARY] pass={_editPass + _playPass},fail={_editFail + _playFail},blocked={_playBlocked}");
+    }
+
+    private static void OnStandaloneEditorUpdate()
+    {
+        int stage = SessionState.GetInt(StandaloneStageKey, 0);
+        if (stage == 0) return;
+
+        Application.runInBackground = true;
+        EditorApplication.QueuePlayerLoopUpdate();
+
+        if (stage == 1 && EditorApplication.isPlaying)
+        {
+            SpikeSimulationManager manager = SpikeSimulationManager.Instance;
+            if (manager != null && manager.State == SpikeSimulationManager.RunState.Running)
+            {
+                LoadCountersFromSessionState();
+                SessionState.SetInt(StandaloneStageKey, 2);
+                RunM07NativeStatsBridgeChecks(ref _playPass, ref _playFail, ref _playBlocked);
+                SyncCountersToSessionState();
+                EditorApplication.isPlaying = false;
+            }
+        }
+        else if (stage == 2 && !EditorApplication.isPlaying)
+        {
+            SessionState.SetInt(StandaloneStageKey, 3);
+            BeginMainMenuPlayModeSmokeForCli();
+        }
+        else if (stage == 3 && EditorApplication.isPlaying)
+        {
+            if (TickMainMenuPlayModeSmokeForCli())
+            {
+                SessionState.SetInt(StandaloneStageKey, 4);
+            }
+        }
+        else if (stage == 4 && !EditorApplication.isPlaying)
+        {
+            SessionState.SetInt(StandaloneStageKey, 0);
+            FinalizeMainMenuSmokeAndRestoreNewSceneForCli();
+            SpikePlayModeStartSceneBootstrap.LogEditorStateVerification();
+            int totalFail = _editFail + _playFail;
+            if (Application.isBatchMode)
+            {
+                _wakePumpRunning = false;
+                EditorApplication.Exit(totalFail > 0 ? 1 : 0);
+            }
+        }
+    }
+
+    // =========================================================================
+    // M01 .. M08 DETERMINISTIC SUITE (ZERO USER SAVE POLLUTION)
+    // =========================================================================
+    private static void RunDeterministicEditModeChecks(ref int pass, ref int fail)
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "SpikeMetaQa_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            RunEditGroup("M01", ref pass, ref fail, (ref int p, ref int f) => CheckM01_BaseDataSchemaAndIntegrity(tempDir, ref p, ref f));
+            RunEditGroup("M02", ref pass, ref fail, (ref int p, ref int f) => CheckM02_BaseVsPlayerDataIsolation(tempDir, ref p, ref f));
+            RunEditGroup("M03", ref pass, ref fail, (ref int p, ref int f) => CheckM03_GachaAndSharedBreakthroughPool(tempDir, ref p, ref f));
+            RunEditGroup("M04", ref pass, ref fail, (ref int p, ref int f) => CheckM04_DualCostStatUpgrade(tempDir, ref p, ref f));
+            RunEditGroup("M05", ref pass, ref fail, (ref int p, ref int f) => CheckM05_PvE11PointRulesAndFirst3StarDiamond(tempDir, ref p, ref f));
+            RunEditGroup("M06", ref pass, ref fail, (ref int p, ref int f) => CheckM06_PvPStakeSettlementAndEscrowForfeit(tempDir, ref p, ref f));
+            RunEditGroup("M08", ref pass, ref fail, (ref int p, ref int f) => CheckM08_LobbyAudioButtonSfxAndSlideHooks(ref p, ref f));
+            RunEditGroup("M09", ref pass, ref fail, (ref int p, ref int f) => CheckM09_RecruitTenAndBreakthroughStoneInventory(tempDir, ref p, ref f));
+            RunEditGroup("M10", ref pass, ref fail, (ref int p, ref int f) => CheckM10_PersistentSettingsConfigAcrossLoadsRestartsAndSaveReset(tempDir, ref p, ref f));
+        }
+        finally
+        {
+            SpikeMetaSession.ClearActiveMatch(resetNativeStats: false);
+            try
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+            catch
+            {
+                // Ignore temp cleanup locks
+            }
+        }
+    }
+
+    private delegate void EditCheckGroupAction(ref int pass, ref int fail);
+
+    private static void RunEditGroup(string groupName, ref int pass, ref int fail, EditCheckGroupAction action)
+    {
+        try
+        {
+            action(ref pass, ref fail);
+        }
+        catch (Exception ex)
+        {
+            fail++;
+            Debug.LogError($"[META_QA] FAIL: {groupName} threw {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+        }
+    }
+
+    private static SpikeMetaDataService CreateIsolatedService(string tempDir, string fileName, int seed = 20261127)
+    {
+        string savePath = Path.Combine(tempDir, fileName);
+        var svc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: seed);
+        svc.EnsureInitialized();
+        return svc;
+    }
+
+    // -------------------------------------------------------------------------
+    // M01 — base_data.json Schema & Integrity
+    // -------------------------------------------------------------------------
+    private static void CheckM01_BaseDataSchemaAndIntegrity(string tempDir, ref int pass, ref int fail)
+    {
+        string streamingJsonPath = Path.Combine(Application.streamingAssetsPath, SpikeMetaDataService.BaseDataFileName);
+        Check("M01: StreamingAssets/base_data.json exists on disk", File.Exists(streamingJsonPath), ref pass, ref fail);
+
+        SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m01_save.json");
+        BaseDataRoot root = svc.BaseData;
+        MatchRulesConfig rules = root != null ? root.matchRules : null;
+
+        Check("M01: BaseDataRoot and MatchRulesConfig deserialize cleanly", root != null && rules != null, ref pass, ref fail);
+        if (root == null || rules == null) return;
+
+        Check($"M01: MatchRules exact contract (targetScore={rules.targetScore}==11, 3StarLost={rules.threeStarMaxLostPoints}==0, 2StarLost={rules.twoStarMaxLostPoints}==6, pvpStake={rules.pvpMinStake}..{rules.pvpMaxStake}, gachaCost={rules.gachaCostDiamonds}==1, maxBT={rules.maxBreakthroughTier}==5)",
+            rules.targetScore == 11 &&
+            rules.threeStarMaxLostPoints == 0 &&
+            rules.twoStarMaxLostPoints == 6 &&
+            rules.pvpMinStake == 3 &&
+            rules.pvpMaxStake == 10 &&
+            rules.gachaCostDiamonds == 1 &&
+            rules.maxBreakthroughTier == 5,
+            ref pass, ref fail);
+
+        string[] expectedRarities = { "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S" };
+        float weightSum = 0f;
+        bool all13Present = root.rarityConfigs != null && root.rarityConfigs.Count == 13;
+        if (root.rarityConfigs != null)
+        {
+            for (int i = 0; i < root.rarityConfigs.Count; i++)
+            {
+                if (root.rarityConfigs[i] != null)
+                    weightSum += root.rarityConfigs[i].gachaWeightPercent;
+            }
+            for (int i = 0; i < expectedRarities.Length; i++)
+            {
+                all13Present &= root.GetRarityConfig(expectedRarities[i]) != null;
+            }
+        }
+        Check($"M01: 13 rarities (D-..S) present and sum to 100.0% weight (count={root.rarityConfigs?.Count ?? 0}, sum={weightSum:F3}%)",
+            all13Present && Mathf.Abs(weightSum - 100f) < 0.01f, ref pass, ref fail);
+
+        int wsCount = 0;
+        bool allWsAndJumpValid = root.characters != null && root.characters.Count >= 14;
+        int sCharCount = 0;
+        int bToAPlusCharCount = 0;
+        bool sRawSumAll410 = true;
+        bool bToAPlusRawSumHigher = true;
+        if (root.characters != null)
+        {
+            for (int i = 0; i < root.characters.Count; i++)
+            {
+                CharacterBaseData c = root.characters[i];
+                if (c == null)
+                {
+                    allWsAndJumpValid = false;
+                    continue;
+                }
+                bool isWs = string.Equals(c.position, "WS", StringComparison.OrdinalIgnoreCase);
+                if (isWs) wsCount++;
+                bool multiplesOf10 = (c.baseAttack % 10 == 0) && (c.baseDefense % 10 == 0) &&
+                                     (c.baseSpeed % 10 == 0) && (c.baseJump % 10 == 0);
+                allWsAndJumpValid &= isWs && c.baseJump >= 100 && multiplesOf10;
+
+                int rawBaseSum = c.baseAttack + c.baseDefense + c.baseSpeed + c.baseJump;
+                string r = (c.rarity ?? string.Empty).Trim().ToUpperInvariant();
+                if (r == "S")
+                {
+                    sCharCount++;
+                    sRawSumAll410 &= rawBaseSum == 410 &&
+                                     svc.GetMaxUpgradePointPool(c) == 300 &&
+                                     svc.GetPerStatPointCap(c) == 200;
+                }
+                else if (r == "B" || r == "B+" || r == "A-" || r == "A" || r == "A+")
+                {
+                    bToAPlusCharCount++;
+                    bToAPlusRawSumHigher &= rawBaseSum >= 420 && rawBaseSum <= 440 && rawBaseSum > 410;
+                }
+            }
+        }
+        Check($"M01: >= 14 WS characters with baseJump >= 100 and multiples-of-10 base stats (wsCount={wsCount})",
+            allWsAndJumpValid && wsCount >= 14, ref pass, ref fail);
+
+        RarityTierConfig sTierCfg = root.GetRarityConfig("S");
+        string[] lowerRarities = { "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+" };
+        bool sTierCeilingValid = sTierCfg != null &&
+                                 sTierCfg.maxUpgradePointPool == 300 &&
+                                 sTierCfg.statCap == 200 &&
+                                 SpikeMetaDataService.UpgradeStepPoints == 10 &&
+                                 SpikeMetaDataService.GlobalMaxUpgradeAttributeCap == 200;
+        bool lowerTiersStrictlyBelowS = sTierCfg != null;
+        for (int i = 0; i < lowerRarities.Length; i++)
+        {
+            RarityTierConfig lc = root.GetRarityConfig(lowerRarities[i]);
+            if (lc == null)
+            {
+                lowerTiersStrictlyBelowS = false;
+                break;
+            }
+            lowerTiersStrictlyBelowS &= lc.statCap >= 130 && lc.statCap <= 190 && lc.statCap < sTierCfg.statCap &&
+                                        lc.maxUpgradePointPool >= 60 && lc.maxUpgradePointPool <= 240 &&
+                                        lc.maxUpgradePointPool < sTierCfg.maxUpgradePointPool;
+        }
+        Check($"M01: S-rank raw base sum (410, count={sCharCount}) < B..A+ (420..440, count={bToAPlusCharCount}), while S-rank pool=300 & statCap=200 exceed all lower tiers (130..190 cap, 60..240 pool)",
+            sCharCount > 0 && bToAPlusCharCount > 0 && sRawSumAll410 && bToAPlusRawSumHigher &&
+            sTierCeilingValid && lowerTiersStrictlyBelowS,
+            ref pass, ref fail);
+
+        Check($"M01: 8 PvE stages and 6 PvP rivals configured (stages={root.stages?.Count ?? 0}, rivals={root.pvpRivals?.Count ?? 0})",
+            root.stages != null && root.stages.Count == 8 &&
+            root.pvpRivals != null && root.pvpRivals.Count == 6,
+            ref pass, ref fail);
+
+        int wsRoleCount = 0, mbRoleCount = 0, seRoleCount = 0;
+        bool allRoleClassesValid = root.characters != null && root.characters.Count == 18;
+        if (root.characters != null)
+        {
+            for (int i = 0; i < root.characters.Count; i++)
+            {
+                CharacterBaseData c = root.characters[i];
+                if (c == null) { allRoleClassesValid = false; continue; }
+                string code = c.DisplayClassCode;
+                allRoleClassesValid &= code == "WS" || code == "MB" || code == "Se";
+                if (c.RoleClass == CharacterRoleClass.WS) wsRoleCount++;
+                else if (c.RoleClass == CharacterRoleClass.MB) mbRoleCount++;
+                else if (c.RoleClass == CharacterRoleClass.Se) seRoleCount++;
+            }
+        }
+        Check($"M01: CharacterRoleClass (WS, MB, Se) populated across all 18 athletes (WS={wsRoleCount}, MB={mbRoleCount}, Se={seRoleCount})",
+            allRoleClassesValid && wsRoleCount >= 4 && mbRoleCount >= 4 && seRoleCount >= 4 && (wsRoleCount + mbRoleCount + seRoleCount == 18),
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M02 — baseData vs playerData Isolation
+    // -------------------------------------------------------------------------
+    private static void CheckM02_BaseVsPlayerDataIsolation(string tempDir, ref int pass, ref int fail)
+    {
+        string savePath = Path.Combine(tempDir, "m02_isolation.json");
+        var svc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 101);
+        svc.EnsureInitialized();
+
+        OwnedCharacterData owned = svc.GetEquippedOwnedCharacter();
+        CharacterBaseData baseBefore = owned != null ? svc.BaseData.GetCharacter(owned.characterId) : null;
+        Check("M02: Starter owned character and BaseData definition exist", owned != null && baseBefore != null, ref pass, ref fail);
+        if (owned == null || baseBefore == null) return;
+
+        string charId = owned.characterId;
+        int origBaseAtk = baseBefore.baseAttack;
+        int origBaseDef = baseBefore.baseDefense;
+        int origBaseSpd = baseBefore.baseSpeed;
+        int origBaseJmp = baseBefore.baseJump;
+
+        svc.PlayerData.gold = 50000;
+        svc.PlayerData.upgradeExp = 50000;
+        svc.AddBreakthroughMaterial(baseBefore.position, baseBefore.rarity, 1);
+
+        bool upgOk = svc.TryCommitUpgrade(charId, 1, 1, 0, 1, out _);
+        bool btOk = svc.TryBreakthroughCharacter(charId, out BreakthroughResult btRes);
+
+        CharacterBaseData baseAfter = svc.BaseData.GetCharacter(charId);
+        bool baseUnchangedInMemory = baseAfter != null &&
+                                     baseAfter.baseAttack == origBaseAtk &&
+                                     baseAfter.baseDefense == origBaseDef &&
+                                     baseAfter.baseSpeed == origBaseSpd &&
+                                     baseAfter.baseJump == origBaseJmp;
+
+        Check("M02: Stat upgrade (+10/step) + Breakthrough mutate OwnedCharacterData while BaseData.GetCharacter(id) remains 100% unchanged",
+            upgOk && btOk && btRes.success &&
+            owned.level == 4 && owned.SpentUpgradePoints == 30 && owned.breakthroughTier == 1 &&
+            (owned.attack >= origBaseAtk + 10 && owned.jump >= origBaseJmp + 10) &&
+            baseUnchangedInMemory,
+            ref pass, ref fail);
+
+        var reloadedSvc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 101);
+        reloadedSvc.EnsureInitialized();
+        OwnedCharacterData reloadedOwned = reloadedSvc.GetOwnedCharacter(charId);
+        CharacterBaseData reloadedBase = reloadedSvc.BaseData.GetCharacter(charId);
+
+        bool persistedIdentically = reloadedOwned != null &&
+                                    reloadedOwned.level == owned.level &&
+                                    reloadedOwned.attack == owned.attack &&
+                                    reloadedOwned.defense == owned.defense &&
+                                    reloadedOwned.speed == owned.speed &&
+                                    reloadedOwned.jump == owned.jump &&
+                                    reloadedOwned.breakthroughTier == owned.breakthroughTier &&
+                                    reloadedOwned.bonusAtkFromBt == owned.bonusAtkFromBt &&
+                                    reloadedOwned.bonusDefFromBt == owned.bonusDefFromBt &&
+                                    reloadedOwned.bonusSpdFromBt == owned.bonusSpdFromBt &&
+                                    reloadedOwned.bonusJmpFromBt == owned.bonusJmpFromBt &&
+                                    reloadedBase != null &&
+                                    reloadedBase.baseAttack == origBaseAtk &&
+                                    reloadedBase.baseDefense == origBaseDef &&
+                                    reloadedBase.baseSpeed == origBaseSpd &&
+                                    reloadedBase.baseJump == origBaseJmp;
+
+        Check("M02: Mutated playerData persists to JSON and reloads identically without altering BaseData",
+            persistedIdentically, ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M03 — Gacha 1 Diamond + Shared "WS - <Rarity>" Breakthrough Material (+1..+5)
+    // -------------------------------------------------------------------------
+    private static void CheckM03_GachaAndSharedBreakthroughPool(string tempDir, ref int pass, ref int fail)
+    {
+        SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m03_gacha.json", seed: 777);
+
+        // 1) Unowned pull: clear owned list so any weighted roll is guaranteed unowned
+        svc.PlayerData.ownedCharacters.Clear();
+        svc.PlayerData.breakthroughMaterials.Clear();
+        svc.PlayerData.diamonds = 10;
+
+        RecruitmentOutcome newPull = svc.RecruitOne();
+        bool unownedPullValid = newPull != null &&
+                                newPull.success &&
+                                !newPull.isDuplicate &&
+                                svc.PlayerData.diamonds == 9 &&
+                                newPull.ownedInstance != null &&
+                                newPull.characterBase != null &&
+                                newPull.ownedInstance.attack == newPull.characterBase.baseAttack &&
+                                newPull.ownedInstance.defense == newPull.characterBase.baseDefense &&
+                                newPull.ownedInstance.speed == newPull.characterBase.baseSpeed &&
+                                newPull.ownedInstance.jump == newPull.characterBase.baseJump &&
+                                newPull.ownedInstance.breakthroughTier == 0;
+        Check("M03: Pulling an unowned athlete costs 1 Diamond and creates OwnedCharacterData with exact baseData stats",
+            unownedPullValid, ref pass, ref fail);
+
+        // 2) Duplicate pull: populate all catalog athletes at tier 0 so next pull is guaranteed owned & non-maxed
+        svc.PlayerData.ownedCharacters.Clear();
+        for (int i = 0; i < svc.BaseData.characters.Count; i++)
+        {
+            CharacterBaseData c = svc.BaseData.characters[i];
+            if (c != null)
+                svc.PlayerData.ownedCharacters.Add(OwnedCharacterData.CreateFromBase(c));
+        }
+        svc.PlayerData.breakthroughMaterials.Clear();
+        svc.PlayerData.diamonds = 5;
+
+        RecruitmentOutcome dupPull = svc.RecruitOne();
+        string expectedDupKey = dupPull?.characterBase != null
+            ? $"WS - {dupPull.characterBase.rarity.Trim().ToUpperInvariant()}"
+            : string.Empty;
+        bool duplicatePullValid = dupPull != null &&
+                                  dupPull.success &&
+                                  dupPull.isDuplicate &&
+                                  !dupPull.overflowConverted &&
+                                  svc.PlayerData.diamonds == 4 &&
+                                  dupPull.materialAwarded == 1 &&
+                                  string.Equals(dupPull.materialKey, expectedDupKey, StringComparison.Ordinal) &&
+                                  svc.GetMaterialCount(expectedDupKey) == 1;
+        Check($"M03: Pulling an already-owned athlete costs 1 Diamond and grants +1 shared material '{expectedDupKey}'",
+            duplicatePullValid, ref pass, ref fail);
+
+        // 3) Find two DIFFERENT WS athletes of the same rarity & verify shared pool + +1..+5 breakthrough & +6 block
+        CharacterBaseData pairA = null;
+        CharacterBaseData pairB = null;
+        for (int i = 0; i < svc.BaseData.characters.Count && pairA == null; i++)
+        {
+            for (int j = i + 1; j < svc.BaseData.characters.Count; j++)
+            {
+                CharacterBaseData a = svc.BaseData.characters[i];
+                CharacterBaseData b = svc.BaseData.characters[j];
+                if (a != null && b != null &&
+                    !string.Equals(a.id, b.id, StringComparison.Ordinal) &&
+                    string.Equals(a.position, b.position, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(a.rarity, b.rarity, StringComparison.OrdinalIgnoreCase))
+                {
+                    pairA = a;
+                    pairB = b;
+                    break;
+                }
+            }
+        }
+
+        Check("M03: Catalog contains at least two distinct WS athletes sharing the same rarity",
+            pairA != null && pairB != null, ref pass, ref fail);
+        if (pairA == null || pairB == null) return;
+
+        svc.PlayerData.breakthroughMaterials.Clear();
+        string sharedKey = BreakthroughMaterialEntry.GetMaterialKey(pairA.position, pairA.rarity);
+        svc.AddBreakthroughMaterial(pairA.position, pairA.rarity, 7);
+
+        bool sharedBefore = string.Equals(pairA.MaterialKey, pairB.MaterialKey, StringComparison.Ordinal) &&
+                            svc.GetMaterialCountForCharacter(pairA.id) == 7 &&
+                            svc.GetMaterialCountForCharacter(pairB.id) == 7;
+
+        bool btBOk = svc.TryBreakthroughCharacter(pairB.id, out BreakthroughResult btBRes);
+        bool sharedAfterB = btBOk &&
+                            btBRes.newTier == 1 &&
+                            svc.GetMaterialCount(sharedKey) == 6 &&
+                            svc.GetMaterialCountForCharacter(pairA.id) == 6;
+        Check($"M03: Two distinct athletes ({pairA.id}, {pairB.id}) share exact '{sharedKey}' pool (7 -> 6 when {pairB.id} breaks through)",
+            sharedBefore && sharedAfterB, ref pass, ref fail);
+
+        RarityTierConfig rarityCfg = svc.BaseData.GetRarityConfig(pairA.rarity);
+        int expectedPtsPerTier = rarityCfg != null ? rarityCfg.breakthroughRandomPointsPerTier : 4;
+        OwnedCharacterData ownedA = svc.GetOwnedCharacter(pairA.id);
+        int startSumStats = ownedA.attack + ownedA.defense + ownedA.speed + ownedA.jump;
+        bool allFiveTiersValid = true;
+
+        for (int expectedTier = 1; expectedTier <= 5; expectedTier++)
+        {
+            bool stepOk = svc.TryBreakthroughCharacter(pairA.id, out BreakthroughResult stepRes);
+            int stepDeltaSum = stepRes.addedAttack + stepRes.addedDefense + stepRes.addedSpeed + stepRes.addedJump;
+            allFiveTiersValid &= stepOk &&
+                                 stepRes.success &&
+                                 stepRes.previousTier == expectedTier - 1 &&
+                                 stepRes.newTier == expectedTier &&
+                                 stepRes.addedAttack >= 0 && stepRes.addedDefense >= 0 &&
+                                 stepRes.addedSpeed >= 0 && stepRes.addedJump >= 0 &&
+                                 stepDeltaSum == expectedPtsPerTier &&
+                                 svc.GetMaterialCount(sharedKey) == (6 - expectedTier);
+        }
+
+        int finalSumStats = ownedA.attack + ownedA.defense + ownedA.speed + ownedA.jump;
+        Check($"M03: TryBreakthroughCharacter advances 0 -> 1..5 consuming 1 '{sharedKey}' per tier and distributing {expectedPtsPerTier} random stat pts/tier (total +{finalSumStats - startSumStats})",
+            allFiveTiersValid && ownedA.breakthroughTier == 5 && (finalSumStats - startSumStats) == expectedPtsPerTier * 5,
+            ref pass, ref fail);
+
+        // 1 material still remains (6 - 5 == 1); +6 must be blocked!
+        bool sixthAttempt = svc.TryBreakthroughCharacter(pairA.id, out BreakthroughResult btBlocked6);
+        Check("M03: Max Breakthrough tier +5 blocks +6 attempt without consuming remaining material",
+            !sixthAttempt && !btBlocked6.success && ownedA.breakthroughTier == 5 && svc.GetMaterialCount(sharedKey) == 1,
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M04 — Dual-Cost +10/-10 Stat Upgrade, Limited Pool Exhaustion & Tier Stat Caps (200 vs <200)
+    // -------------------------------------------------------------------------
+    private static void CheckM04_DualCostStatUpgrade(string tempDir, ref int pass, ref int fail)
+    {
+        string savePath = Path.Combine(tempDir, "m04_upgrade.json");
+        var svc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 202);
+        svc.EnsureInitialized();
+
+        OwnedCharacterData owned = svc.GetEquippedOwnedCharacter();
+        string charId = owned.characterId;
+        int origAtk = owned.attack;
+        int origDef = owned.defense;
+        int origLv = owned.level;
+        svc.GetCharacterUpgradePoolInfo(charId, out int origSpent, out int origRem, out int maxPool, out _);
+
+        svc.PlayerData.gold = 99999;
+        svc.PlayerData.upgradeExp = 99999;
+        UpgradePreviewResult costProbe = svc.PreviewUpgrade(charId, 1, 1, 0, 0);
+        int reqGold = costProbe.goldCost;
+        int reqExp = costProbe.upgradeExpCost;
+        Check($"M04: Upgrade preview computes positive dual costs and +10 stat / -10 pool per step (stepSize={costProbe.stepSize}, goldCost={reqGold}, expCost={reqExp}, rem={origRem}->{costProbe.projectedRemainingPoints})",
+            costProbe.canCommit &&
+            costProbe.stepSize == SpikeMetaDataService.UpgradeStepPoints &&
+            costProbe.pointsSpentInPreview == 20 &&
+            costProbe.projectedAttack == origAtk + 10 &&
+            costProbe.projectedDefense == origDef + 10 &&
+            costProbe.projectedRemainingPoints == origRem - 20 &&
+            reqGold > 0 && reqExp > 0, ref pass, ref fail);
+
+        // Short Gold, sufficient EXP
+        svc.PlayerData.gold = reqGold - 1;
+        svc.PlayerData.upgradeExp = reqExp + 50;
+        UpgradePreviewResult shortGoldPreview = svc.PreviewUpgrade(charId, 1, 1, 0, 0);
+        bool shortGoldCommit = svc.TryCommitUpgrade(charId, 1, 1, 0, 0);
+        Check("M04: Blocks upgrade when Gold is short even if Upgrade EXP is sufficient",
+            !shortGoldPreview.canCommit && !shortGoldCommit && owned.attack == origAtk && svc.PlayerData.gold == reqGold - 1,
+            ref pass, ref fail);
+
+        // Sufficient Gold, short EXP
+        svc.PlayerData.gold = reqGold + 50;
+        svc.PlayerData.upgradeExp = reqExp - 1;
+        UpgradePreviewResult shortExpPreview = svc.PreviewUpgrade(charId, 1, 1, 0, 0);
+        bool shortExpCommit = svc.TryCommitUpgrade(charId, 1, 1, 0, 0);
+        Check("M04: Blocks upgrade when Upgrade EXP is short even if Gold is sufficient",
+            !shortExpPreview.canCommit && !shortExpCommit && owned.defense == origDef && svc.PlayerData.upgradeExp == reqExp - 1,
+            ref pass, ref fail);
+
+        // Both sufficient -> commits +10 per step, deducts -10 pool per step, & persists
+        svc.PlayerData.gold = reqGold + 25;
+        svc.PlayerData.upgradeExp = reqExp + 30;
+        UpgradePreviewResult validPreview = svc.PreviewUpgrade(charId, 1, 1, 0, 0);
+        bool validCommit = svc.TryCommitUpgrade(charId, 1, 1, 0, 0, out UpgradePreviewResult committedSummary);
+        svc.GetCharacterUpgradePoolInfo(charId, out int afterSpent, out int afterRem, out _, out _);
+
+        var verifyReload = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 202);
+        verifyReload.EnsureInitialized();
+        OwnedCharacterData reloadedOwned = verifyReload.GetOwnedCharacter(charId);
+        verifyReload.GetCharacterUpgradePoolInfo(charId, out int reloadSpent, out int reloadRem, out _, out _);
+
+        Check("M04: Commits +10/-10 dual-cost upgrade and saves spent/remaining upgrade pool to JSON",
+            validPreview.canCommit && validCommit && committedSummary.canCommit &&
+            svc.PlayerData.gold == 25 && svc.PlayerData.upgradeExp == 30 &&
+            owned.attack == origAtk + 10 && owned.defense == origDef + 10 && owned.level == origLv + 2 &&
+            afterSpent == origSpent + 20 && afterRem == maxPool - 20 &&
+            reloadedOwned != null && reloadedOwned.attack == origAtk + 10 && reloadedOwned.defense == origDef + 10 &&
+            reloadedOwned.level == origLv + 2 && reloadSpent == afterSpent && reloadRem == afterRem &&
+            verifyReload.PlayerData.gold == 25 && verifyReload.PlayerData.upgradeExp == 30,
+            ref pass, ref fail);
+
+        CheckM04_PoolExhaustionAndTierCaps(tempDir, ref pass, ref fail);
+    }
+
+    private static void CheckM04_PoolExhaustionAndTierCaps(string tempDir, ref int pass, ref int fail)
+    {
+        SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m04_caps_and_pool.json", seed: 204);
+        svc.PlayerData.gold = 9999999;
+        svc.PlayerData.upgradeExp = 9999999;
+
+        CharacterBaseData sBase = null;
+        CharacterBaseData cBase = null;
+        for (int i = 0; i < svc.BaseData.characters.Count; i++)
+        {
+            CharacterBaseData cand = svc.BaseData.characters[i];
+            if (cand == null) continue;
+            if (sBase == null && string.Equals(cand.rarity, "S", StringComparison.OrdinalIgnoreCase))
+                sBase = cand;
+            if (cBase == null && string.Equals(cand.rarity, "C", StringComparison.OrdinalIgnoreCase))
+                cBase = cand;
+        }
+
+        Check("M04: Catalog provides both S-rank and C-rank athletes for cap/pool verification",
+            sBase != null && cBase != null, ref pass, ref fail);
+        if (sBase == null || cBase == null) return;
+
+        svc.PlayerData.ownedCharacters.Clear();
+        OwnedCharacterData sOwned = OwnedCharacterData.CreateFromBase(sBase);
+        OwnedCharacterData cOwned = OwnedCharacterData.CreateFromBase(cBase);
+        svc.PlayerData.ownedCharacters.Add(sOwned);
+        svc.PlayerData.ownedCharacters.Add(cOwned);
+        svc.PlayerData.equippedCharacterId = sOwned.characterId;
+
+        // 1) S-rank: statCap == 200, maxUpgradePointPool == 300 (30 steps)
+        svc.GetCharacterUpgradePoolInfo(sBase.id, out int sSpent0, out int sRem0, out int sMaxPool, out int sPointCap);
+        int atkStepsTo200 = (200 - sBase.baseAttack) / SpikeMetaDataService.UpgradeStepPoints;
+        UpgradePreviewResult sAfterAtk200 = default;
+        bool sAtkCapReached = atkStepsTo200 > 0 &&
+                              svc.TryCommitUpgrade(sBase.id, atkStepsTo200, 0, 0, 0, out sAfterAtk200);
+        UpgradePreviewResult sBlockedPast200 = svc.PreviewUpgrade(sBase.id, 1, 0, 0, 0);
+        bool sRejectCommitPast200 = !svc.TryCommitUpgrade(sBase.id, 1, 0, 0, 0);
+
+        Check($"M04: S-rank ({sBase.id}) pours {atkStepsTo200} steps into Attack to hit exact 200 cap (canAddAttackStep==false, +1 step blocked while {sAfterAtk200.currentRemainingPoints} pool pts remain)",
+            sSpent0 == 0 && sRem0 == 300 && sMaxPool == 300 && sPointCap == 200 &&
+            sAtkCapReached && sOwned.attack == 200 &&
+            !sAfterAtk200.canAddAttackStep && sAfterAtk200.currentRemainingPoints == 300 - atkStepsTo200 * 10 &&
+            !sBlockedPast200.canCommit && sRejectCommitPast200,
+            ref pass, ref fail);
+
+        // Spend the remaining steps across Def/Spd/Jmp to exhaust all 30 steps (300 points)
+        int stepsLeft = (300 - sOwned.SpentUpgradePoints) / SpikeMetaDataService.UpgradeStepPoints;
+        int defRoom = (200 - sOwned.defense) / SpikeMetaDataService.UpgradeStepPoints;
+        int spdRoom = (200 - sOwned.speed) / SpikeMetaDataService.UpgradeStepPoints;
+        int jmpRoom = (200 - sOwned.jump) / SpikeMetaDataService.UpgradeStepPoints;
+
+        int useDef = Mathf.Min(stepsLeft, defRoom);
+        stepsLeft -= useDef;
+        int useSpd = Mathf.Min(stepsLeft, spdRoom);
+        stepsLeft -= useSpd;
+        int useJmp = Mathf.Min(stepsLeft, jmpRoom);
+        stepsLeft -= useJmp;
+
+        UpgradePreviewResult sExhaustedSummary = default;
+        bool exhaustedCommitOk = stepsLeft == 0 &&
+                                 svc.TryCommitUpgrade(sBase.id, 0, useDef, useSpd, useJmp, out sExhaustedSummary);
+        svc.GetCharacterUpgradePoolInfo(sBase.id, out int sSpentFinal, out int sRemFinal, out _, out _);
+        UpgradePreviewResult sZeroStepProbe = svc.PreviewUpgrade(sBase.id, 0, 0, 0, 0);
+        bool sBlockedWhenPoolZero = !svc.TryCommitUpgrade(sBase.id, 0, 0, 0, 1) &&
+                                    !svc.TryCommitUpgrade(sBase.id, 0, 0, 1, 0) &&
+                                    !svc.TryCommitUpgrade(sBase.id, 0, 1, 0, 0);
+
+        Check($"M04: Spending all 30 steps (300 pts) on S-rank ({sBase.id}) exhausts RemainingUpgradePoints==0, sets isPoolExhausted==true, and blocks all further upgrades",
+            exhaustedCommitOk && sOwned.level == 31 &&
+            sSpentFinal == 300 && sRemFinal == 0 &&
+            sExhaustedSummary.isPoolExhausted && sZeroStepProbe.isPoolExhausted &&
+            !sZeroStepProbe.canAddAttackStep && !sZeroStepProbe.canAddDefenseStep &&
+            !sZeroStepProbe.canAddSpeedStep && !sZeroStepProbe.canAddJumpStep &&
+            sBlockedWhenPoolZero,
+            ref pass, ref fail);
+
+        // 2) Lower-tier C-rank: statCap == 150 (< 200), stops at 150 even while RemainingUpgradePoints > 0
+        svc.GetCharacterUpgradePoolInfo(cBase.id, out _, out int cRem0, out int cMaxPool, out int cStatCap);
+        int cAtkStepsToCap = (cStatCap - cBase.baseAttack) / SpikeMetaDataService.UpgradeStepPoints;
+        UpgradePreviewResult cAtCapSummary = default;
+        bool cHitCapOk = cAtkStepsToCap > 0 &&
+                         svc.TryCommitUpgrade(cBase.id, cAtkStepsToCap, 0, 0, 0, out cAtCapSummary);
+        UpgradePreviewResult cZeroProbeAfterAtkCap = svc.PreviewUpgrade(cBase.id, 0, 0, 0, 0);
+        bool cBlocksFurtherAtk = !svc.PreviewUpgrade(cBase.id, 1, 0, 0, 0).canCommit &&
+                                 !svc.TryCommitUpgrade(cBase.id, 1, 0, 0, 0);
+
+        Check($"M04: Lower-tier C-rank ({cBase.id}) has statCap={cStatCap} (<200) and stops Attack at {cOwned.attack}/{cStatCap} (canAddAttackStep==false) even while RemainingUpgradePoints={cAtCapSummary.currentRemainingPoints} > 0 (pool={cMaxPool}, initRem={cRem0})",
+            cStatCap == 150 && cStatCap < 200 &&
+            cHitCapOk && cOwned.attack <= cStatCap && (cOwned.attack + SpikeMetaDataService.UpgradeStepPoints > cStatCap) &&
+            cAtCapSummary.currentRemainingPoints > 0 && !cAtCapSummary.isPoolExhausted &&
+            !cZeroProbeAfterAtkCap.canAddAttackStep && cBlocksFurtherAtk &&
+            (cZeroProbeAfterAtkCap.canAddDefenseStep || cZeroProbeAfterAtkCap.canAddSpeedStep || cZeroProbeAfterAtkCap.canAddJumpStep),
+            ref pass, ref fail);
+
+        // 3) Legacy saveVersion 1 -> saveVersion 2 migration check (preserves Breakthrough bonuses, resets legacy +1 stats cleanly to v2 base + BT, restores full pool)
+        string legacyPath = Path.Combine(tempDir, "m04_legacy_v1_migration.json");
+        string legacyV1Json =
+            "{\n" +
+            "  \"saveVersion\": 1,\n" +
+            "  \"accountLevel\": 1,\n" +
+            "  \"gold\": 55380,\n" +
+            "  \"upgradeExp\": 74907,\n" +
+            "  \"diamonds\": 12,\n" +
+            "  \"equippedCharacterId\": \"" + sBase.id + "\",\n" +
+            "  \"ownedCharacters\": [\n" +
+            "    {\n" +
+            "      \"characterId\": \"" + sBase.id + "\",\n" +
+            "      \"level\": 111,\n" +
+            "      \"attack\": 241,\n" +
+            "      \"defense\": 210,\n" +
+            "      \"speed\": 198,\n" +
+            "      \"jump\": 203,\n" +
+            "      \"breakthroughTier\": 1,\n" +
+            "      \"bonusAtkFromBt\": 6,\n" +
+            "      \"bonusDefFromBt\": 3,\n" +
+            "      \"bonusSpdFromBt\": 1,\n" +
+            "      \"bonusJmpFromBt\": 2\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
+        File.WriteAllText(legacyPath, legacyV1Json);
+        var migratedSvc = new SpikeMetaDataService(null, legacyPath, enableDiskPersistence: true, randomSeed: 205);
+        migratedSvc.EnsureInitialized();
+        OwnedCharacterData migratedS = migratedSvc.GetOwnedCharacter(sBase.id);
+        migratedSvc.GetCharacterUpgradePoolInfo(sBase.id, out int migSpent, out int migRem, out int migMaxPool, out int migCap);
+        string diskAfterMigration = File.Exists(legacyPath) ? File.ReadAllText(legacyPath) : string.Empty;
+
+        Check($"M04: Legacy saveVersion 1 migrates cleanly to saveVersion {PlayerSaveData.CurrentSaveVersion} (resets over-cap v1 stats to v2 base + BT bonuses, level=1, pool=0/{migMaxPool}, cap={migCap}, writes migrated JSON)",
+            migratedSvc.PlayerData.saveVersion == PlayerSaveData.CurrentSaveVersion &&
+            migratedS != null && migratedS.level == 1 && migratedS.SpentUpgradePoints == 0 &&
+            migratedS.attack == sBase.baseAttack + 6 &&
+            migratedS.defense == sBase.baseDefense + 3 &&
+            migratedS.speed == sBase.baseSpeed + 1 &&
+            migratedS.jump == sBase.baseJump + 2 &&
+            migSpent == 0 && migRem == 300 && migMaxPool == 300 && migCap == 200 &&
+            diskAfterMigration.Contains($"\"saveVersion\": {PlayerSaveData.CurrentSaveVersion}"),
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M05 — 11-Point PvE Match Rules & First-Time 3-Star Diamond
+    // -------------------------------------------------------------------------
+    private static void CheckM05_PvE11PointRulesAndFirst3StarDiamond(string tempDir, ref int pass, ref int fail)
+    {
+        SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m05_pve.json", seed: 303);
+        StageBaseData stage = svc.BaseData.stages[0];
+
+        // 1) Loss (8 - 11) -> 0 stars, 0 rewards
+        int g0 = svc.PlayerData.gold;
+        int e0 = svc.PlayerData.upgradeExp;
+        int d0 = svc.PlayerData.diamonds;
+        MatchSettlementResult lossRes = svc.SettlePvEMatch(stage.id, 8, 11);
+        Check("M05: PvE Loss (8 - 11) yields 0★ and 0 Gold/EXP/Diamond",
+            !lossRes.playerWon && lossRes.starsEarned == 0 &&
+            lossRes.goldEarned == 0 && lossRes.upgradeExpEarned == 0 &&
+            lossRes.accountExpEarned == 0 && lossRes.TotalDiamondsEarned == 0 &&
+            svc.PlayerData.gold == g0 && svc.PlayerData.upgradeExp == e0 && svc.PlayerData.diamonds == d0,
+            ref pass, ref fail);
+
+        // 2) Win 11 - 8 (>6 lost) -> 1 star, Gold ONLY (0 EXP, 0 stage Diamond)
+        svc.PlayerData.accountExp = 0;
+        g0 = svc.PlayerData.gold;
+        e0 = svc.PlayerData.upgradeExp;
+        d0 = svc.PlayerData.diamonds;
+        MatchSettlementResult oneStar = svc.SettlePvEMatch(stage.id, 11, 8);
+        Check("M05: PvE Win 11 - 8 (>6 lost) yields 1★ and Gold ONLY (0 EXP, 0 stage Diamond)",
+            oneStar.playerWon && oneStar.starsEarned == 1 &&
+            oneStar.goldEarned == stage.goldReward && oneStar.goldEarned > 0 &&
+            oneStar.upgradeExpEarned == 0 && oneStar.accountExpEarned == 0 &&
+            oneStar.firstThreeStarDiamondEarned == 0 && oneStar.TotalDiamondsEarned == 0 &&
+            svc.PlayerData.gold == g0 + stage.goldReward && svc.PlayerData.upgradeExp == e0 && svc.PlayerData.diamonds == d0,
+            ref pass, ref fail);
+
+        // 3) Win 11 - 6 (<=6 lost) -> 2 stars, Gold + Upgrade EXP + Account EXP (0 stage Diamond)
+        svc.PlayerData.accountLevel = 10; // High threshold so 2-star & 1st 3-star isolate stage diamond cleanly
+        svc.PlayerData.accountExp = 0;
+        g0 = svc.PlayerData.gold;
+        e0 = svc.PlayerData.upgradeExp;
+        d0 = svc.PlayerData.diamonds;
+        MatchSettlementResult twoStar = svc.SettlePvEMatch(stage.id, 11, 6);
+        Check("M05: PvE Win 11 - 6 (<=6 lost) yields 2★ and Gold + Upgrade EXP + Account EXP (0 stage Diamond)",
+            twoStar.playerWon && twoStar.starsEarned == 2 &&
+            twoStar.goldEarned == stage.goldReward &&
+            twoStar.upgradeExpEarned == stage.upgradeExpReward && twoStar.upgradeExpEarned > 0 &&
+            twoStar.accountExpEarned == stage.accountExpReward && twoStar.accountExpEarned > 0 &&
+            twoStar.firstThreeStarDiamondEarned == 0 && twoStar.levelUpDiamondsEarned == 0 &&
+            !svc.GetStageProgress(stage.id).threeStarDiamondClaimed &&
+            svc.PlayerData.diamonds == d0,
+            ref pass, ref fail);
+
+        // 4) Win 11 - 0 (0 lost, 1st time) -> 3 stars, Gold + EXP + +1 first-clear Diamond (threeStarDiamondClaimed == true)
+        svc.PlayerData.accountExp = 0;
+        d0 = svc.PlayerData.diamonds;
+        MatchSettlementResult firstThreeStar = svc.SettlePvEMatch(stage.id, 11, 0);
+        Check("M05: PvE Win 11 - 0 (1st time) yields 3★ + Gold + EXP + +1 first-clear Diamond (threeStarDiamondClaimed == true)",
+            firstThreeStar.playerWon && firstThreeStar.starsEarned == 3 &&
+            firstThreeStar.goldEarned == stage.goldReward &&
+            firstThreeStar.upgradeExpEarned == stage.upgradeExpReward &&
+            firstThreeStar.firstThreeStarDiamondEarned == 1 &&
+            svc.GetStageProgress(stage.id).threeStarDiamondClaimed &&
+            svc.PlayerData.diamonds == d0 + 1,
+            ref pass, ref fail);
+
+        // 5) Replay 11 - 0 on same stage (2nd time) -> 3 stars, 0 stage Diamond, while Account EXP crossing threshold grants +1 Level-Up Diamond
+        svc.PlayerData.accountLevel = 1;
+        int reqForLv2 = svc.GetAccountExpRequiredForLevel(1);
+        svc.PlayerData.accountExp = Mathf.Max(0, reqForLv2 - stage.accountExpReward + 10);
+        d0 = svc.PlayerData.diamonds;
+        MatchSettlementResult replayThreeStar = svc.SettlePvEMatch(stage.id, 11, 0);
+        Check("M05: Replay 11 - 0 on same stage awards 0 stage Diamond (first-time-only) while Account Level-Up grants +1 Diamond",
+            replayThreeStar.playerWon && replayThreeStar.starsEarned == 3 &&
+            replayThreeStar.goldEarned == stage.goldReward &&
+            replayThreeStar.upgradeExpEarned == stage.upgradeExpReward &&
+            replayThreeStar.firstThreeStarDiamondEarned == 0 &&
+            replayThreeStar.accountLevelsGained == 1 &&
+            replayThreeStar.levelUpDiamondsEarned == 1 &&
+            svc.PlayerData.accountLevel == 2 &&
+            svc.PlayerData.diamonds == d0 + 1,
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M06 — PvP 3..10 Diamond Stake, Settlement & Mid-Match Forfeit Escrow
+    // -------------------------------------------------------------------------
+    private static void CheckM06_PvPStakeSettlementAndEscrowForfeit(string tempDir, ref int pass, ref int fail)
+    {
+        SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m06_pvp.json", seed: 404);
+        string rivalId = svc.BaseData.pvpRivals[0].id;
+
+        svc.PlayerData.diamonds = 20;
+        bool rejectBelowMin = !svc.TryBeginPvPStake(2, out _);
+        bool rejectAboveMax = !svc.TryBeginPvPStake(11, out _);
+        svc.PlayerData.diamonds = 4;
+        bool rejectOverBalance = !svc.TryBeginPvPStake(5, out _);
+        Check("M06: Rejects PvP stakes < 3, > 10, or > available Diamonds without deducting balance",
+            rejectBelowMin && rejectAboveMax && rejectOverBalance &&
+            svc.PlayerData.diamonds == 4 && svc.PlayerData.activePvpEscrowDiamonds == 0,
+            ref pass, ref fail);
+
+        // Stake 5 Win (11 - 7): deducts 5 upfront -> pays 10 (net +5)
+        svc.PlayerData.diamonds = 10;
+        bool startedWinMatch = SpikeMetaSession.TryConfigureAndStakePvPMatch(svc, rivalId, 5, out _);
+        bool upfrontWinEscrow = startedWinMatch && svc.PlayerData.diamonds == 5 && svc.PlayerData.activePvpEscrowDiamonds == 5;
+        SpikeMetaSession.SettleActiveMatch(svc, 11, 7);
+        PvPSettlementResult winRes = SpikeMetaSession.LastPvPSettlement;
+        SpikeMetaSession.ClearActiveMatch(resetNativeStats: false, service: svc);
+
+        Check("M06: PvP Stake 5 deducts 5 upfront and 11 - 7 Win pays 10 Diamonds (net +5, balance 10 -> 15)",
+            upfrontWinEscrow && winRes != null && winRes.valid && winRes.playerWon &&
+            winRes.payoutDiamonds == 10 && winRes.netDiamondDelta == 5 &&
+            svc.PlayerData.diamonds == 15 && svc.PlayerData.activePvpEscrowDiamonds == 0,
+            ref pass, ref fail);
+
+        // Stake 5 Loss (9 - 11): deducts 5 upfront -> pays 0 (net -5)
+        bool startedLossMatch = SpikeMetaSession.TryConfigureAndStakePvPMatch(svc, rivalId, 5, out _);
+        bool upfrontLossEscrow = startedLossMatch && svc.PlayerData.diamonds == 10 && svc.PlayerData.activePvpEscrowDiamonds == 5;
+        SpikeMetaSession.SettleActiveMatch(svc, 9, 11);
+        PvPSettlementResult lossRes = SpikeMetaSession.LastPvPSettlement;
+        SpikeMetaSession.ClearActiveMatch(resetNativeStats: false, service: svc);
+
+        Check("M06: PvP Stake 5 deducts 5 upfront and 9 - 11 Loss pays 0 Diamonds (net -5, balance 15 -> 10)",
+            upfrontLossEscrow && lossRes != null && lossRes.valid && !lossRes.playerWon &&
+            lossRes.payoutDiamonds == 0 && lossRes.netDiamondDelta == -5 &&
+            svc.PlayerData.diamonds == 10 && svc.PlayerData.activePvpEscrowDiamonds == 0,
+            ref pass, ref fail);
+
+        // Mid-match quit (ClearActiveMatch before SettleActiveMatch) -> forfeits escrow cleanly
+        bool startedForfeitMatch = SpikeMetaSession.TryConfigureAndStakePvPMatch(svc, rivalId, 5, out _);
+        bool upfrontForfeitEscrow = startedForfeitMatch && svc.PlayerData.diamonds == 5 && svc.PlayerData.activePvpEscrowDiamonds == 5;
+        SpikeMetaSession.ClearActiveMatch(resetNativeStats: false, service: svc);
+
+        Check("M06: Mid-match quit via ClearActiveMatch forfeits upfront escrow cleanly (activePvpEscrowDiamonds == 0, balance == 5)",
+            upfrontForfeitEscrow && !SpikeMetaSession.IsMetaMatchActive &&
+            svc.PlayerData.activePvpEscrowDiamonds == 0 && svc.PlayerData.diamonds == 5,
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M08 — Lobby BGM, Polyphonic UI SFX & Slide Transition Smoke/Contract Check
+    // -------------------------------------------------------------------------
+    private static void CheckM08_LobbyAudioButtonSfxAndSlideHooks(ref int pass, ref int fail)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        bool hadExistingAudio = SpikeMetaAudioController.Instance != null;
+        float prevTimeScale = Time.timeScale;
+        SpikeMetaAudioController audio = SpikeMetaAudioController.EnsureInstance();
+        GameObject buttonHierarchyRoot = new GameObject("M08_ButtonIdempotencyProbe") { hideFlags = HideFlags.HideAndDontSave };
+
+        float prevSavedBgm = SpikeMetaDataService.Instance.PlayerData.bgmVolume;
+        float prevSavedSfx = SpikeMetaDataService.Instance.PlayerData.sfxVolume;
+        bool hadQaSettingsOverride = SpikeSettingsService.Instance.IsQaOverrideActive;
+        SpikeSettingsService.Instance.PushTemporaryQaOverride(new SpikeSettingsData
+        {
+            version = SpikeSettingsData.CurrentSettingsVersion,
+            bgmMuted = false,
+            sfxMuted = false,
+            bgmVolume = 0.74f,
+            sfxVolume = 0.58f,
+            useTouchControls = SpikeSettingsService.Instance.UserSettings.useTouchControls
+        });
+
+        try
+        {
+            SpikeMetaAudioController.SyncVolumesFromSave();
+            SpikeMetaAudioController.StartLobbyBgm(0f);
+            bool startedOk = audio != null && audio.IsLobbyBgmPlaying;
+
+            FieldInfo lobbyClipField = typeof(SpikeMetaAudioController).GetField("cachedLobbyBgmClip", flags);
+            FieldInfo bgmSourceField = typeof(SpikeMetaAudioController).GetField("bgmSource", flags);
+            FieldInfo sfxClipsField = typeof(SpikeMetaAudioController).GetField("cachedSfxClips", flags);
+
+            AudioClip lobbyClip = lobbyClipField != null ? lobbyClipField.GetValue(null) as AudioClip : null;
+            AudioSource bgmSource = bgmSourceField != null ? bgmSourceField.GetValue(audio) as AudioSource : null;
+            AudioClip[] sfxClips = sfxClipsField != null ? sfxClipsField.GetValue(null) as AudioClip[] : null;
+
+            Array enumValues = Enum.GetValues(typeof(MetaUiSfxKind));
+            bool all11ClipsValid = sfxClips != null && sfxClips.Length == enumValues.Length && enumValues.Length == 11;
+            int beforeEnumLoopCount = audio != null ? audio.TotalSfxPlayedCount : 0;
+            if (all11ClipsValid && audio != null)
+            {
+                for (int i = 0; i < enumValues.Length; i++)
+                {
+                    MetaUiSfxKind kind = (MetaUiSfxKind)enumValues.GetValue(i);
+                    int beforeSingle = audio.TotalSfxPlayedCount;
+                    all11ClipsValid &= sfxClips[(int)kind] != null && sfxClips[(int)kind].samples > 0 && sfxClips[(int)kind].length > 0f;
+                    SpikeMetaAudioController.PlaySfx(kind);
+                    all11ClipsValid &= audio.TotalSfxPlayedCount == beforeSingle + 1;
+                }
+            }
+            int afterEnumLoopCount = audio != null ? audio.TotalSfxPlayedCount : 0;
+
+            SpikeMetaAudioController.StopLobbyBgm(0f);
+            bool stoppedOk = audio != null && !audio.IsLobbyBgmPlaying;
+
+            float lobbyLen = lobbyClip != null ? lobbyClip.length : 0f;
+            Check($"M08: SpikeMetaAudioController.EnsureInstance() + StartLobbyBgm/StopLobbyBgm(0f) + PlaySfx across all 11 MetaUiSfxKind values (Tap..Defeat, length={lobbyLen:F2}s, sfxDelta={afterEnumLoopCount - beforeEnumLoopCount})",
+                audio != null && startedOk && stoppedOk &&
+                lobbyClip != null && lobbyLen > 20f &&
+                bgmSource != null && bgmSource.loop && ReferenceEquals(bgmSource.clip, lobbyClip) &&
+                all11ClipsValid && (afterEnumLoopCount - beforeEnumLoopCount) == 11,
+                ref pass, ref fail);
+
+            // Button SFX binding idempotency (BindButtonSfx + repeated BindAllChildButtons)
+            Button primaryBtn = buttonHierarchyRoot.AddComponent<Button>();
+            var childObjA = new GameObject("ChildBtnA");
+            childObjA.transform.SetParent(buttonHierarchyRoot.transform, false);
+            Button childBtnA = childObjA.AddComponent<Button>();
+            var childObjB = new GameObject("ChildBtnB");
+            childObjB.transform.SetParent(buttonHierarchyRoot.transform, false);
+            Button childBtnB = childObjB.AddComponent<Button>();
+
+            SpikeMetaAudioController.BindButtonSfx(primaryBtn, MetaUiSfxKind.Primary);
+            SpikeMetaAudioController.BindButtonSfx(primaryBtn, MetaUiSfxKind.Primary);
+            SpikeMetaAudioController.BindAllChildButtons(buttonHierarchyRoot.transform, MetaUiSfxKind.Tap);
+            SpikeMetaAudioController.BindAllChildButtons(buttonHierarchyRoot.transform, MetaUiSfxKind.Tap);
+
+            MetaButtonSfxTag[] rootTags = primaryBtn.GetComponents<MetaButtonSfxTag>();
+            MetaButtonSfxTag[] childATags = childBtnA.GetComponents<MetaButtonSfxTag>();
+            MetaButtonSfxTag[] childBTags = childBtnB.GetComponents<MetaButtonSfxTag>();
+
+            int countBeforeClicks = audio.TotalSfxPlayedCount;
+            primaryBtn.onClick.Invoke();
+            int countAfterPrimary = audio.TotalSfxPlayedCount;
+            childBtnA.onClick.Invoke();
+            int countAfterChildA = audio.TotalSfxPlayedCount;
+
+            bool idempotentBindingOk =
+                rootTags.Length == 1 && rootTags[0].Kind == MetaUiSfxKind.Primary &&
+                childATags.Length == 1 && childATags[0].Kind == MetaUiSfxKind.Tap &&
+                childBTags.Length == 1 && childBTags[0].Kind == MetaUiSfxKind.Tap &&
+                countAfterPrimary == countBeforeClicks + 1 &&
+                countAfterChildA == countBeforeClicks + 2;
+
+            Check("M08: BindButtonSfx + repeated BindAllChildButtons remain strictly idempotent (1 MetaButtonSfxTag/button, click increments TotalSfxPlayedCount by +1, not +2)",
+                idempotentBindingOk, ref pass, ref fail);
+
+            // PreviewVolumes(0.4f, 0.7f, false/true) & SyncVolumesFromSave
+            SpikeMetaDataService.Instance.PlayerData.bgmVolume = 0.74f;
+            SpikeMetaDataService.Instance.PlayerData.sfxVolume = 0.58f;
+            int beforeSilentPreview = audio.TotalSfxPlayedCount;
+            SpikeMetaAudioController.PreviewVolumes(0.4f, 0.7f, playPreviewTick: false);
+            bool silentDidNotTick = audio.TotalSfxPlayedCount == beforeSilentPreview;
+            bool previewApplied = Mathf.Abs(audio.CurrentBgmVolume - 0.4f) < 0.001f &&
+                                  Mathf.Abs(audio.CurrentSfxVolume - 0.7f) < 0.001f;
+
+            SpikeMetaAudioController.PreviewVolumes(0.4f, 0.7f, playPreviewTick: true);
+            bool previewTickedOnce = audio.TotalSfxPlayedCount == beforeSilentPreview + 1;
+
+            SpikeMetaAudioController.SyncVolumesFromSave();
+            bool syncApplied = Mathf.Abs(audio.CurrentBgmVolume - 0.74f) < 0.001f &&
+                               Mathf.Abs(audio.CurrentSfxVolume - 0.58f) < 0.001f;
+
+            Check("M08: PreviewVolumes(0.4f, 0.7f, false/true) and SyncVolumesFromSave update CurrentBgmVolume & CurrentSfxVolume cleanly",
+                previewApplied && silentDidNotTick && previewTickedOnce && syncApplied, ref pass, ref fail);
+
+            // SpikeSceneSlideTransition batchmode fast-path & CustomSceneLoader delegate registration
+            SpikeMetaSession.CustomSceneLoader = null;
+            SpikeSceneSlideTransition.EnsureHookRegistered();
+            bool fastPathReady = !Application.isPlaying
+                ? SpikeSceneSlideTransition.ShouldUseImmediateFastPath()
+                : true;
+            bool prevForce = SpikeSceneSlideTransition.ForceImmediateLoadForTests;
+            SpikeSceneSlideTransition.ForceImmediateLoadForTests = true;
+            bool forcedFastPath = SpikeSceneSlideTransition.ShouldUseImmediateFastPath();
+            int inPlaceFastCallbacks = 0;
+            Time.timeScale = 0f;
+            SpikeSceneSlideTransition.PlayShutterWipe("FAST_PATH_TEST", true, () => inPlaceFastCallbacks++);
+            bool timeScaleRestored = Mathf.Abs(Time.timeScale - 1f) < 0.0001f;
+            SpikeSceneSlideTransition.ForceImmediateLoadForTests = prevForce;
+
+            Check("M08: SpikeSceneSlideTransition batchmode fast-path and CustomSceneLoader delegate registration work without blocking automated QA",
+                SpikeMetaSession.CustomSceneLoader != null && fastPathReady && forcedFastPath && inPlaceFastCallbacks == 1 && timeScaleRestored,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            Time.timeScale = prevTimeScale;
+            SpikeMetaDataService.Instance.PlayerData.bgmVolume = prevSavedBgm;
+            SpikeMetaDataService.Instance.PlayerData.sfxVolume = prevSavedSfx;
+            if (hadQaSettingsOverride)
+            {
+                SpikeSettingsService.Instance.PushTemporaryQaOverride();
+            }
+            else
+            {
+                SpikeSettingsService.Instance.PopTemporaryQaOverride();
+            }
+            SpikeMetaAudioController.SyncVolumesFromSave();
+            UnityEngine.Object.DestroyImmediate(buttonHierarchyRoot);
+            if (!Application.isPlaying && !hadExistingAudio && audio != null)
+            {
+                UnityEngine.Object.DestroyImmediate(audio.gameObject);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // M09 — 10x Gacha Batch Recruitment (RecruitTen) & 13-Tier Breakthrough Stone Inventory Bag
+    // -------------------------------------------------------------------------
+    private static void CheckM09_RecruitTenAndBreakthroughStoneInventory(string tempDir, ref int pass, ref int fail)
+    {
+        string savePath = Path.Combine(tempDir, "m09_recruit10_inventory.json");
+        var svc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 909);
+        svc.EnsureInitialized();
+
+        // 1) Insufficient Diamonds (< 10): 9 Diamonds must block RecruitTen cleanly without touching balance
+        svc.PlayerData.diamonds = 9;
+        int ownedBeforeBlock = svc.PlayerData.ownedCharacters.Count;
+        BatchRecruitmentOutcome blocked9 = svc.RecruitTen();
+        Check("M09: RecruitTen() blocks cleanly when diamonds < 10 (9 Diamonds -> success==false, balance==9 untouched)",
+            blocked9 != null && !blocked9.success &&
+            svc.PlayerData.diamonds == 9 &&
+            blocked9.remainingDiamonds == 9 &&
+            svc.PlayerData.ownedCharacters.Count == ownedBeforeBlock &&
+            (blocked9.results == null || blocked9.results.Count == 0),
+            ref pass, ref fail);
+
+        // 2) Same-batch unlock-then-duplicate deterministic proof (Pigeonhole 3-athlete isolated catalog: 10 pulls from 0 owned MUST unlock <=3 & award >=7 stones in the same batch!)
+        string pigeonholePath = Path.Combine(tempDir, "m09_pigeonhole_same_batch.json");
+        var miniBase = new BaseDataRoot
+        {
+            matchRules = svc.BaseData.matchRules,
+            rarityConfigs = svc.BaseData.rarityConfigs,
+            characters = new List<CharacterBaseData>
+            {
+                svc.BaseData.GetCharacter("char_y_ito"),      // D-
+                svc.BaseData.GetCharacter("char_k_tanaka"),   // C
+                svc.BaseData.GetCharacter("char_ryuji_ace")   // S
+            }
+        };
+        var miniSvc = new SpikeMetaDataService(miniBase, pigeonholePath, enableDiskPersistence: true, randomSeed: 42);
+        miniSvc.PlayerData.ownedCharacters.Clear();
+        miniSvc.PlayerData.breakthroughMaterials.Clear();
+        miniSvc.PlayerData.diamonds = 10;
+
+        BatchRecruitmentOutcome pigeonBatch = miniSvc.RecruitTen();
+        var seenInBatch = new HashSet<string>(StringComparer.Ordinal);
+        bool sameBatchTransitionsExact = pigeonBatch != null && pigeonBatch.success && pigeonBatch.results != null && pigeonBatch.results.Count == 10;
+        int observedSameBatchDuplicates = 0;
+        int pigeonOverflowCount = 0;
+        if (sameBatchTransitionsExact)
+        {
+            for (int i = 0; i < pigeonBatch.results.Count; i++)
+            {
+                RecruitmentOutcome item = pigeonBatch.results[i];
+                if (item == null || item.characterBase == null)
+                {
+                    sameBatchTransitionsExact = false;
+                    break;
+                }
+                if (item.overflowConverted) pigeonOverflowCount++;
+                bool wasSeenEarlierInSameBatch = !seenInBatch.Add(item.characterBase.id);
+                if (!wasSeenEarlierInSameBatch)
+                {
+                    sameBatchTransitionsExact &= !item.isDuplicate && item.materialAwarded == 0;
+                }
+                else
+                {
+                    observedSameBatchDuplicates++;
+                    string expectedKey = BreakthroughMaterialEntry.GetMaterialKey(item.characterBase.position, item.characterBase.rarity);
+                    sameBatchTransitionsExact &= item.isDuplicate && item.materialAwarded == 1 &&
+                                                 string.Equals(item.materialKey, expectedKey, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        bool pigeonAggSortedDesc = pigeonBatch?.aggregatedStones != null && pigeonBatch.aggregatedStones.Count >= 1;
+        int sumAggStones = 0;
+        if (pigeonBatch?.aggregatedStones != null)
+        {
+            for (int i = 0; i < pigeonBatch.aggregatedStones.Count; i++)
+            {
+                sumAggStones += pigeonBatch.aggregatedStones[i].count;
+                if (i + 1 < pigeonBatch.aggregatedStones.Count)
+                {
+                    int ordCur = miniSvc.BaseData.GetRaritySortOrder(pigeonBatch.aggregatedStones[i].rarity);
+                    int ordNext = miniSvc.BaseData.GetRaritySortOrder(pigeonBatch.aggregatedStones[i + 1].rarity);
+                    pigeonAggSortedDesc &= ordCur >= ordNext;
+                }
+            }
+        }
+
+        Check($"M09: Same-batch unlock-then-duplicate converts repeat hits in the same 10-pull into +1 WS - <Rarity> stones (new={pigeonBatch?.newCharactersCount}, dupStones={pigeonBatch?.duplicateStonesCount}, sameBatchDups={observedSameBatchDuplicates}, aggSum={sumAggStones})",
+            sameBatchTransitionsExact &&
+            observedSameBatchDuplicates >= 7 &&
+            pigeonBatch.totalDiamondsSpent == 10 &&
+            miniSvc.PlayerData.diamonds == 0 &&
+            (pigeonBatch.newCharactersCount + pigeonBatch.duplicateStonesCount + pigeonOverflowCount) == 10 &&
+            sumAggStones == pigeonBatch.duplicateStonesCount &&
+            pigeonAggSortedDesc,
+            ref pass, ref fail);
+
+        // 3) Full 18-athlete catalog RecruitTen() x2 + aggregatedStones descending rarity order + JSON persistence
+        svc.PlayerData.ownedCharacters.Clear();
+        svc.PlayerData.breakthroughMaterials.Clear();
+        svc.PlayerData.diamonds = 25;
+
+        BatchRecruitmentOutcome fullBatch1 = svc.RecruitTen();
+        BatchRecruitmentOutcome fullBatch2 = svc.RecruitTen();
+
+        int b1Overflow = CountOverflowInBatch(fullBatch1);
+        int b2Overflow = CountOverflowInBatch(fullBatch2);
+        bool b2SortedDesc = IsAggregatedStonesSortedDescending(svc.BaseData, fullBatch2?.aggregatedStones);
+
+        var reloadedSvc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 909);
+        reloadedSvc.EnsureInitialized();
+
+        bool fullTenPullValid =
+            fullBatch1 != null && fullBatch1.success && fullBatch1.results != null && fullBatch1.results.Count == 10 &&
+            fullBatch1.totalDiamondsSpent == 10 && fullBatch1.remainingDiamonds == 15 &&
+            (fullBatch1.newCharactersCount + fullBatch1.duplicateStonesCount + b1Overflow) == 10 &&
+            fullBatch2 != null && fullBatch2.success && fullBatch2.results != null && fullBatch2.results.Count == 10 &&
+            fullBatch2.totalDiamondsSpent == 10 && fullBatch2.remainingDiamonds == 5 &&
+            (fullBatch2.newCharactersCount + fullBatch2.duplicateStonesCount + b2Overflow) == 10 &&
+            b2SortedDesc &&
+            svc.PlayerData.diamonds == 5 &&
+            reloadedSvc.PlayerData.diamonds == 5 &&
+            reloadedSvc.PlayerData.ownedCharacters.Count == svc.PlayerData.ownedCharacters.Count &&
+            InventoryBagView.CountTotalOwnedStones(reloadedSvc) == InventoryBagView.CountTotalOwnedStones(svc);
+
+        Check($"M09: Full-catalog RecruitTen() deducts exact 10 Diamonds, returns 10 results (new+dup+overflow==10), sorts aggregatedStones by descending rarity, and persists to player_data.json (remDiamonds={reloadedSvc.PlayerData.diamonds}, totalStones={InventoryBagView.CountTotalOwnedStones(reloadedSvc)})",
+            fullTenPullValid,
+            ref pass, ref fail);
+
+        // 4) GetBreakthroughStoneInventory("WS"): all 13 tiers (WS - S at [0] down to WS - D- at [12]), compatibleCharacters >= 1, live ownedCount updates
+        List<BreakthroughStoneSlotInfo> slotsBefore = svc.GetBreakthroughStoneInventory("WS");
+        bool has13Tiers = slotsBefore != null && slotsBefore.Count == 13;
+        bool endpointsAndOrderValid = has13Tiers &&
+                                      string.Equals(slotsBefore[0].materialKey, "WS - S", StringComparison.Ordinal) &&
+                                      string.Equals(slotsBefore[0].rarity, "S", StringComparison.OrdinalIgnoreCase) &&
+                                      string.Equals(slotsBefore[12].materialKey, "WS - D-", StringComparison.Ordinal) &&
+                                      string.Equals(slotsBefore[12].rarity, "D-", StringComparison.OrdinalIgnoreCase);
+        bool allTiersHaveCompatibleAthletes = has13Tiers;
+        if (has13Tiers)
+        {
+            for (int i = 0; i < slotsBefore.Count; i++)
+            {
+                BreakthroughStoneSlotInfo slot = slotsBefore[i];
+                allTiersHaveCompatibleAthletes &= slot != null &&
+                                                  slot.compatibleCharacters != null &&
+                                                  slot.compatibleCharacters.Count >= 1 &&
+                                                  slot.totalMatchingAthletes == slot.compatibleCharacters.Count;
+                if (i + 1 < slotsBefore.Count)
+                {
+                    int curOrd = svc.BaseData.GetRaritySortOrder(slot.rarity);
+                    int nextOrd = svc.BaseData.GetRaritySortOrder(slotsBefore[i + 1].rarity);
+                    endpointsAndOrderValid &= curOrd > nextOrd;
+                }
+            }
+        }
+
+        int prevSStones = has13Tiers ? slotsBefore[0].ownedCount : 0;
+        int prevDMinusStones = has13Tiers ? slotsBefore[12].ownedCount : 0;
+        int prevBagTotal = InventoryBagView.CountTotalOwnedStones(svc);
+
+        svc.AddBreakthroughMaterial("WS", "S", 3);
+        svc.AddBreakthroughMaterial("WS", "D-", 2);
+
+        List<BreakthroughStoneSlotInfo> slotsAfter = svc.GetBreakthroughStoneInventory("WS");
+        bool countsReflected = slotsAfter != null && slotsAfter.Count == 13 &&
+                               slotsAfter[0].ownedCount == prevSStones + 3 &&
+                               slotsAfter[12].ownedCount == prevDMinusStones + 2 &&
+                               InventoryBagView.CountTotalOwnedStones(svc) == prevBagTotal + 5;
+
+        Check($"M09: GetBreakthroughStoneInventory(\"WS\") returns all 13 tiers (WS - S [0] -> WS - D- [12]), maps compatibleCharacters (>=1/tier), and reflects live ownedCount updates (+3 S, +2 D- -> bagTotal={InventoryBagView.CountTotalOwnedStones(svc)})",
+            has13Tiers && endpointsAndOrderValid && allTiersHaveCompatibleAthletes && countsReflected,
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M10 — Persistent settings_config.json Across Scene Loads, Match Restarts & Save Reset
+    // -------------------------------------------------------------------------
+    private static void CheckM10_PersistentSettingsConfigAcrossLoadsRestartsAndSaveReset(string tempDir, ref int pass, ref int fail)
+    {
+        // 1) Isolated settings_config.json: mute BGM & SFX with bgmVolume=0.65f, sfxVolume=0.70f -> persists & reloads identically
+        string tempSettingsPath = Path.Combine(tempDir, "m10_settings_config.json");
+        var settingsSvc = new SpikeSettingsService(tempSettingsPath, initialSeed: null, enableDiskPersistence: true);
+        settingsSvc.EnsureInitialized();
+        settingsSvc.SetBgmVolume(0.65f);
+        settingsSvc.SetSfxVolume(0.70f);
+        settingsSvc.SetBgmMuted(true);
+        settingsSvc.SetSfxMuted(true);
+
+        bool savedMutedOnDisk = File.Exists(tempSettingsPath) &&
+                                settingsSvc.Current.bgmMuted &&
+                                settingsSvc.Current.sfxMuted &&
+                                Mathf.Abs(settingsSvc.Current.bgmVolume - 0.65f) < 0.0001f &&
+                                Mathf.Abs(settingsSvc.Current.sfxVolume - 0.70f) < 0.0001f &&
+                                Mathf.Abs(settingsSvc.Current.EffectiveBgmVolume - 0f) < 0.0001f &&
+                                Mathf.Abs(settingsSvc.Current.EffectiveSfxVolume - 0f) < 0.0001f;
+
+        var reloadedSettingsSvc = new SpikeSettingsService(tempSettingsPath, null, true);
+        reloadedSettingsSvc.ReloadFromDisk();
+        bool reloadedExact = reloadedSettingsSvc.Current != null &&
+                             reloadedSettingsSvc.Current.bgmMuted &&
+                             reloadedSettingsSvc.Current.sfxMuted &&
+                             Mathf.Abs(reloadedSettingsSvc.Current.bgmVolume - 0.65f) < 0.0001f &&
+                             Mathf.Abs(reloadedSettingsSvc.Current.sfxVolume - 0.70f) < 0.0001f &&
+                             Mathf.Abs(reloadedSettingsSvc.Current.EffectiveBgmVolume - 0f) < 0.0001f &&
+                             Mathf.Abs(reloadedSettingsSvc.Current.EffectiveSfxVolume - 0f) < 0.0001f;
+
+        Check("M10: Muting BGM & SFX with bgmVolume=0.65, sfxVolume=0.70 saves settings_config.json (Effective=0) and reloads identically across new SpikeSettingsService instances",
+            savedMutedOnDisk && reloadedExact,
+            ref pass, ref fail);
+
+        // 2) PushTemporaryQaOverride() unmutes Current in RAM without altering disk, PopTemporaryQaOverride() restores muted state
+        string diskBeforeQaOverride = File.ReadAllText(tempSettingsPath);
+        settingsSvc.PushTemporaryQaOverride();
+        bool qaOverrideRamOnly = settingsSvc.IsQaOverrideActive &&
+                                 !settingsSvc.Current.sfxMuted &&
+                                 !settingsSvc.Current.bgmMuted &&
+                                 settingsSvc.Current.EffectiveSfxVolume > 0f &&
+                                 settingsSvc.UserSettings.sfxMuted &&
+                                 settingsSvc.UserSettings.bgmMuted;
+
+        string diskDuringQaOverride = File.ReadAllText(tempSettingsPath);
+        var diskProbeDuringQa = new SpikeSettingsService(tempSettingsPath, null, true);
+        bool diskUntouchedDuringQa = string.Equals(diskBeforeQaOverride, diskDuringQaOverride, StringComparison.Ordinal) &&
+                                     diskProbeDuringQa.Current.sfxMuted &&
+                                     diskProbeDuringQa.Current.bgmMuted &&
+                                     Mathf.Abs(diskProbeDuringQa.Current.bgmVolume - 0.65f) < 0.0001f &&
+                                     Mathf.Abs(diskProbeDuringQa.Current.sfxVolume - 0.70f) < 0.0001f;
+
+        settingsSvc.PopTemporaryQaOverride();
+        bool qaOverridePoppedCleanly = !settingsSvc.IsQaOverrideActive &&
+                                       settingsSvc.Current.sfxMuted &&
+                                       settingsSvc.Current.bgmMuted &&
+                                       Mathf.Abs(settingsSvc.Current.bgmVolume - 0.65f) < 0.0001f &&
+                                       Mathf.Abs(settingsSvc.Current.sfxVolume - 0.70f) < 0.0001f &&
+                                       Mathf.Abs(settingsSvc.Current.EffectiveSfxVolume - 0f) < 0.0001f;
+
+        Check("M10: PushTemporaryQaOverride() exposes Current.sfxMuted == false in memory without modifying settings_config.json on disk, and PopTemporaryQaOverride() restores Current.sfxMuted == true",
+            qaOverrideRamOnly && diskUntouchedDuringQa && qaOverridePoppedCleanly,
+            ref pass, ref fail);
+
+        // 3) SpikeMetaDataService.ResetToNewPlayerSave() preserves SpikeSettingsService.Instance.Current without resetting audio settings
+        FieldInfo settingsSingletonField = typeof(SpikeSettingsService).GetField("sharedInstance", BindingFlags.NonPublic | BindingFlags.Static);
+        object prevSettingsSingleton = settingsSingletonField?.GetValue(null);
+        string isolatedSingletonSettingsPath = Path.Combine(tempDir, "m10_singleton_settings_config.json");
+        var tempSingletonSettings = new SpikeSettingsService(isolatedSingletonSettingsPath, null, true);
+        tempSingletonSettings.UpdateAll(bgmMuted: true, sfxMuted: true, bgmVolume01: 0.65f, sfxVolume01: 0.70f, useTouchControls: false, autoSave: true);
+
+        SpikeMetaDataService isolatedPlayerSvc = CreateIsolatedService(tempDir, "m10_player_reset.json", seed: 1010);
+        isolatedPlayerSvc.PlayerData.gold = 88888;
+        isolatedPlayerSvc.PlayerData.diamonds = 77;
+        isolatedPlayerSvc.SavePlayerData();
+
+        try
+        {
+            settingsSingletonField?.SetValue(null, tempSingletonSettings);
+            isolatedPlayerSvc.ResetToNewPlayerSave();
+
+            SpikeSettingsData afterResetCfg = SpikeSettingsService.Instance.Current;
+            var diskCheckAfterReset = new SpikeSettingsService(isolatedSingletonSettingsPath, null, true);
+            bool settingsPreservedAcrossPlayerReset =
+                isolatedPlayerSvc.PlayerData.gold != 88888 &&
+                isolatedPlayerSvc.PlayerData.diamonds != 77 &&
+                afterResetCfg != null &&
+                afterResetCfg.bgmMuted &&
+                afterResetCfg.sfxMuted &&
+                Mathf.Abs(afterResetCfg.bgmVolume - 0.65f) < 0.0001f &&
+                Mathf.Abs(afterResetCfg.sfxVolume - 0.70f) < 0.0001f &&
+                !afterResetCfg.useTouchControls &&
+                diskCheckAfterReset.Current.bgmMuted &&
+                diskCheckAfterReset.Current.sfxMuted &&
+                Mathf.Abs(diskCheckAfterReset.Current.bgmVolume - 0.65f) < 0.0001f &&
+                Mathf.Abs(diskCheckAfterReset.Current.sfxVolume - 0.70f) < 0.0001f;
+
+            Check("M10: SpikeMetaDataService.ResetToNewPlayerSave() resets player progression while preserving SpikeSettingsService.Instance.Current (bgmMuted, sfxMuted, bgmVolume, sfxVolume)",
+                settingsPreservedAcrossPlayerReset,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            settingsSingletonField?.SetValue(null, prevSettingsSingleton);
+        }
+
+        // 4) SpikeMetaAudioController.PreviewSettings(true, true, 0.65f, 0.70f, false) sets IsBgmMuted == true & IsSfxMuted == true, then SyncVolumesFromSave() restores
+        bool hadExistingAudio = SpikeMetaAudioController.Instance != null;
+        SpikeMetaAudioController audio = SpikeMetaAudioController.EnsureInstance();
+        try
+        {
+            int sfxCountBefore = audio.TotalSfxPlayedCount;
+            SpikeMetaAudioController.PreviewSettings(true, true, 0.65f, 0.70f, false);
+            bool previewApplied = audio.IsBgmMuted &&
+                                  audio.IsSfxMuted &&
+                                  Mathf.Abs(audio.CurrentBgmVolume - 0.65f) < 0.0001f &&
+                                  Mathf.Abs(audio.CurrentSfxVolume - 0.70f) < 0.0001f &&
+                                  Mathf.Abs(audio.EffectiveBgmGain - 0f) < 0.0001f &&
+                                  audio.TotalSfxPlayedCount == sfxCountBefore;
+
+            SpikeMetaAudioController.SyncVolumesFromSave();
+            SpikeSettingsData expectedSaved = SpikeSettingsService.Instance.Current;
+            bool syncRestored = expectedSaved != null &&
+                                audio.IsBgmMuted == expectedSaved.bgmMuted &&
+                                audio.IsSfxMuted == expectedSaved.sfxMuted &&
+                                Mathf.Abs(audio.CurrentBgmVolume - expectedSaved.bgmVolume) < 0.0001f &&
+                                Mathf.Abs(audio.CurrentSfxVolume - expectedSaved.sfxVolume) < 0.0001f;
+
+            Check("M10: SpikeMetaAudioController.PreviewSettings(true, true, 0.65f, 0.70f, false) sets IsBgmMuted == true & IsSfxMuted == true and SyncVolumesFromSave() restores saved audio state",
+                previewApplied && syncRestored,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            SpikeMetaAudioController.SyncVolumesFromSave();
+            if (!Application.isPlaying && !hadExistingAudio && audio != null)
+            {
+                UnityEngine.Object.DestroyImmediate(audio.gameObject);
+            }
+        }
+
+        // 5) M09b: Deterministic 3->1 (100%) Breakthrough Stone Fusion across rarity ladder + disk persistence
+        SpikeMetaDataService fuseSvc = CreateIsolatedService(tempDir, "m09b_stone_fusion.json", seed: 2026);
+        fuseSvc.AddBreakthroughMaterial("WS", "C", 7);
+        fuseSvc.AddBreakthroughMaterial("WS", "S", 3);
+        bool fuseOk = fuseSvc.TryFuseStoneTierUp("WS - C", 2, out StoneFusionResult fuseRes);
+        bool fuseInsufficientBlocked = !fuseSvc.TryFuseStoneTierUp("WS - C", 1, out _);
+        bool fuseMaxTierBlocked = !fuseSvc.TryFuseStoneTierUp("WS - S", 1, out _);
+        var fuseReloaded = new SpikeMetaDataService(fuseSvc.BaseData, fuseSvc.SaveFilePath, enableDiskPersistence: true, randomSeed: 2026);
+        Check("M09b: TryFuseStoneTierUp fuses 6x [WS - C] -> +2x [WS - C+] (100% rate, 1 remaining), blocks <3 stones and S-rank max tier, and persists to player_data.json",
+            fuseOk &&
+            fuseRes.consumedCount == 6 &&
+            fuseRes.createdCount == 2 &&
+            fuseRes.remainingSourceCount == 1 &&
+            fuseRes.newTargetCount == 2 &&
+            fuseInsufficientBlocked &&
+            fuseMaxTierBlocked &&
+            fuseReloaded.GetMaterialCount("WS - C") == 1 &&
+            fuseReloaded.GetMaterialCount("WS - C+") == 2 &&
+            fuseReloaded.GetMaterialCount("WS - S") == 3,
+            ref pass, ref fail);
+    }
+
+    private static int CountOverflowInBatch(BatchRecruitmentOutcome batch)
+    {
+        if (batch?.results == null) return 0;
+        int count = 0;
+        for (int i = 0; i < batch.results.Count; i++)
+        {
+            if (batch.results[i] != null && batch.results[i].overflowConverted)
+                count++;
+        }
+        return count;
+    }
+
+    private static bool IsAggregatedStonesSortedDescending(BaseDataRoot baseData, List<BreakthroughMaterialEntry> stones)
+    {
+        if (baseData == null || stones == null) return false;
+        for (int i = 0; i + 1 < stones.Count; i++)
+        {
+            int curOrd = baseData.GetRaritySortOrder(stones[i].rarity);
+            int nextOrd = baseData.GetRaritySortOrder(stones[i + 1].rarity);
+            if (curOrd < nextOrd)
+                return false;
+        }
+        return true;
+    }
+
+    // =========================================================================
+    // M07 PART A — NATIVE Sim_SetCharacterStats / TryGetCharacterStats BRIDGE
+    // =========================================================================
+    private static void RunM07NativeStatsBridgeChecks(ref int pass, ref int fail, ref int blocked)
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "SpikeMetaQa_M07_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            SpikeNativeBridge.TryResetCharacterStats();
+            bool gotBaselinePlayer = TryReadNativeCharacterStats(SpikeNativeBridge.PLAYER_ENTITY_ID, out float basePAtk, out float basePDef, out float basePSpd, out float basePJmp);
+            bool gotBaselineOpp = TryReadNativeCharacterStats(SpikeNativeBridge.OPPONENT_ENTITY_ID, out float baseOAtk, out float baseODef, out float baseOSpd, out float baseOJmp);
+
+            if (!gotBaselinePlayer || !gotBaselineOpp)
+            {
+                blocked++;
+                Debug.LogWarning("[META_QA] BLOCKED: Native simulation must be initialized before TryGetCharacterStats.");
+                return;
+            }
+
+            SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m07_native.json", seed: 505);
+            OwnedCharacterData equipped = svc.GetEquippedOwnedCharacter();
+            equipped.attack = 173;
+            equipped.defense = 149;
+            equipped.speed = 158;
+            equipped.jump = 166;
+
+            StageBaseData stage = svc.BaseData.stages[0];
+            bool configured = SpikeMetaSession.ConfigurePvEMatch(svc, stage.id, out _);
+            bool applied = configured && SpikeMetaSession.ApplySessionStatsToNative();
+
+            bool readPlayer = TryReadNativeCharacterStats(SpikeNativeBridge.PLAYER_ENTITY_ID, out float setPAtk, out float setPDef, out float setPSpd, out float setPJmp);
+            bool readOpp = TryReadNativeCharacterStats(SpikeNativeBridge.OPPONENT_ENTITY_ID, out float setOAtk, out float setODef, out float setOSpd, out float setOJmp);
+
+            bool customStatsMatched = applied && readPlayer && readOpp &&
+                                      Mathf.Abs(setPAtk - 173f) < 0.01f &&
+                                      Mathf.Abs(setPDef - 149f) < 0.01f &&
+                                      Mathf.Abs(setPSpd - 158f) < 0.01f &&
+                                      Mathf.Abs(setPJmp - 166f) < 0.01f &&
+                                      Mathf.Abs(setOAtk - stage.opponentAttack) < 0.01f &&
+                                      Mathf.Abs(setODef - stage.opponentDefense) < 0.01f &&
+                                      Mathf.Abs(setOSpd - stage.opponentSpeed) < 0.01f &&
+                                      Mathf.Abs(setOJmp - stage.opponentJump) < 0.01f;
+
+            Check($"M07: SpikeMetaSession applies custom stats to C++ PLAYER(0)=({setPAtk},{setPDef},{setPSpd},{setPJmp}) and OPPONENT_1(3)=({setOAtk},{setODef},{setOSpd},{setOJmp}) via TrySetCharacterStats & reads back via TryGetCharacterStats",
+                customStatsMatched, ref pass, ref fail);
+
+            SpikeMetaSession.ClearActiveMatch(resetNativeStats: true, service: svc);
+            bool readResetPlayer = TryReadNativeCharacterStats(SpikeNativeBridge.PLAYER_ENTITY_ID, out float rstPAtk, out float rstPDef, out float rstPSpd, out float rstPJmp);
+            bool readResetOpp = TryReadNativeCharacterStats(SpikeNativeBridge.OPPONENT_ENTITY_ID, out float rstOAtk, out float rstODef, out float rstOSpd, out float rstOJmp);
+
+            bool resetMatched = !SpikeMetaSession.IsMetaMatchActive && readResetPlayer && readResetOpp &&
+                                Mathf.Abs(rstPAtk - basePAtk) < 0.01f &&
+                                Mathf.Abs(rstPDef - basePDef) < 0.01f &&
+                                Mathf.Abs(rstPSpd - basePSpd) < 0.01f &&
+                                Mathf.Abs(rstPJmp - basePJmp) < 0.01f &&
+                                Mathf.Abs(rstOAtk - baseOAtk) < 0.01f &&
+                                Mathf.Abs(rstODef - baseODef) < 0.01f &&
+                                Mathf.Abs(rstOSpd - baseOSpd) < 0.01f &&
+                                Mathf.Abs(rstOJmp - baseOJmp) < 0.01f;
+
+            Check("M07: SpikeMetaSession.ClearActiveMatch() resets native C++ character stats cleanly to baseline",
+                resetMatched, ref pass, ref fail);
+        }
+        finally
+        {
+            SpikeMetaSession.ClearActiveMatch(resetNativeStats: true);
+            try
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+            catch
+            {
+                // Ignore temp cleanup locks
+            }
+        }
+    }
+
+    // =========================================================================
+    // HELPERS (REFLECTION, LOG HOOK, REAL SAVE BACKUP/RESTORE)
+    // =========================================================================
+    private static bool TryReadNativeCharacterStats(uint entityId, out float atk, out float def, out float spd, out float jmp)
+    {
+        atk = def = spd = jmp = 0f;
+        MethodInfo[] methods = typeof(SpikeNativeBridge).GetMethods(BindingFlags.Public | BindingFlags.Static);
+        for (int i = 0; i < methods.Length; i++)
+        {
+            MethodInfo m = methods[i];
+            if (!string.Equals(m.Name, "TryGetCharacterStats", StringComparison.Ordinal))
+                continue;
+
+            ParameterInfo[] ps = m.GetParameters();
+            object idArg = ps.Length > 0 && ps[0].ParameterType == typeof(int) ? (object)(int)entityId : entityId;
+            if (ps.Length == 5)
+            {
+                object[] args = { idArg, 0f, 0f, 0f, 0f };
+                bool ok = (bool)m.Invoke(null, args);
+                if (ok)
+                {
+                    atk = Convert.ToSingle(args[1]);
+                    def = Convert.ToSingle(args[2]);
+                    spd = Convert.ToSingle(args[3]);
+                    jmp = Convert.ToSingle(args[4]);
+                }
+                return ok;
+            }
+
+            if (ps.Length == 2)
+            {
+                Type structType = ps[1].ParameterType.GetElementType() ?? ps[1].ParameterType;
+                object boxed = Activator.CreateInstance(structType);
+                object[] args = { idArg, boxed };
+                bool ok = (bool)m.Invoke(null, args);
+                if (ok && args[1] != null)
+                {
+                    object s = args[1];
+                    Type st = s.GetType();
+                    atk = ReadFloatField(st, s, "attack", "atk");
+                    def = ReadFloatField(st, s, "defense", "def");
+                    spd = ReadFloatField(st, s, "speed", "spd");
+                    jmp = ReadFloatField(st, s, "jump", "jmp");
+                }
+                return ok;
+            }
+        }
+        return false;
+    }
+
+    private static float ReadFloatField(Type t, object instance, string primaryName, string fallbackName)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        FieldInfo f = t.GetField(primaryName, flags) ?? t.GetField(fallbackName, flags);
+        return f != null ? Convert.ToSingle(f.GetValue(instance)) : 0f;
+    }
+
+    private static RectTransform GetSceneViewRootRect(SpikeMainMenuController controller, MetaHubSceneId sceneId)
+    {
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        FieldInfo dictField = typeof(SpikeMainMenuController).GetField("sceneViews", flags);
+        if (dictField == null || controller == null) return null;
+
+        var dict = dictField.GetValue(controller) as System.Collections.IDictionary;
+        if (dict == null || !dict.Contains(sceneId)) return null;
+
+        object viewObj = dict[sceneId];
+        if (viewObj == null) return null;
+        PropertyInfo rootProp = viewObj.GetType().GetProperty("Root", BindingFlags.Public | BindingFlags.Instance);
+        return rootProp != null ? rootProp.GetValue(viewObj) as RectTransform : null;
+    }
+
+    private static bool IsControllerOnScene(SpikeMainMenuController controller, MetaHubSceneId expected)
+    {
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        FieldInfo activeField = typeof(SpikeMainMenuController).GetField("activeSceneId", flags);
+        if (activeField == null || controller == null) return false;
+
+        var actualId = (MetaHubSceneId)activeField.GetValue(controller);
+        if (actualId != expected) return false;
+
+        RectTransform rootRect = GetSceneViewRootRect(controller, expected);
+        return rootRect != null && rootRect.gameObject.activeInHierarchy;
+    }
+
+    private const string BackupCapturedSessionKey = "SpikeP05_BackupCaptured";
+    private const string BackupExistedSessionKey = "SpikeP05_BackupExisted";
+    private const string SettingsBackupExistedSessionKey = "SpikeP05_SettingsBackupExisted";
+
+    private static string GetTempBackupFilePath()
+    {
+        return Path.Combine(Path.GetTempPath(), "SpikeMetaQa_RealPlayerSaveBackup.json");
+    }
+
+    private static string GetTempSettingsBackupFilePath()
+    {
+        return Path.Combine(Path.GetTempPath(), "SpikeMetaQa_RealSettingsBackup.json");
+    }
+
+    private static void BackupRealPlayerSaveAndResetSingleton()
+    {
+        _realSavePath = Path.Combine(Application.persistentDataPath, SpikeMetaDataService.PlayerSaveFileName);
+        _realSaveExisted = File.Exists(_realSavePath);
+        _realSaveBytes = _realSaveExisted ? File.ReadAllBytes(_realSavePath) : null;
+
+        _realSettingsPath = Path.Combine(Application.persistentDataPath, SpikeSettingsService.SettingsFileName);
+        _realSettingsExisted = File.Exists(_realSettingsPath);
+        _realSettingsBytes = _realSettingsExisted ? File.ReadAllBytes(_realSettingsPath) : null;
+        _backupCaptured = true;
+
+        SessionState.SetBool(BackupCapturedSessionKey, true);
+        SessionState.SetBool(BackupExistedSessionKey, _realSaveExisted);
+        SessionState.SetBool(SettingsBackupExistedSessionKey, _realSettingsExisted);
+        string tempBackupPath = GetTempBackupFilePath();
+        string tempSettingsBackupPath = GetTempSettingsBackupFilePath();
+        try
+        {
+            if (_realSaveExisted && _realSaveBytes != null)
+                File.WriteAllBytes(tempBackupPath, _realSaveBytes);
+            else if (File.Exists(tempBackupPath))
+                File.Delete(tempBackupPath);
+
+            if (_realSettingsExisted && _realSettingsBytes != null)
+                File.WriteAllBytes(tempSettingsBackupPath, _realSettingsBytes);
+            else if (File.Exists(tempSettingsBackupPath))
+                File.Delete(tempSettingsBackupPath);
+        }
+        catch { }
+
+        if (_realSaveExisted)
+        {
+            try { File.Delete(_realSavePath); } catch { }
+        }
+        ResetMetaServiceSingleton();
+    }
+
+    private static void RestoreRealPlayerSaveAndResetSingleton()
+    {
+        ResetMetaServiceSingleton();
+        bool captured = _backupCaptured || SessionState.GetBool(BackupCapturedSessionKey, false);
+        string savePath = !string.IsNullOrEmpty(_realSavePath)
+            ? _realSavePath
+            : Path.Combine(Application.persistentDataPath, SpikeMetaDataService.PlayerSaveFileName);
+        string settingsPath = !string.IsNullOrEmpty(_realSettingsPath)
+            ? _realSettingsPath
+            : Path.Combine(Application.persistentDataPath, SpikeSettingsService.SettingsFileName);
+
+        if (captured)
+        {
+            bool existed = _backupCaptured ? _realSaveExisted : SessionState.GetBool(BackupExistedSessionKey, false);
+            bool settingsExisted = _backupCaptured ? _realSettingsExisted : SessionState.GetBool(SettingsBackupExistedSessionKey, false);
+            string tempBackupPath = GetTempBackupFilePath();
+            string tempSettingsBackupPath = GetTempSettingsBackupFilePath();
+            try
+            {
+                byte[] bytesToRestore = _realSaveBytes;
+                if (bytesToRestore == null && existed && File.Exists(tempBackupPath))
+                    bytesToRestore = File.ReadAllBytes(tempBackupPath);
+
+                if (existed && bytesToRestore != null)
+                {
+                    string dir = Path.GetDirectoryName(savePath);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                        Directory.CreateDirectory(dir);
+                    File.WriteAllBytes(savePath, bytesToRestore);
+                }
+                else if (!existed && File.Exists(savePath))
+                {
+                    File.Delete(savePath);
+                }
+
+                byte[] settingsBytesToRestore = _realSettingsBytes;
+                if (settingsBytesToRestore == null && settingsExisted && File.Exists(tempSettingsBackupPath))
+                    settingsBytesToRestore = File.ReadAllBytes(tempSettingsBackupPath);
+
+                if (settingsExisted && settingsBytesToRestore != null)
+                {
+                    string sDir = Path.GetDirectoryName(settingsPath);
+                    if (!string.IsNullOrEmpty(sDir) && !Directory.Exists(sDir))
+                        Directory.CreateDirectory(sDir);
+                    File.WriteAllBytes(settingsPath, settingsBytesToRestore);
+                }
+
+                if (File.Exists(tempBackupPath))
+                    File.Delete(tempBackupPath);
+                if (File.Exists(tempSettingsBackupPath))
+                    File.Delete(tempSettingsBackupPath);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[META_QA] Failed to restore backup save files: " + ex.Message);
+            }
+            finally
+            {
+                _backupCaptured = false;
+                _realSaveBytes = null;
+                _realSettingsBytes = null;
+                SessionState.SetBool(BackupCapturedSessionKey, false);
+                SessionState.SetBool(BackupExistedSessionKey, false);
+                SessionState.SetBool(SettingsBackupExistedSessionKey, false);
+                ResetMetaServiceSingleton();
+                ResetSettingsServiceSingleton();
+            }
+        }
+
+        if (!File.Exists(savePath))
+        {
+            ResetMetaServiceSingleton();
+            SpikeMetaDataService.Instance.EnsureInitialized();
+            SpikeMetaDataService.Instance.SavePlayerData();
+        }
+
+        SpikeSettingsService.Instance.EnsureInitialized();
+        if (!File.Exists(settingsPath))
+        {
+            SpikeSettingsService.Instance.Save();
+        }
+    }
+
+    private static void SyncCountersToSessionState()
+    {
+        SessionState.SetInt("SpikeP05_EditPass", _editPass);
+        SessionState.SetInt("SpikeP05_EditFail", _editFail);
+        SessionState.SetInt("SpikeP05_PlayPass", _playPass);
+        SessionState.SetInt("SpikeP05_PlayFail", _playFail);
+        SessionState.SetInt("SpikeP05_PlayBlocked", _playBlocked);
+    }
+
+    private static void LoadCountersFromSessionState()
+    {
+        _editPass = SessionState.GetInt("SpikeP05_EditPass", _editPass);
+        _editFail = SessionState.GetInt("SpikeP05_EditFail", _editFail);
+        _playPass = SessionState.GetInt("SpikeP05_PlayPass", _playPass);
+        _playFail = SessionState.GetInt("SpikeP05_PlayFail", _playFail);
+        _playBlocked = SessionState.GetInt("SpikeP05_PlayBlocked", _playBlocked);
+    }
+
+    private static void ResetMetaServiceSingleton()
+    {
+        FieldInfo field = typeof(SpikeMetaDataService).GetField("sharedInstance", BindingFlags.NonPublic | BindingFlags.Static);
+        field?.SetValue(null, null);
+    }
+
+    private static void ResetSettingsServiceSingleton()
+    {
+        FieldInfo field = typeof(SpikeSettingsService).GetField("sharedInstance", BindingFlags.NonPublic | BindingFlags.Static);
+        field?.SetValue(null, null);
+    }
+
+    private static void AttachSmokeLogHook(bool attach)
+    {
+        if (attach && !_logHookActive)
+        {
+            Application.logMessageReceived += OnSmokeLogMessage;
+            _logHookActive = true;
+        }
+        else if (!attach && _logHookActive)
+        {
+            Application.logMessageReceived -= OnSmokeLogMessage;
+            _logHookActive = false;
+        }
+    }
+
+    private static void OnSmokeLogMessage(string condition, string stackTrace, LogType type)
+    {
+        if (type == LogType.Exception || type == LogType.Error)
+        {
+            if (condition != null && condition.StartsWith("[META_QA]", StringComparison.Ordinal))
+                return;
+            _smokeErrorCount++;
+            if (_firstSmokeError == null)
+                _firstSmokeError = condition;
+        }
+    }
+
+    private static void ResetCounters()
+    {
+        _editPass = 0;
+        _editFail = 0;
+        _playPass = 0;
+        _playFail = 0;
+        _playBlocked = 0;
+        SyncCountersToSessionState();
+    }
+
+    private static void Check(string description, bool condition, ref int pass, ref int fail)
+    {
+        if (condition)
+        {
+            pass++;
+            Debug.Log("[META_QA] PASS: " + description);
+        }
+        else
+        {
+            fail++;
+            Debug.LogError("[META_QA] FAIL: " + description);
+        }
+    }
+}

@@ -23,12 +23,12 @@ namespace Simulation
         private const float SelectionOutlineOffset = 3.5f;
 
         private static readonly Color RestFaceColor = Color.white;
-        private static readonly Color PressedFaceColor = new Color(0.76f, 0.88f, 1.00f, 1.00f);
-        private static readonly Color SelectedFaceColor = new Color(1.00f, 0.96f, 0.82f, 1.00f);
-        private static readonly Color RestLabelColor = new Color32(248, 252, 255, 255);
-        private static readonly Color PressedLabelColor = new Color32(195, 232, 255, 255);
-        private static readonly Color LipShadowColor = new Color(0.02f, 0.05f, 0.12f, 0.82f);
-        private static readonly Color SelectionOutlineColor = new Color(1.00f, 0.85f, 0.20f, 0.98f);
+        private static readonly Color PressedFaceColor = new Color(0.96f, 0.88f, 0.72f, 1.00f);
+        private static readonly Color SelectedFaceColor = new Color(1.00f, 0.96f, 0.84f, 1.00f);
+        private static readonly Color RestLabelColor = new Color32(246, 243, 236, 255);     // #F6F3EC Ivory
+        private static readonly Color PressedLabelColor = new Color32(240, 182, 76, 255);   // #F0B64C Gold
+        private static readonly Color LipShadowColor = new Color(0.02f, 0.03f, 0.04f, 0.88f);
+        private static readonly Color SelectionOutlineColor = new Color(0.941f, 0.714f, 0.298f, 0.98f); // #F0B64C
 
         private RectTransform rectTransform;
         private UIButtonInputTest inputButton;

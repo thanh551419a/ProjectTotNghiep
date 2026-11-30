@@ -1,0 +1,430 @@
+using System;
+using System.Collections.Generic;
+using Spike.Meta;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Spike.UI.Meta
+{
+    // =========================================================================
+    // 6. INVENTORY & STONE VAULT PRESENTER — v0.2.0 3-SOCKET CRYSTAL ALCHEMY
+    //    (Assets/Scenes/InventoryVault.unity)
+    //    Left 3 Categorized Crystal Lanes (S..A-, B+..C+, C..D-) + Right Visual
+    //    3-Socket -> 100% Ring -> 1-Orb Fusion Stage
+    // =========================================================================
+    [Serializable]
+    public struct StoneVaultSlotRefs
+    {
+        public Button button;
+        public Image background;
+        public Image border;
+        public Image crystalIcon;
+        public SerializedRarityBadge rarityBadge;
+        public Text keyLabel;
+        public Text countLabel;
+        public GameObject craftableTagObj;
+    }
+
+    [Serializable]
+    public struct CompatibleAthleteRowRefs
+    {
+        public Button button;
+        public SerializedRarityBadge rarityBadge;
+        public Text nameText;
+        public Text statusText;
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class InventoryVaultScenePresenter : MonoBehaviour
+    {
+        [Header("Core & Filters")]
+        [SerializeField] private SpikeSceneRouter router;
+        [SerializeField] private Image arenaBackdropImage;
+        [SerializeField] private Button[] filterChipBtns = new Button[3];
+        [SerializeField] private Image[] filterChipBgs = new Image[3];
+        [SerializeField] private Text vaultSummaryText;
+
+        [Header("Left Categorized Stone Lanes (13 Slots S -> D-)")]
+        [SerializeField] private StoneVaultSlotRefs[] stoneSlots = new StoneVaultSlotRefs[13];
+
+        [Header("Right Stone Inspector & Visual 3-Socket Alchemy")]
+        [SerializeField] private SerializedRarityBadge inspectorRarityBadge;
+        [SerializeField] private Text inspectorMaterialTitleText;
+        [SerializeField] private Text inspectorOwnedCountText;
+        [SerializeField] private Image[] socketCrystalIcons = new Image[3];
+        [SerializeField] private Image[] socketBorders = new Image[3];
+        [SerializeField] private Image dstCrystalIcon;
+        [SerializeField] private Image dstOrbBorder;
+        [SerializeField] private CompatibleAthleteRowRefs[] compatibleRows = new CompatibleAthleteRowRefs[4];
+
+        [Header("Right 3 -> 1 (100%) Stone Fusion Controls")]
+        [SerializeField] private SerializedRarityBadge fusionSrcBadge;
+        [SerializeField] private Text fusionSrcLabel;
+        [SerializeField] private SerializedRarityBadge fusionDstBadge;
+        [SerializeField] private Text fusionDstLabel;
+        [SerializeField] private Button fusionMinusBtn;
+        [SerializeField] private Button fusionPlusBtn;
+        [SerializeField] private Button fusionMaxBtn;
+        [SerializeField] private Text fusionBatchCountText;
+        [SerializeField] private Button executeFusionBtn;
+        [SerializeField] private Image executeFusionBg;
+        [SerializeField] private Text executeFusionLabel;
+        [SerializeField] private Text fusionFeedbackText;
+
+        private int filterMode; // 0 = All, 1 = Owned (>0), 2 = Craftable (>=3 & !S)
+        private int selectedSlotIndex;
+        private int selectedBatchCount = 1;
+        private string lastFusionFeedbackMessage = string.Empty;
+        private List<BreakthroughStoneSlotInfo> cachedInventory = new List<BreakthroughStoneSlotInfo>(13);
+        private SpikeMetaDataService subscribedService;
+
+        public Button[] FilterChipBtns => filterChipBtns;
+        public StoneVaultSlotRefs[] StoneSlots => stoneSlots;
+        public CompatibleAthleteRowRefs[] CompatibleRows => compatibleRows;
+        public Button FusionMinusBtn => fusionMinusBtn;
+        public Button FusionPlusBtn => fusionPlusBtn;
+        public Button FusionMaxBtn => fusionMaxBtn;
+        public Button ExecuteFusionBtn => executeFusionBtn;
+
+        public void AssignEditorReferences(
+            SpikeSceneRouter sceneRouter, Image arenaBg, Button[] fBtns, Image[] fBgs, Text sumTxt,
+            StoneVaultSlotRefs[] slots,
+            SerializedRarityBadge inspRar, Text inspTitle, Text inspCount,
+            Image[] sockIcons, Image[] sockBorders, Image dstIcon, Image dstBorder,
+            CompatibleAthleteRowRefs[] compRows,
+            SerializedRarityBadge srcBadge, Text srcLbl, SerializedRarityBadge dstBadge, Text dstLbl,
+            Button fMinus, Button fPlus, Button fMax, Text batchTxt, Button execBtn, Image execBg, Text execLbl, Text fbTxt)
+        {
+            router = sceneRouter;
+            arenaBackdropImage = arenaBg;
+            filterChipBtns = fBtns;
+            filterChipBgs = fBgs;
+            vaultSummaryText = sumTxt;
+            stoneSlots = slots;
+            inspectorRarityBadge = inspRar;
+            inspectorMaterialTitleText = inspTitle;
+            inspectorOwnedCountText = inspCount;
+            socketCrystalIcons = sockIcons;
+            socketBorders = sockBorders;
+            dstCrystalIcon = dstIcon;
+            dstOrbBorder = dstBorder;
+            compatibleRows = compRows;
+            fusionSrcBadge = srcBadge;
+            fusionSrcLabel = srcLbl;
+            fusionDstBadge = dstBadge;
+            fusionDstLabel = dstLbl;
+            fusionMinusBtn = fMinus;
+            fusionPlusBtn = fPlus;
+            fusionMaxBtn = fMax;
+            fusionBatchCountText = batchTxt;
+            executeFusionBtn = execBtn;
+            executeFusionBg = execBg;
+            executeFusionLabel = execLbl;
+            fusionFeedbackText = fbTxt;
+        }
+
+        private void OnEnable()
+        {
+            subscribedService = SpikeMetaDataService.Instance;
+            subscribedService.EnsureInitialized();
+            subscribedService.OnPlayerDataChanged -= Refresh;
+            subscribedService.OnPlayerDataChanged += Refresh;
+            lastFusionFeedbackMessage = string.Empty;
+
+            cachedInventory = subscribedService.GetBreakthroughStoneInventory("WS");
+            if (!string.IsNullOrEmpty(SpikeMetaSession.SelectedMaterialKey) && cachedInventory != null)
+            {
+                int found = cachedInventory.FindIndex(x => string.Equals(x.materialKey, SpikeMetaSession.SelectedMaterialKey, StringComparison.OrdinalIgnoreCase));
+                if (found >= 0) selectedSlotIndex = found;
+            }
+            Refresh();
+        }
+
+        private void OnDisable()
+        {
+            if (subscribedService != null)
+            {
+                subscribedService.OnPlayerDataChanged -= Refresh;
+                subscribedService = null;
+            }
+        }
+
+        public void Refresh()
+        {
+            SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            if (svc == null) return;
+            svc.EnsureInitialized();
+
+            if (arenaBackdropImage != null) arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Gym");
+
+            cachedInventory = svc.GetBreakthroughStoneInventory("WS");
+            if (cachedInventory.Count == 0) return;
+
+            selectedSlotIndex = Mathf.Clamp(selectedSlotIndex, 0, cachedInventory.Count - 1);
+
+            for (int f = 0; f < filterChipBgs.Length; f++)
+            {
+                if (filterChipBgs[f] != null)
+                {
+                    filterChipBgs[f].color = f == filterMode ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                }
+            }
+
+            int totalOwnedStones = 0;
+            int craftableKinds = 0;
+
+            for (int i = 0; i < stoneSlots.Length; i++)
+            {
+                if (stoneSlots[i].button == null) continue;
+                if (i >= cachedInventory.Count)
+                {
+                    stoneSlots[i].button.gameObject.SetActive(false);
+                    continue;
+                }
+
+                BreakthroughStoneSlotInfo info = cachedInventory[i];
+                totalOwnedStones += info.ownedCount;
+                bool canCraft = svc.CanFuseStoneTierUp(info.materialKey, out _, out _, out int maxB, out _) && maxB > 0;
+                if (canCraft) craftableKinds++;
+
+                bool matchesFilter = filterMode == 0 ||
+                                     (filterMode == 1 && info.ownedCount > 0) ||
+                                     (filterMode == 2 && canCraft);
+
+                stoneSlots[i].button.gameObject.SetActive(true);
+                CanvasGroup cg = stoneSlots[i].button.GetComponent<CanvasGroup>();
+                if (cg != null) cg.alpha = matchesFilter ? 1f : 0.28f;
+
+                bool isSel = i == selectedSlotIndex;
+                Color tierCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, info.rarity);
+                stoneSlots[i].rarityBadge.Bind(svc.BaseData, info.rarity);
+
+                if (stoneSlots[i].crystalIcon != null)
+                {
+                    stoneSlots[i].crystalIcon.color = info.ownedCount > 0
+                        ? tierCol
+                        : new Color(tierCol.r * 0.45f, tierCol.g * 0.45f, tierCol.b * 0.45f, 0.55f);
+                }
+                if (stoneSlots[i].keyLabel != null) stoneSlots[i].keyLabel.text = info.rarity;
+                if (stoneSlots[i].countLabel != null)
+                {
+                    stoneSlots[i].countLabel.text = $"×{info.ownedCount}";
+                    stoneSlots[i].countLabel.color = info.ownedCount > 0 ? SpikeMetaVisualFactory.TextPrimary : SpikeMetaVisualFactory.TextMuted;
+                }
+                if (stoneSlots[i].craftableTagObj != null) stoneSlots[i].craftableTagObj.SetActive(canCraft);
+                if (stoneSlots[i].border != null)
+                {
+                    stoneSlots[i].border.color = isSel
+                        ? SpikeMetaVisualFactory.Gold
+                        : (canCraft ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.HairlineSoft);
+                }
+                if (stoneSlots[i].background != null)
+                {
+                    stoneSlots[i].background.color = isSel
+                        ? new Color(0.18f, 0.15f, 0.08f, 0.95f)
+                        : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                }
+            }
+
+            if (vaultSummaryText != null)
+            {
+                vaultSummaryText.text = $"STONES <color=#F6F3EC>{totalOwnedStones}</color>   ·   3→1 <color=#63D297>{craftableKinds}</color>";
+            }
+
+            BindSelectedStoneInspector(svc, cachedInventory[selectedSlotIndex]);
+        }
+
+        private void BindSelectedStoneInspector(SpikeMetaDataService svc, BreakthroughStoneSlotInfo slot)
+        {
+            SpikeMetaSession.SelectedMaterialKey = slot.materialKey;
+            Color srcColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, slot.rarity);
+
+            inspectorRarityBadge.Bind(svc.BaseData, slot.rarity);
+            if (inspectorMaterialTitleText != null) inspectorMaterialTitleText.text = slot.materialKey;
+            if (inspectorOwnedCountText != null)
+            {
+                inspectorOwnedCountText.text = $"OWNED <color=#67B7E8>×{slot.ownedCount}</color>";
+            }
+
+            // Visual 3-Socket Input Crystals
+            bool hasNextTier = svc.TryGetNextStoneRarity(slot.rarity, out string nextRar);
+            if (socketCrystalIcons != null)
+            {
+                for (int s = 0; s < socketCrystalIcons.Length; s++)
+                {
+                    bool filled = hasNextTier && slot.ownedCount > s;
+                    if (socketCrystalIcons[s] != null)
+                    {
+                        socketCrystalIcons[s].color = filled
+                            ? srcColor
+                            : new Color(1f, 1f, 1f, 0.12f);
+                    }
+                    if (socketBorders != null && s < socketBorders.Length && socketBorders[s] != null)
+                    {
+                        socketBorders[s].color = filled ? srcColor : SpikeMetaVisualFactory.HairlineSoft;
+                    }
+                }
+            }
+
+            bool canFuse = svc.CanFuseStoneTierUp(slot.materialKey, out string dstKey, out string dstRarity, out int maxBatches, out _);
+            Color dstColor = hasNextTier
+                ? SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, nextRar)
+                : SpikeMetaVisualFactory.Gold;
+
+            if (dstCrystalIcon != null)
+            {
+                dstCrystalIcon.color = canFuse
+                    ? dstColor
+                    : new Color(dstColor.r, dstColor.g, dstColor.b, 0.35f);
+            }
+            if (dstOrbBorder != null)
+            {
+                dstOrbBorder.color = canFuse ? dstColor : SpikeMetaVisualFactory.HairlineStrong;
+            }
+
+            fusionSrcBadge.Bind(svc.BaseData, slot.rarity);
+            if (fusionSrcLabel != null) fusionSrcLabel.text = $"3× {slot.rarity}";
+
+            if (hasNextTier)
+            {
+                fusionDstBadge.Bind(svc.BaseData, nextRar);
+                if (fusionDstLabel != null) fusionDstLabel.text = $"1× {nextRar}";
+            }
+            else
+            {
+                fusionDstBadge.Bind(svc.BaseData, "MAX");
+                if (fusionDstLabel != null) fusionDstLabel.text = "MAX S";
+            }
+
+            selectedBatchCount = canFuse ? Mathf.Clamp(selectedBatchCount, 1, Mathf.Max(1, maxBatches)) : 1;
+            int consumeTotal = selectedBatchCount * SpikeMetaDataService.StoneFusionCostPerUnit;
+
+            if (fusionBatchCountText != null)
+            {
+                fusionBatchCountText.text = canFuse
+                    ? $"×{selectedBatchCount}  (-{consumeTotal} → +{selectedBatchCount})"
+                    : "3 → 1  (100%)";
+            }
+
+            if (fusionMinusBtn != null) fusionMinusBtn.interactable = canFuse && selectedBatchCount > 1;
+            if (fusionPlusBtn != null) fusionPlusBtn.interactable = canFuse && selectedBatchCount < maxBatches;
+            if (fusionMaxBtn != null) fusionMaxBtn.interactable = canFuse && maxBatches > 1;
+
+            if (executeFusionBtn != null) executeFusionBtn.interactable = canFuse;
+            if (executeFusionBg != null)
+            {
+                executeFusionBg.color = canFuse ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.DisabledSurface;
+            }
+            if (executeFusionLabel != null)
+            {
+                executeFusionLabel.text = !hasNextTier
+                    ? "MAX S TIER"
+                    : (canFuse ? $"FUSE {consumeTotal} → {selectedBatchCount} [{dstRarity ?? nextRar}]" : $"NEED 3 ({slot.ownedCount}/3)");
+                executeFusionLabel.color = canFuse ? SpikeMetaVisualFactory.TicketInk : SpikeMetaVisualFactory.TextMuted;
+            }
+
+            if (fusionFeedbackText != null)
+            {
+                fusionFeedbackText.text = !string.IsNullOrEmpty(lastFusionFeedbackMessage)
+                    ? lastFusionFeedbackMessage
+                    : string.Empty;
+            }
+
+            // Compatible Athletes Quick-Jump Pills (-> PlayerUpgrade)
+            for (int r = 0; r < compatibleRows.Length; r++)
+            {
+                if (compatibleRows[r].button == null) continue;
+                if (slot.compatibleCharacters == null || r >= slot.compatibleCharacters.Count)
+                {
+                    compatibleRows[r].button.gameObject.SetActive(false);
+                    continue;
+                }
+                compatibleRows[r].button.gameObject.SetActive(true);
+                CharacterBaseData ch = slot.compatibleCharacters[r];
+                OwnedCharacterData chOwned = svc.GetOwnedCharacter(ch.id);
+                compatibleRows[r].rarityBadge.Bind(svc.BaseData, ch.rarity);
+                if (compatibleRows[r].nameText != null) compatibleRows[r].nameText.text = $"{ch.name} · {ch.DisplayClassCode}";
+                if (compatibleRows[r].statusText != null)
+                {
+                    compatibleRows[r].statusText.text = chOwned != null ? $"<color=#63D297>BT +{chOwned.breakthroughTier} ›</color>" : "<color=#8A919B>LOCKED</color>";
+                }
+            }
+        }
+
+        // Persistent UnityEvent Methods
+        public void OnSelectFilterMode(int mode)
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            filterMode = Mathf.Clamp(mode, 0, 2);
+            Refresh();
+        }
+
+        public void OnSelectStoneSlotIndex(int index)
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            selectedSlotIndex = index;
+            selectedBatchCount = 1;
+            lastFusionFeedbackMessage = string.Empty;
+            Refresh();
+        }
+
+        public void OnClickFusionMinusBatch()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            selectedBatchCount = Mathf.Max(1, selectedBatchCount - 1);
+            Refresh();
+        }
+
+        public void OnClickFusionPlusBatch()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            selectedBatchCount++;
+            Refresh();
+        }
+
+        public void OnClickFusionMaxBatch()
+        {
+            SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            if (cachedInventory.Count > selectedSlotIndex &&
+                svc.CanFuseStoneTierUp(cachedInventory[selectedSlotIndex].materialKey, out _, out _, out int maxBatches, out _))
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+                selectedBatchCount = Mathf.Max(1, maxBatches);
+                Refresh();
+            }
+        }
+
+        public void OnClickExecuteStoneFusion()
+        {
+            if (cachedInventory == null || selectedSlotIndex < 0 || selectedSlotIndex >= cachedInventory.Count) return;
+            SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            string srcKey = cachedInventory[selectedSlotIndex].materialKey;
+
+            if (!svc.TryFuseStoneTierUp(srcKey, selectedBatchCount, out StoneFusionResult res))
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Error);
+                lastFusionFeedbackMessage = $"<color=#E45858>{res.errorMessage}</color>";
+                Refresh();
+                return;
+            }
+
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Breakthrough);
+            lastFusionFeedbackMessage = $"<color=#63D297>+{res.createdCount} [{res.targetMaterialKey}]!</color>";
+            selectedBatchCount = 1;
+            Refresh();
+        }
+
+        public void OnClickCompatibleAthleteSlot(int rowIndex)
+        {
+            if (cachedInventory == null || selectedSlotIndex < 0 || selectedSlotIndex >= cachedInventory.Count) return;
+            List<CharacterBaseData> list = cachedInventory[selectedSlotIndex].compatibleCharacters;
+            if (list == null || rowIndex < 0 || rowIndex >= list.Count) return;
+
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            string charId = list[rowIndex].id;
+            SpikeMetaSession.SelectedCharacterId = charId;
+            if (router != null) router.OpenPlayerUpgradeForCharacter(charId);
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PlayerUpgradeSceneName, true, true);
+        }
+    }
+}

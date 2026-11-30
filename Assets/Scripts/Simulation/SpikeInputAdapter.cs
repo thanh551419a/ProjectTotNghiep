@@ -61,6 +61,8 @@ namespace Simulation
         public const int UiJump = 4, UiSpikeLight = 5, UiSpikeMedium = 6, UiSpikeStrong = 7;
         public const int UiDedicatedSpike = 8;
         public const int UiMovementSlider = 9;
+        public const uint NativeSlideButtonId = 10u;
+        private const string SlideTraceName = "Slide";
 
         public const float HoldThresholdSeconds = UIButtonInputTest.LongPressSeconds;
         public const float SliderDeadzone = 0.12f;
@@ -106,6 +108,8 @@ namespace Simulation
         };
         private bool sliderLeftActive;
         private bool sliderRightActive;
+        private bool keySlideLatch;
+        private bool uiSlidePulse;
         private bool uiJumpPressedWhileAirborne;
         private bool kbJumpPressedWhileAirborne;
         private float dedicatedSpikeDownTime;
@@ -826,6 +830,7 @@ namespace Simulation
             if (Input.GetKeyDown(KeyCode.Z)) keyLatch[(int)SpikeAction.SpikeLight] = true;
             if (Input.GetKeyDown(KeyCode.X)) keyLatch[(int)SpikeAction.SpikeMedium] = true;
             if (Input.GetKeyDown(KeyCode.C)) keyLatch[(int)SpikeAction.SpikeStrong] = true;
+            if (Input.GetKeyDown(KeyCode.E)) keySlideLatch = true;
         }
 
         private bool KeyboardHeld(SpikeAction a)
@@ -856,11 +861,19 @@ namespace Simulation
             LastJumpSubmittedAsJumpSpike = false;
         }
 
+        public void TriggerSlide()
+        {
+            if (UIButtonInputTest.IsLayoutEditMode) return;
+            uiSlidePulse = true;
+        }
+
         public void ClearAll()
         {
             Array.Clear(uiHeld, 0, ActionCount);
             Array.Clear(uiPulse, 0, ActionCount);
             Array.Clear(keyLatch, 0, ActionCount);
+            keySlideLatch = false;
+            uiSlidePulse = false;
             ClearInjected();
             CancelDedicatedSpike();
             ResetTraceState();
@@ -978,6 +991,36 @@ namespace Simulation
                     }
                     kbJumpPressedWhileAirborne = false;
                 }
+            }
+
+            if (!InjectionExclusive && (keySlideLatch || uiSlidePulse) && input.buttonCount < SpikeNativeBridge.MAX_INPUT_BUTTONS)
+            {
+                SpikeInputSource slideSrc = SpikeInputSource.None;
+                if (uiSlidePulse) slideSrc |= SpikeInputSource.UiPointer;
+                if (keySlideLatch) slideSrc |= SpikeInputSource.Keyboard;
+                keySlideLatch = false;
+                uiSlidePulse = false;
+
+                SetButton(ref input, (int)input.buttonCount, NativeSlideButtonId);
+                input.buttonCount++;
+                ushort bit = NativeSlideButtonId < MaxNativeMaskBits ? (ushort)(1u << (int)NativeSlideButtonId) : (ushort)0;
+                currentSubmittedNativeMask |= bit;
+                if (LastTraceCount < MaxTraceItemsPerTick)
+                {
+                    lastTraceItems[LastTraceCount++] = new InputTraceItem
+                    {
+                        buttonName = SlideTraceName,
+                        nativeButtonId = NativeSlideButtonId,
+                        uiButtonId = NoUiButtonId,
+                        source = slideSrc,
+                        eventKind = InputEventKind.Pressed
+                    };
+                }
+            }
+            else
+            {
+                keySlideLatch = false;
+                uiSlidePulse = false;
             }
 
             if (dedicatedSpikeHeld && LastTraceCount < MaxTraceItemsPerTick)

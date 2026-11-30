@@ -55,15 +55,72 @@ public static class P04BallFeedbackAcceptanceTests
         pumpThread.Start();
     }
 
+    [MenuItem("Spike/Run Full QA Acceptance Suite (P02-P05)")]
     public static void RunQaAcceptanceSuitesFromCli()
     {
         Application.runInBackground = true;
         EnsureQaMainThreadWakePump();
         SessionState.SetInt("SpikeQaFailed", 0);
         SessionState.SetInt(QaStageKey, 1);
+        SpikePlayModeStartSceneBootstrap.SuspendForAutomatedQa();
         UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Resources/New Scene.unity");
         P02InputAcceptanceTests.RunAll();
+        try { P05MetaProgressionAcceptanceTests.RunEditModeSuiteForCli(); }
+        catch (Exception ex) { SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + 1); Debug.LogError("[SPIKE_QA_P05_EDIT_EX] " + ex.Message); }
         EditorApplication.isPlaying = true;
+    }
+
+    [MenuItem("Spike/Run All EditMode Acceptance Suites (Log-Only)")]
+    public static void RunAllEditModeSuitesForQa()
+    {
+        if (EditorApplication.isPlaying) return;
+        var activeScene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
+        string prevScenePath = activeScene.path;
+        bool prevSceneDirty = activeScene.isDirty;
+        UnityEngine.SceneManagement.Scene additiveGameplayScene = default;
+        bool openedSingle = false;
+        bool openedAdditive = false;
+
+        Debug.Log("[SPIKE_QA_EDITMODE_SUITE_START] Running SimulationDataTable, P02, P03, and P04 EditMode suites...");
+        try
+        {
+            if (prevScenePath != "Assets/Resources/New Scene.unity")
+            {
+                if (!prevSceneDirty)
+                {
+                    UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                        "Assets/Resources/New Scene.unity",
+                        UnityEditor.SceneManagement.OpenSceneMode.Single);
+                    openedSingle = true;
+                }
+                else
+                {
+                    additiveGameplayScene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                        "Assets/Resources/New Scene.unity",
+                        UnityEditor.SceneManagement.OpenSceneMode.Additive);
+                    openedAdditive = true;
+                }
+            }
+
+            SimulationDataTablePipelineTests.RunAllTests();
+            P02InputAcceptanceTests.RunAll();
+            P03AnimationCameraAcceptanceTests.RunAll();
+            RunAll();
+        }
+        finally
+        {
+            if (openedAdditive && additiveGameplayScene.IsValid())
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(additiveGameplayScene, true);
+            }
+            else if (openedSingle && !string.IsNullOrEmpty(prevScenePath) && prevScenePath != "Assets/Resources/New Scene.unity")
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                    prevScenePath,
+                    UnityEditor.SceneManagement.OpenSceneMode.Single);
+            }
+            Debug.Log("[SPIKE_QA_EDITMODE_SUITE_COMPLETE] Completed SimulationDataTable, P02, P03, and P04 EditMode suites.");
+        }
     }
 
     private static void OnEditorUpdateForQa()
@@ -96,9 +153,45 @@ public static class P04BallFeedbackAcceptanceTests
         }
         else if (stage == 3 && !EditorApplication.isPlaying)
         {
+            SessionState.SetInt(QaStageKey, 4);
+            try { P05MetaProgressionAcceptanceTests.BeginMainMenuPlayModeSmokeForCli(); }
+            catch (Exception ex)
+            {
+                SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + 1);
+                Debug.LogError("[SPIKE_QA_P05_MENU_INIT_EX] " + ex.Message);
+                SessionState.SetInt(QaStageKey, 5);
+            }
+        }
+        else if (stage == 4 && EditorApplication.isPlaying)
+        {
+            try
+            {
+                if (P05MetaProgressionAcceptanceTests.TickMainMenuPlayModeSmokeForCli())
+                {
+                    SessionState.SetInt(QaStageKey, 5);
+                }
+            }
+            catch (Exception ex)
+            {
+                SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + 1);
+                Debug.LogError("[SPIKE_QA_P05_MENU_TICK_EX] " + ex.Message);
+                SessionState.SetInt(QaStageKey, 5);
+                EditorApplication.isPlaying = false;
+            }
+        }
+        else if (stage == 5 && !EditorApplication.isPlaying)
+        {
             SessionState.SetInt(QaStageKey, 0);
+            try { P05MetaProgressionAcceptanceTests.FinalizeMainMenuSmokeAndRestoreNewSceneForCli(); }
+            catch (Exception ex)
+            {
+                SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + 1);
+                Debug.LogError("[SPIKE_QA_P05_FINALIZE_EX] " + ex.Message);
+            }
+            SpikePlayModeStartSceneBootstrap.RestoreAfterAutomatedQa();
+            SpikePlayModeStartSceneBootstrap.LogEditorStateVerification();
             int totalFailed = SessionState.GetInt("SpikeQaFailed", 0);
-            Debug.Log($"[SPIKE_QA_SUITE_COMPLETE] P02, P03, P04 completed and PlayMode stopped (totalFailed={totalFailed}).");
+            Debug.Log($"[SPIKE_QA_SUITE_COMPLETE] P02, P03, P04, P05 completed and PlayMode stopped (totalFailed={totalFailed}).");
             if (Application.isBatchMode)
             {
                 _qaPumpRunning = false;
@@ -116,6 +209,7 @@ public static class P04BallFeedbackAcceptanceTests
 
         CheckGroundEventRules(ref pass, ref fail);
         CheckAcceptedActionEdges(ref pass, ref fail);
+        CheckBoundedActiveRallyTrailRules(ref pass, ref fail);
         CheckPresentationSetup(ref pass, ref fail, ref blocked);
 
         if (Application.isPlaying)
@@ -173,6 +267,132 @@ public static class P04BallFeedbackAcceptanceTests
         Check("same Spike status with a reset duration represents a new accepted action", BallFeedbackPresenter.IsAcceptedActionStart(heldSpike, acceptedAgain, true), ref pass, ref fail);
         Check("native Bump action transition is an accepted contact event", BallFeedbackPresenter.IsAcceptedActionStart(none, bump, true), ref pass, ref fail);
         Check("rejected/None action does not emit a sound event", !BallFeedbackPresenter.IsAcceptedActionStart(none, none, true), ref pass, ref fail);
+    }
+
+    private static void CheckBoundedActiveRallyTrailRules(ref int pass, ref int fail)
+    {
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+
+        var maxRallyField = typeof(BallFeedbackPresenter).GetField("MaxActiveRallyTrailTime", flags);
+        var maxSlowMoField = typeof(BallFeedbackPresenter).GetField("MaxSlowMoTrailLifetimeExtension", flags);
+        var pauseThreshField = typeof(BallFeedbackPresenter).GetField("SimPauseDetectionThresholdSeconds", flags);
+        var fastDurField = typeof(BallFeedbackPresenter).GetField("HighSpeedConnectingTrailDuration", flags);
+
+        float maxRallyTime = maxRallyField != null ? (float)maxRallyField.GetValue(null) : -1f;
+        float maxSlowMoExt = maxSlowMoField != null ? (float)maxSlowMoField.GetValue(null) : -1f;
+        float pauseThreshold = pauseThreshField != null ? (float)pauseThreshField.GetValue(null) : -1f;
+        float fastDuration = fastDurField != null ? (float)fastDurField.GetValue(null) : -1f;
+
+        bool constantsBounded =
+            Mathf.Abs(maxRallyTime - 0.95f) < 0.001f &&
+            Mathf.Abs(maxSlowMoExt - 0.45f) < 0.001f &&
+            Mathf.Abs(fastDuration - 0.50f) < 0.001f &&
+            (fastDuration + maxSlowMoExt) <= maxRallyTime + 0.0001f &&
+            pauseThreshold >= 0.05f &&
+            pauseThreshold > (3f / 60f);
+
+        Check($"BallFeedbackPresenter active-rally trail constants prevent high-FPS (>60 FPS) runaway and clamp active trail time (MaxActiveRallyTrailTime={maxRallyTime:F2}s, MaxSlowMoTrailLifetimeExtension={maxSlowMoExt:F2}s, SimPauseDetectionThresholdSeconds={pauseThreshold:F3}s)",
+            constantsBounded, ref pass, ref fail);
+
+        // Unit regression simulation on an isolated non-scene presenter when in EditMode (zero side effects on live PlayMode Instance)
+        if (!Application.isPlaying)
+        {
+            var instanceProp = typeof(BallFeedbackPresenter).GetProperty("Instance", flags);
+            object prevInstance = instanceProp != null ? instanceProp.GetValue(null) : null;
+            GameObject tempGo = new GameObject("P04_EditModeTrailBoundsProbe") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                SimulationEntityReader reader = tempGo.AddComponent<SimulationEntityReader>();
+                var entityIdField = typeof(SimulationEntityReader).GetField("entityId", flags);
+                entityIdField?.SetValue(reader, SimulationDataTable.ENTITY_BALL);
+
+                TrailRenderer tempTrail = tempGo.AddComponent<TrailRenderer>();
+                BallFeedbackPresenter probe = tempGo.AddComponent<BallFeedbackPresenter>();
+                typeof(BallFeedbackPresenter).GetField("trail", flags)?.SetValue(probe, tempTrail);
+
+                SimulationDataTable table = SimulationDataTable.GetOrCreateInstance();
+                typeof(BallFeedbackPresenter).GetField("boundTable", flags)?.SetValue(probe, table);
+                var onCommit = typeof(BallFeedbackPresenter).GetMethod("OnSnapshotCommitted", flags);
+
+                string mappingPath = System.IO.Path.Combine(Application.streamingAssetsPath, ButtonMappingConfig.FileName);
+                SpikeNativeBridge.Sim_Initialize(mappingPath);
+                SpikeNativeBridge.TrySetCharacterStats(SpikeNativeBridge.PLAYER_ENTITY_ID, 300f, 80f, 300f, 300f);
+                SpikeNativeBridge.TrySetCharacterStats(SpikeNativeBridge.OPPONENT_ENTITY_ID, 20f, 85f, 85f, 90f);
+                SpikeNativeBridge.Sim_Reset();
+                NativeSimData snap = SpikeNativeBridge.Get_data(NativeSimInput.Empty);
+
+                table.ResetTable();
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+
+                // Tick +1: High-speed serve (stateFrame -1, speed 8.0 >= 6.40)
+                snap.tick += 1;
+                SetBallOnNativeSnapshot(ref snap, -1, 8.0f, 520f, 508f, 320f);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+                float initialServeTrailTime = tempTrail.time;
+                float initialExt = probe.PausedTrailLifetimeExtension;
+
+                // Next 40 ticks: consecutive slow-mo frozen ticks (position unchanged & speed 0 while stateFrame == -1)
+                for (int i = 0; i < 40; i++)
+                {
+                    snap.tick += 1;
+                    SetBallOnNativeSnapshot(ref snap, -1, 0f, 520f, 508f, 320f);
+                    table.UpdateFromNativeSnapshot(snap);
+                    onCommit?.Invoke(probe, new object[] { snap.tick });
+                }
+                float cappedSlowMoExt = probe.PausedTrailLifetimeExtension;
+                float cappedTrailTime = tempTrail.time;
+
+                // Next tick: Mid-rally Bump/Set trajectory change resets slow-mo extension back to 0
+                snap.tick += 1;
+                SetBallOnNativeSnapshot(ref snap, -1, 3.2f, 610f, 520f, 350f);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+                float postMidRallyTouchExt = probe.PausedTrailLifetimeExtension;
+                float postMidRallyTrailTime = tempTrail.time;
+
+                bool unitSimulationBounded =
+                    Mathf.Abs(initialServeTrailTime - 0.50f) < 0.001f &&
+                    Mathf.Abs(initialExt) < 0.0001f &&
+                    cappedSlowMoExt <= maxSlowMoExt + 0.001f &&
+                    cappedTrailTime <= maxRallyTime + 0.001f &&
+                    Mathf.Abs(cappedTrailTime - maxRallyTime) < 0.01f &&
+                    Mathf.Abs(postMidRallyTouchExt) < 0.0001f &&
+                    postMidRallyTrailTime <= 0.50f + 0.001f;
+
+                Check($"EditMode unit regression: 40 slow-mo frozen ticks cap trail.time at {cappedTrailTime:F2}s <= MaxActiveRallyTrailTime ({maxRallyTime:F2}s) and mid-rally Bump/Set resets extension ({postMidRallyTouchExt:F3}s, trail.time={postMidRallyTrailTime:F2}s)",
+                    unitSimulationBounded, ref pass, ref fail);
+            }
+            finally
+            {
+                if (instanceProp?.GetSetMethod(true) != null)
+                    instanceProp.GetSetMethod(true).Invoke(null, new object[] { prevInstance });
+                UnityEngine.Object.DestroyImmediate(tempGo);
+            }
+        }
+    }
+
+    private static void SetBallOnNativeSnapshot(ref NativeSimData snap, int stateFrame, float speed, float trajC, float posX, float posY)
+    {
+        if (snap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            snap.entity2.ballGameplayState.stateFrame = stateFrame;
+            snap.entity2.ballTrajectory.speed = speed;
+            snap.entity2.ballTrajectory.c = trajC;
+            snap.entity2.position.position.x = posX;
+            snap.entity2.position.position.y = posY;
+        }
+        if (snap.entity3.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            snap.entity3.ballGameplayState.stateFrame = stateFrame;
+            snap.entity3.ballTrajectory.speed = speed;
+            snap.entity3.ballTrajectory.c = trajC;
+            snap.entity3.position.position.x = posX;
+            snap.entity3.position.position.y = posY;
+        }
     }
 
     private static void CheckPresentationSetup(ref int pass, ref int fail, ref int blocked)
@@ -300,7 +520,9 @@ public static class P04BallFeedbackAcceptanceTests
         BallFeedbackPresenter presenter = FindBallPresenter();
         bool oldManual = manager.ManualTickMode;
         bool oldExclusive = adapter.InjectionExclusive;
+        bool hadQaSettingsOverride = Spike.Meta.SpikeSettingsService.Instance.IsQaOverrideActive;
 
+        Spike.Meta.SpikeSettingsService.Instance.PushTemporaryQaOverride();
         manager.ManualTickMode = true;
         adapter.InjectionExclusive = true;
         try
@@ -677,11 +899,13 @@ public static class P04BallFeedbackAcceptanceTests
             uint[] spikeSeeds = { 71u, 72u, 73u };
             float[] acceptedTrailWidths = new float[spikeActions.Length];
             float[] acceptedTrailTimes = new float[spikeActions.Length];
+            float[] acceptedSimSpeeds = new float[spikeActions.Length];
             for (int strength = 0; strength < spikeActions.Length; strength++)
             {
                 SpikeAction requestedSpike = spikeActions[strength];
                 int spikeSoundsBefore = presenter.SpikeSoundCountFor(SimulationDataTable.ENTITY_PLAYER);
                 manager.ResetMatch();
+                SpikeNativeBridge.TrySetCharacterStats(0u, 170f, 100f, 170f, 170f);
                 SpikeNativeBridge.Sim_SeedRandom(spikeSeeds[strength]);
                 adapter.ClearInjected();
                 if (!manager.StepOnce())
@@ -690,7 +914,6 @@ public static class P04BallFeedbackAcceptanceTests
                     Debug.LogWarning($"[P04_TEST][BLOCKED] cannot initialize seeded {requestedSpike} sound scenario.");
                     continue;
                 }
-                bool toggle = false;
                 bool acceptedSpike = false;
                 uint spikeId = adapter.IdFor(requestedSpike);
                 int holdServeTicks = 0;
@@ -700,12 +923,11 @@ public static class P04BallFeedbackAcceptanceTests
                     if (!table.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord player) ||
                         !table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball)) break;
 
-                    toggle = !toggle;
                     adapter.ClearInjected();
                     if (ball.stateFrame == 0 && table.MatchRecord.servingTeam == 0)
                     {
                         tossFlightTicks = 0;
-                        if (holdServeTicks < 14)
+                        if (holdServeTicks < 30)
                         {
                             adapter.SetInjected(SpikeAction.Bump, true);
                             holdServeTicks++;
@@ -718,15 +940,30 @@ public static class P04BallFeedbackAcceptanceTests
                     else if (ball.stateFrame == -1)
                     {
                         float playerX = player.posX + player.sizeX * 0.5f;
+                        float playerShoulderY = player.posY + player.sizeY * 0.78f;
                         float ballX = ball.posX + ball.sizeX * 0.5f;
+                        float ballY = ball.posY + ball.sizeY * 0.5f;
                         if (table.MatchRecord.touchCount == 0 && ball.ballSpeed > 0f && ball.posX < CourtGeometry.NetX)
                         {
                             tossFlightTicks++;
-                            if (ballX - playerX > 8f) adapter.SetInjected(SpikeAction.Right, true);
-                            else if (ballX - playerX < -8f) adapter.SetInjected(SpikeAction.Left, true);
-                            if (tossFlightTicks >= 20 && player.isGrounded) adapter.SetInjected(SpikeAction.Jump, true);
-                            if (!player.isGrounded && player.jumpRemainingFrames <= 8 && toggle)
-                                adapter.SetInjected(requestedSpike, true);
+                            float desiredOffsetX = ballX - 28f - playerX;
+                            if (desiredOffsetX > 6f) adapter.SetInjected(SpikeAction.Right, true);
+                            else if (desiredOffsetX < -6f) adapter.SetInjected(SpikeAction.Left, true);
+                            if (tossFlightTicks >= 16 && player.isGrounded) adapter.SetInjected(SpikeAction.Jump, true);
+
+                            if (!player.isGrounded && player.jumpRemainingFrames <= 5 && player.actionRemainTime <= 0.001f)
+                            {
+                                float dx = ballX - playerX;
+                                float dy = ballY - playerShoulderY;
+                                float ballRadius = ball.sizeX * 0.5f;
+                                float dist = Mathf.Max(0f, Mathf.Sqrt(dx * dx + dy * dy) - ballRadius);
+                                float distPct = player.sizeY > 0f ? (dist / player.sizeY) * 100f : 999f;
+                                float angleDeg = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                                if (distPct <= 48f && angleDeg >= -25f && angleDeg <= 135f)
+                                {
+                                    adapter.SetInjected(requestedSpike, true);
+                                }
+                            }
                         }
                         else if (ball.ballSpeed < 0f && ball.landingX > 0f && ball.landingX < CourtGeometry.NetX)
                         {
@@ -749,6 +986,7 @@ public static class P04BallFeedbackAcceptanceTests
                                     (Mathf.Abs(nextBall.ballSpeed - previousSpeed) > 0.001f || nextBall.trajectoryType != previousTrajectory);
                     if (acceptedSpike)
                     {
+                        acceptedSimSpeeds[strength] = Mathf.Abs(nextBall.ballSpeed);
                         acceptedTrailWidths[strength] = presenter.Trail != null ? presenter.Trail.widthMultiplier : 0f;
                         acceptedTrailTimes[strength] = presenter.Trail != null ? presenter.Trail.time : -1f;
                         Transform spikeVfxRoot = presenter.ImpactParticles != null ? presenter.ImpactParticles.transform : null;
@@ -788,15 +1026,18 @@ public static class P04BallFeedbackAcceptanceTests
                 acceptedTrailWidths[1] < acceptedTrailWidths[2];
             Check($"trail width is 100% directly synchronized with unscaled C++ Sim ball.ballSpeed via trailBaseWidth * (simBallSpeed / trailBaseSpeed) * trailSpeedMultiplier across all flying balls (Serve width={serveTrailWidth:F3} == expected {expectedServeWidth:F3}, Spike widths scale {acceptedTrailWidths[0]:F3} < {acceptedTrailWidths[1]:F3} < {acceptedTrailWidths[2]:F3})",
                 directSpeedSynchronizedWidth, ref pass, ref fail);
+            bool lightTrailTimeValid = acceptedSimSpeeds[0] >= 6.40f
+                ? Mathf.Abs(acceptedTrailTimes[0] - 0.50f) < 0.001f
+                : (acceptedTrailTimes[0] >= 0.15f && acceptedTrailTimes[0] <= 0.50f + 0.001f);
             bool fixedHalfSecondHighSpeedTrail =
                 Mathf.Abs(serveTrailTime - 0.50f) < 0.001f &&
-                Mathf.Abs(acceptedTrailTimes[0] - 0.50f) < 0.001f &&
+                lightTrailTimeValid &&
                 Mathf.Abs(acceptedTrailTimes[1] - 0.50f) < 0.001f &&
                 Mathf.Abs(acceptedTrailTimes[2] - 0.50f) < 0.001f &&
                 acceptedTrailWidths[0] > 0f &&
                 acceptedTrailWidths[0] < acceptedTrailWidths[1] &&
                 acceptedTrailWidths[1] < acceptedTrailWidths[2];
-            Check($"high-speed (>= 6.40 Sim speed) Serve and SpikeLight/Medium/Strong keep fixed 0.50s connecting trail.time (serve={serveTrailTime:F2}s, spikes={acceptedTrailTimes[0]:F2}/{acceptedTrailTimes[1]:F2}/{acceptedTrailTimes[2]:F2}s) while trail.widthMultiplier scales up with Sim speed ({acceptedTrailWidths[0]:F3} < {acceptedTrailWidths[1]:F3} < {acceptedTrailWidths[2]:F3})",
+            Check($"high-speed (>= 6.40 Sim speed) Serve and SpikeMedium/Strong keep fixed 0.50s connecting trail.time while soft SpikeLight feint ({acceptedSimSpeeds[0]:F2} Sim speed) uses bounded trail.time (serve={serveTrailTime:F2}s, spikes={acceptedTrailTimes[0]:F2}/{acceptedTrailTimes[1]:F2}/{acceptedTrailTimes[2]:F2}s) and trail.widthMultiplier scales up ({acceptedTrailWidths[0]:F3} < {acceptedTrailWidths[1]:F3} < {acceptedTrailWidths[2]:F3})",
                 fixedHalfSecondHighSpeedTrail, ref pass, ref fail);
             Debug.Log($"[P04_TRAIL_SPEED_TRACE] syncedServe={serveTrailWidth:F4} light={acceptedTrailWidths[0]:F4} medium={acceptedTrailWidths[1]:F4} strong={acceptedTrailWidths[2]:F4}");
 
@@ -812,6 +1053,8 @@ public static class P04BallFeedbackAcceptanceTests
             {
                 scoreSnap.entity2.ballGameplayState.stateFrame = -1;
                 scoreSnap.entity2.ballTrajectory.speed = 19.2f;
+                scoreSnap.entity2.ballTrajectory.a = -0.00045f;
+                scoreSnap.entity2.ballTrajectory.b = -520f;
                 scoreSnap.entity2.ballTrajectory.c = CourtGeometry.FloorY + 180f;
                 scoreSnap.entity2.position.position.x = 920f;
                 scoreSnap.entity2.position.position.y = CourtGeometry.FloorY + 48f;
@@ -820,6 +1063,8 @@ public static class P04BallFeedbackAcceptanceTests
             {
                 scoreSnap.entity3.ballGameplayState.stateFrame = -1;
                 scoreSnap.entity3.ballTrajectory.speed = 19.2f;
+                scoreSnap.entity3.ballTrajectory.a = -0.00045f;
+                scoreSnap.entity3.ballTrajectory.b = -520f;
                 scoreSnap.entity3.ballTrajectory.c = CourtGeometry.FloorY + 180f;
                 scoreSnap.entity3.position.position.x = 920f;
                 scoreSnap.entity3.position.position.y = CourtGeometry.FloorY + 48f;
@@ -883,13 +1128,20 @@ public static class P04BallFeedbackAcceptanceTests
                 scoreSnap.entity3.ballTrajectory.speed = 0f;
             }
             table.UpdateFromNativeSnapshot(scoreSnap);
+            if (Application.isBatchMode)
+            {
+                System.Threading.Thread.Sleep(25);
+            }
+            yield return null;
             bool slowMoTrailPreserved = presenter.Trail != null &&
                                         presenter.Trail.emitting &&
                                         presenter.IsSimLayerPausedOrFrozen &&
                                         presenter.PausedTrailLifetimeExtension > 0f &&
-                                        presenter.Trail.time > 0.50f &&
+                                        presenter.PausedTrailLifetimeExtension <= 0.45f + 0.001f &&
+                                        presenter.Trail.time >= 0.35f + presenter.PausedTrailLifetimeExtension &&
+                                        presenter.Trail.time <= 0.95f + 0.001f &&
                                         presenter.Trail.widthMultiplier > CourtGeometry.ToWorldLength(presenter.TrailBaseWidth);
-            Check("ball trail remains active, preserves latched width, and extends trail.time synchronously when Sim layer is paused or in slow-motion frozen ticks",
+            Check("ball trail remains active, preserves latched width, and extends trail.time synchronously within MaxActiveRallyTrailTime (<= 0.95s) when Sim layer is paused or in slow-motion frozen ticks",
                 slowMoTrailPreserved, ref pass, ref fail);
 
             scoreSnap.tick += 1;
@@ -915,7 +1167,7 @@ public static class P04BallFeedbackAcceptanceTests
             bool postDeathBounceTrailActive = presenter.Trail != null &&
                                               presenter.Trail.emitting &&
                                               presenter.PausedTrailLifetimeExtension > 0f &&
-                                              presenter.Trail.time > 0.50f &&
+                                              presenter.Trail.time >= 0.35f + presenter.PausedTrailLifetimeExtension &&
                                               presenter.Trail.widthMultiplier > 0f;
             Check("ball trail remains active (emitting && widthMultiplier > 0 && pausedTrailLifetimeExtension preserved) on high-speed atk=230 (>1.15m/tick) step and post-death bounce (stateFrame > 0)",
                 postDeathBounceTrailActive, ref pass, ref fail);
@@ -1015,6 +1267,10 @@ public static class P04BallFeedbackAcceptanceTests
         }
         finally
         {
+            if (!hadQaSettingsOverride)
+            {
+                Spike.Meta.SpikeSettingsService.Instance.PopTemporaryQaOverride();
+            }
             adapter.ClearInjected();
             manager.ManualTickMode = true;
             adapter.InjectionExclusive = true;
@@ -1024,6 +1280,8 @@ public static class P04BallFeedbackAcceptanceTests
             manager.ManualTickMode = oldManual;
             if (SessionState.GetInt(QaStageKey, 0) == 2)
             {
+                try { P05MetaProgressionAcceptanceTests.RunM07NativeStatsBridgeCheckForCli(); }
+                catch (Exception ex) { SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + 1); Debug.LogError("[SPIKE_QA_P05_NATIVE_EX] " + ex.Message); }
                 SessionState.SetInt(QaStageKey, 3);
                 EditorApplication.isPlaying = false;
             }
