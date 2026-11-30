@@ -1,0 +1,61 @@
+{
+  "checkpoint": "013",
+  "prompt_id": "p27",
+  "files": [
+    {
+      "path": "state.json",
+      "bytes": 19607,
+      "sha256": "67fdfacdc6bcba1d1a38f03741d29737e9dced79181474a9a31eb95dacb9e5ba"
+    },
+    {
+      "path": "RESUME.md",
+      "bytes": 3176,
+      "sha256": "d80f9a1cea643e55ef5996f439a7b5a917b710a8c2fafd11f6cf6b07c0eec43a"
+    },
+    {
+      "path": "progress/prompts.jsonl",
+      "bytes": 30615,
+      "sha256": "73b412bfc727a128631d0411d6e4a7e77d84b71d44990e67eda7a6f791bbea10"
+    },
+    {
+      "path": "draft/web/index.html",
+      "bytes": 30547,
+      "sha256": "fbcf81c964e77e83cf16996715885b7ca7c813ad5fc15a1fbe3eab9fabb63c87"
+    },
+    {
+      "path": "draft/web/style.css",
+      "bytes": 73233,
+      "sha256": "07d49bcd17cfb76138c1f14b38a12558c6826543b86bc45dd300135c391b8ec7"
+    },
+    {
+      "path": "draft/web/app.js",
+      "bytes": 45154,
+      "sha256": "7630d8ba51107fbe3bd17786d66c49b788b0efee8383d68c4a471160068cbf65"
+    },
+    {
+      "path": "draft/figma-roster/code.js",
+      "bytes": 12182,
+      "sha256": "0e0495bda0be019678b2248635f53c3fc601d36b8a14d213c01e2b60909a02b4"
+    },
+    {
+      "path": "evidence/roster-preview.png",
+      "bytes": 292163,
+      "sha256": "c540a5211f1727a3ea6805fe81463096d40107de21dce29061c79e6a41bee611"
+    },
+    {
+      "path": "evidence/roster-owned-filter.png",
+      "bytes": 285668,
+      "sha256": "cede48b5d9d1b555affcca000a2235cf1a8d5aa7569f591efb6ec876d743dd89"
+    },
+    {
+      "path": "evidence/roster-max-preview.png",
+      "bytes": 292746,
+      "sha256": "702d5762379542e0b05b38beaea4d244e0940299f670ee7a6de0b2071d927d22"
+    },
+    {
+      "path": "evidence/roster-compact-844x390.png",
+      "bytes": 137067,
+      "sha256": "22c69bc0b3684ee86276eac9b4c42d09b97a9e7cfc37f641e87d2ba25ac66aea"
+    }
+  ]
+}

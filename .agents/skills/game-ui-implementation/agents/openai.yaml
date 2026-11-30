@@ -1,0 +1,5 @@
+interface:
+  display_name: "Game Ui Implementation"
+  short_description: "Implement and validate only the approved game UI/HUD presentation from a frozen handoff, preserving "
+policy:
+  allow_implicit_invocation: false

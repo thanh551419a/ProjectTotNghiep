@@ -1,0 +1,5233 @@
+{
+  "version": "0.1",
+  "screens": [
+    {
+      "id": "screen.home",
+      "purpose": "Choose a match or manage the equipped athlete",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": "1:59",
+      "web_route": "/draft/home",
+      "existing_routes": [
+        "MetaHubSceneId.MainMenu"
+      ],
+      "instances": [
+        {
+          "id": "home.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.account",
+          "component_id": "ui.account.progress",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/AccountFloatingBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Display coach level and progress",
+          "callbacks": [],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.03,
+              0.01
+            ],
+            "anchor_max": [
+              0.31,
+              0.1
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.athlete",
+          "component_id": "ui.athlete.summary",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/EquippedPlayerPlate",
+          "mapping_status": "verified",
+          "functional_purpose": "Inspect equipped athlete",
+          "callbacks": [
+            "NavigateTo"
+          ],
+          "bindings": [
+            "GetEquippedOwnedCharacter"
+          ],
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.86
+            ],
+            "anchor_max": [
+              0.475,
+              0.95
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.play.pve",
+          "component_id": "ui.navigation.mode",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/RightNavRail/PlayPvEBtn",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Open PVE selection",
+          "callbacks": [
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.55,
+              0.16
+            ],
+            "anchor_max": [
+              0.97,
+              0.48
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.play.pvp",
+          "component_id": "ui.navigation.mode",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/RightNavRail/PlayPvPBtn",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Open PVP selection",
+          "callbacks": [
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.55,
+              0.5
+            ],
+            "anchor_max": [
+              0.97,
+              0.64
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.open.scouting",
+          "component_id": "ui.navigation.utility",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/RightNavRail/BottomUtilityRow/ShopBtn",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Open scouting",
+          "callbacks": [
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.55,
+              0.65
+            ],
+            "anchor_max": [
+              0.97,
+              0.75
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.open.roster",
+          "component_id": "ui.navigation.utility",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/RightNavRail/BottomUtilityRow/PlayersBtn",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Open roster",
+          "callbacks": [
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.55,
+              0.75
+            ],
+            "anchor_max": [
+              0.97,
+              0.85
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.open.inventory",
+          "component_id": "ui.navigation.utility",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_MainMenu/SafeContentLayer/RightNavRail/BottomUtilityRow/InventoryBagBtn",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Open inventory",
+          "callbacks": [
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.55,
+              0.85
+            ],
+            "anchor_max": [
+              0.97,
+              0.95
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "home.hero.1",
+          "component_id": "ui.media.hero",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Equipped athlete full body",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.135
+            ],
+            "anchor_max": [
+              0.505,
+              0.845
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 0,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/court_arena_1920.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.campaign",
+      "purpose": "Choose an unlocked stage and start a PvE match",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/campaign",
+      "existing_routes": [
+        "MetaHubSceneId.PvEStageSelect"
+      ],
+      "instances": [
+        {
+          "id": "campaign.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_PvEStageSelect/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "campaign.list.1",
+          "component_id": "ui.list.collection",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Stages / stars / locks",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.16
+            ],
+            "anchor_max": [
+              0.465,
+              0.94
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "campaign.detail.2",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Stage details",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.16
+            ],
+            "anchor_max": [
+              0.96,
+              0.51
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "campaign.primary.3",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Enter stage",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.54
+            ],
+            "anchor_max": [
+              0.96,
+              0.89
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/court_arena_1920.jpg",
+        "Assets/Resources/MetaUI/alt_arena_bg.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.arena",
+      "purpose": "Choose rival and diamond stake and start the arena match",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/arena",
+      "existing_routes": [
+        "MetaHubSceneId.PvPArena"
+      ],
+      "instances": [
+        {
+          "id": "arena.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_PvPArena/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "arena.step.1",
+          "component_id": "ui.input.stepper",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Previous or next rival",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.16
+            ],
+            "anchor_max": [
+              0.465,
+              0.94
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "arena.detail.2",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Opponent and affordability",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.16
+            ],
+            "anchor_max": [
+              0.96,
+              0.3933
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "arena.step.3",
+          "component_id": "ui.input.stepper",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Stake",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.41333333333333333
+            ],
+            "anchor_max": [
+              0.96,
+              0.6467
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "arena.primary.4",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Enter arena",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.6666666666666667
+            ],
+            "anchor_max": [
+              0.96,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/alt_arena_bg.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.scouting",
+      "purpose": "Inspect pool and recruit one or ten athletes",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/scouting",
+      "existing_routes": [
+        "MetaHubSceneId.ShopScouting"
+      ],
+      "instances": [
+        {
+          "id": "scouting.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_ShopScouting/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "scouting.hero.1",
+          "component_id": "ui.media.hero",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Featured athlete",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.16
+            ],
+            "anchor_max": [
+              0.465,
+              0.94
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 0,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "scouting.list.2",
+          "component_id": "ui.list.collection",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Pool and drop rates",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.16
+            ],
+            "anchor_max": [
+              0.96,
+              0.3933
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "scouting.primary.3",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Recruit one",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.41333333333333333
+            ],
+            "anchor_max": [
+              0.96,
+              0.6467
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "scouting.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Recruit ten",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.6666666666666667
+            ],
+            "anchor_max": [
+              0.96,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/alt_arena_bg.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.roster",
+      "purpose": "Inspect and equip an owned athlete or open upgrades",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/roster",
+      "existing_routes": [
+        "MetaHubSceneId.PlayerManagement"
+      ],
+      "instances": [
+        {
+          "id": "roster.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_PlayerManagement/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "roster.list.1",
+          "component_id": "ui.list.collection",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Owned athlete grid",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.16
+            ],
+            "anchor_max": [
+              0.465,
+              0.94
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "roster.detail.2",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Stats and equipped status",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.16
+            ],
+            "anchor_max": [
+              0.96,
+              0.3933
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "roster.primary.3",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Equip",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.41333333333333333
+            ],
+            "anchor_max": [
+              0.96,
+              0.6467
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "roster.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Open upgrade",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.6666666666666667
+            ],
+            "anchor_max": [
+              0.96,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/court_arena_1920.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.upgrade",
+      "purpose": "Allocate stat steps or perform a breakthrough",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/upgrade",
+      "existing_routes": [
+        "MetaHubSceneId.PlayerUpgrade"
+      ],
+      "instances": [
+        {
+          "id": "upgrade.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_PlayerUpgrade/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "upgrade.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Current and proposed stats",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.16
+            ],
+            "anchor_max": [
+              0.465,
+              0.94
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "upgrade.step.2",
+          "component_id": "ui.input.stepper",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Per-stat allocation",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.16
+            ],
+            "anchor_max": [
+              0.96,
+              0.335
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "upgrade.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Reset allocation",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.35
+            ],
+            "anchor_max": [
+              0.96,
+              0.525
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "upgrade.primary.4",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Confirm allocation",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.54
+            ],
+            "anchor_max": [
+              0.96,
+              0.715
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "upgrade.other.5",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Breakthrough",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.7300000000000001
+            ],
+            "anchor_max": [
+              0.96,
+              0.905
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/court_arena_1920.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.inventory",
+      "purpose": "Filter breakthrough stones and inspect compatible athletes",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/inventory",
+      "existing_routes": [
+        "MetaHubSceneId.InventoryBag"
+      ],
+      "instances": [
+        {
+          "id": "inventory.hud",
+          "component_id": "ui.hub.hud",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_InventoryBag/SafeContentLayer/TopHudBar",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read resources and open account utilities",
+          "callbacks": [
+            "OpenSettingsModal",
+            "NavigateTo"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0,
+              0
+            ],
+            "anchor_max": [
+              1,
+              0.12
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "inventory.toggle.1",
+          "component_id": "ui.input.toggle",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "All or owned",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.035,
+              0.16
+            ],
+            "anchor_max": [
+              0.465,
+              0.94
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "inventory.list.2",
+          "component_id": "ui.list.collection",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Select stone",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.16
+            ],
+            "anchor_max": [
+              0.96,
+              0.3933
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "inventory.detail.3",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Quantity and eligible athletes",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.41333333333333333
+            ],
+            "anchor_max": [
+              0.96,
+              0.6467
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "inventory.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Upgrade or open scouting",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.5,
+              0.6666666666666667
+            ],
+            "anchor_max": [
+              0.96,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/court_arena_1920.jpg"
+      ],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.settings",
+      "purpose": "Preview BGM/SFX, change control preference and save",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/settings",
+      "existing_routes": [
+        "Overlay_Settings_Modal"
+      ],
+      "instances": [
+        {
+          "id": "settings.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ModalsContainer/Overlay_Settings_Modal",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Preview BGM/SFX, change control preference and save",
+          "callbacks": [
+            "SaveAndCloseSettings"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "settings.slider.1",
+          "component_id": "ui.input.slider",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Music volume",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.29
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "settings.slider.2",
+          "component_id": "ui.input.slider",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Effects volume",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.30200000000000005
+            ],
+            "anchor_max": [
+              0.77,
+              0.422
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "settings.toggle.3",
+          "component_id": "ui.input.toggle",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Input priority",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.43400000000000005
+            ],
+            "anchor_max": [
+              0.77,
+              0.554
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "settings.primary.4",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Save",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5660000000000001
+            ],
+            "anchor_max": [
+              0.77,
+              0.686
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "settings.other.5",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Close",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.6980000000000001
+            ],
+            "anchor_max": [
+              0.77,
+              0.818
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.warning",
+      "purpose": "Explain insufficient resources and offer a contextual action",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/warning",
+      "existing_routes": [
+        "Modal_Resource_Warning"
+      ],
+      "instances": [
+        {
+          "id": "warning.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ModalsContainer/Modal_Resource_Warning",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Explain insufficient resources and offer a contextual action",
+          "callbacks": [
+            "ShowResourceWarning"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "warning.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Resource requirement",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.37
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "warning.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Context action",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.39
+            ],
+            "anchor_max": [
+              0.77,
+              0.59
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "warning.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Dismiss",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.61
+            ],
+            "anchor_max": [
+              0.77,
+              0.81
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.confirm",
+      "purpose": "Confirm or dismiss a pending action",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/confirm",
+      "existing_routes": [
+        "Modal_Confirm_Dialog"
+      ],
+      "instances": [
+        {
+          "id": "confirm.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ModalsContainer/Modal_Confirm_Dialog",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Confirm or dismiss a pending action",
+          "callbacks": [
+            "ShowConfirmModal"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "confirm.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Action and cost",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.37
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "confirm.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Confirm",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.39
+            ],
+            "anchor_max": [
+              0.77,
+              0.59
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "confirm.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Cancel",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.61
+            ],
+            "anchor_max": [
+              0.77,
+              0.81
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.levelup",
+      "purpose": "Acknowledge new level and diamond reward",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/levelup",
+      "existing_routes": [
+        "Modal_Account_LevelUp"
+      ],
+      "instances": [
+        {
+          "id": "levelup.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ModalsContainer/Modal_Account_LevelUp",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Acknowledge new level and diamond reward",
+          "callbacks": [
+            "ShowAccountLevelUpModal"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "levelup.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Level and diamond reward",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.47
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "levelup.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Dismiss",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.8
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Menu fills the viewport. Keep the athlete and interactive content legible."
+    },
+    {
+      "id": "screen.reveal.single",
+      "purpose": "Review one recruit, equip when eligible or recruit again",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/reveal/single",
+      "existing_routes": [
+        "Overlay_RecruitmentResult"
+      ],
+      "instances": [
+        {
+          "id": "reveal.single.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_ShopScouting/Overlay_RecruitmentResult",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Review one recruit, equip when eligible or recruit again",
+          "callbacks": [
+            "ShowRevealForOutcome"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.single.hero.1",
+          "component_id": "ui.media.hero",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Recruit result",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.32
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 0,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.single.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Equip if eligible",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.335
+            ],
+            "anchor_max": [
+              0.77,
+              0.485
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.single.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Recruit again",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.65
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.single.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Close",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.665
+            ],
+            "anchor_max": [
+              0.77,
+              0.815
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/alt_arena_bg.jpg"
+      ],
+      "gameplay_visibility": "A focused result layer overlays the underlying presentation."
+    },
+    {
+      "id": "screen.reveal.ten",
+      "purpose": "Review the ten-pull batch and repeat when eligible",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/reveal/ten",
+      "existing_routes": [
+        "Overlay_TenPullReveal"
+      ],
+      "instances": [
+        {
+          "id": "reveal.ten.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_ShopScouting/Overlay_TenPullReveal",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Review the ten-pull batch and repeat when eligible",
+          "callbacks": [
+            "ShowTenPullRevealForBatch"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.ten.list.1",
+          "component_id": "ui.list.collection",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Ten recruits",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.37
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.ten.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Recruit again",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.39
+            ],
+            "anchor_max": [
+              0.77,
+              0.59
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "reveal.ten.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Close",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.61
+            ],
+            "anchor_max": [
+              0.77,
+              0.81
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [
+        "Assets/Resources/MetaUI/alt_arena_bg.jpg"
+      ],
+      "gameplay_visibility": "A focused result layer overlays the underlying presentation."
+    },
+    {
+      "id": "screen.breakthrough",
+      "purpose": "Read the breakthrough bonuses",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/breakthrough",
+      "existing_routes": [
+        "Overlay_BreakthroughBonusModal"
+      ],
+      "instances": [
+        {
+          "id": "breakthrough.surface",
+          "component_id": "ui.surface.modal",
+          "game_object_path": "SpikeMetaHubRoot/SpikeMetaHubCanvas/ScenesContainer/Scene_PlayerUpgrade/Overlay_BreakthroughBonusModal",
+          "mapping_status": "unresolved",
+          "functional_purpose": "Read the breakthrough bonuses",
+          "callbacks": [
+            "HandleBreakthroughClicked"
+          ],
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.18,
+              0.12
+            ],
+            "anchor_max": [
+              0.82,
+              0.9
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "breakthrough.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Breakthrough bonus",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.47
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "breakthrough.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Acknowledge",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.8
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "A focused result layer overlays the underlying presentation."
+    },
+    {
+      "id": "screen.match",
+      "purpose": "Play the volleyball rally with score, actions and ball feedback",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match",
+      "existing_routes": [
+        "Assets/Resources/New Scene.unity"
+      ],
+      "instances": [
+        {
+          "id": "match.score.1",
+          "component_id": "ui.hud.score",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Score",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.4,
+              0.015
+            ],
+            "anchor_max": [
+              0.6,
+              0.095
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.feedback.2",
+          "component_id": "ui.hud.feedback",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Point and spike telemetry",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.35,
+              0.1
+            ],
+            "anchor_max": [
+              0.65,
+              0.16
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.feedback.3",
+          "component_id": "ui.hud.feedback",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Input trace",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.015,
+              0.02
+            ],
+            "anchor_max": [
+              0.235,
+              0.14
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.move.4",
+          "component_id": "ui.hud.movement",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Movement slider or buttons",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.02,
+              0.76
+            ],
+            "anchor_max": [
+              0.28,
+              0.98
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.action.5",
+          "component_id": "ui.hud.action",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Jump and JumpSpike",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.69,
+              0.83
+            ],
+            "anchor_max": [
+              0.81,
+              0.98
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.action.6",
+          "component_id": "ui.hud.action",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Bump hold release",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.82,
+              0.83
+            ],
+            "anchor_max": [
+              0.97,
+              0.98
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.action.7",
+          "component_id": "ui.hud.action",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Serve and spike strength",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.78,
+              0.65
+            ],
+            "anchor_max": [
+              0.97,
+              0.8
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.other.8",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Pause",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.93,
+              0.015
+            ],
+            "anchor_max": [
+              0.99,
+              0.115
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    },
+    {
+      "id": "screen.match.pause",
+      "purpose": "Pause or resume play",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match/pause",
+      "existing_routes": [
+        "SpikeSimulationManager"
+      ],
+      "instances": [
+        {
+          "id": "match.pause.primary.1",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Resume",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.27
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.pause.other.2",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Guide",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.28
+            ],
+            "anchor_max": [
+              0.77,
+              0.38
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.pause.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Custom UI",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.39
+            ],
+            "anchor_max": [
+              0.77,
+              0.49
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.pause.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Restart",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.6
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.pause.other.5",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Return home",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.61
+            ],
+            "anchor_max": [
+              0.77,
+              0.71
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.pause.slider.6",
+          "component_id": "ui.input.slider",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Audio",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.7200000000000001
+            ],
+            "anchor_max": [
+              0.77,
+              0.82
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    },
+    {
+      "id": "screen.match.custom",
+      "purpose": "Customize the button layout and movement controls",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match/custom",
+      "existing_routes": [
+        "ActionButtonLayoutController"
+      ],
+      "instances": [
+        {
+          "id": "match.custom.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Layout edit field",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.32
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.custom.slider.2",
+          "component_id": "ui.input.slider",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Control scale",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.335
+            ],
+            "anchor_max": [
+              0.77,
+              0.485
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.custom.toggle.3",
+          "component_id": "ui.input.toggle",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Movement style",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.65
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.custom.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Finish editing",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.665
+            ],
+            "anchor_max": [
+              0.77,
+              0.815
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    },
+    {
+      "id": "screen.match.stats",
+      "purpose": "Inspect or tune runtime character stats",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match/stats",
+      "existing_routes": [
+        "ActionButtonLayoutController"
+      ],
+      "instances": [
+        {
+          "id": "match.stats.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "RAM stats",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.37
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.stats.step.2",
+          "component_id": "ui.input.stepper",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Live tuning",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.39
+            ],
+            "anchor_max": [
+              0.77,
+              0.59
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.stats.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Close",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.61
+            ],
+            "anchor_max": [
+              0.77,
+              0.81
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    },
+    {
+      "id": "screen.match.start",
+      "purpose": "Optional pre-match start gate, disabled by default",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match/start",
+      "existing_routes": [
+        "SpikeSimulationManager"
+      ],
+      "instances": [
+        {
+          "id": "match.start.primary.1",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Start match",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.77
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    },
+    {
+      "id": "screen.result.win",
+      "purpose": "Review stage rewards and continue, retry or return home",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/result/win",
+      "existing_routes": [
+        "BuildPvEVictoryLayout"
+      ],
+      "instances": [
+        {
+          "id": "result.win.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Score stars and rewards",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.32
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.win.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Next stage if eligible",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.335
+            ],
+            "anchor_max": [
+              0.77,
+              0.485
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.win.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Retry",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.65
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.win.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Home",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.665
+            ],
+            "anchor_max": [
+              0.77,
+              0.815
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "A focused result layer overlays the underlying presentation."
+    },
+    {
+      "id": "screen.result.loss",
+      "purpose": "Review defeat, open upgrades, retry or return home",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/result/loss",
+      "existing_routes": [
+        "BuildPvEDefeatLayout"
+      ],
+      "instances": [
+        {
+          "id": "result.loss.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Score and progression",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.32
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.loss.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Retry",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.335
+            ],
+            "anchor_max": [
+              0.77,
+              0.485
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.loss.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Upgrade",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.65
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.loss.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Home",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.665
+            ],
+            "anchor_max": [
+              0.77,
+              0.815
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "A focused result layer overlays the underlying presentation."
+    },
+    {
+      "id": "screen.result.arena",
+      "purpose": "Review settlement and return home, revisit arena or retry",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/result/arena",
+      "existing_routes": [
+        "BuildPvPSettlementLayout"
+      ],
+      "instances": [
+        {
+          "id": "result.arena.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Stake and settlement",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.32
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.arena.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Retry",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.335
+            ],
+            "anchor_max": [
+              0.77,
+              0.485
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.arena.other.3",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Arena lobby",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.65
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "result.arena.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Home",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.665
+            ],
+            "anchor_max": [
+              0.77,
+              0.815
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "A focused result layer overlays the underlying presentation."
+    },
+    {
+      "id": "screen.match.guide",
+      "purpose": "Navigate the spotlight tutorial or skip it",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match/guide",
+      "existing_routes": [
+        "DrawTutorialSpotlightOverlay"
+      ],
+      "instances": [
+        {
+          "id": "match.guide.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Spotlight and instructions",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.32
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.guide.other.2",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Previous",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.335
+            ],
+            "anchor_max": [
+              0.77,
+              0.485
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.guide.primary.3",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Next or finish",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.65
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.guide.other.4",
+          "component_id": "ui.action.secondary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Skip",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.665
+            ],
+            "anchor_max": [
+              0.77,
+              0.815
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    },
+    {
+      "id": "screen.match.replay",
+      "purpose": "Replay a completed match through the fallback panel",
+      "reference_viewport": [
+        1920,
+        1080
+      ],
+      "target_viewports": [
+        [
+          844,
+          390
+        ],
+        [
+          960,
+          540
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "figma_node_id": null,
+      "web_route": "/draft/match/replay",
+      "existing_routes": [
+        "PLAY AGAIN"
+      ],
+      "instances": [
+        {
+          "id": "match.replay.detail.1",
+          "component_id": "ui.detail.summary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Match complete",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.17
+            ],
+            "anchor_max": [
+              0.77,
+              0.47
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        },
+        {
+          "id": "match.replay.primary.2",
+          "component_id": "ui.action.primary",
+          "game_object_path": null,
+          "mapping_status": "unresolved",
+          "functional_purpose": "Replay",
+          "callbacks": null,
+          "bindings": null,
+          "layout": {
+            "anchor_min": [
+              0.23,
+              0.5
+            ],
+            "anchor_max": [
+              0.77,
+              0.8
+            ],
+            "pivot": [
+              0,
+              0
+            ],
+            "offset": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ],
+            "layer": 10,
+            "scaling": "Normalized top-left safe-content bounds. Groups distribute children within the rectangle.",
+            "safe_area": true,
+            "responsive_overrides": {
+              "compact": {
+                "min_hit_px": 44,
+                "overflow": "scroll within menus; keep match gestures on screen"
+              }
+            }
+          }
+        }
+      ],
+      "background_assets": [],
+      "gameplay_visibility": "Preserve the ball, net crossing, landing zone, characters and touch targets."
+    }
+  ]
+}

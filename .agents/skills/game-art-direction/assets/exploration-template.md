@@ -1,0 +1,2 @@
+# Direction candidate <ID / name>
+Concept and emotional tone; relation to genre/game assets; moodboard sources and licenses; swatches; rendered type samples; shape/icon language; component examples and state examples; composition with actual game content; background/depth/character integration; decoration and motion; hierarchy; accessibility/feasibility; tradeoffs; comparative screenshot path. Repeat 3–5 times with meaningful differences beyond palette. Use equivalent content for all candidates. Provide one selection question in Vietnamese.

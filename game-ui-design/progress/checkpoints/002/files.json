@@ -1,0 +1,242 @@
+[
+  {
+    "path": "AGENTS.md",
+    "bytes": 772,
+    "sha256": "81a7fd0e719de3d25ae852d8cc5e57cc549c57408dcb7a3d1488c115ed9fb33d"
+  },
+  {
+    "path": "RESUME.md",
+    "bytes": 4022,
+    "sha256": "080ead08f7e3a6fed33517b604081d8dfead3087888d5d563341b014d56d24e4"
+  },
+  {
+    "path": "state.json",
+    "bytes": 7481,
+    "sha256": "0bd5ec90d0c3bf9586ba2acabc62a87349a3903699adc94be44db8830e40b034"
+  },
+  {
+    "path": "draft/art-direction.md",
+    "bytes": 4156,
+    "sha256": "1a4f78d3df8039763857596b0d6da16ce1b7f0a69607da05aac5de42c167a381"
+  },
+  {
+    "path": "draft/component-map.json",
+    "bytes": 16384,
+    "sha256": "e469f7a54ae5c1318d49b9964cd23b5a98d99c07f31acf6566c3291a9f73dd9a"
+  },
+  {
+    "path": "draft/component-recipes.md",
+    "bytes": 3030,
+    "sha256": "eb5332f590569aced89c1a6a9b4853bb7250f8317e07ddeca4a9950a8caccdfe"
+  },
+  {
+    "path": "draft/design-tokens.json",
+    "bytes": 6821,
+    "sha256": "2278a1ebb0803d6a5068008b6528493755633eb0ea91328c382b50ec23e54ad2"
+  },
+  {
+    "path": "draft/inventory.md",
+    "bytes": 6613,
+    "sha256": "5469a2275e163093e1f3645250c1fc797fa4064381e7fe5eb853ef0fbae144f7"
+  },
+  {
+    "path": "draft/q01-atmosphere.png",
+    "bytes": 480642,
+    "sha256": "a542e555b29633bad54a20e53fa99613dce0a08c199638208191b8ebab361803"
+  },
+  {
+    "path": "draft/q02-athlete-framing.png",
+    "bytes": 125833,
+    "sha256": "c2c6d9aefb605440063029c50d14f586d6759eebb67f4758b00d022fd51c4634"
+  },
+  {
+    "path": "draft/screen-map.json",
+    "bytes": 143677,
+    "sha256": "163b78a708336bb2435de50d24804307c96e72f911ff502d20f5f106418e4390"
+  },
+  {
+    "path": "draft/tokens.css",
+    "bytes": 1482,
+    "sha256": "7b4ac0de116489ce1701980f170cd0f3143719659d4dc0696e5969c02cfe1d0e"
+  },
+  {
+    "path": "draft/directions/a.png",
+    "bytes": 81023,
+    "sha256": "c6d27ea5a3ef9eb1f363943a787edfbad27cdd42fc92b1f0338a84d1615520d6"
+  },
+  {
+    "path": "draft/directions/b.png",
+    "bytes": 70300,
+    "sha256": "ec8e5224b7058d106d5c8db7b357b2c4b0d4c623e0a4a7a7c27182a22fe9bc67"
+  },
+  {
+    "path": "draft/directions/c.png",
+    "bytes": 195012,
+    "sha256": "7584549be9973281d1036aad011e5bddd0654762544f23d88dd67e97d95fb7a9"
+  },
+  {
+    "path": "draft/directions/index.html",
+    "bytes": 1673,
+    "sha256": "c85604625832d487bac62e9307a4c6147e59542ac76011868889194253faa5f1"
+  },
+  {
+    "path": "draft/directions/README.md",
+    "bytes": 3509,
+    "sha256": "f6a755bd9487c4c845b4414a1b564e82669749cab22a5611a7b9bb946e48208c"
+  },
+  {
+    "path": "draft/figma-campaign/code.js",
+    "bytes": 30565,
+    "sha256": "869b9ae61268fc778f1ff2d16e359cb5e8631e497d2904fabad329d9d21d2795"
+  },
+  {
+    "path": "draft/figma-campaign/manifest.json",
+    "bytes": 256,
+    "sha256": "b22c580b344bd496fea32c1b836825f701c7cf5497bdcb579be86923000bb49c"
+  },
+  {
+    "path": "draft/figma-campaign/README.md",
+    "bytes": 2623,
+    "sha256": "f79fa78e65f71ffc3b0b5be311120045ee25ffa8a0cb11f6d6f6051d96428ba1"
+  },
+  {
+    "path": "draft/figma-home/code.js",
+    "bytes": 19099,
+    "sha256": "2c0f305cd6645bc1c13ed4daa6c6fa7b261f26c81b09e694a728e656668b4aa6"
+  },
+  {
+    "path": "draft/figma-home/manifest.json",
+    "bytes": 265,
+    "sha256": "c1ab3979668ef534c05f831c1dd0722d62418d4ba8ae04b32473b1949a44f6a0"
+  },
+  {
+    "path": "draft/figma-home/README.md",
+    "bytes": 1248,
+    "sha256": "352d4c9b8b024f4188ac44d0df822ddbd5fa4c68e627bd392102cd428e17c8b2"
+  },
+  {
+    "path": "draft/web/app.js",
+    "bytes": 13780,
+    "sha256": "976468a11b0a1c659d67f2aec1450c4de3344f2b1ee9ea92033db2e8ce6cc3a5"
+  },
+  {
+    "path": "draft/web/index.html",
+    "bytes": 20723,
+    "sha256": "79d87eb1eb80c820199e80963522dca861d0452499d7e0ad37e82f64d09afe42"
+  },
+  {
+    "path": "draft/web/README.md",
+    "bytes": 1029,
+    "sha256": "df991a5af55c562d230d5ae85a8d337bda743728084a9d7888d84cfbae3ee3dc"
+  },
+  {
+    "path": "draft/web/serve.js",
+    "bytes": 1185,
+    "sha256": "4870e1758d4dd575b5cd84eaeec71507b6e932f468feb98e820a9482eca58395"
+  },
+  {
+    "path": "draft/web/style.css",
+    "bytes": 24715,
+    "sha256": "f9dee5f122187663f7d48ba0e8b842bf0900ee078752357786f708b0600c15eb"
+  },
+  {
+    "path": "draft/web/assets/alt_arena.jpg",
+    "bytes": 265942,
+    "sha256": "776d88c36d578ecc2934a0378d33d15d658b5bbc5846228ba01b2da1b905ecc6"
+  },
+  {
+    "path": "draft/web/assets/char_idle.png",
+    "bytes": 6656,
+    "sha256": "8521f6dc3a89677814c10e659f4ca95fce0f714239069699af97368b24ae7ae7"
+  },
+  {
+    "path": "draft/web/assets/char_jump.png",
+    "bytes": 7498,
+    "sha256": "130d10de9bab6812c2abe3cf3c08fad291130485a7e9effe606d8b390723d810"
+  },
+  {
+    "path": "draft/web/assets/char_serve.png",
+    "bytes": 6739,
+    "sha256": "93f89c769d5ca1498a23f13025599328aba22c981e7b32fa934f6c26afc6e616"
+  },
+  {
+    "path": "draft/web/assets/char_spike_strong.png",
+    "bytes": 7772,
+    "sha256": "93b4843e06d5ae1d4947e4743afa3d3fd1056a3a31d8a8969bc12a1481788bb9"
+  },
+  {
+    "path": "draft/web/assets/court.jpg",
+    "bytes": 277279,
+    "sha256": "37f810778afc9f382a55517e4dc290003b73b55512b1db07ea0a63c2f43e8994"
+  },
+  {
+    "path": "draft/web/assets/opponent.png",
+    "bytes": 7319,
+    "sha256": "0b68bdf56e69905bbcec5aba7908f63cae5843dfe152aac05282fd470e6ceea4"
+  },
+  {
+    "path": "draft/web/assets/volleyball_icon.png",
+    "bytes": 23396,
+    "sha256": "87fa60fb4ddfec19534d99c2acecd975413ae853c3e49bdc1a480fd6c39fea33"
+  },
+  {
+    "path": "evidence/campaign-cleared-preview.png",
+    "bytes": 338304,
+    "sha256": "5d68cbcba939c17d9853c0e1763de54a6b438d8cf521322d3124943da157145c"
+  },
+  {
+    "path": "evidence/campaign-compact-844x390.png",
+    "bytes": 133152,
+    "sha256": "a06337dad85dd9d7c28350daffc759a7ca85a8f78386110d1593d173fe3e25fa"
+  },
+  {
+    "path": "evidence/campaign-locked-arena-preview.png",
+    "bytes": 376636,
+    "sha256": "c097b65e6c75e8d5b998cb3fac9354d3a2037cbdd5df49c8e76d65f806591164"
+  },
+  {
+    "path": "evidence/campaign-preview.png",
+    "bytes": 337014,
+    "sha256": "458f1fdf4619d1c6ede53147117bac6f664e305e8fbe42841067fca6c46e6e52"
+  },
+  {
+    "path": "evidence/capabilities.md",
+    "bytes": 1642,
+    "sha256": "ce8ab02e130995e44fd6e6285196865c9eaf2549644a4ba3b5e67feec35869cc"
+  },
+  {
+    "path": "evidence/figma-readback.md",
+    "bytes": 1297,
+    "sha256": "a63ac3d737cd797464defa49ffded95cf773472556c075d0c67f89c3de47123e"
+  },
+  {
+    "path": "evidence/home-layout.png",
+    "bytes": 188358,
+    "sha256": "5c9f0807f372f870a1ac68565b1d69bce9da41aa2a921b0fd3b5650949ef78ba"
+  },
+  {
+    "path": "evidence/system-checks.md",
+    "bytes": 1715,
+    "sha256": "c840698a886a9004815153962e0e06e9fd61616c1d74e9b747b6aa2bc41c4214"
+  },
+  {
+    "path": "evidence/baseline/asset-contact-sheet.png",
+    "bytes": 184811,
+    "sha256": "c7b58700c2a255b189a3fb4f757ef675b700259fc9db6972806ffa49798a2054"
+  },
+  {
+    "path": "evidence/baseline/asset-observations.md",
+    "bytes": 1555,
+    "sha256": "9ccd91979cc98a04d7efab54476743627c29ee9db7dcb6b5419d2af0264f8c96"
+  },
+  {
+    "path": "evidence/baseline/provenance.md",
+    "bytes": 3502,
+    "sha256": "d3b3758e53d1ed52372292d64848d6ae755ca69834a6acde68a655a4506e24b6"
+  },
+  {
+    "path": "progress/prompts.jsonl",
+    "bytes": 7390,
+    "sha256": "da204b6cf1b88853d7b5cbd7ed563a4718064561142a4eb65ea6618f7a14bd29"
+  }
+]

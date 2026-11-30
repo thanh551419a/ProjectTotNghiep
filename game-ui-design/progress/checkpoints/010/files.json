@@ -1,0 +1,81 @@
+{
+  "checkpoint": "010",
+  "prompt_id": "p24",
+  "files": [
+    {
+      "path": "state.json",
+      "bytes": 16126,
+      "sha256": "ecd93746f756c385867c54b13ce53ab45cc0ff2019e4f1371ec47cad6072e68b"
+    },
+    {
+      "path": "RESUME.md",
+      "bytes": 3361,
+      "sha256": "bb07789dd5a723cfcf9fd3f6254891933ea176eab0e1d00ab7fdcce4e07cc1bc"
+    },
+    {
+      "path": "progress/prompts.jsonl",
+      "bytes": 23231,
+      "sha256": "e582b404528ed3db8897414099075bd45ba01d5c70d2416c7b6db94d851a5473"
+    },
+    {
+      "path": "draft/web/index.html",
+      "bytes": 30537,
+      "sha256": "108a27460f969743645af8b06e392aa381851e452c4860746ca639da739d5353"
+    },
+    {
+      "path": "draft/web/style.css",
+      "bytes": 55449,
+      "sha256": "ebd9cf9867ed1ee451bb4c5d9c7597c9b85c208fa6e624372a5b431c49e035ab"
+    },
+    {
+      "path": "draft/web/app.js",
+      "bytes": 40075,
+      "sha256": "73bf7cd2bc62b11fb3e0d993f0018a89b7492930199b786b8c7558380a2e391b"
+    },
+    {
+      "path": "draft/figma-roster/manifest.json",
+      "bytes": 154,
+      "sha256": "6a8ee7731920e15a6b6c196e6cde47ef1ad2da1709af802da2dc0713505c29af"
+    },
+    {
+      "path": "draft/figma-roster/code.js",
+      "bytes": 11165,
+      "sha256": "f5b2120865067a6d089406eb4a1585f190d94f4c258b950cb03e64085e2f6f8a"
+    },
+    {
+      "path": "draft/figma-roster/README.md",
+      "bytes": 978,
+      "sha256": "d5741c197d0f7e4c53c94475c77a6dd3e234f64a7785610fd224bdb8fc22bd8b"
+    },
+    {
+      "path": "draft/roster-directions/a-dossier-vault.png",
+      "bytes": 149921,
+      "sha256": "378e038e43e4e08e1dcb5e515ec193957c5df67349128baef0be1eacd592680a"
+    },
+    {
+      "path": "draft/roster-directions/b-sideline-deck.png",
+      "bytes": 217587,
+      "sha256": "d19845c5da3acf516ec99eb91bb667036b2dc96ed46553fb14f21d9b5e5e56f2"
+    },
+    {
+      "path": "draft/roster-directions/c-tactical-table.png",
+      "bytes": 113251,
+      "sha256": "b6780ee8a3dbf9958241bf0f0f9c9d963663e79bd0e0d1a3e89253c5d3d11164"
+    },
+    {
+      "path": "evidence/roster-preview.png",
+      "bytes": 149921,
+      "sha256": "378e038e43e4e08e1dcb5e515ec193957c5df67349128baef0be1eacd592680a"
+    },
+    {
+      "path": "evidence/roster-locked-preview.png",
+      "bytes": 151698,
+      "sha256": "d780d58f3848b60ca8a97f322adf96728911e1369281bf89475419cc7dfc42ed"
+    },
+    {
+      "path": "evidence/roster-compact-844x390.png",
+      "bytes": 75744,
+      "sha256": "40b492eb7e366978e7df184f187421e7672532a8ffc655ab9ab04b4bb9e220a8"
+    }
+  ]
+}

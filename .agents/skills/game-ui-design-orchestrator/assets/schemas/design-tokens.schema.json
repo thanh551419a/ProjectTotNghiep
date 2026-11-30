@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "design-tokens",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_unit": {
+      "enum": [
+        "px",
+        "dp",
+        "pt"
+      ]
+    },
+    "tokens": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "color",
+              "dimension",
+              "number",
+              "fontFamily",
+              "fontWeight",
+              "duration",
+              "easing",
+              "shadow",
+              "string",
+              "border",
+              "typography"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "object",
+              "array"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "px",
+              "dp",
+              "pt",
+              "ms",
+              "ratio",
+              "none"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "type",
+          "value",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "omissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "version",
+    "reference_unit",
+    "tokens",
+    "omissions"
+  ],
+  "additionalProperties": false
+}

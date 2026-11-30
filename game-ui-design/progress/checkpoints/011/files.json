@@ -1,0 +1,66 @@
+{
+  "checkpoint": "011",
+  "prompt_id": "p25",
+  "files": [
+    {
+      "path": "state.json",
+      "bytes": 17375,
+      "sha256": "a0ff64fde78bf3b8b4a58ac9e7d3a771ef5c25792aee69ab6a8ea21014c8b083"
+    },
+    {
+      "path": "RESUME.md",
+      "bytes": 2701,
+      "sha256": "14dd3904610d21e55738114c16d52c48b785701f78a0a6b2f6f5d528eb7c7998"
+    },
+    {
+      "path": "progress/prompts.jsonl",
+      "bytes": 25835,
+      "sha256": "bfd44ed88e123d1e7ac9e3bba69f1277eda234801273d55c3dabf3c85c3d2dda"
+    },
+    {
+      "path": "draft/web/index.html",
+      "bytes": 30547,
+      "sha256": "9e272339bded351a3f8abe65dd930c33a16f6123a4d5dbf81417f7fb19982373"
+    },
+    {
+      "path": "draft/web/style.css",
+      "bytes": 57291,
+      "sha256": "1c064aaedb59eca142011170e10945cd4df853b4c1c450a5124bccd532be7b2b"
+    },
+    {
+      "path": "draft/web/app.js",
+      "bytes": 37841,
+      "sha256": "03fd0be79fa54a5047554b015ea59ac105cfa521c556ddaa036a43620bc84bc1"
+    },
+    {
+      "path": "draft/figma-roster/code.js",
+      "bytes": 10862,
+      "sha256": "f933abe426bf2a5c37bc7c357fa0b6964eed210911b593e2114a8eb834c520da"
+    },
+    {
+      "path": "draft/figma-roster/README.md",
+      "bytes": 1060,
+      "sha256": "cb8e1c3e98046ba788851e422d1c85d9918490355a7e231b63130b04224133aa"
+    },
+    {
+      "path": "evidence/roster-preview.png",
+      "bytes": 274834,
+      "sha256": "751d704daadbc4ff1b56d3b9ed795d8354b3445af9009c546fab41808d79fe00"
+    },
+    {
+      "path": "evidence/roster-left-right-refined.png",
+      "bytes": 262596,
+      "sha256": "f20e547150e1fecbff802e623682cf782dd58a7a6d211152a85e001c2266dfc4"
+    },
+    {
+      "path": "evidence/roster-locked-preview.png",
+      "bytes": 278175,
+      "sha256": "b9d93eeac31350eb03ea88a62437e3792885e176f65adc354651a46bc3845bcc"
+    },
+    {
+      "path": "evidence/roster-compact-844x390.png",
+      "bytes": 125711,
+      "sha256": "01c202b274bd5f1d7ea8d81e5d40588a574e859129a1dc7d40e47b7cb39e8ace"
+    }
+  ]
+}

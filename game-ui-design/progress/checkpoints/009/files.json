@@ -1,0 +1,71 @@
+{
+  "checkpoint": "009",
+  "prompt_id": "p23",
+  "files": [
+    {
+      "path": "state.json",
+      "bytes": 14243,
+      "sha256": "1ab8529d413e7ddaf62e01f590a85703546d0391e64504be1a0d169e31cbe34e"
+    },
+    {
+      "path": "RESUME.md",
+      "bytes": 3511,
+      "sha256": "652105d29810d2ba8bfe45226713592718a3aa2392242a5edda464a493de937a"
+    },
+    {
+      "path": "progress/prompts.jsonl",
+      "bytes": 21048,
+      "sha256": "abf438889f5546572769c02158116d7dcd08de5f095b09e7d89450b088608648"
+    },
+    {
+      "path": "draft/web/index.html",
+      "bytes": 28671,
+      "sha256": "b2f9e7902b74da80668c82237cc67432e0b83975c46e4b93dd07b2c80eee032c"
+    },
+    {
+      "path": "draft/web/style.css",
+      "bytes": 37293,
+      "sha256": "2f715b1acd991810a90b0808f3be526699e41787c3748069d3db193c2bad9740"
+    },
+    {
+      "path": "draft/web/app.js",
+      "bytes": 24476,
+      "sha256": "ef2349844de1e03e72a7646127495654ebfef3bf8c13552d41874fdbf96635fa"
+    },
+    {
+      "path": "draft/figma-scouting/code.js",
+      "bytes": 27405,
+      "sha256": "d11706f6e1a252d4a5cc6b35bc138f7ccc114a87d9679166d553053fe3ad5d4a"
+    },
+    {
+      "path": "draft/figma-scouting/README.md",
+      "bytes": 1436,
+      "sha256": "1a2e158efe15502896d04e4d3abbf05bd19ac369febfd5d03f979ea3af39cab3"
+    },
+    {
+      "path": "evidence/scouting-preview.png",
+      "bytes": 252235,
+      "sha256": "2563d0ef90b68f0bd76c37ac1614ceefaa0c484ab3cb6f7b6027ed1c59ed7168"
+    },
+    {
+      "path": "evidence/scouting-pool-tab.png",
+      "bytes": 251957,
+      "sha256": "91bd4ceaac02fd95a96b2b90c5b77aa8656f480cd231168c63cd3d2cc4216a9c"
+    },
+    {
+      "path": "evidence/scouting-reveal-single.png",
+      "bytes": 124301,
+      "sha256": "4c03548fd97d90e6faa8fde98f4df0396198dfbae4656738baba23167021f93a"
+    },
+    {
+      "path": "evidence/scouting-reveal-ten.png",
+      "bytes": 96926,
+      "sha256": "3d289cac858996c3fd2d4f7cb233b9434c61b5a256969c3da924f2cf5bb52aa8"
+    },
+    {
+      "path": "evidence/scouting-compact-844x390.png",
+      "bytes": 125197,
+      "sha256": "28959311e448c1eca0f9b2fc7e4f96d9fe3d419b1af1124d00db816f8172e365"
+    }
+  ]
+}

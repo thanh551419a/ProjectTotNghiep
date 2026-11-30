@@ -1,0 +1,66 @@
+{
+  "checkpoint": "012",
+  "prompt_id": "p26",
+  "files": [
+    {
+      "path": "state.json",
+      "bytes": 18563,
+      "sha256": "87542169de69afdc64b906f037e5466d97c408d83706efc3309b9922a19bf940"
+    },
+    {
+      "path": "RESUME.md",
+      "bytes": 3187,
+      "sha256": "f788cd9be3a244f1172e38572f609e323494a0049cc2be7a9e352035f5793bc4"
+    },
+    {
+      "path": "progress/prompts.jsonl",
+      "bytes": 28570,
+      "sha256": "64c23cc798ce583c70ca7a12e58314a59dd46b9a41bd17304ff8509ea2be4595"
+    },
+    {
+      "path": "draft/web/index.html",
+      "bytes": 30547,
+      "sha256": "2e58d5f0fba98eba9fed155daa11ef2b1cd45c466cabe4bd7513bfa77bd0df6c"
+    },
+    {
+      "path": "draft/web/style.css",
+      "bytes": 66963,
+      "sha256": "8aaf68c7522161ecdcd0c5b531ef598607d6fbb82a6c8666fcc21f444de831c9"
+    },
+    {
+      "path": "draft/web/app.js",
+      "bytes": 39174,
+      "sha256": "b9faff48e439c7a981fd3a7710f417a714ab3fa6bedc571f150facc71e81e253"
+    },
+    {
+      "path": "draft/figma-roster/code.js",
+      "bytes": 11165,
+      "sha256": "99ca22bc740c4ae8c2419da5c8570b7348a7295da12605cab468ed6de0d947de"
+    },
+    {
+      "path": "evidence/roster-preview.png",
+      "bytes": 283682,
+      "sha256": "3151e918c4c696b8520b986051299abfd842d14d1ce4b552a85ec15db5fe7e9f"
+    },
+    {
+      "path": "evidence/roster-max-preview.png",
+      "bytes": 283796,
+      "sha256": "d5da03f812e4f69fbd6e2c6570af5db8aee12d38d64ac58319c977817d72d8da"
+    },
+    {
+      "path": "evidence/roster-locked-preview.png",
+      "bytes": 287685,
+      "sha256": "6e6d05602f0d411844fb0209f4c3461e5685aed2e68fb7cea0fc6d275dcecb55"
+    },
+    {
+      "path": "evidence/roster-left-right-refined.png",
+      "bytes": 270919,
+      "sha256": "798825e25c0de1c11e7ce8fa4331ff39daea9e99ecc9f76334fffad313c4cd8c"
+    },
+    {
+      "path": "evidence/roster-compact-844x390.png",
+      "bytes": 131727,
+      "sha256": "ba9865c1bec52bce7b89a99d7f0dc3b1bc2a545273c2aaa9f274015dca0a6236"
+    }
+  ]
+}

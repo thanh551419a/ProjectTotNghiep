@@ -1,0 +1,5 @@
+interface:
+  display_name: "Layout Refinement"
+  short_description: "Refine existing game screen composition, layout, grouping, anchors and gameplay HUD ergonomics witho"
+policy:
+  allow_implicit_invocation: false

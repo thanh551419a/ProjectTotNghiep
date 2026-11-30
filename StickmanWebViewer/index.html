@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Spike Cross — Interactive 2D Stickman Rig & Frame Studio</title>
+  <style>
+    :root {
+      --bg: #0d121b;
+      --panel: #151d2b;
+      --panel-2: #1d273b;
+      --border: #2c3b57;
+      --text: #eef2f9;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --purple: #c084fc;
+      --amber: #f59e0b;
+      --good: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    header {
+      background: #101723;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .title-wrap h1 { font-size: 17px; font-weight: 700; }
+    .title-wrap p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: #26344f;
+      color: var(--text);
+      border: 1px solid #394e75;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { background: #324466; }
+    .btn.primary { background: var(--accent); color: #06121e; border-color: var(--accent); font-weight: 700; }
+    .btn.save-btn { background: var(--good); color: #051b0e; border-color: #4ade80; font-weight: 700; padding: 7px 14px; }
+    .btn.save-btn:hover { filter: brightness(1.08); }
+    .btn.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+    .btn.danger:hover { background: rgba(239, 68, 68, 0.3); }
+    .btn.active-toggle { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #7dd3fc; }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .live-badge.dirty {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 265px 1fr 360px;
+      gap: 12px;
+      padding: 12px;
+      max-width: 1760px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .anim-list { display: flex; flex-direction: column; gap: 5px; max-height: 430px; overflow-y: auto; }
+    .anim-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .anim-btn:hover { border-color: #48608a; background: #24314a; }
+    .anim-btn.active { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #fff; }
+    .anim-btn .tag { font-size: 11px; padding: 2px 6px; border-radius: 5px; background: rgba(10,15,24,0.65); color: var(--muted); }
+    .anim-btn.compare-btn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .anim-btn.compare-btn.active { background: rgba(245, 158, 11, 0.28); border-color: #fbbf24; color: #fff; }
+
+    .stage-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .canvas-container {
+      flex: 1;
+      min-height: 430px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: linear-gradient(180deg, #dbe6f6 0%, #eef3fb 78%, #e4c08b 78%, #d4a66a 100%);
+      user-select: none;
+    }
+    .canvas-container.bg-light { background: #e8edf4; }
+    .canvas-container.bg-dark { background: radial-gradient(circle at center, #253147 0%, #111723 100%); }
+    .canvas-container.bg-checker {
+      background-color: #cbd5e1;
+      background-image:
+        linear-gradient(45deg, #94a3b8 25%, transparent 25%),
+        linear-gradient(-45deg, #94a3b8 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #94a3b8 75%),
+        linear-gradient(-45deg, transparent 75%, #94a3b8 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+    canvas#stageCanvas { max-width: 100%; height: auto; cursor: crosshair; }
+    .stage-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .hud-pill {
+      background: rgba(13, 18, 27, 0.82);
+      color: #f8fafc;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .stage-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 11.5px;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .stage-hint span {
+      background: rgba(255,255,255,0.82);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--panel-2);
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .btn-group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+
+    .filmstrip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px;
+      background: #101622;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .frame-thumb {
+      flex: 0 0 auto;
+      width: 90px;
+      background: #e8edf4;
+      border-radius: 7px;
+      border: 2px solid transparent;
+      padding: 3px;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.1s, border-color 0.1s;
+    }
+    .frame-thumb:hover { transform: translateY(-2px); }
+    .frame-thumb.current {
+      border-color: var(--amber);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+    }
+    .frame-thumb canvas { width: 100%; height: auto; display: block; border-radius: 4px; }
+    .frame-thumb span { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: #1e293b; }
+
+    .inspector-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-height: calc(100vh - 95px);
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+    .control-block {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      gap: 6px;
+    }
+    .val-highlight { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 18px; }
+    input[type="number"], select {
+      background: #0f1521;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    input[type="number"] { width: 66px; text-align: right; }
+    .joint-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .joint-row {
+      display: grid;
+      grid-template-columns: 112px 1fr 58px;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .joint-row label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .joint-row.right-limb label { color: #7dd3fc; }
+    .joint-row.left-limb label { color: #d8b4fe; }
+    .joint-row.spine-limb label { color: #fde68a; }
+    .joint-row.root-pos label { color: #86efac; }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .preset-btn {
+      background: #121927;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .preset-btn:hover, .preset-btn.active { background: rgba(56,189,248,0.2); color: #fff; border-color: var(--accent); }
+    .check-row { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; user-select: none; }
+    .legend-row { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+    .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; }
+    @media (max-width: 1220px) {
+      .workspace { grid-template-columns: 1fr; }
+      .inspector-scroll { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <h1>🏐 THE SPIKE CROSS — Interactive 2D Stickman Rig & Frame Editor</h1>
+      <p>Kéo trực tiếp các chấm khớp trên sân khấu: khớp con giữ nguyên hướng & góc xoay, vị trí tự động ăn theo khớp cha!</p>
+    </div>
+    <div class="header-actions">
+      <button id="btnUndo" class="btn" title="Ctrl+Z">↩ Undo</button>
+      <button id="btnRedo" class="btn" title="Ctrl+Y">↪ Redo</button>
+      <button id="btnSaveCurrentPng" class="btn save-btn" title="Ctrl+S — Xuất PNG của Anim đang chọn & lưu Rig JSON">💾 Lưu Anim này ra PNG</button>
+      <button id="btnSaveAllPng" class="btn" title="Xuất lại toàn bộ 10 file PNG vào StickmanAssets_Preview/">📦 Xuất Tất Cả PNG (10)</button>
+      <div id="liveBadge" class="live-badge">
+        <span class="dot"></span>
+        <span id="liveStatusText">ĐÃ ĐỒNG BỘ</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- CỘT TRÁI: DANH SÁCH ANIMATION -->
+    <section class="card">
+      <div class="card-title">
+        <span>Danh sách Animation</span>
+        <button id="btnNewAnim" class="btn" style="padding:3px 8px;font-size:11px;">+ Tạo Anim Mới</button>
+      </div>
+      <div id="animList" class="anim-list"></div>
+      <button id="btnCompareSpikes" class="anim-btn compare-btn">
+        <span>⚡ So sánh 3 cấp Spike</span>
+        <span class="tag">Light/Med/Strong</span>
+      </button>
+
+      <div class="control-block" style="margin-top:auto; font-size:12px; color:var(--muted); line-height:1.55;">
+        <div class="card-title">Hướng dẫn Kéo Khớp</div>
+        • <b>Kéo chấm khớp bất kỳ</b>: Khớp cha xoay, khớp ngoài giữ nguyên hướng & góc xoay, vị trí tự đi theo khớp cha.<br/>
+        • <b>Giữ Shift + Kéo</b>: Xoay cứng cả khớp ngoài theo khớp cha.<br/>
+        • <b>Kéo thoi xanh lá (Hông)</b>: Di chuyển tự do toàn bộ cơ thể.<br/>
+        • <b>Ctrl+S</b>: Lưu thẳng vào <code>StickmanAssets_Preview/*.png</code>.
+      </div>
+    </section>
+
+    <!-- CỘT GIỮA: SÂN KHẤU KÉO THẢ KHỚP + TIMELINE FRAME -->
+    <section class="card stage-panel">
+      <div id="stageWrap" class="canvas-container">
+        <div class="stage-hud">
+          <div id="hudAnimName" class="hud-pill">BUMP</div>
+          <div id="hudJointHover" class="hud-pill" style="color:#fde68a;">Kéo chấm tròn trên người để sửa khớp</div>
+          <div id="hudFrameInfo" class="hud-pill">Frame 1 / 5</div>
+        </div>
+        <canvas id="stageCanvas" width="820" height="450"></canvas>
+        <div class="stage-hint">
+          <span>🟢 Hông (Vị trí X/Y) &nbsp;|&nbsp; 🟡 Lưng/Vai/Mắt &nbsp;|&nbsp; 🔵 Tay & Chân Phải &nbsp;|&nbsp; 🟣 Tay & Chân Trái</span>
+          <span id="lblCoords">256 × 256 px</span>
+        </div>
+      </div>
+
+      <!-- Thanh Điều khiển Phát & Chế độ Sửa Khớp -->
+      <div class="toolbar-row">
+        <div class="btn-group">
+          <button id="btnPlayPause" class="btn primary">▶ Play (Space)</button>
+          <button id="btnPlayOnce" class="btn">▶ Chạy 1 lần</button>
+          <button id="btnPrevFrame" class="btn">◀</button>
+          <button id="btnNextFrame" class="btn">▶</button>
+          <button id="btnLoopToggle" class="btn active-toggle">🔁 Loop: BẬT</button>
+        </div>
+        <div class="btn-group">
+          <button id="btnToggleGizmos" class="btn active-toggle">🛠 Hiện Chấm Khớp: BẬT</button>
+          <select id="selGizmoFilter" title="Lọc chấm khớp khi 2 tay/chân đè lên nhau">
+            <option value="all">Hiện đủ Khớp 2 bên</option>
+            <option value="right">Chỉ chấm Phải 🔵 + Thân</option>
+            <option value="left">Chỉ chấm Trái 🟣 + Thân</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Thanh Quản lý Thêm / Xóa / Nội suy Frame -->
+      <div class="toolbar-row">
+        <div class="btn-group">
+          <span style="font-size:12px;font-weight:700;color:var(--muted);margin-right:4px;">QUẢN LÝ FRAME:</span>
+          <button id="btnAddFrame" class="btn" title="Nhân đôi frame hiện tại thêm vào sau">➕ Thêm Frame</button>
+          <button id="btnTweenFrame" class="btn" title="Tự động tạo 1 frame trung gian mượt giữa Frame này và Frame kế tiếp">✨ Chèn Frame Nội suy (Tween)</button>
+          <button id="btnCopyPose" class="btn">📋 Copy Pose</button>
+          <button id="btnPastePose" class="btn">📥 Paste Pose</button>
+        </div>
+        <div class="btn-group">
+          <button id="btnMoveLeft" class="btn" title="Đẩy frame sang trái">⬅ Đẩy Trái</button>
+          <button id="btnMoveRight" class="btn" title="Đẩy frame sang phải">Đẩy Phải ➡</button>
+          <button id="btnDeleteFrame" class="btn danger" title="Xóa frame hiện tại">🗑 Xóa Frame</button>
+        </div>
+      </div>
+
+      <!-- Dải Filmstrip từng Frame -->
+      <div>
+        <div class="card-title" style="margin-bottom:5px;">
+          <span>Dải Frame (Click vào Frame bất kỳ để dừng & sửa khớp trực tiếp)</span>
+          <span id="spriteFileLabel" style="text-transform:none; color:#7dd3fc;">Bump.png</span>
+        </div>
+        <div id="filmstrip" class="filmstrip"></div>
+      </div>
+    </section>
+
+    <!-- CỘT PHẢI: THÔNG SỐ TỪNG KHỚP & THỜI GIAN CHẠY -->
+    <section class="card inspector-scroll">
+      <!-- Khối 1: Chỉnh chính xác từng Khớp của Frame đang chọn -->
+      <div class="control-block">
+        <div class="card-title">
+          <span>🛠 Thông số Khớp (Frame <span id="lblActiveFrameNum">1</span>)</span>
+          <div style="display:flex;gap:4px;">
+            <button id="btnSnapFloor" class="btn" style="padding:2px 7px;font-size:11px;" title="Hạ/nâng Hông Y để chân thấp nhất chạm đúng mặt sân Y=234">⬇ Chạm sàn</button>
+            <button id="btnSwapLimbs" class="btn" style="padding:2px 7px;font-size:11px;" title="Hoán đổi góc Tay/Chân Trái ↔ Phải">⇄ Đảo T↔P</button>
+          </div>
+        </div>
+
+        <div class="joint-grid" id="jointSlidersContainer">
+          <!-- Sinh tự động cho hipX, hipY và 11 góc khớp -->
+        </div>
+
+        <div class="control-row" style="margin-top:4px;">
+          <span>✨ Hiệu ứng VFX ở Frame này:</span>
+          <select id="selVfx">
+            <option value="0">0 — Không có VFX</option>
+            <option value="1">1 — Sóng đệm Đỡ bóng (Bump Cyan)</option>
+            <option value="10">10 — Vệt tung bóng (Serve Toss)</option>
+            <option value="11">11 — Vệt chém Phát bóng (Serve Slash)</option>
+            <option value="12">12 — Dư ảnh Phát bóng (Serve Fade)</option>
+            <option value="2">2 — Tia sáng tụ lực (Attack Spark)</option>
+            <option value="3">3 — Vệt vút trên đầu (Attack Smear)</option>
+            <option value="4">4 — Lưỡi liềm Vàng (Attack Slash)</option>
+            <option value="5">5 — Dư ảnh Vàng (Attack Fade)</option>
+            <option value="22">22 — Vút đầu Nhẹ (Light Smear)</option>
+            <option value="23">23 — Vệt chém Xanh (Light Slash)</option>
+            <option value="24">24 — Dư ảnh Xanh (Light Fade)</option>
+            <option value="31">31 — Tia nạp Cam (Medium Spark)</option>
+            <option value="32">32 — Vút đầu Cam (Medium Smear)</option>
+            <option value="33">33 — Lưỡi liềm Cam (Medium Slash)</option>
+            <option value="34">34 — Dư ảnh Cam (Medium Fade)</option>
+            <option value="41">41 — Sao Hào Quang Đỏ (Strong Star)</option>
+            <option value="42">42 — Vút đầu Lửa Kép (Strong Smear)</option>
+            <option value="43">43 — Đại Lưỡi Liềm Kép + Nổ (Strong)</option>
+            <option value="44">44 — Dư ảnh Lửa Đỏ (Strong Fade)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Khối 2: Tăng giảm thời gian chạy & FPS -->
+      <div class="control-block">
+        <div class="card-title">⏱ Thời gian chạy & Tốc độ Anim</div>
+        <div class="control-row">
+          <span>Tổng thời gian 1 chu kỳ:</span>
+          <span id="lblCycleSec" class="val-highlight">0.42s</span>
+        </div>
+        <input id="sliderDuration" type="range" min="0.10" max="3.00" step="0.01" value="0.42" />
+        <div class="control-row">
+          <span>Tốc độ FPS:</span>
+          <div>
+            <input id="numFps" type="number" min="1" max="60" step="0.5" value="12" />
+            <span style="font-size:11.5px;color:var(--muted);">FPS</span>
+          </div>
+        </div>
+        <input id="sliderFps" type="range" min="1" max="60" step="0.5" value="12" />
+        <div class="preset-grid">
+          <button class="preset-btn" data-mult="0.2">0.2x</button>
+          <button class="preset-btn" data-mult="0.5">0.5x</button>
+          <button class="preset-btn active" data-mult="1">1.0x</button>
+          <button class="preset-btn" data-mult="1.5">1.5x</button>
+        </div>
+      </div>
+
+      <!-- Khối 3: Onion Skin & Hiển thị sân khấu -->
+      <div class="control-block">
+        <div class="card-title">👁 Hiển thị & Soi chuyển động</div>
+        <label class="check-row">
+          <input type="checkbox" id="chkOnion" checked />
+          <span>Onion Skin (Hiện bóng mờ Frame trước)</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="chkGuides" checked />
+          <span>Hiện mặt sân (Y=234) & khung 256×256</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="chkFlipX" />
+          <span>Lật ngang nhân vật (Xem thử Team Phải)</span>
+        </label>
+        <div class="control-row">
+          <span>Độ phóng đại (Zoom):</span>
+          <span id="lblZoom" class="val-highlight">1.55x</span>
+        </div>
+        <input id="sliderZoom" type="range" min="0.85" max="2.15" step="0.05" value="1.55" />
+        <div class="control-row">
+          <span>Nền sân khấu:</span>
+          <select id="selBg">
+            <option value="court">Sân bóng chuyền</option>
+            <option value="bg-light">Xám sáng (Preview)</option>
+            <option value="bg-dark">Studio tối</option>
+            <option value="bg-checker">Ô cờ trong suốt (Alpha)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // HẰNG SỐ GIẢI PHẪU 2D CAPSULE STICKMAN (KHỚP 100% VỚI GENERATOR C#)
+    // =========================================================================
+    const CELL_SIZE = 256;
+    const GROUND_Y = 234;
+    const LOWER_TORSO_LEN = 24.0;
+    const UPPER_TORSO_LEN = 26.0;
+    const HEAD_RADIUS = 18.5;
+    const HEAD_NECK_OFFSET = 19.0;
+    const THIGH_LEN = 32.0;
+    const SHIN_LEN = 32.0;
+    const UPPER_ARM_LEN = 26.5;
+    const FOREARM_LEN = 26.5;
+
+    const TORSO_THICK = 15.0;
+    const LEG_THICK = 13.5;
+    const ARM_THICK = 12.0;
+
+    const JOINT_DEFS = [
+      { key: "hipX",          label: "🟢 Hông X (px)",       min: 20,   max: 236, step: 0.5, cls: "root-pos" },
+      { key: "hipY",          label: "🟢 Hông Y (px)",       min: 40,   max: 225, step: 0.5, cls: "root-pos" },
+      { key: "lowerTorsoDeg", label: "🟡 Lưng dưới (°)",     min: -180, max: 180, step: 1,   cls: "spine-limb" },
+      { key: "upperTorsoDeg", label: "🟡 Lưng trên (°)",     min: -180, max: 180, step: 1,   cls: "spine-limb" },
+      { key: "headLookDeg",   label: "🟡 Hướng mắt (°)",     min: -60,  max: 60,  step: 1,   cls: "spine-limb" },
+      { key: "fArmDeg",       label: "🔵 Bắp tay Phải (°)",  min: -180, max: 180, step: 1,   cls: "right-limb" },
+      { key: "fForeDeg",      label: "🔵 Cẳng tay Phải (°)", min: -180, max: 180, step: 1,   cls: "right-limb" },
+      { key: "bArmDeg",       label: "🟣 Bắp tay Trái (°)",  min: -180, max: 180, step: 1,   cls: "left-limb" },
+      { key: "bForeDeg",      label: "🟣 Cẳng tay Trái (°)", min: -180, max: 180, step: 1,   cls: "left-limb" },
+      { key: "fThighDeg",     label: "🔵 Đùi Phải (°)",      min: -180, max: 180, step: 1,   cls: "right-limb" },
+      { key: "fShinDeg",      label: "🔵 Chân dưới Phải (°)",min: -180, max: 180, step: 1,   cls: "right-limb" },
+      { key: "bThighDeg",     label: "🟣 Đùi Trái (°)",      min: -180, max: 180, step: 1,   cls: "left-limb" },
+      { key: "bShinDeg",      label: "🟣 Chân dưới Trái (°)",min: -180, max: 180, step: 1,   cls: "left-limb" }
+    ];
+
+    const state = {
+      project: null,
+      rigMtime: 0,
+      dirty: false,
+      selectedId: "Bump",
+      compareMode: false,
+      playing: false,
+      loop: true,
+      currentFrame: 1,
+      fps: 12,
+      zoom: 1.55,
+      showGizmos: true,
+      gizmoFilter: "all",
+      showGuides: true,
+      onionSkin: true,
+      flipX: false,
+      clipboardPose: null,
+      undoStack: [],
+      redoStack: [],
+      draggingHandle: null,
+      hoveredHandle: null,
+      lastCmdId: 0,
+      lastTickTime: performance.now(),
+      accumMs: 0
+    };
+
+    const stageCanvas = document.getElementById("stageCanvas");
+    const ctx = stageCanvas.getContext("2d");
+
+    // Xây dựng bảng thanh trượt thông số khớp
+    const sliderRefs = {};
+    (function buildJointSliders() {
+      const box = document.getElementById("jointSlidersContainer");
+      JOINT_DEFS.forEach(def => {
+        const row = document.createElement("div");
+        row.className = `joint-row ${def.cls}`;
+        const lbl = document.createElement("label");
+        lbl.textContent = def.label;
+        const rng = document.createElement("input");
+        rng.type = "range"; rng.min = def.min; rng.max = def.max; rng.step = def.step;
+        const num = document.createElement("input");
+        num.type = "number"; num.min = def.min; num.max = def.max; num.step = def.step;
+
+        let undoPushed = false;
+        rng.addEventListener("pointerdown", () => { pushUndo(); undoPushed = true; });
+        rng.addEventListener("pointerup", () => { undoPushed = false; rebuildFilmstripThumb(state.currentFrame); });
+        rng.addEventListener("input", () => {
+          if (!undoPushed) { pushUndo(); undoPushed = true; }
+          const p = getActivePose();
+          if (!p) return;
+          p[def.key] = parseFloat(rng.value);
+          num.value = p[def.key];
+          markDirty();
+        });
+        num.addEventListener("change", () => {
+          pushUndo();
+          const p = getActivePose();
+          if (!p) return;
+          p[def.key] = parseFloat(num.value) || 0;
+          rng.value = p[def.key];
+          markDirty();
+          rebuildFilmstripThumb(state.currentFrame);
+        });
+
+        row.appendChild(lbl);
+        row.appendChild(rng);
+        row.appendChild(num);
+        box.appendChild(row);
+        sliderRefs[def.key] = { rng, num };
+      });
+    })();
+
+    // =========================================================================
+    // TOÁN HỌC KINEMATICS & VẼ STICKMAN VECTOR (CHUẨN 100%)
+    // =========================================================================
+    function polar(origin, deg, len) {
+      const rad = (deg * Math.PI) / 180.0;
+      return {
+        x: origin.x + Math.cos(rad) * len,
+        y: origin.y - Math.sin(rad) * len
+      };
+    }
+
+    function wrapDeg(d) {
+      let a = ((d + 180) % 360 + 360) % 360 - 180;
+      return Math.round(a * 10) / 10;
+    }
+
+    function lerpAngleDeg(a, b, t) {
+      let diff = ((b - a + 540) % 360) - 180;
+      return wrapDeg(a + diff * t);
+    }
+
+    function computeSkeleton(p) {
+      const hip = { x: p.hipX, y: p.hipY };
+      const midSpine = polar(hip, p.lowerTorsoDeg, LOWER_TORSO_LEN);
+      const shoulder = polar(midSpine, p.upperTorsoDeg, UPPER_TORSO_LEN);
+      const headAxisDeg = p.upperTorsoDeg * 0.82 + 90.0 * 0.18;
+      const headCenter = polar(shoulder, headAxisDeg, HEAD_NECK_OFFSET);
+      const gazeTip = polar(headCenter, p.headLookDeg, HEAD_RADIUS + 8);
+
+      const fKnee = polar(hip, p.fThighDeg, THIGH_LEN);
+      const fFoot = polar(fKnee, p.fShinDeg, SHIN_LEN);
+      const bKnee = polar(hip, p.bThighDeg, THIGH_LEN);
+      const bFoot = polar(bKnee, p.bShinDeg, SHIN_LEN);
+
+      const fElbow = polar(shoulder, p.fArmDeg, UPPER_ARM_LEN);
+      const fHand = polar(fElbow, p.fForeDeg, FOREARM_LEN);
+      const bElbow = polar(shoulder, p.bArmDeg, UPPER_ARM_LEN);
+      const bHand = polar(bElbow, p.bForeDeg, FOREARM_LEN);
+
+      return { hip, midSpine, shoulder, headCenter, gazeTip, fKnee, fFoot, bKnee, bFoot, fElbow, fHand, bElbow, bHand };
+    }
+
+    function drawCapsule(g, col, width, a, b, s) {
+      g.save();
+      g.strokeStyle = col;
+      g.lineWidth = width * s;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(a.x * s, a.y * s);
+      g.lineTo(b.x * s, b.y * s);
+      g.stroke();
+      g.restore();
+    }
+
+    function drawSmoothClosedEye(g, pts) {
+      // Nội suy mượt chuẩn đường cong mắt trắng Stickman
+      const n = pts.length;
+      g.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p0 = pts[(i - 1 + n) % n];
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % n];
+        const p3 = pts[(i + 2) % n];
+        if (i === 0) g.moveTo(p1.x, p1.y);
+        const tension = 0.35;
+        const cp1x = p1.x + (p2.x - p0.x) * tension * 0.5;
+        const cp1y = p1.y + (p2.y - p0.y) * tension * 0.5;
+        const cp2x = p2.x - (p3.x - p1.x) * tension * 0.5;
+        const cp2y = p2.y - (p3.y - p1.y) * tension * 0.5;
+        g.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+      }
+      g.closePath();
+      g.fill();
+    }
+
+    function drawHeadWithEyes(g, center, lookDeg, s) {
+      const r = HEAD_RADIUS * s;
+      const cx = center.x * s;
+      const cy = center.y * s;
+      g.save();
+      g.fillStyle = "#0e1014";
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+
+      g.translate(cx, cy);
+      g.rotate((-lookDeg * 0.45 * Math.PI) / 180.0);
+      g.fillStyle = "#fafcff";
+
+      drawSmoothClosedEye(g, [
+        { x: -1.2 * s, y: -2.2 * s },
+        { x:  8.8 * s, y: -0.1 * s },
+        { x:  7.6 * s, y:  4.4 * s },
+        { x: -0.4 * s, y:  2.5 * s }
+      ]);
+      drawSmoothClosedEye(g, [
+        { x: 11.2 * s, y: -0.3 * s },
+        { x: 16.8 * s, y: -2.0 * s },
+        { x: 16.0 * s, y:  2.5 * s },
+        { x: 11.5 * s, y:  3.2 * s }
+      ]);
+      g.restore();
+    }
+
+    function drawCrescentArc(g, pivot, startDeg, endDeg, outerR, thickness, glowRgb, alphaScale, s) {
+      const steps = 32;
+      const drawLayer = (outFactor, inFactor, fillStyle) => {
+        g.save();
+        g.fillStyle = fillStyle;
+        g.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const deg = startDeg + (endDeg - startDeg) * t;
+          const taper = Math.sin(t * Math.PI);
+          const pOut = polar(pivot, deg, outerR + thickness * outFactor * taper);
+          if (i === 0) g.moveTo(pOut.x * s, pOut.y * s);
+          else g.lineTo(pOut.x * s, pOut.y * s);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const t = i / steps;
+          const deg = startDeg + (endDeg - startDeg) * t;
+          const taper = Math.sin(t * Math.PI);
+          const pIn = polar(pivot, deg, outerR - thickness * inFactor * taper);
+          g.lineTo(pIn.x * s, pIn.y * s);
+        }
+        g.closePath();
+        g.fill();
+        g.restore();
+      };
+
+      const aGlow = Math.min(1, (210 / 255) * alphaScale);
+      const aCore = Math.min(1, (252 / 255) * alphaScale);
+      drawLayer(0.28, 0.85, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},${aGlow})`);
+      drawLayer(0.10, 0.32, `rgba(255,253,242,${aCore})`);
+    }
+
+    function drawStarSpark(g, center, radius, colCss, eightPoint, s) {
+      const sx = center.x * s, sy = center.y * s;
+      g.save();
+      g.strokeStyle = colCss;
+      g.lineWidth = 3.6 * s;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(sx - radius * s, sy); g.lineTo(sx + radius * s, sy);
+      g.moveTo(sx, sy - radius * s); g.lineTo(sx, sy + radius * s);
+      g.stroke();
+      if (eightPoint) {
+        const d = radius * 0.68 * s;
+        g.strokeStyle = "rgba(255,230,95,0.85)";
+        g.lineWidth = 2.8 * s;
+        g.beginPath();
+        g.moveTo(sx - d, sy - d); g.lineTo(sx + d, sy + d);
+        g.moveTo(sx - d, sy + d); g.lineTo(sx + d, sy - d);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(255,255,245,0.96)";
+      g.beginPath();
+      g.arc(sx, sy, 3.2 * s, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+
+    function drawImpactBurst(g, origin, s) {
+      const angles = [32, 2, -28, -56];
+      const rStart = [8, 10, 10, 8];
+      const rEnd   = [24, 30, 28, 22];
+      g.save();
+      g.strokeStyle = "rgba(255,195,55,0.92)";
+      g.lineWidth = 3.2 * s;
+      g.lineCap = "round";
+      for (let i = 0; i < angles.length; i++) {
+        const a = polar(origin, angles[i], rStart[i]);
+        const b = polar(origin, angles[i], rEnd[i]);
+        g.beginPath();
+        g.moveTo(a.x * s, a.y * s);
+        g.lineTo(b.x * s, b.y * s);
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    function renderStickmanPoseToContext(g, p, s, alpha = 1.0) {
+      const sk = computeSkeleton(p);
+      g.save();
+      g.globalAlpha = alpha;
+
+      const backCol = "#242a34";
+      const frontCol = "#0e1014";
+      const armReach = UPPER_ARM_LEN + FOREARM_LEN;
+
+      // 1. Chân & Tay Trái (Lớp sau)
+      drawCapsule(g, backCol, LEG_THICK, sk.hip, sk.bKnee, s);
+      drawCapsule(g, backCol, LEG_THICK, sk.bKnee, sk.bFoot, s);
+      drawCapsule(g, backCol, ARM_THICK, sk.shoulder, sk.bElbow, s);
+      drawCapsule(g, backCol, ARM_THICK, sk.bElbow, sk.bHand, s);
+
+      // 2. Thân 2 đốt khớp
+      drawCapsule(g, frontCol, TORSO_THICK, sk.hip, sk.midSpine, s);
+      drawCapsule(g, frontCol, TORSO_THICK, sk.midSpine, sk.shoulder, s);
+
+      // 3. Chân Phải (Lớp trước)
+      drawCapsule(g, frontCol, LEG_THICK, sk.hip, sk.fKnee, s);
+      drawCapsule(g, frontCol, LEG_THICK, sk.fKnee, sk.fFoot, s);
+
+      // 4. Đầu + Mắt trắng
+      drawHeadWithEyes(g, sk.headCenter, p.headLookDeg, s);
+
+      // 5. Tay Phải (Lớp trước)
+      drawCapsule(g, frontCol, ARM_THICK, sk.shoulder, sk.fElbow, s);
+      drawCapsule(g, frontCol, ARM_THICK, sk.fElbow, sk.fHand, s);
+
+      // 6. VFX
+      const vfx = Number(p.vfxType || 0);
+      if (vfx === 1) {
+        const midP = { x: (sk.fElbow.x + sk.fHand.x) * 0.5 + 4, y: (sk.fElbow.y + sk.fHand.y) * 0.5 + 9 };
+        drawCrescentArc(g, midP, 28, 118, 19, 9, [68, 205, 245], 0.95, s);
+      } else if (vfx === 2) {
+        drawStarSpark(g, sk.fHand, 11, "rgba(255,190,45,0.9)", false, s);
+      } else if (vfx === 3) {
+        drawCrescentArc(g, sk.shoulder, 148, 42, armReach + 2, 15, [255, 172, 38], 0.94, s);
+      } else if (vfx === 4) {
+        drawCrescentArc(g, sk.shoulder, 76, -46, armReach + 5, 22, [255, 172, 38], 1.0, s);
+      } else if (vfx === 5) {
+        drawCrescentArc(g, sk.shoulder, 6, -98, armReach + 1, 11, [255, 172, 38], 0.60, s);
+      } else if (vfx === 10) {
+        const tp = { x: sk.bHand.x - 18, y: sk.bHand.y - 8 };
+        drawCrescentArc(g, tp, -35, 42, 22, 7.5, [52, 214, 198], 0.85, s);
+      } else if (vfx === 11) {
+        drawCrescentArc(g, sk.shoulder, 96, -6, armReach + 4, 17, [52, 214, 198], 0.96, s);
+      } else if (vfx === 12) {
+        drawCrescentArc(g, sk.shoulder, 2, -78, armReach + 1, 9, [52, 214, 198], 0.52, s);
+      } else if (vfx === 22) {
+        drawCrescentArc(g, sk.shoulder, 130, 48, armReach + 1, 9.5, [86, 208, 255], 0.82, s);
+      } else if (vfx === 23) {
+        drawCrescentArc(g, sk.shoulder, 64, -18, armReach + 2, 12.5, [86, 208, 255], 0.92, s);
+      } else if (vfx === 24) {
+        drawCrescentArc(g, sk.shoulder, 4, -64, armReach, 7, [86, 208, 255], 0.45, s);
+      } else if (vfx === 31) {
+        drawStarSpark(g, sk.fHand, 9.5, "rgba(255,160,35,0.88)", false, s);
+      } else if (vfx === 32) {
+        drawCrescentArc(g, sk.shoulder, 145, 42, armReach + 2, 15, [255, 142, 28], 0.92, s);
+      } else if (vfx === 33) {
+        drawCrescentArc(g, sk.shoulder, 78, -44, armReach + 4.5, 20, [255, 142, 28], 0.98, s);
+      } else if (vfx === 34) {
+        drawCrescentArc(g, sk.shoulder, 6, -96, armReach + 1, 11, [255, 142, 28], 0.58, s);
+      } else if (vfx === 41) {
+        g.save();
+        g.strokeStyle = "rgba(255,72,42,0.58)";
+        g.lineWidth = 2.6 * s;
+        g.beginPath();
+        g.arc(sk.fHand.x * s, sk.fHand.y * s, 13 * s, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+        drawStarSpark(g, sk.fHand, 14.5, "rgba(255,70,38,0.96)", true, s);
+      } else if (vfx === 42) {
+        drawCrescentArc(g, sk.shoulder, 160, 36, armReach + 4, 21, [255, 52, 36], 0.96, s);
+        drawCrescentArc(g, sk.shoulder, 150, 42, armReach + 2, 11, [255, 198, 42], 0.92, s);
+      } else if (vfx === 43) {
+        drawCrescentArc(g, sk.shoulder, 90, -68, armReach + 7.5, 29, [255, 52, 36], 1.0, s);
+        drawCrescentArc(g, sk.shoulder, 82, -58, armReach + 4.5, 15, [255, 198, 42], 0.96, s);
+        drawImpactBurst(g, sk.fHand, s);
+      } else if (vfx === 44) {
+        drawCrescentArc(g, sk.shoulder, 10, -128, armReach + 3, 16, [255, 52, 36], 0.72, s);
+      }
+
+      g.restore();
+      return sk;
+    }
+
+    // =========================================================================
+    // HỆ THỐNG CHẤM GIZMO KÉO THẢ TRỰC TIẾP TRÊN CANVAS
+    // =========================================================================
+    function getHandlesForSkeleton(sk) {
+      const all = [
+        { id: "hip",      pt: sk.hip,      parent: null,          prop: "root",          side: "spine", color: "#22c55e", r: 7.5, name: "Hông (Vị trí gốc X/Y)" },
+        { id: "midSpine", pt: sk.midSpine, parent: sk.hip,        prop: "lowerTorsoDeg", childProps: ["upperTorsoDeg"], side: "spine", color: "#facc15", r: 6.0, name: "Khớp Lưng dưới" },
+        { id: "shoulder", pt: sk.shoulder, parent: sk.midSpine,   prop: "upperTorsoDeg", childProps: [],                side: "spine", color: "#facc15", r: 6.5, name: "Khớp Vai (Lưng trên)" },
+        { id: "gaze",     pt: sk.gazeTip,  parent: sk.headCenter, prop: "headLookDeg",   childProps: [],                side: "spine", color: "#fde047", r: 5.0, name: "Hướng nhìn của Mắt" },
+
+        { id: "bElbow",   pt: sk.bElbow,   parent: sk.shoulder,   prop: "bArmDeg",       childProps: ["bForeDeg"],      side: "left",  color: "#c084fc", r: 6.0, name: "Khuỷu Tay Trái (Nối thân)" },
+        { id: "bHand",    pt: sk.bHand,    parent: sk.bElbow,     prop: "bForeDeg",      childProps: [],                side: "left",  color: "#e879f9", r: 5.5, name: "Cẳng Tay ngoài Trái" },
+        { id: "bKnee",    pt: sk.bKnee,    parent: sk.hip,        prop: "bThighDeg",     childProps: ["bShinDeg"],      side: "left",  color: "#c084fc", r: 6.0, name: "Đầu Gối Trái (Nối hông)" },
+        { id: "bFoot",    pt: sk.bFoot,    parent: sk.bKnee,      prop: "bShinDeg",      childProps: [],                side: "left",  color: "#e879f9", r: 5.5, name: "Chân dưới Trái" },
+
+        { id: "fElbow",   pt: sk.fElbow,   parent: sk.shoulder,   prop: "fArmDeg",       childProps: ["fForeDeg"],      side: "right", color: "#38bdf8", r: 6.2, name: "Khuỷu Tay Phải (Nối thân)" },
+        { id: "fHand",    pt: sk.fHand,    parent: sk.fElbow,     prop: "fForeDeg",      childProps: [],                side: "right", color: "#0ea5e9", r: 5.8, name: "Cẳng Tay ngoài Phải" },
+        { id: "fKnee",    pt: sk.fKnee,    parent: sk.hip,        prop: "fThighDeg",     childProps: ["fShinDeg"],      side: "right", color: "#38bdf8", r: 6.2, name: "Đầu Gối Phải (Nối hông)" },
+        { id: "fFoot",    pt: sk.fFoot,    parent: sk.fKnee,      prop: "fShinDeg",      childProps: [],                side: "right", color: "#0ea5e9", r: 5.8, name: "Chân dưới Phải" }
+      ];
+
+      if (state.gizmoFilter === "right") return all.filter(h => h.side !== "left");
+      if (state.gizmoFilter === "left") return all.filter(h => h.side !== "right");
+      return all;
+    }
+
+    function getStageTransform() {
+      const drawSize = CELL_SIZE * state.zoom;
+      const destX = (stageCanvas.width - drawSize) * 0.5;
+      const destY = (stageCanvas.height - drawSize) * 0.53;
+      return { destX, destY, drawSize, scale: state.zoom };
+    }
+
+    function cellToCanvas(pt, tf) {
+      const cx = state.flipX ? (CELL_SIZE - pt.x) : pt.x;
+      return {
+        x: tf.destX + cx * tf.scale,
+        y: tf.destY + pt.y * tf.scale
+      };
+    }
+
+    function canvasToCell(mx, my, tf) {
+      let cx = (mx - tf.destX) / tf.scale;
+      let cy = (my - tf.destY) / tf.scale;
+      if (state.flipX) cx = CELL_SIZE - cx;
+      return { x: cx, y: cy };
+    }
+
+    // =========================================================================
+    // QUẢN LÝ STATE, UNDO/REDO & FILMSTRIP
+    // =========================================================================
+    function getActiveAnim() {
+      if (!state.project || !state.project.animations) return null;
+      return state.project.animations.find(a => a.id === state.selectedId) || state.project.animations[0];
+    }
+
+    function getActivePose() {
+      const anim = getActiveAnim();
+      if (!anim || !anim.frames.length) return null;
+      const idx = Math.max(0, Math.min(anim.frames.length - 1, state.currentFrame));
+      return anim.frames[idx];
+    }
+
+    function cloneProject() {
+      return JSON.parse(JSON.stringify(state.project));
+    }
+
+    function pushUndo() {
+      if (!state.project) return;
+      state.undoStack.push(cloneProject());
+      if (state.undoStack.length > 50) state.undoStack.shift();
+      state.redoStack = [];
+    }
+
+    function markDirty() {
+      state.dirty = true;
+      const badge = document.getElementById("liveBadge");
+      badge.classList.add("dirty");
+      document.getElementById("liveStatusText").textContent = "CHƯA LƯU PNG (Bấm Lưu / Ctrl+S)";
+      pushClientState();
+    }
+
+    function syncInspectorFromPose() {
+      const p = getActivePose();
+      if (!p) return;
+      document.getElementById("lblActiveFrameNum").textContent = (state.currentFrame + 1).toString();
+      JOINT_DEFS.forEach(def => {
+        const val = Number(p[def.key] ?? 0);
+        sliderRefs[def.key].rng.value = val;
+        sliderRefs[def.key].num.value = Math.round(val * 10) / 10;
+      });
+      document.getElementById("selVfx").value = String(p.vfxType || 0);
+    }
+
+    function getCompareFrameCount() {
+      if (!state.project) return 20;
+      const sl = state.project.animations.find(x => x.id === "SpikeLight");
+      return sl ? sl.frames.length : 20;
+    }
+
+    function syncTimeControls() {
+      const anim = getActiveAnim();
+      if (!anim) return;
+      const count = state.compareMode ? getCompareFrameCount() : anim.frames.length;
+      const clampedFps = Math.max(1, Math.min(60, state.fps));
+      state.fps = clampedFps;
+      const cycleSec = count / clampedFps;
+      document.getElementById("sliderFps").value = clampedFps;
+      document.getElementById("numFps").value = Math.round(clampedFps * 10) / 10;
+      document.getElementById("sliderDuration").value = Math.min(3.0, Math.max(0.1, cycleSec)).toFixed(2);
+      document.getElementById("lblCycleSec").textContent = `${cycleSec.toFixed(2)}s (${Math.round(1000/clampedFps)} ms/f)`;
+    }
+
+    function updatePlayButton() {
+      document.getElementById("btnPlayPause").textContent = state.playing ? "⏸ Pause (Space)" : "▶ Play (Space)";
+    }
+
+    function renderAnimList() {
+      const box = document.getElementById("animList");
+      box.innerHTML = "";
+      if (!state.project) return;
+      state.project.animations.forEach((a, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "anim-btn" + (!state.compareMode && a.id === state.selectedId ? " active" : "");
+        btn.innerHTML = `<span>${idx + 1}. ${a.label}</span><span class="tag">${a.frames.length}f</span>`;
+        btn.onclick = () => selectAnimation(a.id, false);
+        box.appendChild(btn);
+      });
+      document.getElementById("btnCompareSpikes").classList.toggle("active", state.compareMode);
+    }
+
+    function rebuildFilmstripThumb(frameIdx) {
+      const anim = getActiveAnim();
+      if (!anim) return;
+      const thumbs = document.querySelectorAll(".frame-thumb canvas");
+      const c = thumbs[frameIdx];
+      if (!c || !anim.frames[frameIdx]) return;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, c.width, c.height);
+      // Vạch mặt đất mảnh trong thumbnail
+      g.strokeStyle = "rgba(220,38,38,0.35)";
+      g.beginPath();
+      g.moveTo(0, GROUND_Y * 0.5);
+      g.lineTo(128, GROUND_Y * 0.5);
+      g.stroke();
+      renderStickmanPoseToContext(g, anim.frames[frameIdx], 0.5, 1.0);
+    }
+
+    function rebuildFilmstrip() {
+      const strip = document.getElementById("filmstrip");
+      strip.innerHTML = "";
+      const anim = getActiveAnim();
+      if (!anim) return;
+      document.getElementById("spriteFileLabel").textContent =
+        `${anim.file} — ${anim.frames.length} frames (${anim.frames.length * 256} × 256 px)`;
+
+      anim.frames.forEach((pose, idx) => {
+        const item = document.createElement("div");
+        item.className = "frame-thumb" + (idx === state.currentFrame ? " current" : "");
+        const c = document.createElement("canvas");
+        c.width = 128; c.height = 128;
+        const sp = document.createElement("span");
+        sp.textContent = `Frame ${idx + 1}`;
+        item.appendChild(c);
+        item.appendChild(sp);
+        item.onclick = () => {
+          state.playing = false;
+          state.currentFrame = idx;
+          updatePlayButton();
+          highlightFilmstrip();
+          syncInspectorFromPose();
+          pushClientState();
+        };
+        strip.appendChild(item);
+        rebuildFilmstripThumb(idx);
+      });
+    }
+
+    function highlightFilmstrip() {
+      document.querySelectorAll(".frame-thumb").forEach((el, idx) => {
+        el.classList.toggle("current", idx === state.currentFrame);
+      });
+    }
+
+    function selectAnimation(id, compare = false) {
+      state.compareMode = compare;
+      if (!compare) state.selectedId = id;
+      const anim = getActiveAnim();
+      state.currentFrame = 0;
+      state.accumMs = 0;
+      state.fps = compare ? 12 : (anim ? anim.defaultFps : 12);
+      renderAnimList();
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      syncTimeControls();
+      pushClientState();
+    }
+
+    // =========================================================================
+    // KÉO THẢ CHUỘT TRỰC TIẾP TRÊN SÂN KHẤU (PARENT-CHILD WORLD ANGLE)
+    // =========================================================================
+    function getMouseCanvasPos(evt) {
+      const rect = stageCanvas.getBoundingClientRect();
+      const sx = stageCanvas.width / rect.width;
+      const sy = stageCanvas.height / rect.height;
+      return {
+        x: (evt.clientX - rect.left) * sx,
+        y: (evt.clientY - rect.top) * sy
+      };
+    }
+
+    stageCanvas.addEventListener("pointerdown", (evt) => {
+      if (state.compareMode) return;
+      const p = getActivePose();
+      if (!p) return;
+      const tf = getStageTransform();
+      const m = getMouseCanvasPos(evt);
+      const sk = computeSkeleton(p);
+      const handles = getHandlesForSkeleton(sk);
+
+      // Tìm chấm khớp gần chuột nhất (ưu tiên khớp ngoài -> khớp trong)
+      let best = null;
+      let bestDist = 18; // bán kính bắt chuột (px trên canvas)
+      for (let i = handles.length - 1; i >= 0; i--) {
+        const h = handles[i];
+        const cp = cellToCanvas(h.pt, tf);
+        const dist = Math.hypot(m.x - cp.x, m.y - cp.y);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = h;
+        }
+      }
+
+      if (best) {
+        state.playing = false;
+        updatePlayButton();
+        pushUndo();
+        state.draggingHandle = best;
+        stageCanvas.setPointerCapture(evt.pointerId);
+      }
+    });
+
+    stageCanvas.addEventListener("pointermove", (evt) => {
+      if (state.compareMode) return;
+      const p = getActivePose();
+      if (!p) return;
+      const tf = getStageTransform();
+      const m = getMouseCanvasPos(evt);
+      const cellPt = canvasToCell(m.x, m.y, tf);
+      document.getElementById("lblCoords").textContent =
+        `X: ${Math.round(cellPt.x)} | Y: ${Math.round(cellPt.y)}`;
+
+      if (state.draggingHandle) {
+        const h = state.draggingHandle;
+        if (h.prop === "root") {
+          p.hipX = Math.round(Math.max(15, Math.min(241, cellPt.x)) * 10) / 10;
+          p.hipY = Math.round(Math.max(30, Math.min(230, cellPt.y)) * 10) / 10;
+          document.getElementById("hudJointHover").textContent =
+            `Đang di chuyển ${h.name}: (${p.hipX}, ${p.hipY})`;
+        } else {
+          // Tính lại vị trí khớp cha hiện tại
+          const sk = computeSkeleton(p);
+          const parentPt =
+            h.id === "midSpine" ? sk.hip :
+            h.id === "shoulder" ? sk.midSpine :
+            h.id === "gaze"     ? sk.headCenter :
+            (h.id === "fElbow" || h.id === "bElbow") ? sk.shoulder :
+            (h.id === "fKnee"  || h.id === "bKnee")  ? sk.hip :
+            h.id === "fHand" ? sk.fElbow :
+            h.id === "bHand" ? sk.bElbow :
+            h.id === "fFoot" ? sk.fKnee : sk.bKnee;
+
+          let newDeg = wrapDeg((Math.atan2(parentPt.y - cellPt.y, cellPt.x - parentPt.x) * 180) / Math.PI);
+          if (h.prop === "headLookDeg") {
+            newDeg = Math.max(-60, Math.min(60, newDeg));
+          }
+
+          const oldDeg = p[h.prop];
+          const delta = newDeg - oldDeg;
+          p[h.prop] = newDeg;
+
+          // Mặc định: khớp con GIỮ NGUYÊN hướng & góc xoay (chỉ tịnh tiến theo khớp cha!).
+          // Nếu giữ phím Shift: xoay cứng khớp con đi cùng khớp cha.
+          if (evt.shiftKey && h.childProps && h.childProps.length) {
+            h.childProps.forEach(cp => {
+              p[cp] = wrapDeg(p[cp] + delta);
+            });
+          }
+
+          document.getElementById("hudJointHover").textContent =
+            `${h.name}: ${newDeg.toFixed(1)}° (Khớp ngoài giữ nguyên hướng xoay)`;
+        }
+
+        syncInspectorFromPose();
+        rebuildFilmstripThumb(state.currentFrame);
+        markDirty();
+        return;
+      }
+
+      // Hover preview
+      const sk = computeSkeleton(p);
+      const handles = getHandlesForSkeleton(sk);
+      let hover = null;
+      let bestDist = 16;
+      for (let i = handles.length - 1; i >= 0; i--) {
+        const h = handles[i];
+        const cp = cellToCanvas(h.pt, tf);
+        const dist = Math.hypot(m.x - cp.x, m.y - cp.y);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          hover = h;
+        }
+      }
+      state.hoveredHandle = hover;
+      stageCanvas.style.cursor = hover ? "grab" : "crosshair";
+      document.getElementById("hudJointHover").textContent = hover
+        ? `🎯 ${hover.name} — Kéo để chỉnh`
+        : "Kéo chấm tròn trên người để sửa khớp";
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (state.draggingHandle) {
+        state.draggingHandle = null;
+        rebuildFilmstripThumb(state.currentFrame);
+      }
+    });
+
+    // =========================================================================
+    // RENDER VÒNG LẶP CHÍNH TRÊN SÂN KHẤU
+    // =========================================================================
+    function drawStageGuides(destX, destY, drawSize, caption) {
+      const scale = drawSize / CELL_SIZE;
+      const floorY = destY + GROUND_Y * scale;
+      if (state.showGuides) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(30, 41, 59, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(destX, destY, drawSize, drawSize);
+
+        ctx.strokeStyle = "rgba(220, 38, 38, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(destX - 16, floorY);
+        ctx.lineTo(destX + drawSize + 16, floorY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      if (caption) {
+        ctx.save();
+        ctx.font = "bold 13px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillText(caption, destX + drawSize * 0.5, destY + drawSize + 18);
+        ctx.restore();
+      }
+    }
+
+    function drawPoseInBox(pose, destX, destY, drawSize, alpha = 1.0) {
+      ctx.save();
+      if (state.flipX) {
+        ctx.translate(destX + drawSize, destY);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(destX, destY);
+      }
+      renderStickmanPoseToContext(ctx, pose, drawSize / CELL_SIZE, alpha);
+      ctx.restore();
+    }
+
+    function drawGizmos(pose, tf) {
+      if (!state.showGizmos || state.playing || state.compareMode) return;
+      const sk = computeSkeleton(pose);
+      const handles = getHandlesForSkeleton(sk);
+
+      ctx.save();
+      // Vẽ xương mảnh định hướng
+      const bonePairs = [
+        [sk.hip, sk.midSpine, "#facc15"], [sk.midSpine, sk.shoulder, "#facc15"],
+        [sk.shoulder, sk.bElbow, "#c084fc"], [sk.bElbow, sk.bHand, "#c084fc"],
+        [sk.hip, sk.bKnee, "#c084fc"], [sk.bKnee, sk.bFoot, "#c084fc"],
+        [sk.shoulder, sk.fElbow, "#38bdf8"], [sk.fElbow, sk.fHand, "#38bdf8"],
+        [sk.hip, sk.fKnee, "#38bdf8"], [sk.fKnee, sk.fFoot, "#38bdf8"]
+      ];
+      bonePairs.forEach(([a, b, col]) => {
+        const ca = cellToCanvas(a, tf);
+        const cb = cellToCanvas(b, tf);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(ca.x, ca.y);
+        ctx.lineTo(cb.x, cb.y);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1.0;
+
+      // Vẽ các chấm khớp tròn
+      handles.forEach(h => {
+        const cp = cellToCanvas(h.pt, tf);
+        const isActive = (state.hoveredHandle && state.hoveredHandle.id === h.id) ||
+                         (state.draggingHandle && state.draggingHandle.id === h.id);
+        const rad = isActive ? h.r + 3 : h.r;
+
+        ctx.beginPath();
+        if (h.id === "hip") {
+          // Hình thoi cho Hông (Root X/Y)
+          ctx.moveTo(cp.x, cp.y - rad - 2);
+          ctx.lineTo(cp.x + rad + 2, cp.y);
+          ctx.lineTo(cp.x, cp.y + rad + 2);
+          ctx.lineTo(cp.x - rad - 2, cp.y);
+          ctx.closePath();
+        } else {
+          ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = h.color;
+        ctx.fill();
+        ctx.lineWidth = isActive ? 2.8 : 1.8;
+        ctx.strokeStyle = isActive ? "#ffffff" : "#0f172a";
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function renderLoop(now) {
+      const dt = now - state.lastTickTime;
+      state.lastTickTime = now;
+
+      const anim = getActiveAnim();
+      if (anim && anim.frames.length > 0) {
+        const frameCount = state.compareMode ? getCompareFrameCount() : anim.frames.length;
+        const frameDurationMs = 1000 / state.fps;
+
+        if (state.playing) {
+          state.accumMs += dt;
+          while (state.accumMs >= frameDurationMs) {
+            state.accumMs -= frameDurationMs;
+            if (state.currentFrame + 1 < frameCount) {
+              state.currentFrame++;
+            } else if (state.loop) {
+              state.currentFrame = 0;
+            } else {
+              state.playing = false;
+              updatePlayButton();
+              break;
+            }
+            highlightFilmstrip();
+            syncInspectorFromPose();
+          }
+        }
+
+        ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+
+        if (state.compareMode) {
+          const tiers = [
+            { id: "SpikeLight", title: "SPIKE LIGHT (Tier 1)" },
+            { id: "SpikeMedium", title: "SPIKE MEDIUM (Tier 2)" },
+            { id: "SpikeStrong", title: "SPIKE STRONG (Tier 3)" }
+          ];
+          const drawSize = Math.min(248, 170 * state.zoom);
+          const gap = 20;
+          const startX = (stageCanvas.width - (drawSize * 3 + gap * 2)) * 0.5;
+          const destY = (stageCanvas.height - drawSize) * 0.52;
+
+          tiers.forEach((t, idx) => {
+            const aObj = state.project.animations.find(x => x.id === t.id);
+            if (!aObj) return;
+            const dx = startX + idx * (drawSize + gap);
+            const fIdx = Math.min(aObj.frames.length - 1, state.currentFrame);
+            if (state.onionSkin && fIdx > 0) {
+              drawPoseInBox(aObj.frames[fIdx - 1], dx, destY, drawSize, 0.22);
+            }
+            drawPoseInBox(aObj.frames[fIdx], dx, destY, drawSize, 1.0);
+            drawStageGuides(dx, destY, drawSize, t.title);
+          });
+          document.getElementById("hudAnimName").textContent = "⚡ SO SÁNH 3 CẤP SPIKE";
+          document.getElementById("hudFrameInfo").textContent = `Frame ${state.currentFrame + 1} / ${frameCount} • ${state.fps.toFixed(1)} FPS`;
+        } else {
+          const tf = getStageTransform();
+          const idx = Math.min(anim.frames.length - 1, state.currentFrame);
+          const pose = anim.frames[idx];
+
+          // Bóng đổ nhẹ trên mặt sân
+          ctx.save();
+          ctx.fillStyle = "rgba(15, 23, 42, 0.13)";
+          ctx.beginPath();
+          const shX = tf.destX + (state.flipX ? (CELL_SIZE - pose.hipX) : pose.hipX) * tf.scale;
+          ctx.ellipse(shX, tf.destY + GROUND_Y * tf.scale + 2, 42 * tf.scale, 6 * tf.scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (state.onionSkin && anim.frames.length > 1) {
+            const prevIdx = (idx - 1 + anim.frames.length) % anim.frames.length;
+            drawPoseInBox(anim.frames[prevIdx], tf.destX, tf.destY, tf.drawSize, 0.22);
+          }
+
+          drawPoseInBox(pose, tf.destX, tf.destY, tf.drawSize, 1.0);
+          drawStageGuides(tf.destX, tf.destY, tf.drawSize, "");
+          drawGizmos(pose, tf);
+
+          document.getElementById("hudAnimName").textContent = anim.label;
+          document.getElementById("hudFrameInfo").textContent =
+            `Frame ${idx + 1} / ${anim.frames.length} • ${state.fps.toFixed(1)} FPS`;
+        }
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // XUẤT PNG NỀN TRONG SUỐT CHUẨN SUPERSAMPLE & LƯU LÊN SERVER
+    // =========================================================================
+    function exportAnimationToPngBase64(anim) {
+      const superScale = 2; // Render 512x512 rồi hạ mẫu mượt về 256x256
+      const hiCell = CELL_SIZE * superScale;
+      const hiCanvas = document.createElement("canvas");
+      hiCanvas.width = hiCell;
+      hiCanvas.height = hiCell;
+      const hg = hiCanvas.getContext("2d");
+
+      const strip = document.createElement("canvas");
+      strip.width = CELL_SIZE * anim.frames.length;
+      strip.height = CELL_SIZE;
+      const sg = strip.getContext("2d");
+      sg.imageSmoothingEnabled = true;
+      sg.imageSmoothingQuality = "high";
+
+      anim.frames.forEach((pose, idx) => {
+        hg.clearRect(0, 0, hiCell, hiCell);
+        renderStickmanPoseToContext(hg, pose, superScale, 1.0);
+        sg.drawImage(hiCanvas, 0, 0, hiCell, hiCell, idx * CELL_SIZE, 0, CELL_SIZE, CELL_SIZE);
+      });
+
+      return strip.toDataURL("image/png");
+    }
+
+    async function saveToServer(exportAll = false) {
+      if (!state.project) return;
+      const statusTxt = document.getElementById("liveStatusText");
+      statusTxt.textContent = "⏳ ĐANG XUẤT PNG...";
+
+      const animsToExport = exportAll ? state.project.animations : [getActiveAnim()];
+      const pngExports = animsToExport.filter(Boolean).map(a => ({
+        file: a.file,
+        base64: exportAnimationToPngBase64(a)
+      }));
+
+      try {
+        const res = await fetch("/api/save-rig", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project: state.project, pngExports })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          state.rigMtime = data.rigMtime;
+          state.dirty = false;
+          document.getElementById("liveBadge").classList.remove("dirty");
+          statusTxt.textContent = `✅ ĐÃ LƯU: ${pngExports.map(x => x.file).join(", ")}`;
+          pushClientState();
+        } else {
+          statusTxt.textContent = "❌ LỖI KHI LƯU!";
+        }
+      } catch (e) {
+        statusTxt.textContent = "❌ MẤT KẾT NỐI SERVER";
+      }
+    }
+
+    function pushClientState() {
+      const anim = getActiveAnim();
+      const payload = {
+        selectedId: state.selectedId,
+        compareMode: state.compareMode,
+        playing: state.playing,
+        currentFrame: state.currentFrame + 1,
+        totalFrames: anim ? anim.frames.length : 0,
+        fps: Number(state.fps.toFixed(2)),
+        dirty: state.dirty,
+        activePose: getActivePose(),
+        updatedAt: new Date().toISOString()
+      };
+      fetch("/api/client-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    }
+
+    async function pollRigFromServer(initial = false) {
+      try {
+        const res = await fetch("/api/rig", { cache: "no-store" });
+        const data = await res.json();
+        if (data.project && (initial || (!state.dirty && data.rigMtime > state.rigMtime))) {
+          state.project = data.project;
+          state.rigMtime = data.rigMtime;
+          if (initial) {
+            selectAnimation("Bump", false);
+            state.currentFrame = 1; // Mở sẵn Frame 2 của Bump để thấy ngay thế đỡ bóng mới!
+            highlightFilmstrip();
+            syncInspectorFromPose();
+          } else {
+            renderAnimList();
+            rebuildFilmstrip();
+            syncInspectorFromPose();
+            document.getElementById("liveStatusText").textContent = "⚡ ĐÃ CẬP NHẬT TỪ AI";
+          }
+        }
+
+        if (data.remoteCmd && data.remoteCmd.cmdId && data.remoteCmd.cmdId !== state.lastCmdId) {
+          state.lastCmdId = data.remoteCmd.cmdId;
+          const cmd = data.remoteCmd;
+          if (cmd.selectedId) selectAnimation(cmd.selectedId, !!cmd.compareMode);
+          if (typeof cmd.frame === "number") {
+            state.playing = false;
+            state.currentFrame = Math.max(0, cmd.frame - 1);
+            updatePlayButton();
+            highlightFilmstrip();
+            syncInspectorFromPose();
+          }
+          if (typeof cmd.playing === "boolean") {
+            state.playing = cmd.playing;
+            updatePlayButton();
+          }
+          pushClientState();
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // CÁC NÚT THAO TÁC TIMELINE & SỰ KIỆN PHÍM TẮT
+    // =========================================================================
+    document.getElementById("btnSaveCurrentPng").onclick = () => saveToServer(false);
+    document.getElementById("btnSaveAllPng").onclick = () => saveToServer(true);
+
+    document.getElementById("btnUndo").onclick = () => {
+      if (!state.undoStack.length) return;
+      state.redoStack.push(cloneProject());
+      state.project = state.undoStack.pop();
+      renderAnimList();
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      markDirty();
+    };
+
+    document.getElementById("btnRedo").onclick = () => {
+      if (!state.redoStack.length) return;
+      state.undoStack.push(cloneProject());
+      state.project = state.redoStack.pop();
+      renderAnimList();
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      markDirty();
+    };
+
+    document.getElementById("btnAddFrame").onclick = () => {
+      const anim = getActiveAnim();
+      if (!anim) return;
+      pushUndo();
+      const copy = JSON.parse(JSON.stringify(getActivePose()));
+      anim.frames.splice(state.currentFrame + 1, 0, copy);
+      state.currentFrame++;
+      state.playing = false;
+      updatePlayButton();
+      renderAnimList();
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      syncTimeControls();
+      markDirty();
+    };
+
+    document.getElementById("btnTweenFrame").onclick = () => {
+      const anim = getActiveAnim();
+      if (!anim || anim.frames.length < 1) return;
+      pushUndo();
+      const idxA = state.currentFrame;
+      const idxB = (idxA + 1) % anim.frames.length;
+      const a = anim.frames[idxA];
+      const b = anim.frames[idxB];
+      const mid = {
+        hipX: Math.round(((a.hipX + b.hipX) * 0.5) * 10) / 10,
+        hipY: Math.round(((a.hipY + b.hipY) * 0.5) * 10) / 10,
+        lowerTorsoDeg: lerpAngleDeg(a.lowerTorsoDeg, b.lowerTorsoDeg, 0.5),
+        upperTorsoDeg: lerpAngleDeg(a.upperTorsoDeg, b.upperTorsoDeg, 0.5),
+        headLookDeg:   Math.round(((a.headLookDeg + b.headLookDeg) * 0.5) * 10) / 10,
+        fThighDeg:     lerpAngleDeg(a.fThighDeg, b.fThighDeg, 0.5),
+        fShinDeg:      lerpAngleDeg(a.fShinDeg, b.fShinDeg, 0.5),
+        bThighDeg:     lerpAngleDeg(a.bThighDeg, b.bThighDeg, 0.5),
+        bShinDeg:      lerpAngleDeg(a.bShinDeg, b.bShinDeg, 0.5),
+        fArmDeg:       lerpAngleDeg(a.fArmDeg, b.fArmDeg, 0.5),
+        fForeDeg:      lerpAngleDeg(a.fForeDeg, b.fForeDeg, 0.5),
+        bArmDeg:       lerpAngleDeg(a.bArmDeg, b.bArmDeg, 0.5),
+        bForeDeg:      lerpAngleDeg(a.bForeDeg, b.bForeDeg, 0.5),
+        vfxType: 0
+      };
+      anim.frames.splice(idxA + 1, 0, mid);
+      state.currentFrame = idxA + 1;
+      state.playing = false;
+      updatePlayButton();
+      renderAnimList();
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      syncTimeControls();
+      markDirty();
+    };
+
+    document.getElementById("btnCopyPose").onclick = () => {
+      const p = getActivePose();
+      if (!p) return;
+      state.clipboardPose = JSON.parse(JSON.stringify(p));
+      document.getElementById("hudJointHover").textContent = "📋 Đã Copy tư thế của Frame " + (state.currentFrame + 1);
+    };
+
+    document.getElementById("btnPastePose").onclick = () => {
+      if (!state.clipboardPose) return;
+      const anim = getActiveAnim();
+      if (!anim) return;
+      pushUndo();
+      anim.frames[state.currentFrame] = JSON.parse(JSON.stringify(state.clipboardPose));
+      rebuildFilmstripThumb(state.currentFrame);
+      syncInspectorFromPose();
+      markDirty();
+    };
+
+    document.getElementById("btnMoveLeft").onclick = () => {
+      const anim = getActiveAnim();
+      if (!anim || state.currentFrame <= 0) return;
+      pushUndo();
+      const i = state.currentFrame;
+      [anim.frames[i - 1], anim.frames[i]] = [anim.frames[i], anim.frames[i - 1]];
+      state.currentFrame = i - 1;
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      markDirty();
+    };
+
+    document.getElementById("btnMoveRight").onclick = () => {
+      const anim = getActiveAnim();
+      if (!anim || state.currentFrame >= anim.frames.length - 1) return;
+      pushUndo();
+      const i = state.currentFrame;
+      [anim.frames[i + 1], anim.frames[i]] = [anim.frames[i], anim.frames[i + 1]];
+      state.currentFrame = i + 1;
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      markDirty();
+    };
+
+    document.getElementById("btnDeleteFrame").onclick = () => {
+      const anim = getActiveAnim();
+      if (!anim || anim.frames.length <= 1) return;
+      pushUndo();
+      anim.frames.splice(state.currentFrame, 1);
+      if (state.currentFrame >= anim.frames.length) state.currentFrame = anim.frames.length - 1;
+      renderAnimList();
+      rebuildFilmstrip();
+      syncInspectorFromPose();
+      syncTimeControls();
+      markDirty();
+    };
+
+    document.getElementById("btnNewAnim").onclick = () => {
+      const rawName = prompt("Nhập tên Animation mới (ví dụ: Block, Dive, Toss):", "Block");
+      if (!rawName) return;
+      const cleanId = rawName.trim().replace(/[^a-zA-Z0-9_]/g, "") || "CustomAnim";
+      pushUndo();
+      const basePose = JSON.parse(JSON.stringify(getActivePose() || {
+        hipX: 128, hipY: 168, lowerTorsoDeg: 75, upperTorsoDeg: 70, headLookDeg: 0,
+        fThighDeg: -60, fShinDeg: -100, bThighDeg: -85, bShinDeg: -115,
+        fArmDeg: -70, fForeDeg: -10, bArmDeg: -60, bForeDeg: 0, vfxType: 0
+      }));
+      state.project.animations.push({
+        id: cleanId,
+        label: `${cleanId.toUpperCase()} (Tùy chỉnh)`,
+        file: `${cleanId}.png`,
+        defaultFps: 12,
+        frames: [basePose]
+      });
+      selectAnimation(cleanId, false);
+      markDirty();
+    };
+
+    document.getElementById("btnSnapFloor").onclick = () => {
+      const p = getActivePose();
+      if (!p) return;
+      pushUndo();
+      const sk = computeSkeleton(p);
+      const lowestFootY = Math.max(sk.fFoot.y, sk.bFoot.y);
+      const targetFootY = GROUND_Y - LEG_THICK * 0.5;
+      p.hipY = Math.round((p.hipY + (targetFootY - lowestFootY)) * 10) / 10;
+      syncInspectorFromPose();
+      rebuildFilmstripThumb(state.currentFrame);
+      markDirty();
+    };
+
+    document.getElementById("btnSwapLimbs").onclick = () => {
+      const p = getActivePose();
+      if (!p) return;
+      pushUndo();
+      [p.fArmDeg, p.bArmDeg] = [p.bArmDeg, p.fArmDeg];
+      [p.fForeDeg, p.bForeDeg] = [p.bForeDeg, p.fForeDeg];
+      [p.fThighDeg, p.bThighDeg] = [p.bThighDeg, p.fThighDeg];
+      [p.fShinDeg, p.bShinDeg] = [p.bShinDeg, p.fShinDeg];
+      syncInspectorFromPose();
+      rebuildFilmstripThumb(state.currentFrame);
+      markDirty();
+    };
+
+    document.getElementById("selVfx").onchange = (e) => {
+      const p = getActivePose();
+      if (!p) return;
+      pushUndo();
+      p.vfxType = parseInt(e.target.value, 10) || 0;
+      rebuildFilmstripThumb(state.currentFrame);
+      markDirty();
+    };
+
+    // Điều khiển Phát / Tốc độ / Hiển thị
+    document.getElementById("btnCompareSpikes").onclick = () => selectAnimation(state.selectedId, true);
+    document.getElementById("btnPlayPause").onclick = () => { state.playing = !state.playing; updatePlayButton(); };
+    document.getElementById("btnPlayOnce").onclick = () => {
+      state.loop = false;
+      document.getElementById("btnLoopToggle").textContent = "🔂 Loop: TẮT";
+      document.getElementById("btnLoopToggle").classList.remove("active-toggle");
+      state.currentFrame = 0; state.accumMs = 0; state.playing = true;
+      updatePlayButton(); highlightFilmstrip();
+    };
+    document.getElementById("btnPrevFrame").onclick = () => {
+      const anim = getActiveAnim(); if (!anim) return;
+      state.playing = false;
+      state.currentFrame = (state.currentFrame - 1 + anim.frames.length) % anim.frames.length;
+      updatePlayButton(); highlightFilmstrip(); syncInspectorFromPose();
+    };
+    document.getElementById("btnNextFrame").onclick = () => {
+      const anim = getActiveAnim(); if (!anim) return;
+      state.playing = false;
+      state.currentFrame = (state.currentFrame + 1) % anim.frames.length;
+      updatePlayButton(); highlightFilmstrip(); syncInspectorFromPose();
+    };
+    document.getElementById("btnLoopToggle").onclick = (e) => {
+      state.loop = !state.loop;
+      e.currentTarget.textContent = state.loop ? "🔁 Loop: BẬT" : "🔂 Loop: TẮT";
+      e.currentTarget.classList.toggle("active-toggle", state.loop);
+    };
+    document.getElementById("btnToggleGizmos").onclick = (e) => {
+      state.showGizmos = !state.showGizmos;
+      e.currentTarget.textContent = state.showGizmos ? "🛠 Hiện Chấm Khớp: BẬT" : "🛠 Hiện Chấm Khớp: TẮT";
+      e.currentTarget.classList.toggle("active-toggle", state.showGizmos);
+    };
+    document.getElementById("selGizmoFilter").onchange = (e) => { state.gizmoFilter = e.target.value; };
+
+    document.getElementById("sliderFps").oninput = (e) => {
+      state.fps = parseFloat(e.target.value);
+      const anim = getActiveAnim(); if (anim) anim.defaultFps = Math.round(state.fps);
+      syncTimeControls();
+    };
+    document.getElementById("numFps").onchange = (e) => {
+      state.fps = Math.max(1, Math.min(60, parseFloat(e.target.value) || 12));
+      syncTimeControls();
+    };
+    document.getElementById("sliderDuration").oninput = (e) => {
+      const anim = getActiveAnim(); if (!anim) return;
+      const count = state.compareMode ? getCompareFrameCount() : anim.frames.length;
+      state.fps = Math.max(1, Math.min(60, count / parseFloat(e.target.value)));
+      syncTimeControls();
+    };
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.onclick = () => {
+        const anim = getActiveAnim();
+        const base = anim ? anim.defaultFps : 12;
+        state.fps = Math.max(1, Math.min(60, base * parseFloat(btn.dataset.mult)));
+        document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        syncTimeControls();
+      };
+    });
+
+    document.getElementById("chkOnion").onchange = (e) => { state.onionSkin = e.target.checked; };
+    document.getElementById("chkGuides").onchange = (e) => { state.showGuides = e.target.checked; };
+    document.getElementById("chkFlipX").onchange = (e) => { state.flipX = e.target.checked; };
+    document.getElementById("sliderZoom").oninput = (e) => {
+      state.zoom = parseFloat(e.target.value);
+      document.getElementById("lblZoom").textContent = `${state.zoom.toFixed(2)}x`;
+    };
+    document.getElementById("selBg").onchange = (e) => {
+      const wrap = document.getElementById("stageWrap");
+      wrap.className = "canvas-container";
+      if (e.target.value !== "court") wrap.classList.add(e.target.value);
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveToServer(false);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        document.getElementById("btnUndo").click();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        document.getElementById("btnRedo").click();
+        return;
+      }
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      if (e.code === "Space") { e.preventDefault(); document.getElementById("btnPlayPause").click(); }
+      else if (e.code === "ArrowLeft") document.getElementById("btnPrevFrame").click();
+      else if (e.code === "ArrowRight") document.getElementById("btnNextFrame").click();
+    });
+
+    // Khởi chạy
+    pollRigFromServer(true).then(() => {
+      requestAnimationFrame(renderLoop);
+      setInterval(() => pollRigFromServer(false), 900);
+    });
+  </script>
+</body>
+</html>

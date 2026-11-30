@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Review"
+  short_description: "Manage visual feedback, targeted revisions, Figma/web synchronization, approval gates and frozen ver"
+policy:
+  allow_implicit_invocation: false

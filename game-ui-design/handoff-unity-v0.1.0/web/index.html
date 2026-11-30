@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0e1013">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json?v=43">
+  <title>Night Ticket · v0.1.0 Design Preview</title>
+  <link rel="stylesheet" href="../tokens.css?v=43">
+  <link rel="stylesheet" href="style.css?v=43">
+</head>
+<body>
+  <!-- Reusable Currency & UI Symbols -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="ico-diamond" viewBox="0 0 24 24">
+        <path d="M7 4h10l4 6-9 10L3 10l4-6Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-coin" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/>
+        <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8" fill="none"/>
+      </symbol>
+      <symbol id="ico-stone" viewBox="0 0 24 24">
+        <path d="M12 2L20 7.5V16.5L12 22L4 16.5V7.5L12 2Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 2V22M4 7.5L20 16.5M20 7.5L4 16.5" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+      </symbol>
+      <symbol id="ico-crystal-lg" viewBox="0 0 64 64">
+        <polygon points="32,4 54,19 48,49 32,60 16,49 10,19" fill="currentColor" fill-opacity="0.20" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+        <polygon points="32,12 45,22 41,44 32,52 23,44 19,22" fill="currentColor" fill-opacity="0.32"/>
+        <polyline points="10,19 32,28 54,19" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.75"/>
+        <line x1="32" y1="4" x2="32" y2="60" stroke="currentColor" stroke-width="1.5" opacity="0.65"/>
+        <circle cx="25" cy="18" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+      </symbol>
+      <symbol id="ico-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M8 11V7.5a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </symbol>
+      <symbol id="ico-fullscreen" viewBox="0 0 24 24">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-exit-fullscreen" viewBox="0 0 24 24">
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-scenes" viewBox="0 0 24 24">
+        <rect x="3.5" y="4" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <rect x="13.5" y="4" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <rect x="3.5" y="13" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <rect x="13.5" y="13" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <aside class="inspector" id="inspector" aria-label="Design preview controls">
+    <div class="insp-brand">
+      <strong>NIGHT TICKET · v0.1.0</strong>
+      <span class="insp-tag" id="insp-screen-tag">PVE CAMPAIGN · OPTION C (4×2 GRID + RIVAL BOX)</span>
+      <div class="insp-rstyles" id="insp-rstyles" role="group" aria-label="Roster layout style" hidden>
+        <button type="button" data-rstyle="b" class="active">Option B: Sideline + Bottom Deck (Locked)</button>
+        <button type="button" data-rstyle="a">Option A: Left Info + Right Card Grid</button>
+      </div>
+      <div class="insp-rstyles" id="insp-istyles" role="group" aria-label="Inventory layout style" hidden>
+        <button type="button" data-istyle="c" class="active">Option C: 3-Position Lanes (Locked)</button>
+        <button type="button" data-istyle="a">Option A: 4-Col Grid</button>
+        <button type="button" data-istyle="b">Option B: Center Pedestal</button>
+      </div>
+      <div class="insp-rstyles" id="insp-cstyles" role="group" aria-label="Campaign layout style">
+        <button type="button" data-cstyle="c" class="active">Option C: 4×2 Grid + Square Rival Box (Locked)</button>
+        <button type="button" data-cstyle="b">Option B: Left Ladder</button>
+        <button type="button" data-cstyle="a">Option A: Bottom Rail</button>
+      </div>
+      <button type="button" id="demo-topup-btn" title="Add +10 Demo Diamonds">+10 Demo Diamonds</button>
+    </div>
+    <div class="insp-tabs" role="tablist" aria-label="Preview screen">
+      <button type="button" data-mode="match" aria-selected="true">Screen: Match HUD &amp; Popups (Active)</button>
+      <button type="button" data-mode="campaign" aria-selected="false">Screen: PvE Campaign (Approved)</button>
+      <button type="button" data-mode="inventory" aria-selected="false">Screen: Inventory (Approved)</button>
+      <button type="button" data-mode="home" aria-selected="false">Screen: Home</button>
+      <button type="button" data-mode="arena" aria-selected="false">Screen: PvP Arena</button>
+      <button type="button" data-mode="scouting" aria-selected="false">Screen: Shop / Scouting</button>
+      <button type="button" data-mode="roster" aria-selected="false">Screen: Players</button>
+    </div>
+    <div class="insp-sizes" aria-label="Target viewport">
+      <button type="button" data-vp="fill" class="active">Fit</button>
+      <button type="button" data-vp="1920x1080">1920×1080</button>
+      <button type="button" data-vp="960x540">960×540</button>
+      <button type="button" data-vp="844x390">844×390</button>
+      <button type="button" id="btn-clean" title="Enter Full Screen & hide browser bar">⛶ Full Screen</button>
+    </div>
+  </aside>
+
+  <button type="button" id="restore-inspector" class="restore-pill" hidden>Toolbar</button>
+
+  <div class="stage-frame" id="viewport-shell">
+    <div class="game-root" id="game-root">
+      <!-- Shared Meta Top HUD -->
+      <header class="top-hud" data-component-id="ui.hub.hud" data-instance-id="shared.hud">
+        <div class="acct-cluster" data-component-id="ui.account.progress" data-instance-id="shared.account">
+          <span class="lvl-ring" aria-hidden="true">08</span>
+          <div class="acct-copy">
+            <b>ACCOUNT LV. 08</b>
+            <small>320 / 500 EXP</small>
+          </div>
+          <div class="exp-track" role="progressbar" aria-label="Account experience" aria-valuenow="320" aria-valuemin="0" aria-valuemax="500">
+            <span class="exp-fill"></span>
+          </div>
+        </div>
+
+        <div class="wallet-cluster">
+          <span class="res-item" title="Training & Account EXP">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3L19.5 7.5V16.5L12 21L4.5 16.5V7.5L12 3Z" stroke="#84E0B0" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M8.5 13.5L12 9.5L15.5 13.5M12 9.5V16.5" stroke="#84E0B0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="res-key">EXP</span>
+            <b>320</b>
+          </span>
+          <span class="res-item" title="Gold Coins">
+            <svg class="coin-ico hud-coin" width="16" height="16" aria-hidden="true"><use href="#ico-coin"/></svg>
+            <b id="hud-gold">1,240</b>
+          </span>
+          <span class="res-item" title="Diamonds">
+            <svg class="gem-ico hud-gem" width="16" height="16" aria-hidden="true"><use href="#ico-diamond"/></svg>
+            <b id="hud-diamonds">8</b>
+          </span>
+
+          <span class="hud-sep" aria-hidden="true"></span>
+
+          <button type="button" class="hud-btn hud-btn-3d fx-keycap" id="hud-bag" data-component-id="ui.action.secondary" data-instance-id="shared.bag">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z" stroke="#F2EBDD" stroke-width="1.8"/><path d="M9 8V6a3 3 0 0 1 6 0v2" stroke="#F2EBDD" stroke-width="1.8"/></svg>
+            <span>Bag</span>
+          </button>
+
+          <button type="button" class="hud-btn hud-btn-3d fx-keycap" id="hud-settings" data-component-id="ui.action.secondary" data-instance-id="shared.settings">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="#F2EBDD" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="7" r="2" fill="#141619" stroke="#F0B64C" stroke-width="1.8"/><circle cx="15" cy="12" r="2" fill="#141619" stroke="#F0B64C" stroke-width="1.8"/><circle cx="10" cy="17" r="2" fill="#141619" stroke="#F0B64C" stroke-width="1.8"/></svg>
+            <span>Settings</span>
+          </button>
+
+          <button type="button" class="hud-btn hud-btn-3d fx-keycap hud-scenes-btn" id="hud-scenes-btn" title="Quick switch scenes & demo tools">
+            <svg width="15" height="15" aria-hidden="true"><use href="#ico-scenes"/></svg>
+            <span>Scenes</span>
+          </button>
+
+          <button type="button" class="hud-btn hud-fs-btn fx-keycap" id="hud-fullscreen-btn" title="Toggle Full Screen to hide browser address bar">
+            <svg width="15" height="15" aria-hidden="true"><use id="fs-ico-use" href="#ico-fullscreen"/></svg>
+            <span id="fs-btn-label">Full Screen</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ===================================================================== -->
+      <!-- APPROVED SCREEN: INVENTORY BAG (LOCKED LAYOUT C — 3-POSITION LANES)   -->
+      <!-- ===================================================================== -->
+      <main id="screen-inventory" class="screen inventory-screen" hidden aria-label="Inventory Bag and Breakthrough Stones">
+        <div class="scene-atmo-bg inventory-atmo" aria-hidden="true"></div>
+
+        <div class="screen-inner">
+          <nav class="sub-bar roster-sub-bar" aria-label="Inventory navigation and stone summary">
+            <button type="button" class="back-btn fx-keycap js-go-home" data-component-id="ui.action.secondary" data-instance-id="inventory.back">← Home</button>
+            <span class="roster-title-plaque">
+              <i class="roster-title-bar" aria-hidden="true"></i>
+              <strong>INVENTORY · STONE VAULT</strong>
+            </span>
+
+            <div class="roster-sub-right">
+              <span class="roster-mat-plaque" id="inv-total-plaque">TOTAL STONES: <b>5</b></span>
+              <span class="roster-owned-plaque" id="inv-types-plaque"><b>03</b> / 13 TYPES</span>
+            </div>
+          </nav>
+
+          <section class="inventory-mount" id="inventory-mount"></section>
+        </div>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- APPROVED SCREEN: PLAYERS / ROSTER (INLINE UPGRADE & BREAKTHROUGH)     -->
+      <!-- ===================================================================== -->
+      <main id="screen-roster" class="screen roster-screen" hidden aria-label="Player Management and Club Roster">
+        <div class="scene-atmo-bg" aria-hidden="true"></div>
+
+        <div class="screen-inner">
+          <nav class="sub-bar roster-sub-bar" aria-label="Roster navigation and shared breakthrough materials">
+            <button type="button" class="back-btn fx-keycap js-go-home" data-component-id="ui.action.secondary" data-instance-id="roster.back">← Home</button>
+            <span class="roster-title-plaque">
+              <i class="roster-title-bar" aria-hidden="true"></i>
+              <strong>PLAYER MANAGEMENT</strong>
+            </span>
+
+            <div class="roster-sub-right">
+              <span class="roster-mat-plaque" id="roster-mat-strip"></span>
+              <button type="button" class="sub-bag-btn fx-keycap" id="roster-stone-bag-btn">Stone Bag (3) ›</button>
+              <span class="roster-owned-plaque" id="roster-owned-summary"><b>04</b> / 18 OWNED</span>
+            </div>
+          </nav>
+
+          <section class="roster-mount" id="roster-mount"></section>
+        </div>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- APPROVED SCREEN: SHOP / SCOUTING (STYLE B + DIVERSE BUTTON EFFECTS)   -->
+      <!-- ===================================================================== -->
+      <main id="screen-scouting" class="screen scouting-screen" hidden aria-label="Shop and Athlete Scouting">
+        <div class="scene-atmo-bg scouting-atmo" aria-hidden="true"></div>
+
+        <div class="screen-inner">
+          <nav class="sub-bar roster-sub-bar" aria-label="Scouting navigation">
+            <button type="button" class="back-btn fx-keycap js-go-home" data-component-id="ui.action.secondary" data-instance-id="scouting.back">← Home</button>
+            <span class="roster-title-plaque">
+              <i class="roster-title-bar" aria-hidden="true"></i>
+              <strong>PLAYER SCOUTING</strong>
+            </span>
+
+            <div class="roster-sub-right">
+              <span class="roster-mat-plaque" id="scout-top-status">
+                <span class="mat-chip mc-s">2.0% S-RANK</span>
+                <span class="mat-chip mc-a">13% A-RANK</span>
+                <span class="mat-lbl" style="margin-left:3px">18 IN POOL</span>
+              </span>
+              <span class="roster-owned-plaque" id="scout-owned-Summary"><b>04</b> / 18 OWNED</span>
+            </div>
+          </nav>
+
+          <section class="sb-enriched-grid">
+            <!-- LEFT COLUMN: SCOUTING INTELLIGENCE & POOL CONSOLE -->
+            <aside class="sb-left-console" data-component-id="ui.list.collection" data-instance-id="scouting.list.2">
+              <div class="pity-box">
+                <div class="pity-row">
+                  <div>
+                    <small>S-RANK PITY GUARANTEE</small>
+                    <b id="pity-headline">26 pulls until guaranteed S-Rank</b>
+                  </div>
+                  <span class="pity-count" id="pity-fraction">24 / 50</span>
+                </div>
+                <div class="pity-track" role="progressbar" aria-label="S-Rank pity counter" aria-valuenow="24" aria-valuemin="0" aria-valuemax="50">
+                  <span class="pity-fill" id="pity-fill" style="width:48%"></span>
+                </div>
+              </div>
+
+              <div class="left-tabs" role="tablist" aria-label="Scouting intelligence tabs">
+                <button type="button" class="ltab fx-keycap" data-ltab="odds" aria-selected="true">Odds &amp; Tiers</button>
+                <button type="button" class="ltab fx-keycap" data-ltab="pool" aria-selected="false">Pool (18)</button>
+                <button type="button" class="ltab fx-keycap" data-ltab="log" aria-selected="false">History (<span id="log-count">4</span>)</button>
+              </div>
+
+              <div class="ltab-panel" id="lpanel-odds">
+                <div class="rate-rows">
+                  <div class="rate-row tier-s">
+                    <span class="r-badge">S</span>
+                    <div class="r-info"><b>World-Class Ace</b><small>Pool +300 Pts · Cap 200</small></div>
+                    <strong class="r-pct">2.0%</strong>
+                  </div>
+                  <div class="rate-row tier-a">
+                    <span class="r-badge">A</span>
+                    <div class="r-info"><b>Varsity Starter</b><small>Pool +220 Pts · Cap 200</small></div>
+                    <strong class="r-pct">13.0%</strong>
+                  </div>
+                  <div class="rate-row tier-b">
+                    <span class="r-badge">B</span>
+                    <div class="r-info"><b>Club Regular</b><small>Pool +160 Pts · Cap 200</small></div>
+                    <strong class="r-pct">35.0%</strong>
+                  </div>
+                  <div class="rate-row tier-c">
+                    <span class="r-badge">C</span>
+                    <div class="r-info"><b>Rookie Prospect</b><small>Pool +100 Pts · Shared Stone</small></div>
+                    <strong class="r-pct">50.0%</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ltab-panel" id="lpanel-pool" hidden>
+                <div class="pos-filters" role="group" aria-label="Filter pool by position">
+                  <button type="button" class="pos-chip active" data-pos="ALL">ALL (18)</button>
+                  <button type="button" class="pos-chip" data-pos="WS">WS</button>
+                  <button type="button" class="pos-chip" data-pos="MB">MB</button>
+                  <button type="button" class="pos-chip" data-pos="S">SET</button>
+                </div>
+                <div class="pool-scroll-list" id="pool-scroll-list"></div>
+              </div>
+
+              <div class="ltab-panel" id="lpanel-log" hidden>
+                <div class="pull-log-list" id="pull-log-list"></div>
+              </div>
+
+              <div class="feat-dock">
+                <div class="feat-dock-hdr">
+                  <small>FEATURED SHOWCASE</small>
+                  <span>Tap to inspect on stage</span>
+                </div>
+                <div class="feat-strip" id="feat-strip" role="tablist" aria-label="Featured showcase athletes"></div>
+              </div>
+            </aside>
+
+            <!-- CENTER COLUMN: OPEN FLOODLIGHT STAGE PEDESTAL -->
+            <section class="sb-center-stage" data-component-id="ui.media.hero" data-instance-id="scouting.hero.1">
+              <span class="sb-cone" aria-hidden="true"></span>
+              <span class="sb-watermark" id="stage-watermark" aria-hidden="true">#01</span>
+
+              <div class="stage-top-badges">
+                <span class="sa-tier-pill" id="stage-tier-pill">S-RANK FEATURED · 1.0%</span>
+                <span class="growth-pill" id="stage-growth-pill">POOL +300 PTS · STAT CAP 200</span>
+              </div>
+
+              <div class="sb-figure-box">
+                <span class="sb-halo" id="stage-halo" aria-hidden="true"></span>
+                <span class="sb-floor-shadow" aria-hidden="true"></span>
+                <img class="sb-sprite" id="stage-sprite" src="assets/char_spike_strong.png" alt="Featured athlete">
+              </div>
+
+              <div class="sb-pedestal">
+                <div class="ped-title-row">
+                  <span class="ped-rarity-box" id="stage-rarity-box">S</span>
+                  <div class="ped-name-col">
+                    <h1 id="stage-name">Ryuji Sato #01</h1>
+                    <p id="stage-role">WING SPIKER (WS) · [WS - S]</p>
+                  </div>
+                  <span class="ped-own-tag" id="stage-own-tag">NEW ROSTER</span>
+                </div>
+
+                <div class="stage-stat-grid" id="stage-stats"></div>
+              </div>
+            </section>
+
+            <!-- RIGHT COLUMN: MILESTONE BONUS, STONE BAG & DIVERSE CTAs -->
+            <aside class="sb-right-console">
+              <div class="milestone-card">
+                <div class="ms-head">
+                  <div>
+                    <small>SCOUTING MILESTONE REWARD</small>
+                    <b>Bonus [WS - A] Breakthrough Stone</b>
+                  </div>
+                  <span class="ms-badge" id="ms-progress-txt">24 / 30</span>
+                </div>
+                <div class="ms-bar-row">
+                  <div class="pity-track"><span class="pity-fill mint" id="ms-fill" style="width:80%"></span></div>
+                  <button type="button" class="ms-claim-btn" id="ms-claim-btn" disabled>6 Left</button>
+                </div>
+              </div>
+
+              <div class="stone-rule-card">
+                <div class="sr-top">
+                  <svg class="stone-ico" width="20" height="20" aria-hidden="true"><use href="#ico-stone"/></svg>
+                  <div>
+                    <small>DUPLICATE CONVERSION RULE</small>
+                    <b>Shared [Pos – Rarity] Stones</b>
+                  </div>
+                </div>
+                <p>Duplicate athletes convert into position-matched Breakthrough Stones (up to <b>+5</b>). Excess beyond +5 grants <b>+150 Gold</b>.</p>
+                <div class="sr-footer">
+                  <span id="stone-bag-count">Owned Stones: <b>3</b></span>
+                  <button type="button" class="sub-bag-btn fx-keycap" id="open-stone-bag-btn">Stone Bag ›</button>
+                </div>
+              </div>
+
+              <div class="dispatch-stack">
+                <div class="cost-status-bar" id="scout-cost-bar"></div>
+
+                <!-- Effect 3: Breathing Cyan/Ice Rim Aura (Single Contract) -->
+                <button type="button" class="scout-cta-one fx-aura-pulse" id="btn-recruit-1" data-component-id="ui.action.primary" data-instance-id="scouting.primary.3">
+                  <div class="sc1-copy">
+                    <small>SINGLE CONTRACT</small>
+                    <strong>Scout ×1</strong>
+                  </div>
+                  <span class="sc-price-pill">
+                    <span>1</span>
+                    <svg class="gem-ico" width="15" height="15" aria-hidden="true"><use href="#ico-diamond"/></svg>
+                  </span>
+                </button>
+
+                <!-- Effect 1: Warm Gold Foil Sheen Wave (Jackpot 10-Pull) -->
+                <button type="button" class="scout-cta-ten fx-foil-wave" id="btn-recruit-10" data-component-id="ui.action.secondary" data-instance-id="scouting.other.4">
+                  <div class="sc10-copy">
+                    <small id="sc10-eyebrow">A-RANK+ GUARANTEED · +10 PITY</small>
+                    <strong>Scout ×10</strong>
+                  </div>
+                  <span class="sc-price-pill dark" id="sc10-pill">
+                    <span>10</span>
+                    <svg class="gem-ico" width="15" height="15" aria-hidden="true"><use href="#ico-diamond"/></svg>
+                  </span>
+                </button>
+              </div>
+            </aside>
+          </section>
+        </div>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- APPROVED SCREEN: PVP ARENA (TACTICAL BRACKET + FOIL WAVE EFFECTS)     -->
+      <!-- ===================================================================== -->
+      <main id="screen-arena" class="screen arena-screen" hidden aria-label="PvP Arena">
+        <div class="scene-atmo-bg arena-atmo" aria-hidden="true"></div>
+
+        <div class="screen-inner fightcard-stage">
+          <nav class="sub-bar roster-sub-bar" aria-label="PvP Arena navigation">
+            <button type="button" class="back-btn fx-keycap js-go-home">← Home</button>
+            <span class="roster-title-plaque">
+              <i class="roster-title-bar" aria-hidden="true"></i>
+              <strong>PVP ARENA · 1V1 DUEL</strong>
+            </span>
+
+            <div class="roster-sub-right">
+              <span class="roster-mat-plaque arena-elig-plaque" id="arena-elig-inline"></span>
+              <span class="roster-owned-plaque" id="arena-rival-counter">CONTENDER <b>04</b> / 04</span>
+            </div>
+          </nav>
+
+          <section class="fc-banner">
+            <div class="fc-side fc-left">
+              <div class="fc-bio">
+                <small>CHALLENGER · YOU</small>
+                <h2 id="challenger-name">K. Tanaka</h2>
+                <span id="challenger-meta">#07 WING SPIKER · LV 17</span>
+              </div>
+              <div class="fc-portrait-wrap">
+                <span class="fc-disc warm"></span>
+                <img class="fc-img flip-x" id="challenger-sprite" src="assets/char_serve.png" alt="K. Tanaka">
+              </div>
+            </div>
+
+            <div class="fc-center-bars">
+              <div class="fc-slash-badge">
+                <span class="vs-pill">1V1</span>
+                <span>HEAD-TO-HEAD TALE OF THE TAPE</span>
+              </div>
+              <div class="tug-list" id="tug-bars"></div>
+              <div class="fc-confirm-strip">
+                <div class="tier-rank-tag">
+                  <span class="rank-dot"></span>
+                  <strong id="rival-threat">ELITE CHAMPION</strong>
+                </div>
+                <!-- Effect 2: Tactical Corner Reticle Brackets [ CONFIRM ] -->
+                <button type="button" class="confirm-roll-btn fx-corner-reticle" id="confirm-wager-btn">
+                  <span class="reticle-tl" aria-hidden="true"></span>
+                  <span class="reticle-br" aria-hidden="true"></span>
+                  <span>Confirm</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="fc-side fc-right" id="fc-right">
+              <div class="fc-portrait-wrap">
+                <span class="fc-disc cool" id="rival-disc"></span>
+                <img class="fc-img" id="rival-sprite" src="assets/char_spike_strong.png" alt="Rival">
+              </div>
+              <div class="fc-bio align-right">
+                <small id="rival-meta">ELITE CHAMPION · 1,940 MMR</small>
+                <h2 id="rival-name">Ryuji<br>Sato</h2>
+                <span id="rival-jersey">#01 · S-RANK RIVAL</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="fc-desk">
+            <div class="fc-wager-strip">
+              <div class="fc-desk-title">
+                <small class="desk-eyebrow">SELECT MATCH WAGER (3 – 10 <svg class="gem-ico inline-gem" width="12" height="12"><use href="#ico-diamond"/></svg>)</small>
+                <h3>Floodlight Betting Desk</h3>
+                <p class="desk-wallet" id="desk-wallet-line"></p>
+              </div>
+              <div class="fc-cards" role="radiogroup" aria-label="Select Diamond stake">
+                <button type="button" class="wager-placard fx-keycap" data-stake="3" aria-checked="false">
+                  <small>TIER I</small>
+                  <strong class="tier-amt"><span>3</span><svg class="gem-ico tier-gem" width="16" height="16"><use href="#ico-diamond"/></svg></strong>
+                  <span class="tier-win">Win 6 <svg class="gem-ico mini-gem" width="11" height="11"><use href="#ico-diamond"/></svg></span>
+                </button>
+                <button type="button" class="wager-placard fx-keycap" data-stake="5" aria-checked="true">
+                  <small>TIER II</small>
+                  <strong class="tier-amt"><span>5</span><svg class="gem-ico tier-gem" width="16" height="16"><use href="#ico-diamond"/></svg></strong>
+                  <span class="tier-win">Win 10 <svg class="gem-ico mini-gem" width="11" height="11"><use href="#ico-diamond"/></svg></span>
+                </button>
+                <button type="button" class="wager-placard fx-keycap" data-stake="8" aria-checked="false">
+                  <small>ALL-IN</small>
+                  <strong class="tier-amt"><span>8</span><svg class="gem-ico tier-gem" width="16" height="16"><use href="#ico-diamond"/></svg></strong>
+                  <span class="tier-win">Win 16 <svg class="gem-ico mini-gem" width="11" height="11"><use href="#ico-diamond"/></svg></span>
+                </button>
+                <button type="button" class="wager-placard fx-keycap" data-stake="10" aria-checked="false">
+                  <small>HIGH ROLLER</small>
+                  <strong class="tier-amt"><span>10</span><svg class="gem-ico tier-gem" width="16" height="16"><use href="#ico-diamond"/></svg></strong>
+                  <span class="tier-win">Win 20 <svg class="gem-ico mini-gem" width="11" height="11"><use href="#ico-diamond"/></svg></span>
+                </button>
+              </div>
+            </div>
+            <div class="fc-cta-col">
+              <!-- Effect 1: Championship Gold Foil Wave + Medallion Glide -->
+              <button type="button" class="arena-plaque-cta fx-foil-wave" id="enter-arena">
+                <span class="plaque-copy">
+                  <small class="plaque-eyebrow" id="arena-cta-eyebrow"></small>
+                  <strong class="plaque-title" id="arena-cta-label">Enter Arena</strong>
+                </span>
+                <span class="plaque-medallion">
+                  <span class="medallion-arrow" id="arena-cta-icon">→</span>
+                </span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- APPROVED SCREEN: HOME (TICKET STUB + RETICLE + AURA + SLIDE EFFECTS)  -->
+      <!-- ===================================================================== -->
+      <main id="screen-home" class="screen home-screen" hidden aria-label="Main Menu">
+        <div class="scene-atmo-bg home-atmo" aria-hidden="true"></div>
+
+        <div class="screen-inner home-inner">
+          <div class="home-grid">
+            <section class="home-stage">
+              <span class="home-court-watermark" aria-hidden="true">07</span>
+              <div class="spotlight home-halo"></div>
+              <div class="floor-shadow home-shadow"></div>
+              <img class="home-athlete" src="assets/char_serve.png" alt="K. Tanaka">
+              <!-- Effect 3: Warm Rim Pulse on Equipped Starter Plate -->
+              <button type="button" class="athlete-plate fx-aura-pulse warm-aura" id="home-athlete-btn">
+                <div>
+                  <span class="plate-kicker">EQUIPPED 1V1 STARTER</span>
+                  <i id="home-eq-name">K. Tanaka</i>
+                  <small id="home-eq-meta">#07 &nbsp;/&nbsp; WING SPIKER &nbsp;/&nbsp; LV 17 &nbsp;/&nbsp; EQUIPPED</small>
+                </div>
+                <span class="chev amber">›</span>
+              </button>
+            </section>
+
+            <nav class="home-rail" aria-label="Game modes and hub destinations">
+              <!-- Effect 4: Physical Paper Ticket Stub Stamp & Tear -->
+              <button type="button" class="ticket-cta ticket-home fx-ticket-stamp" id="go-campaign">
+                <span class="ticket-face">
+                  <span class="ticket-kicker">ADMIT ONE · MATCH PASS</span>
+                  <strong>Play PvE</strong>
+                  <span class="ticket-sub">Campaign Tour</span>
+                  <small class="ticket-meta">STAGE 02 &nbsp;·&nbsp; FIRST TO 11 PTS</small>
+                </span>
+                <span class="ticket-stub">
+                  <span class="stub-circle">→</span>
+                  <span class="stub-barcode"></span>
+                </span>
+              </button>
+
+              <!-- Effect 2: Tactical Corner Reticle Lock on Competitive PvP -->
+              <button type="button" class="mode-secondary fx-corner-reticle" id="go-arena">
+                <span class="reticle-tl" aria-hidden="true"></span>
+                <span class="reticle-br" aria-hidden="true"></span>
+                <div>
+                  <span class="mode-kicker">1V1 HIGH-STAKES DUEL</span>
+                  <b>Play PvP</b>
+                  <small>Floodlight Arena &nbsp;·&nbsp; Wager 3–10 <svg class="gem-ico inline-gem" width="12" height="12"><use href="#ico-diamond"/></svg></small>
+                </div>
+                <span class="mode-arrow-pill">→</span>
+              </button>
+
+              <!-- Effect 5: Clean Directional Accent Bar Slide on Utility Rows -->
+              <div class="home-util-stack">
+                <button type="button" class="util-row fx-accent-slide" id="go-scouting">
+                  <span class="util-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="#F0B64C" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="#F0B64C" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+                  <span class="util-copy"><b>Shop &amp; Scouting</b><small>Recruit S–C Athletes · Pity 24/50</small></span>
+                  <span class="chev">›</span>
+                </button>
+                <button type="button" class="util-row fx-accent-slide mint-slide" id="go-roster">
+                  <span class="util-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="#63D297" stroke-width="1.8"/><path d="M5.5 19.5c1.4-3 3.7-4.5 6.5-4.5s5.1 1.5 6.5 4.5" stroke="#63D297" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+                  <span class="util-copy"><b>Player Management</b><small>04 / 18 Owned · Equip &amp; Upgrade Pool</small></span>
+                  <span class="chev">›</span>
+                </button>
+                <button type="button" class="util-row fx-accent-slide sky-slide" id="home-bag-row">
+                  <span class="util-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" stroke="#67B7E8" stroke-width="1.8"/><path d="m4 7.5 8 4.5 8-4.5" stroke="#67B7E8" stroke-width="1.8"/></svg></span>
+                  <span class="util-copy"><b>Inventory Bag</b><small id="home-bag-sub">Shared Breakthrough Stones (3)</small></span>
+                  <span class="chev">›</span>
+                </button>
+              </div>
+            </nav>
+          </div>
+        </div>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- REDESIGNED SCREEN: PVE CAMPAIGN TOUR (8 STAGES — OPTIONS A / B / C)   -->
+      <!-- ===================================================================== -->
+      <main id="screen-campaign" class="screen campaign-screen" aria-label="PvE Campaign Stage Selection">
+        <div class="scene-atmo-bg campaign-atmo" id="campaign-atmo-bg" aria-hidden="true"></div>
+
+        <div class="screen-inner">
+          <nav class="sub-bar roster-sub-bar" aria-label="Campaign navigation and star summary">
+            <button type="button" class="back-btn fx-keycap js-go-home" data-component-id="ui.action.secondary" data-instance-id="campaign.back">← Home</button>
+            <span class="roster-title-plaque">
+              <i class="roster-title-bar" aria-hidden="true"></i>
+              <strong>PVE CAMPAIGN · 1V1 TOUR</strong>
+            </span>
+
+            <div class="roster-sub-right">
+              <span class="roster-mat-plaque" id="camp-venue-plaque">VENUE: <b>SCHOOL GYM</b></span>
+              <span class="roster-owned-plaque" id="camp-stars-plaque"><b>08</b> / 24 ★</span>
+            </div>
+          </nav>
+
+          <section class="campaign-mount" id="campaign-mount"></section>
+        </div>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- SCREEN 7: IN-MATCH GAMEPLAY HUD, PAUSE, CUSTOM UI & RESULT POPUPS     -->
+      <!-- ===================================================================== -->
+      <main class="screen match-screen" id="screen-match" data-screen-id="screen.match" hidden>
+        <div class="match-court-bg" id="match-court-bg" aria-hidden="true">
+          <div class="match-court-vignette"></div>
+          <!-- Simulated Live 1v1 Rally Entities (Preserving >80% Clear Court Sightlines) -->
+          <div class="match-court-entities">
+            <div class="m-net-pole" aria-hidden="true">
+              <span class="m-net-mesh"></span>
+              <span class="m-net-tape"></span>
+            </div>
+            <div class="m-actor m-player">
+              <span class="m-actor-shadow"></span>
+              <img src="assets/char_spike_strong.png" alt="Player Spiker">
+              <span class="m-jump-gate-tag">80% APEX READY</span>
+            </div>
+            <div class="m-ball-cluster">
+              <span class="m-ball-trail" aria-hidden="true"></span>
+              <span class="m-ball-core" aria-hidden="true"></span>
+            </div>
+            <div class="m-actor m-rival">
+              <span class="m-actor-shadow"></span>
+              <img src="assets/opponent.png" alt="Rival Blocker">
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-MATCH SAFE-AREA HUD LAYER -->
+        <div class="match-hud-layer" id="match-hud-layer">
+          <!-- Top Broadcast Row: Input Trace (Left) | Broadcast Scoreboard + Spike km/h & m (Center) | Pause & Custom UI (Right) -->
+          <header class="m-top-bar">
+            <div class="m-top-left">
+              <button type="button" class="m-trace-pill fx-keycap" id="btn-toggle-trace" title="Toggle Input Trace Diagnostics">
+                <span class="m-trace-dot"></span>
+                <span id="m-trace-text">[INPUT_TRACE] T:1842 · SPIKE_MED · PRESSED</span>
+              </button>
+            </div>
+
+            <div class="m-score-stack">
+              <div class="m-scoreboard" data-component-id="ui.hud.scoreboard" data-instance-id="match.scoreboard">
+                <div class="m-sb-side is-left">
+                  <span class="m-serve-pip on" title="Serving">●</span>
+                  <div class="m-sb-names">
+                    <b id="m-sb-p1">K. TANAKA</b>
+                    <small id="m-sb-p1-sub">YOU · WS #07</small>
+                  </div>
+                </div>
+                <div class="m-sb-center">
+                  <span class="m-sb-pts gold" id="m-score-p1">10</span>
+                  <i class="m-sb-colon">:</i>
+                  <span class="m-sb-pts" id="m-score-p2">08</span>
+                </div>
+                <div class="m-sb-side is-right">
+                  <div class="m-sb-names align-right">
+                    <b id="m-sb-p2">KURODA REN</b>
+                    <small id="m-sb-p2-sub">STAGE 03 · 1ST TO 11</small>
+                  </div>
+                  <span class="m-serve-pip"></span>
+                </div>
+              </div>
+
+              <!-- Horizontal Side-by-Side Spike Speed (km/h) + Contact Height (m) Telemetry -->
+              <div class="m-spike-telemetry" id="m-spike-telemetry">
+                <span class="m-tele-chip speed"><small>SPIKE</small><b id="m-tele-kmh">136 km/h</b></span>
+                <span class="m-tele-sep"></span>
+                <span class="m-tele-chip height"><small>CONTACT</small><b id="m-tele-m">3.32 m</b></span>
+              </div>
+            </div>
+
+            <div class="m-top-right">
+              <button type="button" class="m-hud-icon-btn fx-keycap" id="btn-match-custom" title="Customize HUD Layout (55%–260%)">⚙ Custom UI</button>
+              <button type="button" class="m-hud-icon-btn pause-accent fx-corner-reticle" id="btn-match-pause" title="Open Pause & End-Match Menu">
+                <span class="reticle-tl" aria-hidden="true"></span>
+                <span class="reticle-br" aria-hidden="true"></span>
+                <span>⏸ Pause</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Collapsible Overlay / Popup Switcher Dock (Matches Reference '07 — Shared Popups and Overlays') -->
+          <div class="m-proto-dock" id="m-proto-dock" aria-label="Overlay and Result Popup Tester">
+            <span class="m-proto-lbl">POPUPS &amp; END-GAME:</span>
+            <button type="button" class="m-proto-chip win fx-keycap" data-open-ov="pve-win">PvE Victory (3★)</button>
+            <button type="button" class="m-proto-chip loss fx-keycap" data-open-ov="pve-loss">PvE Defeat</button>
+            <button type="button" class="m-proto-chip pvp fx-keycap" data-open-ov="pvp-settle">PvP Settlement</button>
+            <button type="button" class="m-proto-chip gold fx-keycap" data-open-ov="level-up">Level Up</button>
+            <button type="button" class="m-proto-chip sec fx-keycap" data-open-ov="confirm-upg">Confirm Upgrade</button>
+            <button type="button" class="m-proto-chip warn fx-keycap" data-open-ov="warn-gem">Not Enough ◆</button>
+            <button type="button" class="m-proto-chip sec fx-keycap" data-open-ov="pause">Pause Menu</button>
+            <button type="button" class="m-proto-chip sec fx-keycap" data-open-ov="hub">← Exit Hub</button>
+          </div>
+
+          <!-- Bottom Touch Controls Layer (Scaled dynamically by Custom UI 55%..260%!) -->
+          <div class="m-controls-row" id="m-controls-row">
+            <!-- Left: Movement Controls (Split Buttons OR Drag Slider) -->
+            <div class="m-move-zone" id="m-move-zone">
+              <div class="m-move-split" id="m-move-split">
+                <button type="button" class="m-ctrl-pad fx-keycap" data-sim-act="MOVE_LEFT">
+                  <span class="m-pad-arr">◀</span>
+                  <small>LEFT</small>
+                </button>
+                <button type="button" class="m-ctrl-pad fx-keycap" data-sim-act="MOVE_RIGHT">
+                  <span class="m-pad-arr">▶</span>
+                  <small>RIGHT</small>
+                </button>
+              </div>
+              <div class="m-move-slider-box" id="m-move-slider-box" hidden>
+                <div class="m-slider-track">
+                  <span>◀ BACK</span>
+                  <span class="m-slider-thumb">⇄ DRAG MOVE</span>
+                  <span>NET ▶</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Volleyball Action Cluster (Hold-Bump 300ms CD, Set, Jump, DedicatedSpike Mode Switcher) -->
+            <div class="m-action-zone" id="m-action-zone">
+              <div class="m-spike-modes" role="radiogroup" aria-label="Dedicated Spike Strength Mode">
+                <button type="button" class="m-smode fx-keycap" data-spike-mode="LIGHT">LIGHT</button>
+                <button type="button" class="m-smode active fx-keycap" data-spike-mode="MEDIUM">MED</button>
+                <button type="button" class="m-smode fx-keycap" data-spike-mode="STRONG">STRONG</button>
+              </div>
+
+              <div class="m-action-arc">
+                <button type="button" class="m-act-btn bump fx-aura-pulse" id="btn-act-bump" data-sim-act="BUMP_HOLD">
+                  <span class="m-cd-overlay" id="cd-bump"></span>
+                  <b>BUMP</b>
+                  <small id="cd-bump-txt">HOLD / 0.3s</small>
+                </button>
+
+                <button type="button" class="m-act-btn set fx-keycap" id="btn-act-set" data-sim-act="SET_TOSS">
+                  <b>SET</b>
+                  <small>HIGH ARC</small>
+                </button>
+
+                <button type="button" class="m-act-btn jump fx-keycap" id="btn-act-jump" data-sim-act="JUMP_80">
+                  <b>JUMP</b>
+                  <small>80% GATE</small>
+                </button>
+
+                <button type="button" class="m-act-btn spike fx-foil-wave" id="btn-act-spike" data-sim-act="SPIKE_STRIKE">
+                  <span class="m-cd-overlay" id="cd-spike"></span>
+                  <small id="m-spike-sub">HOLD-DRAG MODE</small>
+                  <strong id="m-spike-lbl">SPIKE MED</strong>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-MATCH CUSTOM UI EDITOR OVERLAY (screen.match.custom) -->
+        <section class="m-custom-ui-sheet" id="m-custom-ui-sheet" hidden aria-label="Custom HUD Layout Editor">
+          <div class="m-top-reserved-band">TOP 15% RESERVED SCOREBOARD &amp; CAMERA ZONE (NO DRAG OVERLAP)</div>
+          <div class="m-custom-panel">
+            <div class="m-custom-hdr">
+              <div>
+                <small class="dlg-eyebrow">ACTION BUTTON LAYOUT CONTROLLER</small>
+                <h3>Customize Match HUD (55% – 260%)</h3>
+              </div>
+              <span class="c-diff-pill d-norm" id="m-scale-badge">SCALE: 100%</span>
+            </div>
+            <label class="slider-row" style="margin-bottom:10px">
+              <span>Control &amp; Movement Button Scale <b id="m-hud-scale-val">100%</b></span>
+              <input type="range" min="55" max="155" value="100" id="m-hud-scale-slider">
+            </label>
+            <div class="m-custom-row">
+              <span>MOVEMENT INPUT STYLE</span>
+              <div class="m-seg-pair">
+                <button type="button" class="m-seg-btn active fx-keycap" data-move-style="split">Split Pads (◀ / ▶)</button>
+                <button type="button" class="m-seg-btn fx-keycap" data-move-style="slider">Scalable Slider</button>
+              </div>
+            </div>
+            <div class="dlg-actions" style="margin-top:12px">
+              <button type="button" class="dlg-btn-sec fx-keycap" id="m-custom-reset">Reset 100%</button>
+              <button type="button" class="dlg-btn-gold fx-foil-wave" id="m-custom-save">Save HUD Layout →</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- OVERLAY 1: SINGLE RECRUITMENT REVEAL                                  -->
+      <!-- ===================================================================== -->
+      <dialog id="modal-reveal-single" class="nt-dialog reveal-single-dlg" data-component-id="ui.surface.modal" data-instance-id="reveal.single.surface">
+        <div class="rev-single-grid">
+          <div class="rev-spotlight-box">
+            <span class="rev-halo"></span>
+            <img id="rev1-img" src="assets/char_spike_strong.png" alt="Recruited athlete">
+          </div>
+          <div class="rev-info">
+            <span class="sa-tier-pill" id="rev1-tier">S-RANK · NEW PLAYER!</span>
+            <h2 id="rev1-name">Ryuji Sato #01</h2>
+            <p class="rev-sub" id="rev1-sub">WING SPIKER (WS) · POOL +300 PTS</p>
+            <div class="rev-outcome-box" id="rev1-outcome"></div>
+            <div class="rev-actions">
+              <button type="button" class="dlg-btn-sec fx-keycap" id="rev1-close">Continue</button>
+              <button type="button" class="confirm-roll-btn fx-corner-reticle" id="rev1-equip"><span class="reticle-tl"></span><span class="reticle-br"></span><span>Equip</span></button>
+              <button type="button" class="dlg-btn-gold fx-foil-wave" id="rev1-again">Scout ×1 · 1 <svg class="gem-ico inline-gem" width="12" height="12" aria-hidden="true"><use href="#ico-diamond"/></svg> →</button>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
+      <!-- ===================================================================== -->
+      <!-- OVERLAY 2: TEN-PULL BATCH REVEAL                                      -->
+      <!-- ===================================================================== -->
+      <dialog id="modal-reveal-ten" class="nt-dialog reveal-ten-dlg" data-component-id="ui.surface.modal" data-instance-id="reveal.ten.surface">
+        <div class="rev10-head">
+          <div>
+            <small class="dlg-eyebrow">10× SCOUTING DISPATCH RESULTS</small>
+            <h2>Batch Recruitment Summary</h2>
+          </div>
+          <div class="rev10-pills">
+            <span class="sum-pill gold" id="rev10-new-pill">NEW: 2 ATHLETES</span>
+            <span class="sum-pill mint" id="rev10-stone-pill">STONES: +8</span>
+          </div>
+        </div>
+        <div class="rev10-grid" id="rev10-grid" data-component-id="ui.list.collection" data-instance-id="reveal.ten.list.1"></div>
+        <div class="rev10-stone-bar">
+          <span id="rev10-agg-stones">Aggregated Materials: +2 [WS-A] Stone, +6 [MB/S-C] Stones</span>
+          <button type="button" class="sub-bag-btn fx-keycap" id="rev10-open-bag">Open Stone Bag ›</button>
+        </div>
+        <div class="dlg-actions rev10-actions">
+          <button type="button" class="dlg-btn-sec fx-keycap" id="rev10-close" data-instance-id="reveal.ten.other.3">Continue</button>
+          <button type="button" class="dlg-btn-gold fx-foil-wave" id="rev10-again" data-instance-id="reveal.ten.primary.2">Scout ×10 Again · 10 <svg class="gem-ico inline-gem" width="12" height="12" aria-hidden="true"><use href="#ico-diamond"/></svg> →</button>
+        </div>
+      </dialog>
+
+      <!-- QUICK SCENE SWITCHER & MOBILE PREVIEW TOOLS -->
+      <dialog id="modal-scenes" class="nt-dialog scenes-dlg">
+        <small class="dlg-eyebrow">NIGHT TICKET · QUICK SCENE JUMPER</small>
+        <h2>Switch Scene &amp; Test Tools</h2>
+        <div class="scenes-grid">
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="match"><b>Match HUD &amp; Popups</b><small>Live HUD · Pause · Win/Loss · LvUp</small></button>
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="campaign"><b>PvE Campaign (Option C)</b><small>4×2 Grid · ??? Fog · Rival Box</small></button>
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="inventory"><b>Inventory · Stone Vault</b><small>Layout C · 3-Role Multi-Fusion</small></button>
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="home"><b>Main Menu (Home)</b><small>Night Ticket Match Hub</small></button>
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="arena"><b>PvP Arena</b><small>1v1 Fight-Card &amp; Wager Desk</small></button>
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="scouting"><b>Shop / Scouting</b><small>Spotlight, Pity &amp; 1×/10× Pulls</small></button>
+          <button type="button" class="scene-pick-btn fx-keycap" data-quick-scene="roster"><b>Player Management</b><small>1v1 Roster, Pool Ring &amp; Upgrade</small></button>
+        </div>
+        <div class="scenes-tools-row">
+          <button type="button" class="dlg-btn-sec fx-keycap" id="quick-topup-btn">+10 Demo Diamonds</button>
+          <button type="button" class="dlg-btn-sec fx-keycap" id="quick-toggle-insp">Toggle Desktop Bar</button>
+          <button type="button" class="dlg-btn-gold fx-foil-wave" id="scenes-close">Done</button>
+        </div>
+      </dialog>
+
+      <!-- OPPONENT STAT DETAILS MODAL (FROM PVE CAMPAIGN SQUARE RIVAL CARD) -->
+      <dialog id="modal-opp-details" class="nt-dialog opp-detail-dlg" data-component-id="ui.surface.modal" data-instance-id="campaign.opp.modal">
+        <div id="opp-detail-mount"></div>
+      </dialog>
+
+      <!-- GENERIC FEEDBACK & SETTINGS MODALS -->
+      <dialog id="modal-feedback" class="nt-dialog">
+        <small class="dlg-eyebrow" id="dlg-eyebrow">NOTICE</small>
+        <h2 id="dlg-title">Details</h2>
+        <p id="dlg-body"></p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn-sec fx-keycap" id="dlg-secondary" hidden>Add +10 Demo Diamonds</button>
+          <button type="button" class="dlg-btn-gold fx-foil-wave" id="dlg-close">Close</button>
+        </div>
+      </dialog>
+
+      <!-- SHARED MATCH RESULT, PAUSE & SYSTEM OVERLAYS (07 — SHARED POPUPS & OVERLAYS) -->
+      <dialog id="modal-shared-overlay" class="nt-dialog shared-ov-dlg" data-component-id="ui.surface.modal" data-instance-id="shared.overlay.modal">
+        <div id="shared-ov-mount"></div>
+      </dialog>
+
+      <dialog id="modal-settings" class="nt-dialog settings-pro-dlg">
+        <div class="set-hdr-row">
+          <div>
+            <small class="dlg-eyebrow">SYSTEM SETTINGS</small>
+            <h2 style="margin:3px 0 0">Audio &amp; Input Mode</h2>
+          </div>
+          <button type="button" class="set-x-btn fx-keycap" id="settings-cancel" aria-label="Close settings">✕</button>
+        </div>
+        <label class="slider-row"><span>ARENA BGM VOLUME <b id="bgm-val">80%</b></span><input type="range" min="0" max="100" value="80" id="bgm-slider"></label>
+        <label class="slider-row"><span>MATCH SFX VOLUME <b id="sfx-val">100%</b></span><input type="range" min="0" max="100" value="100" id="sfx-slider"></label>
+        <div class="set-input-mode-row">
+          <span>INPUT MODE</span>
+          <div class="m-seg-pair">
+            <button type="button" class="m-seg-btn active fx-keycap" data-input-mode="touch">MOBILE TOUCH</button>
+            <button type="button" class="m-seg-btn fx-keycap" data-input-mode="keys">DESKTOP KEYS</button>
+          </div>
+        </div>
+        <div class="dlg-actions" style="margin-top:14px">
+          <button type="button" class="dlg-btn-gold fx-foil-wave" style="width:100%;justify-content:center" id="settings-save">SAVE &amp; CLOSE</button>
+        </div>
+      </dialog>
+    </div>
+  </div>
+
+  <button type="button" class="portrait-rotate-pill" id="portrait-fs-pill">
+    ↻ Xoay ngang máy hoặc chạm vào đây để bật Toàn Màn Hình (Full Screen 16:9)
+  </button>
+
+  <script src="app.js?v=43"></script>
+</body>
+</html>

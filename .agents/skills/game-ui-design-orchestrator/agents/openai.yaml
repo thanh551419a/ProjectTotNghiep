@@ -1,0 +1,5 @@
+interface:
+  display_name: "Game Ui Design Orchestrator"
+  short_description: "Run or resume the complete art-direction redesign of an already functional game UI/HUD, from visual "
+policy:
+  allow_implicit_invocation: false

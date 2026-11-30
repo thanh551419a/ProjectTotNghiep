@@ -1,0 +1,24 @@
+{
+  "id": "Slide",
+  "label": "SLIDE (Tùy chỉnh)",
+  "file": "Slide.png",
+  "defaultFps": 12,
+  "frames": [
+    {
+      "hipX": 123.8,
+      "hipY": 176.4,
+      "lowerTorsoDeg": 56,
+      "upperTorsoDeg": 46,
+      "headLookDeg": 15,
+      "fThighDeg": -38,
+      "fShinDeg": -109,
+      "bThighDeg": -109,
+      "bShinDeg": -140,
+      "fArmDeg": -41,
+      "fForeDeg": -27,
+      "bArmDeg": -36.5,
+      "bForeDeg": -23.5,
+      "vfxType": 0
+    }
+  ]
+}

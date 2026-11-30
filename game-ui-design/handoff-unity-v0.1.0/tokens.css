@@ -1,0 +1,54 @@
+:root {
+  --palette-coal: #191A19;
+  --palette-panel: #30312E;
+  --palette-raised: #41423C;
+  --palette-paper: #F2EBDD;
+  --palette-muted: #C6C4B7;
+  --palette-amber: #FFC04B;
+  --palette-dark: #20211E;
+  --palette-line: #74766B;
+  --palette-error: #FFAC9D;
+  --palette-success: #A0D9B2;
+  --color-canvas: var(--palette-coal);
+  --color-surface: var(--palette-panel);
+  --color-pressed: var(--palette-raised);
+  --color-ticket: var(--palette-paper);
+  --color-text: var(--palette-paper);
+  --color-secondary: var(--palette-muted);
+  --color-focus: var(--palette-amber);
+  --color-ink: var(--palette-dark);
+  --color-border: var(--palette-line);
+  --color-warning: var(--palette-error);
+  --color-gain: var(--palette-success);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --size-touch: 44px;
+  --size-row: 52px;
+  --radius-ticket: 6px;
+  --radius-row: 2px;
+  --stroke-normal: 1px;
+  --stroke-focus: 3px;
+  --text-caption: 14px;
+  --text-body: 18px;
+  --text-heading: 32px;
+  --text-display: 48px;
+  --tracking-label: 0.5px;
+  --shadow-offset: 3px;
+  --line-body: 1.4;
+  --line-heading: 1.1;
+  --opacity-disabled: 0.72;
+  --layer-base: 0;
+  --layer-hud: 10;
+  --layer-modal: 30;
+  --font-display: Georgia, serif;
+  --font-body: "Segoe UI", sans-serif;
+  --font-weight: 600;
+  --motion-press: 100ms;
+  --motion-reduced: 0ms;
+  --motion-ease: ease-out;
+}
+@media (prefers-reduced-motion: reduce) { :root { --motion-press: 0ms; } }
+

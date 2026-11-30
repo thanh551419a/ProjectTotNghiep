@@ -1,0 +1,5 @@
+interface:
+  display_name: "Game Art Direction"
+  short_description: "Explore distinct game visual identities and specify the selected direction, including typography, co"
+policy:
+  allow_implicit_invocation: false

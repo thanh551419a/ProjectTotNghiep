@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "screen-map",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "screens": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reference_viewport": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          },
+          "target_viewports": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "figma_node_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "web_route": {
+            "type": "string",
+            "minLength": 1
+          },
+          "existing_routes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "instances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                },
+                "component_id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                },
+                "game_object_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mapping_status": {
+                  "enum": [
+                    "verified",
+                    "unresolved"
+                  ]
+                },
+                "functional_purpose": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "callbacks": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bindings": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "layout": {
+                  "type": "object",
+                  "properties": {
+                    "anchor_min": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "anchor_max": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "pivot": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "offset": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "size": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "layer": {
+                      "type": "integer"
+                    },
+                    "scaling": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "safe_area": {
+                      "type": "boolean"
+                    },
+                    "responsive_overrides": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": [
+                    "anchor_min",
+                    "anchor_max",
+                    "pivot",
+                    "offset",
+                    "size",
+                    "layer",
+                    "scaling",
+                    "safe_area",
+                    "responsive_overrides"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "component_id",
+                "game_object_path",
+                "mapping_status",
+                "functional_purpose",
+                "callbacks",
+                "bindings",
+                "layout"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "background_assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "gameplay_visibility": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "purpose",
+          "reference_viewport",
+          "target_viewports",
+          "figma_node_id",
+          "web_route",
+          "existing_routes",
+          "instances",
+          "background_assets",
+          "gameplay_visibility"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "screens"
+  ],
+  "additionalProperties": false
+}

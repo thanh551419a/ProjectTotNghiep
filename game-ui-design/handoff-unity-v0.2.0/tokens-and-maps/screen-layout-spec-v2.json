@@ -1,0 +1,86 @@
+{
+  "schema_version": "0.2.0",
+  "views_count": 8,
+  "modals_count": 11,
+  "views": [
+    {
+      "view_id": "screen.home",
+      "web_query": "?screen=home&clean=1",
+      "unity_route": "MetaHubSceneId.MainMenu",
+      "backdrop": "assets/court.jpg + warm center sunbeam flare",
+      "top_hud_mode": "Account Level ring + EXP bar (left), 4-icon Dock [Home active, Scouting, Players, Bag] (center), Settings gear (right)",
+      "zones": [
+        { "zone": "Top-Left Featured Poster", "size_1280x720": [232, 152], "size_tiny_mobile": [204, 128], "anchor": "top-left + safeEdgeX", "action": "NavigateTo(ShopScouting)" },
+        { "zone": "Center Open Athlete Stage", "size_1280x720": [380, 560], "anchor": "bottom-center", "contents": "Aura circle + floor shadow + full-body equipped sprite + [Rank] Name / Pos #Jersey · LV pill", "action": "NavigateTo(PlayerManagement)" },
+        { "zone": "Bottom-Right Compact Action Cluster (~5.3% screen area)", "anchor": "bottom-right - safeEdgeX", "contents": "Left: PvP Duel card (126x92, 3-10 Diamond); Right stack: Current Stage chip (226x42, STAGE XX + 3 stars) over Primary Gold Play CTA (226x92, volleyball icon + Play)" }
+      ]
+    },
+    {
+      "view_id": "screen.campaign",
+      "web_query": "?screen=campaign&clean=1",
+      "unity_route": "MetaHubSceneId.PvEStageSelect",
+      "backdrop": "Dynamic: court.jpg (Stages 01-04 Gym) / alt_arena.jpg (Stages 05-08 Stadium)",
+      "top_hud_mode": "< PVE back pill + Wallet (left), 4-icon Dock (center), Settings (right)",
+      "layout": "2-column grid: Left 1fr (4x2 photo stage cards), Right 428px (364px tiny-mobile) Rival Dossier Panel",
+      "locked_stage_rule": "Unopened stages (05-08) mask stage code, boss silhouette, difficulty, stats, and rewards as '???' on BOTH grid cards and the right dossier panel.",
+      "rival_showcase_card": "Rank badge, Boss sprite, Name, Pos #Jersey · Height cm, 5 Breakthrough pips, Symbolic Upgrade Progress Ring (circular SVG/Image fillAmount arc with arrow icon and ZERO numbers inside), 2x2 ATK/DEF/SPD/JMP cells, (i) button -> #modal-opp-details, 3-star reward strip (+Gold, +EXP, +1 Diamond), Gold Play CTA"
+    },
+    {
+      "view_id": "screen.arena",
+      "web_query": "?screen=arena&clean=1",
+      "unity_route": "MetaHubSceneId.PvPArena",
+      "backdrop": "assets/alt_arena.jpg",
+      "layout": "Upper 3-column 1v1 Face-Off (Equipped Athlete left | 340px VS 4-Stat Tug-of-War center | Rival right + 50x50 Dice Lottery Roll button); Bottom 820px Stake Dock (4 Diamond stake placards [3, 5, 8, 10] + Gold Play / No ◆ CTA)",
+      "invariant": "0px frame shift when rolling or switching rivals"
+    },
+    {
+      "view_id": "screen.scouting",
+      "web_query": "?screen=scouting&clean=1",
+      "unity_route": "MetaHubSceneId.ShopScouting",
+      "backdrop": "assets/court.jpg + overhead spotlight cone",
+      "layout": "Left 1fr Hero Spotlight (top-left (i) button -> #modal-scout-info, center full-body featured sprite, 4-card featured portrait thumbnail strip, single-row hero caption [Rank | Name #Jersey | OWNED/NEW | ATK DEF SPD JMP]); Right 360px (320px tiny-mobile) Recruitment Dock (50-pull S-Rank Pity bar, 30-pull Milestone Stone claimable gauge, compact ×1 [1 ◆] & ×10 [10 ◆] pull pair)"
+    },
+    {
+      "view_id": "screen.roster",
+      "web_query": "?screen=roster&clean=1",
+      "unity_route": "MetaHubSceneId.PlayerManagement",
+      "backdrop": "assets/court.jpg",
+      "layout": "Header row ([N OWNED] pill + 'Tap a player to upgrade' left, [Scout New ›] pill right) + Scrollable 4-column Owned-Only Card Grid (minmax 236px, row height >=208-236px)",
+      "card_anatomy": "VerticalLayoutGroup (ChildForceExpandWidth=true, ChildForceExpandHeight=false): Top row ([Rank crest] left, [★ ACTIVE | BT +n | POS] right); Flexible middle sprite container (minHeight=0, preserveAspect=true, centered); Footer row with top 1.5px divider (Athlete Name + spaced meta row [POS · LV.x <---> tier-colored OVR xxx]). Tapping any card opens screen.player-update for that athlete."
+    },
+    {
+      "view_id": "screen.player-update",
+      "web_query": "?screen=player-update&clean=1",
+      "unity_route": "MetaHubSceneId.PlayerUpgrade",
+      "back_navigation_rule": "Top-left '< PLAYERS' back chip returns to screen.roster (PlayerManagement), NOT directly to MainMenu.",
+      "layout": "50% / 50% 2-column split (.pu-split): Left Character Showcase ([Rank] Name + Pos #Jersey · LV + OVR pill, full-body hero sprite with tier glow, full-width 'Equip To Court' / '★ Active On Court' button); Right Stat & Breakthrough Panel (STAT POOL rem/growth + '+2 · 30 Gold' chip, 4 individual stat rows [ATK, DEF, SPD, JMP] each with progress bar + '−' refund & '+' upgrade stepper buttons, bottom Breakthrough row with [POS-RANK ×qty] Bag shortcut + 5 BT pips + 'Breakthrough +n' / 'Get Stone ›' / 'MAX BT ✓' CTA)"
+    },
+    {
+      "view_id": "screen.inventory",
+      "web_query": "?screen=inventory&clean=1",
+      "unity_route": "MetaHubSceneId.InventoryBag",
+      "backdrop": "assets/court.jpg",
+      "layout": "Left 1.24fr Categorized Crystal Lanes (3 horizontal lanes: WS [5 tiers S/A/B/C/D-], MB [4 tiers S/A/B/C], SET [4 tiers S/A/B/C] = 13 crystal cards); Right 420px (344px tiny-mobile) Visual Alchemy Workbench (Mode tabs [3 → 1 Tier-Up | 2 → 1 Role Convert], target role chips in 2→1, 3-column visual socket diagram [2 or 3 input crystal sockets -> % success ring + Lucky% bonus -> output crystal orb], result toast, Gold Fuse/Convert CTA)"
+    },
+    {
+      "view_id": "screen.match",
+      "web_query": "?screen=match&clean=1",
+      "unity_route": "Assets/Resources/New Scene.unity (Gameplay HUD)",
+      "backdrop": "Live court (>82% unobstructed sightlines; shared Top HUD hidden)",
+      "layout": "Safe-area padded MatchHUDLayer: Top-left diagnostic/utility pill; Top-center Scoreboard (P1 Name + serve pip | Score : Score | P2 Name + serve pip) + horizontal Spike Telemetry pill (136 km/h | 3.32 m); Top-right Custom HUD gear + Gold Pause button; Bottom-left Move Zone (Split round ◀ / ▶ pads 86x86 logical / 52.5dp at 800x360, or horizontal Slider); Bottom-right Illustrated Round Action Cluster (Bump 82x82 [emerald rim + 300ms contact CD fill], Set 82x82 [sky rim], Jump 86x86 [80% ascent gate], Spike 110x110 [gold gradient + L/M/S mode badge + CD fill]); Inline Custom HUD editor sheet (scale slider + Split/Slider toggle)"
+    }
+  ],
+  "modals": [
+    { "id": "modal-reveal-ten", "web_query": "?screen=scouting&clean=1&reveal=10", "width_logical": 850, "layout": "Header (×10 title | NEW n gold pill + +m Stone sky pill + ✕ close) + 5x2 uniform 138px card grid (.rev10-card: top [Rank crest | NEW or +1 Stone pill], center 70px sprite, bottom single-line full name) + Footer (Bag | OK | ×10 · 10 ◆)" },
+    { "id": "modal-reveal-single", "web_query": "?screen=scouting&clean=1&reveal=1", "width_logical": 680, "layout": "200px left spotlight sprite + right tier pill, Name #Jersey, outcome/stats box, Footer (OK | Equip | ×1 · 1 ◆)" },
+    { "id": "modal-scout-info", "web_query": "?screen=scouting&clean=1", "width_logical": 760, "layout": "3 pill tabs (Rates [4 tier cards S 2%, A 13%, B 35%, C 50%] | Pool 18 [6x3 clickable portrait grid] | Log [pull history rows]) + ✕ close" },
+    { "id": "modal-opp-details", "web_query": "?screen=campaign&clean=1&oppdetail=1", "width_logical": 680, "layout": "200px left rival card (Diff pill, sprite, Name #Jersey, Rank · Pos · cm) + right Stage header, 4 spaced stat comparison rows (Icon+Label left, Value + +/-Delta pill right, progress bar below), Play → CTA" },
+    { "id": "ov-pve-win", "web_query": "?screen=match&clean=1&ov=pve-win", "width_logical": 640, "layout": "VICTORY + Score + 3 Stars, 3 reward cards (+Gold, +EXP, +1 ◆), Account LV EXP gain bar, Home / Retry / Next →" },
+    { "id": "ov-pve-loss", "web_query": "?screen=match&clean=1&ov=pve-loss", "width_logical": 540, "layout": "DEFEAT (crimson) + Score + 0 Stars, Home / Players / Retry →" },
+    { "id": "ov-pvp-settle", "web_query": "?screen=match&clean=1&ov=pvp-settle", "width_logical": 580, "layout": "VICTORY (emerald) / DEFEAT (crimson) + Score, 3-row Diamond Ledger (Stake, Pot, Net +/-◆), Home / Arena →" },
+    { "id": "ov-level-up", "web_query": "?screen=match&clean=1&ov=level-up", "width_logical": 480, "layout": "LEVEL UP, LV.08 → LV.09, +1 ◆ pill, Claim CTA" },
+    { "id": "ov-confirm-upg", "web_query": "?screen=match&clean=1&ov=confirm-upg", "width_logical": 500, "layout": "Confirmation title, Athlete Name, Gold cost pill, Cancel / Confirm" },
+    { "id": "ov-warn-gem", "web_query": "?screen=match&clean=1&ov=warn-gem", "width_logical": 500, "layout": "NO DIAMONDS (crimson), current / required ◆ pill, secondary recovery / OK" },
+    { "id": "ov-pause-and-settings", "web_query": "?screen=match&clean=1&ov=pause", "width_logical": 480, "layout": "PAUSED + Score + ✕, 5 stacked full-width buttons (Resume, Custom HUD, Settings, Restart, Home); Settings modal (500px): BGM slider, SFX slider, Touch/Keys segmented toggle, Save" }
+  ]
+}

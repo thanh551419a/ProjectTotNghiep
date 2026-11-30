@@ -1,0 +1,20 @@
+# Heavy & generated folders excluded from C2C ChatGPT Web MCP bridge
+Env/
+RapidJson/
+build_win/
+build_android_arm64/
+MyGame/.vs/
+MyGame/proj.win32/
+MyGame/out/
+MyGame/build/
+MyGame/build_native/
+MyGame/Source/ThirdParty/
+Unity/TheSpike/My project/Library/
+Unity/TheSpike/My project/Temp/
+Unity/TheSpike/My project/Logs/
+Unity/TheSpike/My project/UserSettings/
+Unity/TheSpike/My project/.utmp/
+Unity/TheSpike/My project/obj/
+Pycharm/
+AI/
+

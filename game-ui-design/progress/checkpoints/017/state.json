@@ -1,0 +1,441 @@
+{
+  "project_id": "the-spike-cross-remastered",
+  "phase": 6,
+  "version": "0.1.0",
+  "pending_question": {
+    "id": "p31.inventory-fusion-layout",
+    "dimension": "Lock Inventory Bag layout (A, B, or C) with the 3->1 Stone Fusion feature",
+    "prompt_vi": "Có — khi thêm tính năng Hợp Nhất Đá theo tỉ lệ (3 viên bậc thấp → 1 viên bậc cao), Layout A thực sự tối ưu hơn hẳn vì nhìn trọn 4 tầng bậc S/A/B/C cùng lúc và cột phải đủ chiều cao cho Bàn Ghép Đá trên điện thoại. Bạn thử bấm ghép đá trực tiếp trên web rồi chốt Layout A cho màn Túi Đồ chứ?",
+    "visual": "draft/inventory-directions/a-fusion-workbench.png",
+    "options": [
+      {
+        "label": "A",
+        "description_vi": "Chốt Layout A (Khuyên chọn cho Hợp Nhất Đá) — Lưới Kho Đá 4 cột nhìn trọn bậc S/A/B/C + Bàn Ghép Đá 3→1 theo tỉ lệ % ở cột phải."
+      },
+      {
+        "label": "B",
+        "description_vi": "Chốt Layout B — Bàn Ghép Pha Lê 3→1 đặt ở chính giữa sân khấu + Khay trượt 13 viên đá dưới đáy."
+      },
+      {
+        "label": "C",
+        "description_vi": "Chốt Layout C — Chia 3 hàng chuỗi tiến hóa C→B→A→S theo 3 vị trí (WS / MB / SET) + Bàn Ghép Đá bên phải."
+      }
+    ],
+    "recommendation": "A — Lưới 4 cột giúp nhìn ngay viên nào đủ >=3 viên (nhãn FUSE x3) và thấy trực tiếp viên bậc trên tăng số lượng ngay khi ghép thành công, không phải vuốt ngang tìm nguyên liệu và không bị chật chiều dọc trên điện thoại."
+  },
+  "decisions": [
+    {
+      "dimension": "Emotional tone of the home screen",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "visual": "draft/q01-atmosphere.png",
+      "value": "C - Spike Press sports poster",
+      "rationale": "Owner selected C from the illustrated atmosphere study.",
+      "status": "selected",
+      "question_id": "q01.atmosphere"
+    },
+    {
+      "dimension": "Home athlete framing",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "value": "A - Full body",
+      "visual": "draft/q02-athlete-framing.png",
+      "status": "selected",
+      "question_id": "q02.framing",
+      "rationale": "Owner selected the full-body framing sample."
+    },
+    {
+      "question_id": "g1.home-direction",
+      "status": "selected",
+      "value": "C - Night Ticket",
+      "rationale": "Owner selected C in the G1 review.",
+      "visual": "draft/directions/c.png",
+      "dimension": "G1 candidate direction for version 0.1.0",
+      "affected_ids": [
+        "screen.home"
+      ]
+    },
+    {
+      "question_id": "g2.specification",
+      "status": "selected",
+      "rationale": "Explicit owner approval",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "value": "Approve Night Ticket 0.1.0",
+      "visual": "draft/directions/c.png",
+      "dimension": "Art direction specification"
+    },
+    {
+      "affected_ids": [
+        "screen.home"
+      ],
+      "status": "selected",
+      "value": "Main Menu accepted",
+      "rationale": "Owner explicitly finalized Main Menu and requested the next screen.",
+      "visual": "https://www.figma.com/design/yyEKcjh8PhOokoWd0EyZxe?node-id=1-59",
+      "dimension": "Main Menu composition",
+      "question_id": "p15.home-approval"
+    },
+    {
+      "question_id": "p17.campaign-defer",
+      "dimension": "Top HUD EXP icon and PvE Campaign status",
+      "status": "revised",
+      "value": "Added EXP icon to Top HUD; deferred screen.campaign for later redesign",
+      "rationale": "Owner requested adding an icon to EXP and temporarily skipping Campaign to redesign later.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "ui.hub.hud",
+        "screen.campaign"
+      ]
+    },
+    {
+      "question_id": "p18.arena-style",
+      "dimension": "PvP Arena competitive composition and CTA treatment",
+      "status": "selected",
+      "value": "B - Broadcast Fight-Card & Betting Desk with faceted Diamond unit icons and distinct Arena Duel Seal CTA",
+      "rationale": "Owner selected Option B, requested replacing tier lozenges with the actual Diamond unit icon, and differentiating Enter Arena from the standard match ticket.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "screen.arena",
+        "ui.input.stepper",
+        "ui.action.primary"
+      ]
+    },
+    {
+      "question_id": "p21.arena-final",
+      "dimension": "PvP Arena finalization, fixed frame geometry and Confirm lottery spin",
+      "status": "selected",
+      "value": "PvP Arena accepted with 0px fixed frames, ELITE CHAMPION + Confirm bar, and Contender Lottery Spin",
+      "rationale": "Owner finalized PvP Arena while requiring strict fixed frame sizes across contenders and a Stake -> Confirm -> Contender Lottery Roll interaction.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "screen.arena",
+        "ui.input.stepper",
+        "ui.action.primary"
+      ]
+    },
+    {
+      "question_id": "p21.next-screen",
+      "dimension": "PvP Arena final approval",
+      "status": "selected",
+      "value": "PvP Arena finalized (Da on , chuyen sang man Shop / Scouting)",
+      "rationale": "Owner explicitly approved the fixed-frame Option B PvP Arena with Confirm lottery spin and requested moving to Shop / Scouting.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "screen.arena"
+      ]
+    },
+    {
+      "question_id": "p22.scouting-style",
+      "dimension": "Shop / Scouting layout direction and enriched Left Intelligence Console",
+      "status": "selected",
+      "value": "B - Center-Stage Spotlight Pedestal with enriched Left Intelligence Console (S-Rank Pity, Odds/Pool-18/History tabs, Featured Showcase) and 30-Pull Milestone",
+      "rationale": "Owner selected Option B and requested redesigning the left column with complete scouting information plus scouting-specific features.",
+      "visual": "evidence/scouting-preview.png",
+      "affected_ids": [
+        "screen.scouting",
+        "screen.reveal.single",
+        "screen.reveal.ten",
+        "ui.list.collection",
+        "ui.media.hero"
+      ]
+    },
+    {
+      "question_id": "p23.scouting-confirm",
+      "dimension": "Shop / Scouting final approval",
+      "status": "selected",
+      "value": "Shop / Scouting finalized (chốt shop Scouting)",
+      "rationale": "Owner explicitly approved Option B Shop / Scouting with enriched Left Intelligence Console and 30-Pull Milestone, advancing to screen.roster.",
+      "visual": "evidence/scouting-preview.png",
+      "affected_ids": [
+        "screen.scouting",
+        "screen.reveal.single",
+        "screen.reveal.ten"
+      ]
+    },
+    {
+      "question_id": "p24.roster-style",
+      "dimension": "Players / Roster Management layout and atmospheric surface treatment",
+      "status": "selected",
+      "value": "B - Open Sideline Stage + Translucent Bottom Deck with unified atmospheric court backdrop, hairline dark translucent overlays, and restrained low-ratio gold accents",
+      "rationale": "Owner locked Option B and directed a visual depth refinement: unified dark game-space backdrop, fewer nested boxes, translucent dark overlay surfaces with subtle hairline borders, and reduced gold.",
+      "visual": "evidence/roster-preview.png",
+      "affected_ids": [
+        "screen.roster",
+        "ui.list.collection",
+        "ui.detail.summary",
+        "ui.action.primary",
+        "ui.action.secondary"
+      ]
+    },
+    {
+      "question_id": "p25.roster-confirm",
+      "dimension": "Players / Roster Management stat bars, dynamic 3D buttons, and tier-colored circular Upgrade Pool ring",
+      "status": "revised",
+      "value": "All 4 character stat bars switched to gray and fitted to parent container; dynamic 3D beveled borders added to buttons; Upgrade Pool moved beside character name as a tier-colored circular progress ring (+pts inside, MAX when full)",
+      "rationale": "Owner requested neutral gray stat bars fitted to parent box, dynamic 3D button borders, and a tier-colored circular Upgrade Pool gauge beside the athlete name displaying upgraded points or MAX.",
+      "visual": "evidence/roster-preview.png",
+      "affected_ids": [
+        "screen.roster",
+        "ui.detail.summary",
+        "ui.action.primary",
+        "ui.action.secondary"
+      ]
+    },
+    {
+      "question_id": "p27.roster-final",
+      "dimension": "Players / Roster Management 1v1 scope alignment, elevated 3D plaques, and mobile Wi-Fi legibility",
+      "status": "revised",
+      "value": "Removed 3v3 Court Formation (1v1 game scope); elevated PLAYER MANAGEMENT, Shared Stones, 04/18 OWNED, and interactive ⇅ Sorted button into high-contrast 3D plaques; boosted phone font sizes and bound preview server to 0.0.0.0:8765 for Wi-Fi LAN testing",
+      "rationale": "Owner noted game is 1v1 (no 3v3 formation needed), requested stronger elevation and mobile legibility for header/stone/owned/sort texts, and requested LAN Wi-Fi phone access.",
+      "visual": "evidence/roster-preview.png",
+      "affected_ids": [
+        "screen.roster",
+        "ui.detail.summary",
+        "ui.list.collection"
+      ]
+    },
+    {
+      "question_id": "p28.roster-phone-confirm",
+      "dimension": "Players / Roster Management final approval",
+      "status": "selected",
+      "value": "Character Management finalized (phần character management đã ổn)",
+      "rationale": "Owner explicitly confirmed Character Management looks good on mobile/web and requested upgrading the remaining scenes + mobile PvP fit + Full Screen toggle.",
+      "visual": "evidence/roster-preview.png",
+      "affected_ids": [
+        "screen.roster"
+      ]
+    },
+    {
+      "question_id": "p29.cross-scene-mobile-sync",
+      "dimension": "Cross-scene atmospheric visual polish, mobile viewport scaling, and native Fullscreen toggle",
+      "status": "revised",
+      "value": "Upgraded Home, PvP Arena, and Shop/Scouting to unified atmospheric dark-translucent depth + 3D plaques/buttons; added proportional mobile stage scaler (fixing 800x285 URL-bar & 844x390 landscape fit on PvP Arena and all scenes) plus native Full Screen button in Top HUD",
+      "rationale": "Owner reported PvP Arena broke on phone Chrome (URL bar reduced height and caused banner clipping + wager overlap) and other scenes looked visually dated compared to Character Management, and requested a Full Screen toggle to hide the browser bar.",
+      "visual": "evidence/arena-compact-844x390.png",
+      "affected_ids": [
+        "screen.home",
+        "screen.arena",
+        "screen.scouting",
+        "screen.roster",
+        "ui.hub.hud"
+      ]
+    },
+    {
+      "question_id": "p29.all-scenes-mobile-confirm",
+      "dimension": "Mobile Fullscreen and cross-scene visual approval across Home, PvP Arena, Shop/Scouting, and Player Management",
+      "status": "selected",
+      "value": "All 4 hub screens approved on mobile & desktop (đã ổn 4 màn)",
+      "rationale": "Owner confirmed all 4 scenes look good on mobile and requested diversified button animations plus skipping standalone Player Upgrade (already integrated into Player Management) to move to the next screen.",
+      "visual": "evidence/arena-compact-844x390.png",
+      "affected_ids": [
+        "screen.home",
+        "screen.arena",
+        "screen.scouting",
+        "screen.roster"
+      ]
+    },
+    {
+      "question_id": "p30.button-fx-and-upgrade-skip",
+      "dimension": "Role-differentiated button motion effects and consolidation of Player Upgrade into Player Management",
+      "status": "selected",
+      "value": "Replaced uniform button sweep with 5 role-specific effects (Gold Foil Wave, Tactical Corner Reticle, Breathing Rim Aura, Paper Ticket Perforation Stamp, Left Accent Rail Slide / Mechanical Keycap); consolidated screen.upgrade inline into screen.roster and advanced to screen.inventory",
+      "rationale": "Owner requested distinct button effects instead of one repeated effect across all buttons, and explicitly skipped standalone Player Upgrade & Breakthrough because it is integrated into Player Management.",
+      "visual": "evidence/home-preview.png",
+      "affected_ids": [
+        "ui.action.primary",
+        "ui.action.secondary",
+        "screen.roster",
+        "screen.upgrade",
+        "screen.inventory"
+      ]
+    },
+    {
+      "question_id": "p30.inventory-style",
+      "dimension": "Inventory Bag Stone Fusion / Synthesis feature exploration across Layout A vs Layout B/C",
+      "status": "revised",
+      "value": "Added interactive 3->1 probability-based Stone Fusion (C->B 75%, B->A 45%, A->S 20% + fail-safe 1-stone refund & Lucky Rate boost) across Layout A, Layout B, and Layout C; recommended Layout A for full 4-tier grid visibility during repeated stone fusion",
+      "rationale": "Owner asked whether Layout A is the right choice if adding probability-based Stone Fusion to craft higher-tier stones.",
+      "visual": "draft/inventory-directions/a-fusion-workbench.png",
+      "affected_ids": [
+        "screen.inventory",
+        "ui.list.collection",
+        "ui.detail.summary",
+        "ui.action.primary"
+      ]
+    }
+  ],
+  "rejected_ids": [
+    "g1.sideline-print",
+    "g1.fixture-sheet",
+    "arena.v1-pve-two-column",
+    "arena.style-a-faceoff",
+    "arena.style-c-deck",
+    "scouting.style-a-editorial",
+    "scouting.style-c-talentboard",
+    "roster.style-c-tactical-table",
+    "roster.3v3-court-formation-dock"
+  ],
+  "gates": [
+    {
+      "gate": "G0",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "Discovery evidence reviewed. Remaining secondary placement and device gaps are recorded for specification.",
+      "timestamp": "2026-11-27T21:49:48.9617176+07:00",
+      "evidence": [
+        "draft/inventory.md",
+        "draft/component-map.json",
+        "draft/screen-map.json",
+        "evidence/baseline/provenance.md",
+        "evidence/capabilities.md",
+        "evidence/baseline/asset-contact-sheet.png"
+      ]
+    },
+    {
+      "gate": "G1",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "C",
+      "timestamp": "2026-11-27T22:02:57.8972824+07:00",
+      "evidence": [
+        "draft/directions/c.png",
+        "draft/directions/README.md"
+      ]
+    },
+    {
+      "gate": "G2",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "duyệt",
+      "timestamp": "2026-11-27T22:04:24.8613343+07:00",
+      "evidence": [
+        "draft/art-direction.md",
+        "draft/directions/c.png"
+      ]
+    },
+    {
+      "gate": "G3",
+      "version": "0.1.0",
+      "status": "blocked",
+      "statement": "Home 1:59 verified in Figma; remote Figma MCP writes hit Starter plan call limit. Non-destructive local Figma plugins (draft/figma-arena, draft/figma-scouting, draft/figma-roster, draft/figma-campaign) and provisional multi-state web preview (draft/web) verified.",
+      "timestamp": null,
+      "evidence": [
+        "evidence/system-checks.md",
+        "evidence/figma-readback.md",
+        "evidence/capabilities.md",
+        "draft/figma-arena/README.md",
+        "draft/figma-scouting/README.md",
+        "draft/figma-roster/README.md",
+        "evidence/arena-preview.png",
+        "evidence/scouting-preview.png",
+        "evidence/roster-preview.png",
+        "evidence/roster-compact-844x390.png",
+        "evidence/roster-phone-portrait-390x844.png"
+      ]
+    },
+    {
+      "gate": "G4",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G5",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    }
+  ],
+  "paths": {
+    "capabilities": "evidence/capabilities.md",
+    "asset_study": "evidence/baseline/asset-observations.md",
+    "contact_sheet": "evidence/baseline/asset-contact-sheet.png",
+    "direction_studies": "draft/directions/index.html",
+    "art_direction": "draft/art-direction.md",
+    "tokens": "draft/design-tokens.json",
+    "components": "draft/component-map.json",
+    "layouts": "draft/screen-map.json",
+    "recipes": "draft/component-recipes.md",
+    "css": "draft/tokens.css",
+    "figma_home": "draft/figma-home/manifest.json",
+    "system_checks": "evidence/system-checks.md",
+    "figma_url": "https://www.figma.com/design/yyEKcjh8PhOokoWd0EyZxe?node-id=1-59",
+    "figma_session": "2e24be63-91aa-439f-984f-574ba4951d2d",
+    "resume": "RESUME.md",
+    "prompt_journal": "progress/prompts.jsonl",
+    "figma_readback": "evidence/figma-readback.md",
+    "active_screen": "screen.inventory",
+    "figma_campaign_plugin": "draft/figma-campaign/manifest.json",
+    "web_preview": "draft/web/index.html",
+    "campaign_preview": "evidence/campaign-preview.png",
+    "figma_arena_plugin": "draft/figma-arena/manifest.json",
+    "arena_preview": "evidence/arena-preview.png",
+    "arena_directions": "draft/arena-directions/compare-abc.png",
+    "figma_scouting_plugin": "draft/figma-scouting/manifest.json",
+    "scouting_preview": "evidence/scouting-preview.png",
+    "scouting_pool_preview": "evidence/scouting-pool-tab.png",
+    "scouting_reveal_single": "evidence/scouting-reveal-single.png",
+    "scouting_reveal_ten": "evidence/scouting-reveal-ten.png",
+    "scouting_compact": "evidence/scouting-compact-844x390.png",
+    "figma_roster_plugin": "draft/figma-roster/manifest.json",
+    "roster_preview": "evidence/roster-preview.png",
+    "roster_owned_filter": "evidence/roster-owned-filter.png",
+    "roster_max_preview": "evidence/roster-max-preview.png",
+    "roster_compact": "evidence/roster-compact-844x390.png",
+    "roster_phone_portrait": "evidence/roster-phone-portrait-390x844.png",
+    "home_preview": "evidence/home-preview.png",
+    "home_compact": "evidence/home-compact-844x390.png",
+    "arena_compact": "evidence/arena-compact-844x390.png",
+    "arena_phone_urlbar": "evidence/arena-phone-urlbar-800x285.png",
+    "figma_inventory_plugin": "draft/figma-inventory/manifest.json",
+    "inventory_preview": "evidence/inventory-preview.png",
+    "inventory_compact": "evidence/inventory-compact-844x390.png",
+    "inventory_directions_a": "draft/inventory-directions/a-vault-inspector.png",
+    "inventory_directions_b": "draft/inventory-directions/b-pedestal-deck.png",
+    "inventory_directions_c": "draft/inventory-directions/c-position-lanes.png",
+    "inventory_fusion_a": "draft/inventory-directions/a-fusion-workbench.png",
+    "inventory_fusion_b": "draft/inventory-directions/b-fusion-altar.png",
+    "inventory_fusion_c": "draft/inventory-directions/c-fusion-lanes.png"
+  },
+  "blockers": [
+    "Figma MCP Starter plan reached monthly tool call limit (mcp_rate_limit_paywall); run draft/figma-arena/manifest.json, draft/figma-scouting/manifest.json, and draft/figma-roster/manifest.json in Figma Desktop or wait for quota reset to complete native readback for G3/G4."
+  ],
+  "pending_decisions": [
+    "Redesign screen.campaign (deferred by owner in p17 to revisit after core hub screens).",
+    "Scope alignment note for Phase 11 implementation (Arena): Owner requested Stake Confirm -> Contender Lottery Spin on screen.arena instead of manual Prev/Next rival cycling; confirm at handoff whether this updates runtime matchmaking or acts as presentation reveal.",
+    "Scope alignment note for Phase 11 implementation (Shop / Scouting): Newly added UI features requested by owner in p23 (50-pull S-Rank Pity meter, 30-pull Milestone Stone bonus, and Recent Pull History tab) are flagged as optional runtime feature extensions vs presentation telemetry at handoff.",
+    "Scope alignment note for Phase 11 implementation (Players / Roster): 1v1 Athlete Biometrics / Signature Playstyle Trait card and interactive Rarity/Level/OVR sort toggle on screen.roster are recorded as presentation/UX enrichments.",
+    "Scope alignment note for Phase 11 implementation (Upgrade Consolidation): Owner explicitly consolidated screen.upgrade (Player Upgrade & Breakthrough) into screen.roster (Player Management) in p30; confirm at handoff whether MetaHubSceneId.PlayerUpgrade redirects to inline Roster upgrade controls or shares the Roster view.",
+    "Scope alignment note for Phase 11 implementation (Inventory Stone Fusion): Owner proposed adding probability-based Stone Fusion (3 lower-tier stones -> 1 next-tier stone of same position with % success rate & fail-safe pity) in p31; flag as a new economy/runtime feature extension alongside UI handoff."
+  ],
+  "revision_log": [
+    "Owner requested faithful reconstruction of approved Night Ticket reference. Corrected Home composition in Figma; source reference remains authoritative.",
+    "Owner requires persistent progress for every prompt. Follow RESUME.md and append prompt/work-unit events before context loss.",
+    "Resumed interrupted p15 Campaign work in p16: verified 11 Studio skills, recorded native Home IDs (1:59, 1:11, 1:27, 1:43), built non-destructive draft/figma-campaign plugin fallback after Figma Starter MCP rate limit, and completed multi-state Home + Campaign interactive web preview verified at 1366x768 and 844x390.",
+    "p17: Added outlined EXP icon to shared Top HUD (ui.hub.hud), marked screen.campaign as deferred for later redesign per owner instruction, and built screen.arena (PvP Arena) in web preview + local Figma plugin.",
+    "p18: Replaced PvE-like 2-column Arena layout with 3 distinct interactive PvP Arena compositions (A Split-Court 1v1 Face-Off, B Broadcast Fight-Card, C 4-Card Portrait Deck + Vertical Ticket Slip) for owner selection.",
+    "p19: Locked Style B (Broadcast Fight-Card) for screen.arena, replaced all lozenge glyphs with faceted Diamond SVG unit icons across tiers/HUD/readouts, redesigned Enter Arena into a chamfered Floodlight Wager-Lock Duel Seal with inset Pot crest, and synced draft/figma-arena/code.js.",
+    "p20: Fixed HTTP cache in serve.js (no-store), restored clean matte Option B Broadcast Fight-Card banner, replaced all 4 tier lozenges with clean solid HUD Diamond unit icons, and refined Enter Arena into a sleek Gold Championship Wager Plaque.",
+    "p21: Finalized screen.arena visual design with strictly locked frame dimensions (0px resize across all contenders/stakes), replaced bottom center strip with ELITE CHAMPION badge + Confirm button, and implemented decelerating Contender Lottery Spin on Confirm.",
+    "p22: Recorded explicit owner approval of screen.arena and built 3 distinct interactive Shop / Scouting layouts (A Editorial Poster + Dual Desk, B Center-Stage Spotlight, C 4-Card Talent Board) plus live 1x and 10x Reveal overlays.",
+    "p23: Locked Option B (Center-Stage Spotlight) for screen.scouting, redesigned Left Column into a rich Scouting Intelligence Console (24/50 S-Rank Pity meter, 3-tab Odds & S/A/B/C Growth Caps / 18-Athlete WS-MB-SET Filterable Pool / Recent Pull History Log, and 4-card Featured Showcase with 0px frame shift), added 30-Pull Milestone Stone reward + Shared [Pos-Rarity] Stone Bag card + unwrapped 1/10 Diamond CTAs on the right, synced draft/figma-scouting/code.js, and verified screenshots at 1366x768 and 844x390.",
+    "p24: Recorded explicit owner approval of screen.scouting and built 3 distinct Night Ticket layouts for screen.roster (A Locker Dossier + 4-Col Vault, B Sideline Stage + Bottom Deck, C Coach's Tactical Table + Right Locker).",
+    "p25: Locked Option B for screen.roster and applied atmospheric depth & low-gold surface overhaul: unified blurred/darkened arena backdrop, open unboxed athlete stage, dark translucent overlay sheets (rgba 0.48-0.56) with hairline dividers instead of nested boxes.",
+    "p26: Switched all 4 character stat bars on screen.roster to sleek neutral gray and stretched/fitted them cleanly inside their parent container; added dynamic 3D beveled + specular-sweep borders to interactive buttons; moved Upgrade Pool next to the character name as a circular SVG progress ring displaying upgraded points inside (or MAX when full); and synchronized tier colors across type pills and the circular Upgrade Pool ring + text.",
+    "p27: Added 1v1/volleyball profile card & Breakthrough pips to fill the lower-left bio zone.",
+    "p28: Removed 3v3 Court Formation (preserving strict 1v1 game scope); elevated PLAYER MANAGEMENT, Shared Stones, 04/18 OWNED, and interactive ⇅ Sorted: Rarity S -> C into high-contrast 3D plaques; boosted mobile typography/contrast with auto-fullscreen phone layout (both Landscape 844x390 and Portrait 390x844); and bound serve.js to 0.0.0.0:8765 for live Wi-Fi phone access (http://192.168.0.100:8765).",
+    "p29: Recorded owner approval of screen.roster; upgraded screen.home, screen.arena, and screen.scouting to match the unified atmospheric backdrop, dark translucent glass/matte panels, elevated 3D header plaques, and dynamic 3D beveled buttons of Player Management; implemented Unity-style proportional landscape stage scaling (fixing mobile browser URL-bar height crunch at 800x285 and fullscreen 844x390 across all scenes with zero overlap); replaced floating Screens pill with integrated Top HUD Scenes modal; and added native Full Screen toggle (requestFullscreen + landscape orientation lock + manifest.json) to hide the mobile browser bar.",
+    "p30: Recorded approval of Home, PvP Arena, Shop/Scouting, and Player Management on mobile/desktop; replaced uniform button border-sweep with 5 distinct role-matched button effects (Gold Foil Wave, Tactical Corner Reticles, Breathing Rim Aura, Paper Ticket Perforation Stamp, Left Accent Rail Slide & Mechanical Keycap); consolidated screen.upgrade inline into screen.roster per owner instruction; and built 3 interactive layouts (A, B, C) for screen.inventory (Inventory Bag — 13 Breakthrough Stones) + local Figma plugin draft/figma-inventory.",
+    "p31: Advised on Layout A vs B/C for probability-based Stone Fusion and prototyped live 3->1 Stone Synthesis (C->B 75%, B->A 45%, A->S 20% + fail-safe 1-stone refund & Lucky Rate boost + FUSIBLE filter) across Layout A, B, and C, verified at 1366x768 and 844x390."
+  ],
+  "handoff_status": "pending",
+  "implementation_status": "not-started"
+}

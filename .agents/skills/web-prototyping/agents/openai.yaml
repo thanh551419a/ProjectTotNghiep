@@ -1,0 +1,5 @@
+interface:
+  display_name: "Web Prototyping"
+  short_description: "Build a runnable interactive game UI preview with full screens, component states and shared Figma to"
+policy:
+  allow_implicit_invocation: false

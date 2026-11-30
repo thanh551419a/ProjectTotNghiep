@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Spike Cross — Kiểm Chứng Quỹ Đạo Tức Thời (All Shots Dashed)</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121926;
+    --panel-2: #182234;
+    --border: #283650;
+    --text: #e6edf7;
+    --muted: #8ea0be;
+    --accent: #38bdf8;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --sans: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12.5px;
+  }
+  .page-shell {
+    width: 100%;
+    max-width: 2160px;
+    margin: 0 auto;
+    padding: 12px 16px 24px;
+  }
+  h1, h2 { margin: 0; }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header > div:first-child { flex: 1 1 420px; min-width: 0; }
+  .header h1 { font-size: 15.5px; line-height: 1.35; word-break: break-word; }
+  .header .sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; line-height: 1.4; }
+
+  .top-layout {
+    display: grid;
+    grid-template-columns: minmax(305px, 355px) minmax(430px, 510px) minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+    align-items: start;
+  }
+  @media (max-width: 1680px) {
+    .top-layout { grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); }
+    .top-layout > .span-full { grid-column: 1 / -1; }
+  }
+  @media (max-width: 960px) {
+    .top-layout { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .card {
+    min-width: 0;
+    max-width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+  .card-title {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .card-title h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--accent);
+  }
+
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .field label {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .field label code { color: #cbd5e1; font-family: var(--mono); }
+  .flex-inputs { display: flex; gap: 4px; min-width: 0; width: 100%; }
+  .flex-inputs > input { flex: 1 1 0; min-width: 0; }
+  input[type="number"], select {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 5px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .flex-inputs input[type="number"], .traj-table input.mini-num {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .flex-inputs input[type="number"]::-webkit-outer-spin-button,
+  .flex-inputs input[type="number"]::-webkit-inner-spin-button,
+  .traj-table input.mini-num::-webkit-outer-spin-button,
+  .traj-table input.mini-num::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"]:focus, select:focus { outline: none; border-color: var(--accent); }
+  input[type="range"] { width: 100%; min-width: 0; accent-color: var(--accent); margin: 2px 0 0; }
+
+  button {
+    padding: 5px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { background: #24324a; border-color: #3d5278; }
+  button.zoom-active { border-color: var(--accent); background: rgba(56, 189, 248, 0.22); color: #bae6fd; }
+
+  /* THANH HOVER TRÊN MA TRẬN 5x5 */
+  .hover-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.07);
+    border: 1px dashed rgba(56, 189, 248, 0.30);
+    font-size: 11px;
+  }
+  .hover-bar.is-hovering {
+    background: rgba(250, 204, 21, 0.12);
+    border-color: rgba(250, 204, 21, 0.65);
+  }
+  .hover-status {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #93c5fd;
+  }
+  .hover-bar.is-hovering .hover-status { color: #fde047; font-weight: 600; }
+
+  /* MA TRẬN 5x5 */
+  .matrix-wrap { width: 100%; overflow-x: auto; }
+  .matrix-table {
+    width: 100%;
+    min-width: 370px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+  .matrix-table th, .matrix-table td {
+    border: 1px solid var(--border);
+    padding: 3px 2px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .matrix-table th { background: var(--panel-2); color: var(--muted); font-size: 9.5px; line-height: 1.25; }
+  .matrix-table td {
+    background: #0e1420;
+    cursor: pointer;
+    transition: background 0.08s ease, box-shadow 0.08s ease;
+  }
+  .matrix-table td:hover { background: rgba(250, 204, 21, 0.16); }
+  .matrix-table td .ma { color: #93c5fd; display: block; }
+  .matrix-table td .mv { color: #fde68a; display: block; font-weight: 600; }
+  .matrix-table td.active-cell {
+    background: rgba(56, 189, 248, 0.25);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .matrix-table td.hover-cell {
+    background: rgba(250, 204, 21, 0.26);
+    box-shadow: inset 0 0 0 2px #facc15;
+  }
+
+  /* BẢNG TẤT CẢ QUỸ ĐẠO */
+  .traj-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+  .traj-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+  .traj-table th, .traj-table td {
+    padding: 5px 7px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .traj-table th {
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-family: var(--sans);
+  }
+  .traj-table th:first-child, .traj-table td:first-child,
+  .traj-table th:nth-child(2), .traj-table td:nth-child(2) { text-align: left; }
+  .traj-table input.mini-num {
+    width: 56px;
+    padding: 2px 4px;
+    font-size: 11px;
+    text-align: right;
+  }
+  .swatch {
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    vertical-align: middle;
+    margin-right: 6px;
+    border-top: 3px dashed currentColor;
+  }
+  .tag-ok   { color: #4ade80; font-weight: 600; }
+  .tag-warn { color: #fbbf24; font-weight: 600; }
+  .tag-bad  { color: #f87171; font-weight: 600; }
+  .row-out-range { opacity: 0.48; }
+
+  /* THANH VỊ TRÍ NHANH */
+  .pos-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pos-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: end;
+  }
+  .pos-inputs .field { width: 96px; }
+  .quick-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  /* SÂN ĐẤU CANVAS */
+  .canvas-card {
+    background: #080c14;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .canvas-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="page-shell">
+
+<div class="header">
+  <div>
+    <h1>The Spike Cross — Mô Phỏng Tất Cả Quỹ Đạo Tức Thời (`SpikeLight`, `SpikeMedium`, `SpikeStrong`, `JumpSpike`, `Bump`, `Set`)</h1>
+    <div class="sub">Kéo Nhân Vật (hình chữ nhật lớn) → Bóng (hình chữ nhật nhỏ) tự đi theo cùng độ lệch • Kéo riêng Bóng để đổi tầm/góc chạm • Hiển thị đồng thời mọi quỹ đạo nét đứt</div>
+  </div>
+  <div style="display:flex; flex-wrap:wrap; gap:6px;">
+    <button id="btnPresetHybrid" style="border-color:#22c55e; background:rgba(34,197,94,0.20); color:#86efac;" title="Chuẩn Manual Mode của The Spike Cross: Tâm vai +56%, quạt góc [-25°..+135°], tầm Spike 48%, tầm Bump 42%, A0 cắm gắt -> A1 điểm ngọt -> A4 cầu vồng sau đầu">🎯 Chuẩn The Spike Cross (Đang bật)</button>
+    <button id="btnPresetAI" style="border-color:#38bdf8; background:rgba(56,189,248,0.12); color:#7dd3fc;" title="Bộ số từ báo cáo AI cũ (quét 360° tâm bụng) để đối chiếu">✨ Bộ AI Đề Xuất (360°)</button>
+    <button id="btnResetAll">⏪ Bộ Cũ (Baseline C++)</button>
+    <button id="btnCopyCpp">📋 Copy Config C++</button>
+  </div>
+</div>
+
+<!-- PHÍA TRÊN: 1. CHỈ SỐ NHÂN VẬT & HẰNG GỐC | 2. MA TRẬN 5x5 | 3. BẢNG THÔNG SỐ TẤT CẢ QUỸ ĐẠO -->
+<div class="top-layout">
+
+  <!-- KHỐI 1: CHỈ SỐ NHÂN VẬT & HẰNG VẬT LÝ -->
+  <div class="card">
+    <div class="card-title">
+      <h2>1. Chỉ Số Nhân Vật &amp; Hằng Vật Lý</h2>
+      <span id="lblMatrixHit" style="font-family:var(--mono); font-size:11px; color:#38bdf8;">—</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>Phe đánh <code>dir</code></label>
+        <select id="selSide">
+          <option value="LEFT">Phe Trái (+1, 40×160)</option>
+          <option value="RIGHT">Phe Phải / Bot (-1, 40×120)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Tỉ lệ <code>Reality</code></label>
+        <select id="selReality">
+          <option value="1.0">1.0x (Chuẩn)</option>
+          <option value="2.0">2.0x (BallMult 1.5x)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Tấn công <code>atk</code> <span id="lblAtkMode" style="color:#f472b6;">≥170</span></label>
+        <input type="number" id="inpAtk" value="180" step="5" min="0" max="500" />
+        <input type="range" id="rngAtk" value="180" min="20" max="350" step="1" />
+      </div>
+      <div class="field">
+        <label>Bật nhảy <code>jump</code> / Thủ <code>def</code></label>
+        <div class="flex-inputs">
+          <input type="number" id="inpJump" value="170" step="5" min="100" max="300" title="Chỉ số Jump" />
+          <input type="number" id="inpDef" value="100" step="5" min="20" max="300" title="Chỉ số Defense (bán kính Bump)" />
+        </div>
+        <input type="range" id="rngJump" value="170" min="100" max="250" step="1" />
+      </div>
+
+      <div class="field">
+        <label>Đỉnh gốc <code>APEX</code> / <code>SPD</code></label>
+        <div class="flex-inputs">
+          <input type="number" id="inpBaseApex" value="160" step="4" title="BASE_SPIKE_APEX_OFFSET_PX (Hằng số đỉnh chuẩn độc lập trong SystemConf.h)" />
+          <input type="number" id="inpSpeedRate" value="1.00" step="0.05" title="ATK_SPEED_BOOST_RATE" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Giảm đỉnh <code>DECAY</code> / <code>FLAT</code></label>
+        <div class="flex-inputs">
+          <input type="number" id="inpApexDecay" value="0.14" step="0.02" title="ATK_APEX_DECAY_RATE" />
+          <input type="number" id="inpFlattenRate" value="0.13" step="0.02" title="ATK_FLATTEN_GROWTH_RATE" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Tầm <code>Spike%</code> / <code>Bump%</code></label>
+        <div class="flex-inputs">
+          <input type="number" id="inpSpikePct" value="48" step="2" min="20" max="100" title="MAX_SPIKE_DISTANCE (%) tính từ tâm vai/đầu (48% ≈ 0.89m sải tay)" />
+          <input type="number" id="inpBumpPct" value="42" step="2" min="15" max="100" title="DISTANCE_DETECTION_BUMP (%) tính từ tâm thân dưới (42% chuẩn sải tay đỡ)" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Quạt góc <code>[min..max°]</code> / Vai%</label>
+        <div class="flex-inputs">
+          <input type="number" id="inpMinAng" value="-25" step="5" min="-90" max="90" title="Góc thấp nhất phía trước ngực (The Spike Cross: -25°)" />
+          <input type="number" id="inpMaxAng" value="135" step="5" min="45" max="360" title="Góc cao nhất trôi ra sau đầu (The Spike Cross: +135°; để 335/360 nếu quét cả vòng)" />
+          <input type="number" id="inpSpikeHeightPct" value="56" step="4" min="-40" max="90" title="SPIKE_HEIGHT_PERCENT_CHANGE (+56% đưa tâm đo từ bụng lên đúng khớp vai/cổ = 78% chiều cao)" />
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; padding-top:7px; border-top:1px dashed var(--border);">
+      <label style="cursor:pointer;"><input type="checkbox" id="chkFollow" checked /> Bóng đi theo Nhân Vật</label>
+      <label style="cursor:pointer;"><input type="checkbox" id="chkServeSpike" /> <code>touchCount == 0</code> (Serve-Spike)</label>
+      <label style="cursor:pointer;"><input type="checkbox" id="chkShowOutRange" checked /> Vẽ mờ đường ngoài tầm</label>
+    </div>
+  </div>
+
+  <!-- KHỐI 2: MA TRẬN 5x5 + THANH HOVER XEM TRƯỚC TRÊN BẢNG -->
+  <div class="card">
+    <div class="card-title">
+      <h2>2. Ma Trận <code>Table[5][5]</code> (atk = 100)</h2>
+      <div style="display:flex; gap:4px;">
+        <button id="btnV0Down" style="padding:2px 6px; font-size:10.5px;">v0 -10%</button>
+        <button id="btnV0Up" style="padding:2px 6px; font-size:10.5px;">v0 +10%</button>
+      </div>
+    </div>
+
+    <!-- THANH HOVER XEM TRƯỚC QUỸ ĐẠO Ở NGAY TRÊN BẢNG CẶP (a, v0) -->
+    <div class="hover-bar" id="hoverPreviewBar">
+      <label style="cursor:pointer; display:flex; align-items:center; gap:5px; font-weight:600; color:#e2e8f0;">
+        <input type="checkbox" id="chkHoverMatrix" checked />
+        👁️ Rê chuột (Hover) xem trước quỹ đạo cặp <code>(a, v0)</code>
+      </label>
+      <span class="hover-status" id="lblHoverStatus">📌 Đang ghim: —</span>
+    </div>
+
+    <div class="matrix-wrap">
+      <table class="matrix-table">
+        <thead>
+          <tr id="matrixHeadRow">
+            <th>D \ A</th>
+            <th>A0<br/>-25..7°</th>
+            <th>A1 ★<br/>7..39°</th>
+            <th>A2<br/>39..71°</th>
+            <th>A3<br/>71..103°</th>
+            <th>A4<br/>103..135°</th>
+          </tr>
+        </thead>
+        <tbody id="matrixBody"></tbody>
+      </table>
+    </div>
+    <div id="detectReadout" style="margin-top:6px; font-family:var(--mono); font-size:11px; color:var(--muted);">
+      dist% = — | angle = —
+    </div>
+    <div style="margin-top:3px; font-size:10.5px; color:#93c5fd;">
+      💡 <strong>Rê chuột</strong> lên ô <code>(a, v0)</code> để xem thử quỹ đạo tức thì • <strong>Nhấp trái</strong> để ghim Bóng vào ô đó • <strong>Nhấp đúp</strong> để sửa số.
+    </div>
+  </div>
+
+  <!-- KHỐI 3: BẢNG TẤT CẢ QUỸ ĐẠO CÙNG LÚC (CHỈNH NHANH HỆ SỐ NGAY TRÊN BẢNG) -->
+  <div class="card span-full">
+    <div class="card-title">
+      <h2>3. Bảng Tham Số &amp; Tọa Độ Tất Cả Quỹ Đạo Tại Vị Trí Hiện Tại (Chỉnh Nhanh Trực Tiếp)</h2>
+      <div style="display:flex; gap:6px;">
+        <button id="btnShowAll" style="padding:2px 7px; font-size:10.5px;">Hiện tất cả</button>
+        <button id="btnOnlySpikes" style="padding:2px 7px; font-size:10.5px;">Chỉ 4 loại Spike</button>
+      </div>
+    </div>
+    <div class="traj-table-wrap">
+      <table class="traj-table">
+        <thead>
+          <tr>
+            <th>Hiện</th>
+            <th>Loại Hành Động</th>
+            <th>Tầm Chạm</th>
+            <th>apexRatio</th>
+            <th>slopeRatio</th>
+            <th>spdMult</th>
+            <th>Δc (Trên bóng)</th>
+            <th>Đỉnh c (px)</th>
+            <th>Độ thoải a</th>
+            <th>Đỉnh X (-b)</th>
+            <th>speed</th>
+            <th>y tại Lưới</th>
+            <th>Điểm rơi landingX</th>
+          </tr>
+        </thead>
+        <tbody id="trajTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- DẢI NHẬP VỊ TRÍ & NÚT CHỈNH NHANH -->
+<div class="card pos-bar">
+  <div class="pos-inputs">
+    <div class="field">
+      <label>NV <code>char.x</code></label>
+      <input type="number" id="inpCharX" value="1150" step="10" />
+    </div>
+    <div class="field">
+      <label>NV <code>char.y</code></label>
+      <input type="number" id="inpCharY" value="470" step="10" min="265" />
+    </div>
+    <div class="field">
+      <label>Bóng <code>ball.x</code></label>
+      <input type="number" id="inpBallX" value="1185" step="5" />
+    </div>
+    <div class="field">
+      <label>Bóng <code>ball.y</code></label>
+      <input type="number" id="inpBallY" value="605" step="5" min="265" />
+    </div>
+    <div class="field">
+      <label>Lệch <code>Δx</code></label>
+      <input type="number" id="inpOffX" value="35" step="5" title="ball.x - char.x" />
+    </div>
+    <div class="field">
+      <label>Lệch <code>Δy</code></label>
+      <input type="number" id="inpOffY" value="135" step="5" title="ball.y - char.y" />
+    </div>
+  </div>
+
+  <div class="quick-btns">
+    <span style="color:var(--muted); font-size:11px;">Chỉnh nhanh độ cao NV:</span>
+    <button id="btnGround">Đứng Đất (y=265)</button>
+    <button id="btnJump80">80% Nhảy</button>
+    <button id="btnJump100">Đỉnh Nhảy 100%</button>
+    <span style="color:var(--muted); font-size:11px; margin-left:6px;">Vị trí nhanh:</span>
+    <button id="btnPos3m">Vạch 3m (1130)</button>
+    <button id="btnPos9m">Vạch 9m (650)</button>
+    <button id="btnPosBot">Bot Sân Phải (1880, đất)</button>
+    <button id="btnResetBallOffset">Đặt Bóng trước trán NV</button>
+  </div>
+</div>
+
+<!-- SÂN ĐẤU CHÍNH -->
+<div class="canvas-card">
+  <canvas id="courtCanvas" width="1440" height="620"></canvas>
+  <div class="canvas-footer">
+    <div>
+      <strong>Thao tác:</strong> Kéo <strong>Hình chữ nhật lớn (NV)</strong> hoặc <strong>Hình chữ nhật nhỏ (Bóng)</strong> • Lăn chuột trên sân (giữ <code>Ctrl</code>/<code>Alt</code>) hoặc bấm nút để thu phóng sân.
+    </div>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+      <span style="color:var(--muted); font-size:11px;">🔍 Thu phóng sân:</span>
+      <button id="btnZoomOut" style="padding:2px 7px;">−</button>
+      <button id="btnZoom100" class="zoom-active" style="padding:2px 8px;">100%</button>
+      <button id="btnZoom150" style="padding:2px 8px;">150%</button>
+      <button id="btnZoom200" style="padding:2px 8px;">200%</button>
+      <button id="btnZoomIn" style="padding:2px 7px;">+</button>
+      <span id="mouseCoord" style="font-family:var(--mono); color:#e2e8f0; margin-left:6px;">Tọa độ: (—, —)</span>
+    </div>
+  </div>
+</div>
+
+</div><!-- /.page-shell -->
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. HẰNG SỐ THẾ GIỚI & CẤU HÌNH C++ CHÍNH XÁC 100%
+  // =========================================================================
+  const WORLD = {
+    VIRTUAL_WIDTH: 2720.0,
+    PIXELS_PER_METER: 80.0,
+    MIN_Y: 265.0,
+    LEFT_9M: 650.0,
+    LEFT_3M: 1130.0,
+    NET_X: 1370.0,
+    NET_POS_X: 1366.0,
+    NET_POS_Y: 265.0,
+    NET_WIDTH: 8.0,
+    NET_HEIGHT: 224.0, // Đỉnh lưới = 489.0 px
+    RIGHT_3M: 1610.0,
+    RIGHT_9M: 2090.0,
+    BALL_W: 28.8,      // 0.36m * 80
+    BALL_H: 28.8,
+    PLAYER_W: 40.0,    // 0.50m * 80
+    PLAYER_H: 160.0,   // 2.00m * 80
+    BOT_W: 40.0,
+    BOT_H: 120.0,      // 1.50m * 80
+    MIN_DISTANCE: 16.0,
+    DISTANCE_STEP: 8.0,
+    DISTANCE_COUNT: 5,
+    MAX_SPIKE_DISTANCE: 48.0,
+    MIN_ANGLE: -25.0,
+    MAX_ANGLE: 135.0,
+    ANGLE_STEP: 32.0,
+    ANGLE_COUNT: 5,
+    SPIKE_HEIGHT_PERCENT_CHANGE: 56.0,
+    SPIKE_POWER_ATK_THRESHOLD: 170.0,
+    SERVE_SPIKE_APEX_FACTOR: 1.12,
+    SERVE_SPIKE_SLOPE_FACTOR: 0.85,
+    // Support constants (SystemConf.h & TrajectoryConfig.h)
+    MIN_V0: 4.0,
+    MAX_V0: 160.0,
+    MIN_C: 700.0,
+    MAX_C: 1000.0,
+    HEIGHT_PERCENT_CHANGE: -20.0,
+    WIDTH_PERCENT_CHANGE: 15.0,
+    DISTANCE_DETECTION_BUMP: 42.0,
+    DISTANCE_DETECTION_SET: 100.0,
+    DECREASE_C_FOR_BUMP: 10.0,
+    DECREASE_C_FOR_SET: 40.0,
+    BUMP_BASE_A: -0.0060,
+    BUMP_BASE_V0: 120.0,
+    BOT_BUMP_BASE_A: -0.0028,
+    BOT_BUMP_BASE_V0: 125.0,
+    SET_BASE_A: -8.0,
+    SET_BASE_V0: 3.0
+  };
+
+  // 1) Bộ Cũ (Baseline C++ hiện tại — 360° tâm bụng, tầm 60%)
+  const BASELINE_PRESET = {
+    baseApex: 120.0, apexDecay: 0.30, flattenRate: 0.25, speedRate: 1.00,
+    spikePct: 60.0, minDist: 20.0, distStep: 8.0, minAng: 0.0, maxAng: 360.0, spikeHeightPct: 0.0,
+    bumpPct: 60.0, serveApexFactor: 0.65, serveSlopeFactor: 0.65,
+    bumpBaseA: -0.0060, bumpBaseV0: 120.0,
+    botBumpBaseA: -0.0060, botBumpBaseV0: 120.0,
+    table: [
+      [[-0.00257, 16.0], [-0.00343, 17.6], [-0.00400, 19.2], [-0.00314, 16.8], [-0.00200, 14.4]],
+      [[-0.00314, 17.6], [-0.00429, 20.0], [-0.00514, 22.4], [-0.00400, 19.2], [-0.00257, 15.2]],
+      [[-0.00371, 19.2], [-0.00486, 22.4], [-0.00571, 25.6], [-0.00457, 21.6], [-0.00286, 16.8]],
+      [[-0.00343, 18.4], [-0.00457, 21.6], [-0.00543, 24.8], [-0.00429, 20.8], [-0.00257, 16.0]],
+      [[-0.00286, 16.8], [-0.00400, 20.0], [-0.00457, 23.2], [-0.00371, 19.2], [-0.00229, 15.2]]
+    ],
+    shots: {
+      SpikeLight:  { apexRatio: 1.00, slopeRatio: 1.00, typeSpeedMult: 0.40, oneBranchDown: false },
+      SpikeMedium: { apexRatio: 0.50, slopeRatio: 0.34, typeSpeedMult: 1.00, oneBranchDown: false },
+      SpikeStrong: { apexRatio: 0.20, slopeRatio: 0.20, typeSpeedMult: 1.75, oneBranchDown: false },
+      SpikeNormal: { apexRatio: 0.00, slopeRatio: 0.50, typeSpeedMult: 1.40, oneBranchDown: true  },
+      SpikePower:  { apexRatio: 0.38, slopeRatio: 0.38, typeSpeedMult: 1.80, oneBranchDown: true  }
+    }
+  };
+
+  // 2) Bộ Số Nguyên Gốc Từ Báo Cáo AI (360° tâm bụng, tầm 60%)
+  const AI_PROPOSED_PRESET = {
+    baseApex: 215.0, apexDecay: 0.14, flattenRate: 0.14, speedRate: 1.00,
+    spikePct: 60.0, minDist: 20.0, distStep: 8.0, minAng: 0.0, maxAng: 360.0, spikeHeightPct: 0.0,
+    bumpPct: 60.0, serveApexFactor: 1.15, serveSlopeFactor: 0.82,
+    bumpBaseA: -0.0028, bumpBaseV0: 125.0,
+    botBumpBaseA: -0.0028, botBumpBaseV0: 125.0,
+    table: [
+      [[-0.00288, 15.2], [-0.00300, 17.5], [-0.00306, 19.5], [-0.00282, 16.7], [-0.00275, 15.2]],
+      [[-0.00307, 17.6], [-0.00320, 20.3], [-0.00326, 22.5], [-0.00300, 19.4], [-0.00294, 16.2]],
+      [[-0.00320, 20.0], [-0.00333, 23.0], [-0.00340, 25.6], [-0.00313, 22.0], [-0.00306, 18.4]],
+      [[-0.00310, 19.2], [-0.00323, 22.1], [-0.00330, 24.6], [-0.00303, 21.1], [-0.00297, 17.7]],
+      [[-0.00294, 17.6], [-0.00307, 20.3], [-0.00313, 22.5], [-0.00288, 19.4], [-0.00282, 16.2]]
+    ],
+    shots: {
+      SpikeLight:  { apexRatio: 1.00, slopeRatio: 1.02, typeSpeedMult: 0.45, oneBranchDown: false },
+      SpikeMedium: { apexRatio: 0.50, slopeRatio: 0.43, typeSpeedMult: 1.00, oneBranchDown: false },
+      SpikeStrong: { apexRatio: 0.18, slopeRatio: 0.21, typeSpeedMult: 1.75, oneBranchDown: false },
+      SpikeNormal: { apexRatio: 0.00, slopeRatio: 0.36, typeSpeedMult: 1.40, oneBranchDown: true  },
+      SpikePower:  { apexRatio: 0.08, slopeRatio: 0.26, typeSpeedMult: 1.80, oneBranchDown: true  }
+    }
+  };
+
+  // 3) Bộ Chuẩn The Spike Cross (Manual Mode — Mặc định):
+  // - Tâm xoay vung tay ở khớp vai/đầu (+56% => 78% chiều cao NV)
+  // - Quạt góc hướng mặt [-25° .. +135°] chia 5 nan 32°:
+  //     A0 (-25..7° Trước ngực): Cắm gắt Sharp Spike (gần lưới cực hiểm, xa lưới dễ rúc lưới)
+  //     A1 (7..39° Trước trán):  Sweet Spot — tốc độ v0 mạnh nhất, góc cắm chuẩn
+  //     A2 (39..71° Cao trán):   Đánh cân bằng giữa–cuối sân
+  //     A3 (71..103° Đỉnh đầu):  Đánh thoải dài sát vạch 9m, vượt chắn & đánh hàng sau
+  //     A4 (103..135° Sau đầu):  Rainbow Arc — cứu bóng từ cuối sân nhưng gần lưới dễ bay OUT
+  //     Ngoài [-25°..+135°]:     Whiff (bóng dưới bụng/chân hoặc tuột hẳn sau lưng -> vung hụt)
+  // - Tầm Spike 48% quanh vai (~0.89m sải tay, D2 = 24..32% là điểm ngọt lòng bàn tay) & Tầm Bump 42%
+  // - Các hằng số BASE_APEX (160px) & Table[5][5] là ĐƠN VỊ CHUẨN TRUNG LẬP trong Config;
+  //   TẤT CẢ 5 loại Spike (Light / Medium / Strong / Normal / Power) đều ăn theo cùng 1 công thức thuần Data-Driven (0 nhánh rẽ riêng cho bất kỳ loại nào).
+  const HYBRID_PRESET = {
+    baseApex: 160.0, apexDecay: 0.14, flattenRate: 0.13, speedRate: 1.00,
+    spikePct: 48.0, minDist: 16.0, distStep: 8.0, minAng: -25.0, maxAng: 135.0, spikeHeightPct: 56.0,
+    bumpPct: 42.0, serveApexFactor: 1.12, serveSlopeFactor: 0.85,
+    bumpBaseA: -0.0060, bumpBaseV0: 120.0,
+    botBumpBaseA: -0.0028, botBumpBaseV0: 125.0,
+    table: [
+      [[-0.00340, 17.5], [-0.00280, 19.5], [-0.00245, 18.5], [-0.00216, 16.8], [-0.00172, 14.2]],
+      [[-0.00370, 20.2], [-0.00300, 22.8], [-0.00262, 21.2], [-0.00230, 19.0], [-0.00180, 15.6]],
+      [[-0.00400, 22.8], [-0.00320, 26.0], [-0.00280, 24.2], [-0.00244, 21.4], [-0.00188, 17.0]],
+      [[-0.00386, 21.5], [-0.00308, 24.4], [-0.00268, 22.6], [-0.00235, 20.0], [-0.00182, 16.2]],
+      [[-0.00354, 18.2], [-0.00288, 20.5], [-0.00252, 19.2], [-0.00220, 17.2], [-0.00174, 14.5]]
+    ],
+    shots: {
+      SpikeLight:  { apexRatio: 0.45, slopeRatio: 1.92, typeSpeedMult: 0.16, oneBranchDown: false },
+      SpikeMedium: { apexRatio: 1.03, slopeRatio: 0.67, typeSpeedMult: 1.00, oneBranchDown: false },
+      SpikeStrong: { apexRatio: 0.74, slopeRatio: 0.54, typeSpeedMult: 1.75, oneBranchDown: false },
+      SpikeNormal: { apexRatio: 0.00, slopeRatio: 0.41, typeSpeedMult: 1.40, oneBranchDown: true  },
+      SpikePower:  { apexRatio: 0.12, slopeRatio: 0.30, typeSpeedMult: 1.80, oneBranchDown: true  }
+    }
+  };
+
+  const DEFAULT_TABLE = HYBRID_PRESET.table;
+  const DEFAULT_SHOTS = HYBRID_PRESET.shots;
+
+  const ACTION_META = [
+    { id: "SpikeLight",  label: "SpikeLight (Bỏ nhỏ)", color: "#22c55e", dash: [7, 5],  visible: true, isSpike: true },
+    { id: "SpikeMedium", label: "SpikeMedium (Vừa)",   color: "#38bdf8", dash: [8, 5],  visible: true, isSpike: true },
+    { id: "SpikeStrong", label: "SpikeStrong (Mạnh)",  color: "#f59e0b", dash: [9, 5],  visible: true, isSpike: true },
+    { id: "Spike",       label: "JumpSpike (Spike)",   color: "#ec4899", dash: [10, 4], visible: true, isSpike: true },
+    { id: "Bump",        label: "Bump (Đệm bóng)",     color: "#a855f7", dash: [5, 5],  visible: true, isSpike: false },
+    { id: "Set",         label: "Set (Chuyền hai)",    color: "#fde047", dash: [4, 4],  visible: true, isSpike: false }
+  ];
+
+  let matrix = JSON.parse(JSON.stringify(DEFAULT_TABLE));
+  let shotConfigs = JSON.parse(JSON.stringify(DEFAULT_SHOTS));
+
+  // Độ lệch bóng đi theo người: ballPos = charPos + ballOffset
+  let ballOffset = { x: 35, y: 135 };
+  let dragMode = null; // "char" | "ball" | null
+  let dragGrab = { x: 0, y: 0 };
+  let hoverCell = null; // { d, a } khi rê chuột trên Table[5][5]
+  let lastMatrixSig = "";
+  let courtZoom = 1.0;
+
+  const VIEW_W = 1440;
+  const VIEW_H = 620;
+  const el = id => document.getElementById(id);
+  const canvas = el("courtCanvas");
+  const ctx = canvas.getContext("2d");
+
+  function syncCanvasResolution() {
+    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const targetW = Math.round(VIEW_W * dpr);
+    const targetH = Math.round(VIEW_H * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width  = targetW;
+      canvas.height = targetH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // =========================================================================
+  // 2. TOÁN HỌC VẬT LÝ C++ (SPIKE + BUMP + SET)
+  // =========================================================================
+  function getRealityMult() { return parseFloat(el("selReality").value) || 1.0; }
+  function getBallMult()    { return 1.0 + 0.5 * (getRealityMult() - 1.0); }
+  function getCharSpec() {
+    return el("selSide").value === "LEFT"
+      ? { w: WORLD.PLAYER_W, h: WORLD.PLAYER_H, dir: 1 }
+      : { w: WORLD.BOT_W, h: WORLD.BOT_H, dir: -1 };
+  }
+
+  function computeJumpDispPx(jumpStat, charH) {
+    const eff = Math.max(100.0, jumpStat);
+    const maxAt200 = (4.0 * WORLD.PIXELS_PER_METER) - 0.5 * charH;
+    return (eff / 200.0) * maxAt200 * getRealityMult();
+  }
+
+  function getSpikeFanSpec() {
+    const maxDistPct = parseFloat(el("inpSpikePct").value) || WORLD.MAX_SPIKE_DISTANCE;
+    const minAng     = parseFloat(el("inpMinAng").value);
+    const maxAng     = parseFloat(el("inpMaxAng").value);
+    const heightPct  = parseFloat(el("inpSpikeHeightPct").value);
+    const effMinAng  = isNaN(minAng) ? WORLD.MIN_ANGLE : minAng;
+    const effMaxAng  = isNaN(maxAng) ? WORLD.MAX_ANGLE : maxAng;
+    const effHeight  = isNaN(heightPct) ? WORLD.SPIKE_HEIGHT_PERCENT_CHANGE : heightPct;
+    const span       = Math.max(25.0, effMaxAng - effMinAng);
+    const isFanMode  = span < 359.0;
+    const angStep    = isFanMode ? (span / 5.0) : 50.0;
+    // Chia 5 vòng khoảng cách đều theo maxDistPct (ví dụ 48% -> bước 8%, mốc đầu 16%)
+    const distStep   = round1(maxDistPct / 6.0);
+    const minDist    = round1(distStep * 2.0);
+    return { maxDistPct, minAng: effMinAng, maxAng: effMaxAng, span, isFanMode, angStep, minDist, distStep, heightPct: effHeight };
+  }
+
+  function detectPlayerBall(charX, charY, charW, charH, ballX, ballY, dir = 1, pctW = 0.0, pctH = 0.0) {
+    const sizeDeltaX = (charW * pctW) / 100.0;
+    const sizeDeltaY = (charH * pctH) / 100.0;
+    const cx = charX + charW * 0.5 + sizeDeltaX * 0.5;
+    const cy = charY + charH * 0.5 + sizeDeltaY * 0.5;
+    const bx = ballX + WORLD.BALL_W * 0.5;
+    const by = ballY + WORLD.BALL_H * 0.5;
+    const dx = bx - cx;
+    const dy = by - cy;
+    const distance = Math.max(0.0, Math.hypot(dx, dy) - WORLD.BALL_W * 0.5);
+    const distancePercent = charH > 0 ? (distance / charH) * 100.0 : 0.0;
+    let rawAngle360 = Math.atan2(dy, dx) * 180.0 / Math.PI;
+    if (rawAngle360 < 0.0) rawAngle360 += 360.0;
+    // Góc hướng mặt chuẩn The Spike Cross: 0° = thẳng trước mặt theo hướng dir, +90° = đỉnh đầu, >90° = sau đầu, <0° = dưới vai
+    const localAngle = Math.atan2(dy, dx * dir) * 180.0 / Math.PI;
+    return { distance, distancePercent, rawAngle360, localAngle, cx, cy, bx, by };
+  }
+
+  function getDistanceIndex(dp, fan) {
+    return Math.max(0, Math.min(4, Math.trunc((dp - fan.minDist) / fan.distStep)));
+  }
+  function getAngleIndex(det, fan) {
+    const ang = fan.isFanMode ? det.localAngle : det.rawAngle360;
+    return Math.max(0, Math.min(4, Math.floor((ang - fan.minAng) / fan.angStep)));
+  }
+
+  function calculateSupportC(v0, decPercent) {
+    const ratioC = (WORLD.MAX_C - WORLD.MIN_C) / (WORLD.MAX_V0 - WORLD.MIN_V0);
+    let rawC = WORLD.MAX_C - (v0 - WORLD.MIN_V0) * ratioC;
+    rawC = rawC - rawC * (decPercent / 100.0);
+    return WORLD.MIN_Y + (rawC - WORLD.MIN_Y) * getBallMult();
+  }
+
+  function computeCellBallPos(d, a) {
+    const { w: charW, h: charH, dir } = getCharSpec();
+    const fan = getSpikeFanSpec();
+    const charX = parseFloat(el("inpCharX").value) || 0;
+    const charY = Math.max(WORLD.MIN_Y, parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+    const pivX = charX + charW * 0.5;
+    const pivY = charY + charH * 0.5 + (charH * fan.heightPct / 100.0) * 0.5;
+
+    const targetDistPct = (d === 0)
+      ? (fan.minDist * 0.65)
+      : (fan.minDist + (d - 1) * fan.distStep + fan.distStep * 0.5);
+    const centerDist = (targetDistPct / 100.0) * charH + WORLD.BALL_W * 0.5;
+
+    let newBallX, newBallY;
+    if (fan.isFanMode) {
+      const targetLocalDeg = fan.minAng + (a + 0.5) * fan.angStep;
+      const rad = targetLocalDeg * Math.PI / 180.0;
+      newBallX = pivX + dir * Math.cos(rad) * centerDist - WORLD.BALL_W * 0.5;
+      newBallY = pivY + Math.sin(rad) * centerDist - WORLD.BALL_H * 0.5;
+    } else {
+      const targetAngleDeg = (a < 4)
+        ? (fan.minAng + a * fan.angStep + fan.angStep * 0.5)
+        : (dir > 0 ? 335.0 : 205.0);
+      const rad = targetAngleDeg * Math.PI / 180.0;
+      newBallX = pivX + Math.cos(rad) * centerDist - WORLD.BALL_W * 0.5;
+      newBallY = pivY + Math.sin(rad) * centerDist - WORLD.BALL_H * 0.5;
+    }
+    return {
+      x: round1(Math.max(0, Math.min(WORLD.VIRTUAL_WIDTH - WORLD.BALL_W, newBallX))),
+      y: round1(Math.max(WORLD.MIN_Y, Math.min(1180, newBallY)))
+    };
+  }
+
+  function solveAllActions() {
+    const charX = parseFloat(el("inpCharX").value) || 0;
+    const charY = Math.max(WORLD.MIN_Y, parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+    const pinnedBallX = parseFloat(el("inpBallX").value) || 0;
+    const pinnedBallY = Math.max(WORLD.MIN_Y, parseFloat(el("inpBallY").value) || WORLD.MIN_Y);
+
+    const { w: charW, h: charH, dir } = getCharSpec();
+    const fan = getSpikeFanSpec();
+    const detPinned = detectPlayerBall(charX, charY, charW, charH, pinnedBallX, pinnedBallY, dir, 0.0, fan.heightPct);
+    const pinnedD = getDistanceIndex(detPinned.distancePercent, fan);
+    const pinnedA = getAngleIndex(detPinned, fan);
+    const pinnedInSpike = (detPinned.distancePercent <= fan.maxDistPct) &&
+                          (!fan.isFanMode || (detPinned.localAngle >= fan.minAng && detPinned.localAngle <= fan.maxAng));
+
+    const isHoverPreview = Boolean(hoverCell && el("chkHoverMatrix") && el("chkHoverMatrix").checked);
+    const previewPos = isHoverPreview ? computeCellBallPos(hoverCell.d, hoverCell.a) : null;
+    const ballX = previewPos ? previewPos.x : pinnedBallX;
+    const ballY = previewPos ? previewPos.y : pinnedBallY;
+
+    const atk   = parseFloat(el("inpAtk").value) || 0;
+    const def   = parseFloat(el("inpDef").value) || 100;
+    const baseApexPx  = parseFloat(el("inpBaseApex").value) || 120.0;
+    const apexDecay   = parseFloat(el("inpApexDecay").value) || 0.0;
+    const flattenRate = parseFloat(el("inpFlattenRate").value) || 0.0;
+    const speedRate   = parseFloat(el("inpSpeedRate").value) || 0.0;
+    const isServeSpike = el("chkServeSpike").checked;
+    const ballMult = getBallMult();
+
+    // Detection cho Spike (tâm vai/đầu +heightPct) & cho Bump/Set (tâm thân dưới +15% W, -20% H)
+    const detSpike   = detectPlayerBall(charX, charY, charW, charH, ballX, ballY, dir, 0.0, fan.heightPct);
+    const detSupport = detectPlayerBall(charX, charY, charW, charH, ballX, ballY, dir, WORLD.WIDTH_PERCENT_CHANGE, WORLD.HEIGHT_PERCENT_CHANGE);
+
+    const activeSpikeAng = fan.isFanMode ? detSpike.localAngle : detSpike.rawAngle360;
+    const inSpikeDist    = detSpike.distancePercent <= fan.maxDistPct;
+    const inSpikeAngle   = !fan.isFanMode || (detSpike.localAngle >= fan.minAng && detSpike.localAngle <= fan.maxAng);
+
+    const dIdx = isHoverPreview ? hoverCell.d : getDistanceIndex(detSpike.distancePercent, fan);
+    const aIdx = isHoverPreview ? hoverCell.a : getAngleIndex(detSpike, fan);
+    const [rawMatrixA, matrixV0] = matrix[dIdx][aIdx];
+    const contactHeightM = (detSpike.by - WORLD.MIN_Y) / (WORLD.PIXELS_PER_METER * getRealityMult()) + 0.18;
+
+    const results = ACTION_META.map(meta => {
+      if (meta.isSpike) {
+        const cfgKey = meta.id === "Spike"
+          ? (atk >= WORLD.SPIKE_POWER_ATK_THRESHOLD ? "SpikePower" : "SpikeNormal")
+          : meta.id;
+        // Công thức thuần Data-Driven 100%: dùng chung y hệt cho mọi loại Spike, tuyệt đối không rẽ nhánh theo tên hành động
+        const cfg = shotConfigs[cfgKey];
+        const effApex  = isServeSpike ? cfg.apexRatio * WORLD.SERVE_SPIKE_APEX_FACTOR : cfg.apexRatio;
+        const effSlope = isServeSpike ? cfg.slopeRatio * WORLD.SERVE_SPIKE_SLOPE_FACTOR : cfg.slopeRatio;
+
+        const atkDiff = (atk - 100.0) / 100.0;
+        const signedA = rawMatrixA > 0 ? -rawMatrixA : rawMatrixA;
+        const flattenDenom = Math.max(0.25, 1.0 + atkDiff * flattenRate);
+        const finalA = ((signedA * effSlope) * ballMult) / flattenDenom;
+
+        const apexDenom = Math.max(0.25, 1.0 + atkDiff * apexDecay);
+        const deltaC = Math.max(0.0, (baseApexPx * effApex) / apexDenom) * ballMult;
+        const finalC = ballY + deltaC;
+
+        const dx = finalA < -1e-8 ? Math.sqrt(Math.max(0.0, (ballY - finalC) / finalA)) : 0.0;
+        const branchSign = cfg.oneBranchDown ? -dir : dir;
+        const xVertex = ballX + branchSign * dx;
+        const finalB = -xVertex;
+
+        const atkBoost = Math.max(0.10, 1.0 + atkDiff * speedRate);
+        const speed = dir * matrixV0 * cfg.typeSpeedMult * atkBoost;
+
+        const root = finalA < -1e-8 ? Math.sqrt(Math.max(0.0, (WORLD.MIN_Y - finalC) / finalA)) : 0.0;
+        const landingX = dir > 0 ? (-finalB + root) : (-finalB - root);
+        const yAtNet = finalA * (WORLD.NET_X + finalB) * (WORLD.NET_X + finalB) + finalC;
+        const inRange = inSpikeDist && inSpikeAngle;
+
+        return {
+          meta, cfgKey, cfg, inRange, inDist: inSpikeDist, inAngle: inSpikeAngle,
+          spikeAng: activeSpikeAng, fan,
+          distPct: detSpike.distancePercent, maxPct: fan.maxDistPct,
+          deltaC, a: finalA, b: finalB, c: finalC, xVertex, speed,
+          oneBranchDown: cfg.oneBranchDown, yAtNet, landingX
+        };
+      } else {
+        // Bump hoặc Set (BuildSupportTrajectory)
+        // Tách riêng: Phe Trái (Player) dùng BUMP_BASE (-0.0060, 120) chuyền nội bộ sân nhà;
+        // Phe Phải (Bot đứng đất) dùng BOT_BUMP_BASE (-0.0028, 125) trả bóng qua lưới.
+        const isBump = meta.id === "Bump";
+        const bumpBasePct = parseFloat(el("inpBumpPct").value) || WORLD.DISTANCE_DETECTION_BUMP;
+        const maxPct = isBump ? (bumpBasePct * (def / 100.0)) : WORLD.DISTANCE_DETECTION_SET;
+        const inRange = detSupport.distancePercent <= maxPct && (!isServeSpike);
+        const rawSupportA  = isBump ? (dir > 0 ? WORLD.BUMP_BASE_A  : WORLD.BOT_BUMP_BASE_A)  : WORLD.SET_BASE_A;
+        const rawSupportV0 = isBump ? (dir > 0 ? WORLD.BUMP_BASE_V0 : WORLD.BOT_BUMP_BASE_V0) : WORLD.SET_BASE_V0;
+        const baseA  = rawSupportA * ballMult;
+        const baseV0 = rawSupportV0;
+        const decC   = isBump ? WORLD.DECREASE_C_FOR_BUMP : WORLD.DECREASE_C_FOR_SET;
+
+        const finalA = baseA;
+        const finalC = Math.max(ballY, calculateSupportC(baseV0, decC));
+        const deltaC = finalC - ballY;
+        const dx = finalA < -1e-8 ? Math.sqrt(Math.max(0.0, (ballY - finalC) / finalA)) : 0.0;
+        const xVertex = ballX + dir * dx;
+        const finalB = -xVertex;
+        const speed = dir * (baseV0 / 100.0) * 4.0;
+
+        const root = finalA < -1e-8 ? Math.sqrt(Math.max(0.0, (WORLD.MIN_Y - finalC) / finalA)) : 0.0;
+        const landingX = dir > 0 ? (-finalB + root) : (-finalB - root);
+        const yAtNet = finalA * (WORLD.NET_X + finalB) * (WORLD.NET_X + finalB) + finalC;
+
+        return {
+          meta, cfgKey: null, cfg: null, isBump, rawSupportA, rawSupportV0, inRange,
+          distPct: detSupport.distancePercent, maxPct,
+          deltaC, a: finalA, b: finalB, c: finalC, xVertex, speed,
+          oneBranchDown: false, yAtNet, landingX
+        };
+      }
+    });
+
+    const bumpBasePct = parseFloat(el("inpBumpPct").value) || WORLD.DISTANCE_DETECTION_BUMP;
+    return {
+      charRect: { x: charX, y: charY, w: charW, h: charH, dir },
+      ballRect: { x: ballX, y: ballY, w: WORLD.BALL_W, h: WORLD.BALL_H },
+      pinnedBallRect: { x: pinnedBallX, y: pinnedBallY, w: WORLD.BALL_W, h: WORLD.BALL_H },
+      isHoverPreview, pinnedD, pinnedA, pinnedInSpike,
+      detSpike, detSupport, fan, activeSpikeAng, inSpikeDist, inSpikeAngle, contactHeightM,
+      bumpRadiusPct: bumpBasePct * (def / 100.0),
+      dIdx, aIdx, rawMatrixA, matrixV0, results
+    };
+  }
+
+  // =========================================================================
+  // 3. CẬP NHẬT BẢNG MA TRẬN & BẢNG SO SÁNH 6 QUỸ ĐẠO (KHÔNG NHÁY DOM KHI HOVER)
+  // =========================================================================
+  function editMatrixCellPrompt(d, a) {
+    const [va, vv] = matrix[d][a];
+    const val = prompt(`Sửa Table[${d}][${a}] (nhập: a, v0):`, `${va}, ${vv}`);
+    if (!val) return;
+    const p = val.split(",").map(s => parseFloat(s.trim()));
+    if (p.length === 2 && !isNaN(p[0]) && !isNaN(p[1])) {
+      matrix[d][a] = [p[0], p[1]];
+      lastMatrixSig = "";
+      updateAll();
+    }
+  }
+
+  function snapBallToMatrixCell(d, a) {
+    const pos = computeCellBallPos(d, a);
+    setBallPos(pos.x, pos.y);
+  }
+
+  function renderMatrix(state) {
+    const { fan, pinnedD, pinnedA, pinnedInSpike, isHoverPreview, dIdx, aIdx } = state;
+    const sig = JSON.stringify({ matrix, minAng: fan.minAng, maxAng: fan.maxAng, maxDist: fan.maxDistPct });
+    const tbody = el("matrixBody");
+
+    // Chỉ dựng lại DOM bảng 5x5 khi số (a, v0) hoặc cấu hình quạt thay đổi -> giữ nguyên sự kiện hover mượt 100%
+    if (sig !== lastMatrixSig) {
+      lastMatrixSig = sig;
+      const headRow = el("matrixHeadRow");
+      if (fan.isFanMode) {
+        const zoneShort = ["Trước ngực", "Điểm ngọt ★", "Cao trán", "Đỉnh đầu", "Sau đầu"];
+        let headHtml = `<th>D \\ A</th>`;
+        for (let a = 0; a < 5; a++) {
+          const lo = Math.round(fan.minAng + a * fan.angStep);
+          const hi = Math.round(fan.minAng + (a + 1) * fan.angStep);
+          headHtml += `<th title="${zoneShort[a]} (${lo}°..${hi}°)">A${a} ${zoneShort[a]}<br/>${lo}..${hi}°</th>`;
+        }
+        headRow.innerHTML = headHtml;
+      } else {
+        headRow.innerHTML = `<th>D \\ A</th><th>A0<br/>0..50°</th><th>A1<br/>50..100°</th><th>A2<br/>100..150°</th><th>A3<br/>150..200°</th><th>A4<br/>≥200°</th>`;
+      }
+
+      const d0 = Math.round(fan.minDist);
+      const d1 = Math.round(fan.minDist + fan.distStep);
+      const d2 = Math.round(fan.minDist + 2 * fan.distStep);
+      const d3 = Math.round(fan.minDist + 3 * fan.distStep);
+      const d4 = Math.round(fan.maxDistPct);
+      const dNames = [`D0 ≤${d0}%`, `D1 ${d0}..${d1}%`, `D2 ${d1}..${d2}% ★`, `D3 ${d2}..${d3}%`, `D4 ${d3}..${d4}%`];
+
+      tbody.innerHTML = "";
+      for (let d = 0; d < 5; d++) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<th>${dNames[d]}</th>`;
+        for (let a = 0; a < 5; a++) {
+          const td = document.createElement("td");
+          td.dataset.d = d;
+          td.dataset.a = a;
+          const [va, vv] = matrix[d][a];
+          td.innerHTML = `<span class="ma">${va.toFixed(5)}</span><span class="mv">${vv.toFixed(1)}</span>`;
+          td.title = `Rê chuột: Xem thử quỹ đạo D${d}/A${a} | Nhấp trái: Ghim bóng | Nhấp đúp: Sửa (a, v0)`;
+          td.onmouseenter = () => {
+            if (!el("chkHoverMatrix").checked) return;
+            hoverCell = { d, a };
+            updateAll();
+          };
+          td.onclick = () => snapBallToMatrixCell(d, a);
+          td.ondblclick = e => { e.preventDefault(); editMatrixCellPrompt(d, a); };
+          td.oncontextmenu = e => { e.preventDefault(); editMatrixCellPrompt(d, a); };
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+
+    // Chỉ cập nhật class highlight trên các ô hiện hữu (không xóa DOM)
+    tbody.querySelectorAll("td").forEach(td => {
+      const d = parseInt(td.dataset.d, 10);
+      const a = parseInt(td.dataset.a, 10);
+      const isPinned = (d === pinnedD && a === pinnedA);
+      const isHovered = isHoverPreview && (d === dIdx && a === aIdx);
+      td.classList.toggle("active-cell", isPinned);
+      td.classList.toggle("hover-cell", isHovered);
+      td.style.opacity = (isPinned && !pinnedInSpike && !isHovered) ? "0.55" : "1";
+    });
+
+    const bar = el("hoverPreviewBar");
+    const lbl = el("lblHoverStatus");
+    if (isHoverPreview) {
+      bar.classList.add("is-hovering");
+      const [ha, hv] = matrix[dIdx][aIdx];
+      lbl.textContent = `👁️ Xem thử D${dIdx}/A${aIdx} (${ha.toFixed(5)}, ${hv.toFixed(1)}) — Click để ghim`;
+    } else {
+      bar.classList.remove("is-hovering");
+      lbl.textContent = pinnedInSpike
+        ? `📌 Đang ghim: Table[${pinnedD}][${pinnedA}]`
+        : `📌 Bóng ngoài quạt (Table[${pinnedD}][${pinnedA}])`;
+    }
+  }
+
+  function renderTrajTable(state) {
+    const netTop = WORLD.NET_POS_Y + WORLD.NET_HEIGHT; // 489
+    const tbody = el("trajTableBody");
+    tbody.innerHTML = "";
+
+    state.results.forEach(r => {
+      const tr = document.createElement("tr");
+      if (!r.inRange) tr.classList.add("row-out-range");
+
+      let rangeHtml = "";
+      if (r.meta.isSpike) {
+        if (!r.inDist) {
+          rangeHtml = `<span class="tag-bad">Ngoài tầm (${r.distPct.toFixed(0)}%>${r.maxPct.toFixed(0)}%)</span>`;
+        } else if (!r.inAngle) {
+          rangeHtml = `<span class="tag-bad">Whiff góc (${r.spikeAng.toFixed(0)}°∉[${r.fan.minAng}..${r.fan.maxAng}°])</span>`;
+        } else {
+          rangeHtml = `<span class="tag-ok">Đạt (${r.distPct.toFixed(0)}% | ${r.spikeAng >= 0 ? "+" : ""}${r.spikeAng.toFixed(0)}°)</span>`;
+        }
+      } else {
+        rangeHtml = r.inRange
+          ? `<span class="tag-ok">Đạt (${r.distPct.toFixed(0)}%≤${r.maxPct.toFixed(0)}%)</span>`
+          : `<span class="tag-bad">Ngoài (${r.distPct.toFixed(0)}%>${r.maxPct.toFixed(0)}%)</span>`;
+      }
+
+      // Kiểm tra qua lưới (chỉ xét khi quỹ đạo hướng về phía bên kia lưới)
+      const dir = state.charRect.dir;
+      const crossesNetX = (dir > 0 && state.ballRect.x < WORLD.NET_X && r.landingX >= WORLD.NET_X) ||
+                          (dir < 0 && state.ballRect.x > WORLD.NET_X && r.landingX <= WORLD.NET_X);
+      let netHtml = `${r.yAtNet.toFixed(0)}`;
+      if (dir > 0 && state.ballRect.x < WORLD.NET_X) {
+        if (r.landingX < WORLD.NET_X) netHtml = `<span class="tag-warn">Rơi trước lưới</span>`;
+        else if (r.yAtNet > netTop)   netHtml = `<span class="tag-ok">${r.yAtNet.toFixed(0)} (+${(r.yAtNet - netTop).toFixed(0)})</span>`;
+        else                          netHtml = `<span class="tag-bad">${r.yAtNet.toFixed(0)} (Rúc lưới)</span>`;
+      } else if (dir < 0 && state.ballRect.x > WORLD.NET_X) {
+        if (r.landingX > WORLD.NET_X) netHtml = `<span class="tag-warn">Rơi trước lưới</span>`;
+        else if (r.yAtNet > netTop)   netHtml = `<span class="tag-ok">${r.yAtNet.toFixed(0)} (+${(r.yAtNet - netTop).toFixed(0)})</span>`;
+        else                          netHtml = `<span class="tag-bad">${r.yAtNet.toFixed(0)} (Rúc lưới)</span>`;
+      }
+
+      // Phân loại vùng rơi landingX (tách rõ chuyền nội bộ Sân nhà vs đánh qua lưới)
+      const isInternalPass = (!r.meta.isSpike) && (r.meta.id === "Set" || (r.meta.id === "Bump" && dir > 0));
+      let landZone = "";
+      let landCls = "tag-bad";
+      if (dir > 0) {
+        if (r.landingX < WORLD.LEFT_9M) {
+          landZone = "OUT sau lưng (<650)";
+          landCls = "tag-bad";
+        } else if (r.landingX <= WORLD.NET_X) {
+          landZone = isInternalPass ? "Sân nhà — Chuyền nội bộ" : "Sân nhà";
+          landCls = isInternalPass ? "tag-ok" : "tag-warn";
+        } else if (r.yAtNet <= netTop && state.ballRect.x < WORLD.NET_X) {
+          landZone = "Chặn bởi lưới";
+          landCls = "tag-bad";
+        } else if (r.landingX <= WORLD.RIGHT_3M) {
+          landZone = isInternalPass ? "Bay lố sang 3m ĐP" : "Trong 3m ĐP";
+          landCls = isInternalPass ? "tag-warn" : "tag-ok";
+        } else if (r.landingX <= WORLD.RIGHT_9M) {
+          landZone = isInternalPass ? "Bay lố sang 9m ĐP" : "Trong 9m ĐP";
+          landCls = isInternalPass ? "tag-warn" : "tag-ok";
+        } else {
+          landZone = "OUT (>2090)";
+          landCls = "tag-bad";
+        }
+      } else {
+        if (r.landingX > WORLD.NET_X) {
+          landZone = r.meta.id === "Set" ? "Sân Bot — Chuyền" : "Sân Bot";
+          landCls = r.meta.id === "Set" ? "tag-ok" : "tag-warn";
+        } else if (r.yAtNet <= netTop && state.ballRect.x > WORLD.NET_X) {
+          landZone = "Chặn bởi lưới";
+          landCls = "tag-bad";
+        } else if (r.landingX >= WORLD.LEFT_3M) {
+          landZone = "Trong 3m Trái";
+          landCls = "tag-ok";
+        } else if (r.landingX >= WORLD.LEFT_9M) {
+          landZone = "Trong 9m Trái";
+          landCls = "tag-ok";
+        } else {
+          landZone = "OUT (<650)";
+          landCls = "tag-bad";
+        }
+      }
+
+      const cfgInputsHtml = r.cfg
+        ? `<td><input type="number" class="mini-num" step="0.05" value="${r.cfg.apexRatio}" data-cfg="${r.cfgKey}" data-field="apexRatio" /></td>
+           <td><input type="number" class="mini-num" step="0.02" value="${r.cfg.slopeRatio}" data-cfg="${r.cfgKey}" data-field="slopeRatio" /></td>
+           <td><input type="number" class="mini-num" step="0.05" value="${r.cfg.typeSpeedMult}" data-cfg="${r.cfgKey}" data-field="typeSpeedMult" /></td>`
+        : (r.isBump
+            ? `<td style="color:var(--muted)" title="c tính từ v0">từ v0</td>
+               <td><input type="number" class="mini-num" step="0.0002" value="${r.rawSupportA}" data-bump="a" title="Chỉnh trực tiếp hệ số a của Bump phe hiện tại" /></td>
+               <td><input type="number" class="mini-num" step="5" value="${r.rawSupportV0}" data-bump="v0" title="Chỉnh trực tiếp v0 của Bump phe hiện tại" /></td>`
+            : `<td style="color:var(--muted)">Preset</td><td style="color:var(--muted)">Preset</td><td style="color:var(--muted)">Preset</td>`);
+
+      let nameSuffix = "";
+      if (r.cfgKey === "SpikePower") nameSuffix = " [Power≥170]";
+      else if (r.cfgKey === "SpikeNormal") nameSuffix = " [Normal<170]";
+      else if (r.isBump) nameSuffix = dir > 0 ? " [Player Sân nhà]" : " [Bot Trả qua lưới]";
+
+      tr.innerHTML = `
+        <td><input type="checkbox" data-vis="${r.meta.id}" ${r.meta.visible ? "checked" : ""} /></td>
+        <td style="color:${r.meta.color}; font-weight:700;"><span class="swatch"></span>${r.meta.label}${nameSuffix}</td>
+        <td>${rangeHtml}</td>
+        ${cfgInputsHtml}
+        <td>+${r.deltaC.toFixed(1)} px</td>
+        <td>${r.c.toFixed(1)}</td>
+        <td>${r.a.toFixed(6)}</td>
+        <td>${r.xVertex.toFixed(1)} ${r.oneBranchDown ? "(1nh)" : "(2nh)"}</td>
+        <td>${r.speed.toFixed(2)}</td>
+        <td>${netHtml}</td>
+        <td class="${landCls}">${r.landingX.toFixed(1)} (${landZone})</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("[data-vis]").forEach(chk => {
+      chk.onchange = () => {
+        const m = ACTION_META.find(x => x.id === chk.dataset.vis);
+        if (m) m.visible = chk.checked;
+        drawCanvas(state);
+      };
+    });
+
+    tbody.querySelectorAll("[data-cfg]").forEach(inp => {
+      inp.onchange = () => {
+        const key = inp.dataset.cfg;
+        const field = inp.dataset.field;
+        const val = parseFloat(inp.value);
+        if (!isNaN(val)) {
+          shotConfigs[key][field] = val;
+          updateAll();
+        }
+      };
+    });
+
+    tbody.querySelectorAll("[data-bump]").forEach(inp => {
+      inp.onchange = () => {
+        const val = parseFloat(inp.value);
+        if (isNaN(val)) return;
+        const isLeft = el("selSide").value === "LEFT";
+        if (inp.dataset.bump === "a") {
+          if (isLeft) WORLD.BUMP_BASE_A = val; else WORLD.BOT_BUMP_BASE_A = val;
+        } else {
+          if (isLeft) WORLD.BUMP_BASE_V0 = val; else WORLD.BOT_BUMP_BASE_V0 = val;
+        }
+        updateAll();
+      };
+    });
+  }
+
+  // =========================================================================
+  // 4. VẼ SÂN ĐẤU: VẠCH 9m / 3m / LƯỚI HCN / NHÂN VẬT HCN LỚN / BÓNG HCN NHỎ / QUỸ ĐẠO NÉT ĐỨT
+  // =========================================================================
+  const VIEW_MAX_Y = 1220.0;
+  function getViewWindow() {
+    if (courtZoom <= 1.001) {
+      return { minX: 0.0, spanX: WORLD.VIRTUAL_WIDTH, minY: 0.0, spanY: VIEW_MAX_Y };
+    }
+    const spanX = WORLD.VIRTUAL_WIDTH / courtZoom;
+    const spanY = VIEW_MAX_Y / courtZoom;
+    const focusX = (parseFloat(el("inpCharX").value) || 1150) + 120 * getCharSpec().dir;
+    const focusY = Math.max(420, (parseFloat(el("inpCharY").value) || WORLD.MIN_Y) + 100);
+    const minX = Math.max(0.0, Math.min(WORLD.VIRTUAL_WIDTH - spanX, focusX - spanX * 0.42));
+    const minY = Math.max(0.0, Math.min(VIEW_MAX_Y - spanY, focusY - spanY * 0.45));
+    return { minX, spanX, minY, spanY };
+  }
+  function w2cX(wx) {
+    const v = getViewWindow();
+    return ((wx - v.minX) / v.spanX) * VIEW_W;
+  }
+  function w2cY(wy) {
+    const v = getViewWindow();
+    return VIEW_H - ((wy - v.minY) / v.spanY) * VIEW_H;
+  }
+  function c2wX(cx) {
+    const v = getViewWindow();
+    return v.minX + (cx / VIEW_W) * v.spanX;
+  }
+  function c2wY(cy) {
+    const v = getViewWindow();
+    return v.minY + ((VIEW_H - cy) / VIEW_H) * v.spanY;
+  }
+
+  function drawDashedParabola(r, ballRect, dir, showOutRange) {
+    if (!r.meta.visible) return;
+    if (!r.inRange && !showOutRange) return;
+    if ( !(r.a < -1e-9) ) return;
+
+    const startX = ballRect.x + ballRect.w * 0.5;
+    const endX   = r.landingX + ballRect.w * 0.5;
+    const netTop = WORLD.NET_POS_Y + WORLD.NET_HEIGHT;
+
+    ctx.save();
+    ctx.strokeStyle = r.meta.color;
+    ctx.globalAlpha = r.inRange ? 0.95 : 0.25;
+    ctx.lineWidth   = r.inRange ? 2.4 : 1.5;
+    ctx.setLineDash(r.meta.dash);
+
+    // Vẽ đường parabol nét đứt từ vị trí bóng hiện tại tới điểm chạm sàn (MIN_Y)
+    const steps = 140;
+    ctx.beginPath();
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const xBottomLeft = ballRect.x + (r.landingX - ballRect.x) * t;
+      const yBottomLeft = r.a * (xBottomLeft + r.b) * (xBottomLeft + r.b) + r.c;
+      const cx = w2cX(xBottomLeft + ballRect.w * 0.5);
+      const cy = w2cY(Math.max(WORLD.MIN_Y, yBottomLeft) + ballRect.h * 0.5);
+      if (s === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+
+    // Nếu là 1 nhánh cắm xuống (đỉnh ảo nằm phía sau bóng), vẽ thêm nhánh ảo cực mảnh để thấy rõ đỉnh c
+    if (r.oneBranchDown && r.deltaC > 1.0 && r.inRange) {
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      for (let s = 0; s <= 30; s++) {
+        const xBL = r.xVertex + (ballRect.x - r.xVertex) * (s / 30);
+        const yBL = r.a * (xBL + r.b) * (xBL + r.b) + r.c;
+        const cx = w2cX(xBL + ballRect.w * 0.5);
+        const cy = w2cY(yBL + ballRect.h * 0.5);
+        if (s === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+
+    // Vẽ nhãn Đỉnh c & Điểm rơi landingX cho các đường trong tầm
+    if (r.inRange) {
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1.0;
+      ctx.fillStyle = r.meta.color;
+      ctx.font = "10.5px JetBrains Mono, monospace";
+
+      // Chấm Đỉnh Parabol
+      const vx = w2cX(r.xVertex + ballRect.w * 0.5);
+      const vy = w2cY(r.c + ballRect.h * 0.5);
+      ctx.beginPath(); ctx.arc(vx, vy, 3.8, 0, Math.PI * 2); ctx.fill();
+
+      // Chấm Điểm rơi trên mặt sàn + nhãn tọa độ landingX
+      const lx = w2cX(endX);
+      const ly = w2cY(WORLD.MIN_Y);
+      ctx.beginPath(); ctx.arc(lx, ly, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillText(`${r.meta.id}:${r.landingX.toFixed(0)}`, lx - 28, ly - 7);
+
+      // Nếu đường bay đâm xuyên qua lưới (yAtNet <= 489), đánh dấu ✕ ngay trên lưới
+      const crossesNet = (dir > 0 && ballRect.x < WORLD.NET_X && r.landingX >= WORLD.NET_X) ||
+                         (dir < 0 && ballRect.x > WORLD.NET_X && r.landingX <= WORLD.NET_X);
+      if (crossesNet && r.yAtNet <= netTop) {
+        const nx = w2cX(WORLD.NET_X);
+        const ny = w2cY(Math.max(WORLD.MIN_Y, r.yAtNet) + ballRect.h * 0.5);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(nx - 5, ny - 5); ctx.lineTo(nx + 5, ny + 5);
+        ctx.moveTo(nx + 5, ny - 5); ctx.lineTo(nx - 5, ny + 5);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawCanvas(state) {
+    syncCanvasResolution();
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+
+    // Lưới tọa độ mờ
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    for (let wx = 0; wx <= WORLD.VIRTUAL_WIDTH; wx += 160) {
+      ctx.beginPath(); ctx.moveTo(w2cX(wx), 0); ctx.lineTo(w2cX(wx), VIEW_H); ctx.stroke();
+    }
+    for (let wy = WORLD.MIN_Y; wy <= VIEW_MAX_Y; wy += 160) {
+      ctx.beginPath(); ctx.moveTo(0, w2cY(wy)); ctx.lineTo(VIEW_W, w2cY(wy)); ctx.stroke();
+    }
+
+    // Mặt sàn (MIN_Y = 265)
+    const floorY = w2cY(WORLD.MIN_Y);
+    ctx.fillStyle = "#101826";
+    ctx.fillRect(0, floorY, VIEW_W, Math.max(0, VIEW_H - floorY));
+
+    // Dải sân hợp lệ [9m .. 9m đối phương]
+    ctx.fillStyle = "rgba(56,189,248,0.12)";
+    ctx.fillRect(w2cX(WORLD.LEFT_9M), floorY, w2cX(WORLD.RIGHT_9M) - w2cX(WORLD.LEFT_9M), 7);
+
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, floorY); ctx.lineTo(VIEW_W, floorY); ctx.stroke();
+
+    // Vạch sân: 9m, 3m, 3m đối phương, 9m đối phương
+    const isLeftSide = state.charRect.dir > 0;
+    const courtLines = [
+      { x: WORLD.LEFT_9M,  label: isLeftSide ? "9m (650)" : "9m đối phương (650)",  color: "#f87171" },
+      { x: WORLD.LEFT_3M,  label: isLeftSide ? "3m (1130)" : "3m đối phương (1130)", color: "#fbbf24" },
+      { x: WORLD.RIGHT_3M, label: isLeftSide ? "3m đối phương (1610)" : "3m (1610)", color: "#fbbf24" },
+      { x: WORLD.RIGHT_9M, label: isLeftSide ? "9m đối phương (2090)" : "9m (2090)", color: "#f87171" }
+    ];
+    ctx.font = "11px JetBrains Mono, monospace";
+    courtLines.forEach(line => {
+      const cx = w2cX(line.x);
+      ctx.save();
+      ctx.strokeStyle = line.color;
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx, floorY - 35); ctx.lineTo(cx, floorY + 10); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(cx, floorY - 6); ctx.lineTo(cx, floorY + 8); ctx.stroke();
+      ctx.fillStyle = line.color;
+      ctx.fillText(line.label, cx - 48, floorY + 24);
+      ctx.restore();
+    });
+
+    // Thước cao độ bên trái
+    ctx.fillStyle = "#64748b";
+    ctx.font = "10.5px JetBrains Mono, monospace";
+    for (let m = 0; m <= 10; m += 2) {
+      const wy = WORLD.MIN_Y + m * WORLD.PIXELS_PER_METER;
+      ctx.fillText(`${m}m (${wy}px)`, 8, w2cY(wy) - 3);
+    }
+
+    // 1. LƯỚI (Hình chữ nhật: x=1366, y=265, w=8, h=224 -> đỉnh=489)
+    const netLeft = w2cX(WORLD.NET_POS_X);
+    const netTop  = w2cY(WORLD.NET_POS_Y + WORLD.NET_HEIGHT);
+    const netW    = Math.max(5, w2cX(WORLD.NET_POS_X + WORLD.NET_WIDTH) - netLeft);
+    const netH    = floorY - netTop;
+    ctx.fillStyle   = "rgba(226, 232, 240, 0.88)";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth   = 1.5;
+    ctx.fillRect(netLeft, netTop, netW, netH);
+    ctx.strokeRect(netLeft, netTop, netW, netH);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("LƯỚI (1366, top=489)", netLeft - 52, netTop - 7);
+
+    // Vẽ tất cả các Quỹ Đạo Nét Đứt
+    const showOut = el("chkShowOutRange").checked;
+    state.results.forEach(r => {
+      drawDashedParabola(r, state.ballRect, state.charRect.dir, showOut);
+    });
+
+    // Vòng tầm đỡ Bump (màu tím đứt nét quanh thân dưới — tính trực tiếp theo tọa độ thế giới để không méo khi thu phóng)
+    const cr = state.charRect;
+    const bumpWorldRad = (state.bumpRadiusPct / 100.0) * cr.h + WORLD.BALL_W * 0.5;
+    ctx.save();
+    ctx.strokeStyle = "rgba(168, 85, 247, 0.48)";
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let deg = 0; deg <= 360; deg += 6) {
+      const rRad = deg * Math.PI / 180.0;
+      const sx = w2cX(state.detSupport.cx + Math.cos(rRad) * bumpWorldRad);
+      const sy = w2cY(state.detSupport.cy + Math.sin(rRad) * bumpWorldRad);
+      if (deg === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Quạt góc & Tầm đập Spike chuẩn The Spike Cross quanh khớp vai/đầu (chia 5 nan A0..A4 + dải điểm ngọt D2)
+    const fan = state.fan;
+    const spikeMaxRad  = (fan.maxDistPct / 100.0) * cr.h + WORLD.BALL_W * 0.5;
+    const sweetLoRad   = ((fan.minDist + fan.distStep) / 100.0) * cr.h + WORLD.BALL_W * 0.5;
+    const sweetHiRad   = ((fan.minDist + 2.0 * fan.distStep) / 100.0) * cr.h + WORLD.BALL_W * 0.5;
+    const pivX = state.detSpike.cx;
+    const pivY = state.detSpike.cy;
+    ctx.save();
+    if (fan.isFanMode) {
+      // Tô mờ nan quạt đang active nếu bóng nằm trong vùng đập
+      if (state.inSpikeDist && state.inSpikeAngle) {
+        const aLo = fan.minAng + state.aIdx * fan.angStep;
+        const aHi = aLo + fan.angStep;
+        ctx.fillStyle = "rgba(250, 204, 21, 0.13)";
+        ctx.beginPath();
+        ctx.moveTo(w2cX(pivX), w2cY(pivY));
+        for (let deg = aLo; deg <= aHi + 0.5; deg += 3) {
+          const rRad = Math.min(deg, aHi) * Math.PI / 180.0;
+          ctx.lineTo(w2cX(pivX + cr.dir * Math.cos(rRad) * spikeMaxRad), w2cY(pivY + Math.sin(rRad) * spikeMaxRad));
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Viền ngoài Quạt Spike [minAng .. maxAng]
+      ctx.strokeStyle = (state.inSpikeDist && state.inSpikeAngle) ? "rgba(250, 204, 21, 0.68)" : "rgba(248, 113, 113, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(w2cX(pivX), w2cY(pivY));
+      for (let deg = fan.minAng; deg <= fan.maxAng + 0.5; deg += 4) {
+        const clampedDeg = Math.min(deg, fan.maxAng);
+        const rRad = clampedDeg * Math.PI / 180.0;
+        ctx.lineTo(w2cX(pivX + cr.dir * Math.cos(rRad) * spikeMaxRad), w2cY(pivY + Math.sin(rRad) * spikeMaxRad));
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      // Vạch chia 5 nan góc A0..A4 + dải điểm ngọt D2 (màu xanh ngọc đứt nét)
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.0;
+      for (let i = 1; i < 5; i++) {
+        const rRad = (fan.minAng + i * fan.angStep) * Math.PI / 180.0;
+        ctx.beginPath();
+        ctx.moveTo(w2cX(pivX), w2cY(pivY));
+        ctx.lineTo(w2cX(pivX + cr.dir * Math.cos(rRad) * spikeMaxRad), w2cY(pivY + Math.sin(rRad) * spikeMaxRad));
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(34, 197, 94, 0.42)";
+      [sweetLoRad, sweetHiRad].forEach(radPx => {
+        ctx.beginPath();
+        for (let deg = fan.minAng; deg <= fan.maxAng + 0.5; deg += 5) {
+          const rRad = Math.min(deg, fan.maxAng) * Math.PI / 180.0;
+          const sx = w2cX(pivX + cr.dir * Math.cos(rRad) * radPx);
+          const sy = w2cY(pivY + Math.sin(rRad) * radPx);
+          if (deg === fan.minAng) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+      });
+    } else {
+      // Chế độ 360° cũ: vẽ vòng tròn đầy đủ quanh tâm
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.38)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let deg = 0; deg <= 360; deg += 6) {
+        const rRad = deg * Math.PI / 180.0;
+        const sx = w2cX(pivX + Math.cos(rRad) * spikeMaxRad);
+        const sy = w2cY(pivY + Math.sin(rRad) * spikeMaxRad);
+        if (deg === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    }
+    // Chấm khớp vai / tâm đo Spike
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath(); ctx.arc(w2cX(pivX), w2cY(pivY), 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 2. NHÂN VẬT (Hình chữ nhật lớn)
+    const cLeft = w2cX(cr.x);
+    const cTop  = w2cY(cr.y + cr.h);
+    const cW    = w2cX(cr.x + cr.w) - cLeft;
+    const cH    = w2cY(cr.y) - cTop;
+    ctx.fillStyle   = cr.dir > 0 ? "rgba(56, 189, 248, 0.28)" : "rgba(251, 146, 60, 0.28)";
+    ctx.strokeStyle = cr.dir > 0 ? "#38bdf8" : "#fb923c";
+    ctx.lineWidth   = 2.2;
+    ctx.fillRect(cLeft, cTop, cW, cH);
+    ctx.strokeRect(cLeft, cTop, cW, cH);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillText(`NV (${cr.x.toFixed(0)}, ${cr.y.toFixed(0)})`, cLeft - 18, cTop - 7);
+
+    // Nếu đang Hover trên Table[5][5], vẽ bóng ghim cũ bằng nét đứt xanh mờ để dễ đối chiếu
+    if (state.isHoverPreview) {
+      const pbr = state.pinnedBallRect;
+      const pLeft = w2cX(pbr.x);
+      const pTop  = w2cY(pbr.y + pbr.h);
+      const pW    = Math.max(8, w2cX(pbr.x + pbr.w) - pLeft);
+      const pH    = Math.max(8, w2cY(pbr.y) - pTop);
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(pLeft, pTop, pW, pH);
+      ctx.restore();
+    }
+
+    // 3. BÓNG (Hình chữ nhật nhỏ 28.8 × 28.8)
+    const br = state.ballRect;
+    const bLeft = w2cX(br.x);
+    const bTop  = w2cY(br.y + br.h);
+    const bW    = Math.max(8, w2cX(br.x + br.w) - bLeft);
+    const bH    = Math.max(8, w2cY(br.y) - bTop);
+
+    // Đường nối từ tâm Vai (detSpike) tới tâm Bóng
+    ctx.save();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(w2cX(state.detSpike.cx), w2cY(state.detSpike.cy));
+    ctx.lineTo(w2cX(state.detSpike.bx), w2cY(state.detSpike.by));
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle   = (state.inSpikeDist && state.inSpikeAngle) ? "rgba(250, 204, 21, 0.90)" : "rgba(248, 113, 113, 0.78)";
+    ctx.strokeStyle = state.isHoverPreview ? "#ffffff" : "#fef08a";
+    ctx.lineWidth   = state.isHoverPreview ? 2.4 : 2;
+    ctx.fillRect(bLeft, bTop, bW, bH);
+    ctx.strokeRect(bLeft, bTop, bW, bH);
+    ctx.fillStyle = state.contactHeightM >= 4.0 ? "#f472b6" : "#fef08a";
+    const hoverTag = state.isHoverPreview ? ` [Hover D${state.dIdx}/A${state.aIdx}]` : "";
+    ctx.fillText(
+      `Bóng (${br.x.toFixed(0)}, ${br.y.toFixed(0)}) • ${state.contactHeightM >= 4.0 ? "⚡" : ""}${state.contactHeightM.toFixed(2)}m${hoverTag}`,
+      bLeft + bW + 6, bTop + bH * 0.5 + 3
+    );
+  }
+
+  function updateAll() {
+    const atkVal = parseFloat(el("inpAtk").value) || 0;
+    el("lblAtkMode").textContent = atkVal >= WORLD.SPIKE_POWER_ATK_THRESHOLD ? "Power ≥170" : "Normal <170";
+    el("lblAtkMode").style.color = atkVal >= WORLD.SPIKE_POWER_ATK_THRESHOLD ? "#f472b6" : "#93c5fd";
+
+    const state = solveAllActions();
+    const inSpike = state.inSpikeDist && state.inSpikeAngle;
+    el("lblMatrixHit").textContent = state.isHoverPreview
+      ? `👁️ Hover[${state.dIdx}][${state.aIdx}]`
+      : (inSpike ? `Table[${state.dIdx}][${state.aIdx}]` : `WHIFF (Ngoài quạt/tầm)`);
+    el("lblMatrixHit").style.color = state.isHoverPreview ? "#fde047" : (inSpike ? "#38bdf8" : "#f87171");
+    el("detectReadout").textContent =
+      `dist=${state.detSpike.distance.toFixed(1)}px (${state.detSpike.distancePercent.toFixed(1)}%/${state.fan.maxDistPct}%) | góc=${state.activeSpikeAng >= 0 ? "+" : ""}${state.activeSpikeAng.toFixed(1)}° | chạm=${state.contactHeightM.toFixed(2)}m | a=${state.rawMatrixA.toFixed(5)}, v0=${state.matrixV0.toFixed(1)}`;
+
+    renderMatrix(state);
+    renderTrajTable(state);
+    drawCanvas(state);
+  }
+
+  // =========================================================================
+  // 5. ĐỒNG BỘ BÓNG ĐI THEO NGƯỜI & TƯƠNG TÁC CHUỘT / Ô NHẬP
+  // =========================================================================
+  function round1(v) { return Math.round(v * 10) / 10; }
+
+  function setCharacterPos(newCharX, newCharY) {
+    const { w } = getCharSpec();
+    const clampedX = round1(Math.max(10, Math.min(WORLD.VIRTUAL_WIDTH - w, newCharX)));
+    const clampedY = round1(Math.max(WORLD.MIN_Y, Math.min(1060, newCharY)));
+    el("inpCharX").value = clampedX;
+    el("inpCharY").value = clampedY;
+
+    if (el("chkFollow").checked) {
+      const bx = round1(Math.max(0, Math.min(WORLD.VIRTUAL_WIDTH - WORLD.BALL_W, clampedX + ballOffset.x)));
+      const by = round1(Math.max(WORLD.MIN_Y, Math.min(1180, clampedY + ballOffset.y)));
+      el("inpBallX").value = bx;
+      el("inpBallY").value = by;
+    } else {
+      ballOffset.x = (parseFloat(el("inpBallX").value) || 0) - clampedX;
+      ballOffset.y = (parseFloat(el("inpBallY").value) || 0) - clampedY;
+      el("inpOffX").value = round1(ballOffset.x);
+      el("inpOffY").value = round1(ballOffset.y);
+    }
+    updateAll();
+  }
+
+  function setBallPos(newBallX, newBallY) {
+    const bx = round1(Math.max(0, Math.min(WORLD.VIRTUAL_WIDTH - WORLD.BALL_W, newBallX)));
+    const by = round1(Math.max(WORLD.MIN_Y, Math.min(1180, newBallY)));
+    el("inpBallX").value = bx;
+    el("inpBallY").value = by;
+    ballOffset.x = bx - (parseFloat(el("inpCharX").value) || 0);
+    ballOffset.y = by - (parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+    el("inpOffX").value = round1(ballOffset.x);
+    el("inpOffY").value = round1(ballOffset.y);
+    updateAll();
+  }
+
+  function getMouseWorld(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = (evt.clientX - rect.left) * (VIEW_W / Math.max(1, rect.width));
+    const sy = (evt.clientY - rect.top) * (VIEW_H / Math.max(1, rect.height));
+    return { wx: c2wX(sx), wy: c2wY(sy) };
+  }
+
+  canvas.addEventListener("mousedown", evt => {
+    const { wx, wy } = getMouseWorld(evt);
+    const bx = parseFloat(el("inpBallX").value) || 0;
+    const by = parseFloat(el("inpBallY").value) || 0;
+    // Ưu tiên bắt Bóng trước nếu click vào vùng hình chữ nhật nhỏ của Bóng
+    if (wx >= bx - 16 && wx <= bx + WORLD.BALL_W + 16 && wy >= by - 16 && wy <= by + WORLD.BALL_H + 16) {
+      dragMode = "ball";
+      dragGrab = { x: wx - bx, y: wy - by };
+      return;
+    }
+    const cx = parseFloat(el("inpCharX").value) || 0;
+    const cy = parseFloat(el("inpCharY").value) || 0;
+    const { w, h } = getCharSpec();
+    if (wx >= cx - 22 && wx <= cx + w + 22 && wy >= cy - 20 && wy <= cy + h + 22) {
+      dragMode = "char";
+      dragGrab = { x: wx - cx, y: wy - cy };
+    }
+  });
+
+  window.addEventListener("mousemove", evt => {
+    const rect = canvas.getBoundingClientRect();
+    if (evt.clientX >= rect.left && evt.clientX <= rect.right && evt.clientY >= rect.top && evt.clientY <= rect.bottom) {
+      const { wx, wy } = getMouseWorld(evt);
+      el("mouseCoord").textContent = `Tọa độ con trỏ: (${wx.toFixed(1)}, ${wy.toFixed(1)}) px`;
+    }
+    if (!dragMode) return;
+    const { wx, wy } = getMouseWorld(evt);
+    if (dragMode === "char") {
+      setCharacterPos(wx - dragGrab.x, wy - dragGrab.y);
+    } else if (dragMode === "ball") {
+      setBallPos(wx - dragGrab.x, wy - dragGrab.y);
+    }
+  });
+
+  window.addEventListener("mouseup", () => { dragMode = null; });
+
+  // Sự kiện nhập số trực tiếp
+  el("inpCharX").oninput = () => setCharacterPos(parseFloat(el("inpCharX").value) || 0, parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+  el("inpCharY").oninput = () => setCharacterPos(parseFloat(el("inpCharX").value) || 0, parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+  el("inpBallX").oninput = () => setBallPos(parseFloat(el("inpBallX").value) || 0, parseFloat(el("inpBallY").value) || WORLD.MIN_Y);
+  el("inpBallY").oninput = () => setBallPos(parseFloat(el("inpBallX").value) || 0, parseFloat(el("inpBallY").value) || WORLD.MIN_Y);
+  el("inpOffX").oninput = () => {
+    ballOffset.x = parseFloat(el("inpOffX").value) || 0;
+    setBallPos((parseFloat(el("inpCharX").value) || 0) + ballOffset.x, (parseFloat(el("inpCharY").value) || WORLD.MIN_Y) + ballOffset.y);
+  };
+  el("inpOffY").oninput = () => {
+    ballOffset.y = parseFloat(el("inpOffY").value) || 0;
+    setBallPos((parseFloat(el("inpCharX").value) || 0) + ballOffset.x, (parseFloat(el("inpCharY").value) || WORLD.MIN_Y) + ballOffset.y);
+  };
+
+  el("rngAtk").oninput  = () => { el("inpAtk").value = el("rngAtk").value; updateAll(); };
+  el("inpAtk").oninput  = () => { el("rngAtk").value = el("inpAtk").value; updateAll(); };
+  el("rngJump").oninput = () => { el("inpJump").value = el("rngJump").value; updateAll(); };
+  el("inpJump").oninput = () => { el("rngJump").value = el("inpJump").value; updateAll(); };
+
+  ["selReality", "inpDef", "inpBaseApex", "inpApexDecay", "inpFlattenRate", "inpSpeedRate",
+   "chkServeSpike", "chkShowOutRange"].forEach(id => {
+    el(id).addEventListener("input", updateAll);
+  });
+
+  el("selSide").onchange = () => {
+    // Tự lật dấu Δx của bóng theo hướng mặt nhân vật khi đổi phe
+    const { dir, h } = getCharSpec();
+    ballOffset.x = dir * Math.abs(ballOffset.x || 35);
+    ballOffset.y = Math.min(ballOffset.y, h * 0.9);
+    el("inpOffX").value = Math.round(ballOffset.x);
+    el("inpOffY").value = Math.round(ballOffset.y);
+    const curX = parseFloat(el("inpCharX").value) || 1150;
+    const mirroredX = Math.round(2 * WORLD.NET_X - curX - 40);
+    setCharacterPos(mirroredX, parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+  };
+
+  // Các nút chỉnh nhanh vị trí
+  el("btnGround").onclick = () => setCharacterPos(parseFloat(el("inpCharX").value) || 1150, WORLD.MIN_Y);
+  el("btnJump80").onclick = () => {
+    const { h } = getCharSpec();
+    const disp = computeJumpDispPx(parseFloat(el("inpJump").value) || 170, h);
+    setCharacterPos(parseFloat(el("inpCharX").value) || 1150, WORLD.MIN_Y + 0.80 * disp);
+  };
+  el("btnJump100").onclick = () => {
+    const { h } = getCharSpec();
+    const disp = computeJumpDispPx(parseFloat(el("inpJump").value) || 170, h);
+    setCharacterPos(parseFloat(el("inpCharX").value) || 1150, WORLD.MIN_Y + disp);
+  };
+  el("btnPos3m").onclick = () => {
+    const dir = getCharSpec().dir;
+    setCharacterPos(dir > 0 ? WORLD.LEFT_3M : (WORLD.RIGHT_3M - 40), parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+  };
+  el("btnPos9m").onclick = () => {
+    const dir = getCharSpec().dir;
+    setCharacterPos(dir > 0 ? WORLD.LEFT_9M : (WORLD.RIGHT_9M - 40), parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+  };
+  el("btnPosBot").onclick = () => {
+    el("selSide").value = "RIGHT";
+    el("inpAtk").value = 20; el("rngAtk").value = 20;
+    ballOffset = { x: -25, y: 75 };
+    el("inpOffX").value = -25; el("inpOffY").value = 75;
+    setCharacterPos(1780, WORLD.MIN_Y);
+  };
+  el("btnResetBallOffset").onclick = () => {
+    const { h, dir } = getCharSpec();
+    ballOffset = { x: dir * 42, y: Math.round(h * 0.86) };
+    el("inpOffX").value = ballOffset.x;
+    el("inpOffY").value = ballOffset.y;
+    setCharacterPos(parseFloat(el("inpCharX").value) || 1150, parseFloat(el("inpCharY").value) || WORLD.MIN_Y);
+  };
+
+  el("btnShowAll").onclick = () => { ACTION_META.forEach(m => m.visible = true); updateAll(); };
+  el("btnOnlySpikes").onclick = () => { ACTION_META.forEach(m => m.visible = m.isSpike); updateAll(); };
+
+  function scaleV0(factor) {
+    for (let d = 0; d < 5; d++)
+      for (let a = 0; a < 5; a++)
+        matrix[d][a][1] = Math.round(matrix[d][a][1] * factor * 100) / 100;
+    lastMatrixSig = "";
+    updateAll();
+  }
+  el("btnV0Down").onclick = () => scaleV0(0.90);
+  el("btnV0Up").onclick   = () => scaleV0(1.10);
+
+  // Rời chuột khỏi bảng 5x5 -> trả lại vị trí bóng đã ghim
+  el("matrixBody").addEventListener("mouseleave", () => {
+    if (hoverCell) {
+      hoverCell = null;
+      updateAll();
+    }
+  });
+  el("chkHoverMatrix").addEventListener("change", () => {
+    if (!el("chkHoverMatrix").checked) hoverCell = null;
+    updateAll();
+  });
+
+  // Thu phóng sân đấu + đồng bộ độ nét Canvas khi đổi mức Zoom trình duyệt (Ctrl + / Ctrl -)
+  function setCourtZoom(z) {
+    courtZoom = Math.round(Math.max(1.0, Math.min(2.5, z)) * 100) / 100;
+    el("btnZoom100").classList.toggle("zoom-active", Math.abs(courtZoom - 1.0) < 0.05);
+    el("btnZoom150").classList.toggle("zoom-active", Math.abs(courtZoom - 1.5) < 0.05);
+    el("btnZoom200").classList.toggle("zoom-active", Math.abs(courtZoom - 2.0) < 0.05);
+    updateAll();
+  }
+  el("btnZoomOut").onclick = () => setCourtZoom(courtZoom - 0.25);
+  el("btnZoomIn").onclick  = () => setCourtZoom(courtZoom + 0.25);
+  el("btnZoom100").onclick = () => setCourtZoom(1.0);
+  el("btnZoom150").onclick = () => setCourtZoom(1.5);
+  el("btnZoom200").onclick = () => setCourtZoom(2.0);
+  canvas.addEventListener("wheel", evt => {
+    if (!evt.ctrlKey && !evt.altKey) return;
+    evt.preventDefault();
+    setCourtZoom(courtZoom + (evt.deltaY < 0 ? 0.20 : -0.20));
+  }, { passive: false });
+  window.addEventListener("resize", () => updateAll());
+
+  ["inpBumpPct", "inpSpikePct", "inpMinAng", "inpMaxAng", "inpSpikeHeightPct"].forEach(id => {
+    el(id).addEventListener("input", updateAll);
+  });
+
+  const PRESET_LABELS = {
+    btnPresetHybrid: "🎯 Chuẩn The Spike Cross",
+    btnPresetAI:     "✨ Bộ AI Đề Xuất (360°)",
+    btnResetAll:     "⏪ Bộ Cũ (Baseline C++)"
+  };
+
+  function applyFullPreset(preset, activeBtnId) {
+    matrix = JSON.parse(JSON.stringify(preset.table));
+    shotConfigs = JSON.parse(JSON.stringify(preset.shots));
+    lastMatrixSig = "";
+    WORLD.SERVE_SPIKE_APEX_FACTOR  = preset.serveApexFactor;
+    WORLD.SERVE_SPIKE_SLOPE_FACTOR = preset.serveSlopeFactor;
+    WORLD.BUMP_BASE_A      = preset.bumpBaseA;
+    WORLD.BUMP_BASE_V0     = preset.bumpBaseV0;
+    WORLD.BOT_BUMP_BASE_A  = preset.botBumpBaseA;
+    WORLD.BOT_BUMP_BASE_V0 = preset.botBumpBaseV0;
+    el("inpBaseApex").value       = preset.baseApex;
+    el("inpApexDecay").value      = preset.apexDecay.toFixed(2);
+    el("inpFlattenRate").value    = preset.flattenRate.toFixed(2);
+    el("inpSpeedRate").value      = preset.speedRate.toFixed(2);
+    el("inpSpikePct").value       = preset.spikePct;
+    el("inpBumpPct").value        = preset.bumpPct;
+    el("inpMinAng").value         = preset.minAng;
+    el("inpMaxAng").value         = preset.maxAng;
+    el("inpSpikeHeightPct").value = preset.spikeHeightPct;
+    ["btnPresetHybrid", "btnPresetAI", "btnResetAll"].forEach(id => {
+      const isActive = id === activeBtnId;
+      el(id).textContent = PRESET_LABELS[id] + (isActive ? " (Đang bật)" : "");
+      el(id).style.boxShadow = isActive ? "0 0 0 2px #fff inset" : "none";
+    });
+    updateAll();
+  }
+
+  el("btnPresetAI").onclick     = () => applyFullPreset(AI_PROPOSED_PRESET, "btnPresetAI");
+  el("btnPresetHybrid").onclick = () => applyFullPreset(HYBRID_PRESET, "btnPresetHybrid");
+  el("btnResetAll").onclick     = () => applyFullPreset(BASELINE_PRESET, "btnResetAll");
+
+  el("btnCopyCpp").onclick = () => {
+    const fan = getSpikeFanSpec();
+    const rowsCpp = matrix.map(row =>
+      "        {" + row.map(([a, v]) => `{${a.toFixed(5)}f, ${v.toFixed(1)}f}`).join(", ") + "}"
+    ).join(",\n");
+    const txt = [
+      `// SystemConf.h`,
+      `static constexpr float BASE_SPIKE_APEX_OFFSET_PX   = ${parseFloat(el("inpBaseApex").value).toFixed(1)}f;`,
+      `static constexpr float ATK_APEX_DECAY_RATE         = ${parseFloat(el("inpApexDecay").value).toFixed(2)}f;`,
+      `static constexpr float ATK_FLATTEN_GROWTH_RATE     = ${parseFloat(el("inpFlattenRate").value).toFixed(2)}f;`,
+      `static constexpr float ATK_SPEED_BOOST_RATE        = ${parseFloat(el("inpSpeedRate").value).toFixed(2)}f;`,
+      `static constexpr float SPIKE_HEIGHT_PERCENT_CHANGE = ${fan.heightPct.toFixed(1)}f;`,
+      `static constexpr float MIN_DISTANCE                = ${fan.minDist.toFixed(1)}f;`,
+      `static constexpr float DISTANCE_STEP               = ${fan.distStep.toFixed(1)}f;`,
+      `static constexpr float MAX_SPIKE_DISTANCE          = ${fan.maxDistPct.toFixed(1)}f;`,
+      `static constexpr float MIN_ANGLE                   = ${fan.minAng.toFixed(1)}f;`,
+      `static constexpr float MAX_SPIKE_ANGLE             = ${fan.maxAng.toFixed(1)}f;`,
+      `static constexpr float ANGLE_STEP                  = ${fan.angStep.toFixed(1)}f;`,
+      `static constexpr float DISTANCE_DETECTION_BUMP     = ${parseFloat(el("inpBumpPct").value).toFixed(1)}f;`,
+      ``,
+      `// TrajectoryConfig.h`,
+      `constexpr TrajectoryData BUMP_BASE           = TrajectoryData(${WORLD.BUMP_BASE_A.toFixed(4)}f, ${WORLD.BUMP_BASE_V0.toFixed(1)}f);`,
+      `constexpr TrajectoryData BOT_CLEAR_BUMP_BASE = TrajectoryData(${WORLD.BOT_BUMP_BASE_A.toFixed(4)}f, ${WORLD.BOT_BUMP_BASE_V0.toFixed(1)}f);`,
+      `constexpr float SERVE_SPIKE_APEX_FACTOR  = ${WORLD.SERVE_SPIKE_APEX_FACTOR.toFixed(2)}f;`,
+      `constexpr float SERVE_SPIKE_SLOPE_FACTOR = ${WORLD.SERVE_SPIKE_SLOPE_FACTOR.toFixed(2)}f;`,
+      `constexpr TrajectoryData Table[DISTANCE_COUNT][ANGLE_COUNT] = {`,
+      rowsCpp,
+      `};`,
+      `constexpr SpikeShotConfig SPIKE_LIGHT_CONFIG  = SpikeShotConfig(${shotConfigs.SpikeLight.apexRatio.toFixed(2)}f, ${shotConfigs.SpikeLight.slopeRatio.toFixed(2)}f, ${shotConfigs.SpikeLight.typeSpeedMult.toFixed(2)}f, ${shotConfigs.SpikeLight.oneBranchDown});`,
+      `constexpr SpikeShotConfig SPIKE_MEDIUM_CONFIG = SpikeShotConfig(${shotConfigs.SpikeMedium.apexRatio.toFixed(2)}f, ${shotConfigs.SpikeMedium.slopeRatio.toFixed(2)}f, ${shotConfigs.SpikeMedium.typeSpeedMult.toFixed(2)}f, ${shotConfigs.SpikeMedium.oneBranchDown});`,
+      `constexpr SpikeShotConfig SPIKE_STRONG_CONFIG = SpikeShotConfig(${shotConfigs.SpikeStrong.apexRatio.toFixed(2)}f, ${shotConfigs.SpikeStrong.slopeRatio.toFixed(2)}f, ${shotConfigs.SpikeStrong.typeSpeedMult.toFixed(2)}f, ${shotConfigs.SpikeStrong.oneBranchDown});`,
+      `constexpr SpikeShotConfig SPIKE_NORMAL_CONFIG = SpikeShotConfig(${shotConfigs.SpikeNormal.apexRatio.toFixed(2)}f, ${shotConfigs.SpikeNormal.slopeRatio.toFixed(2)}f, ${shotConfigs.SpikeNormal.typeSpeedMult.toFixed(2)}f, ${shotConfigs.SpikeNormal.oneBranchDown});`,
+      `constexpr SpikeShotConfig SPIKE_POWER_CONFIG  = SpikeShotConfig(${shotConfigs.SpikePower.apexRatio.toFixed(2)}f, ${shotConfigs.SpikePower.slopeRatio.toFixed(2)}f, ${shotConfigs.SpikePower.typeSpeedMult.toFixed(2)}f, ${shotConfigs.SpikePower.oneBranchDown});`
+    ].join("\n");
+    navigator.clipboard.writeText(txt);
+    const old = el("btnCopyCpp").textContent;
+    el("btnCopyCpp").textContent = "✅ Đã Copy C++!";
+    setTimeout(() => { el("btnCopyCpp").textContent = old; }, 1300);
+  };
+
+  applyFullPreset(HYBRID_PRESET, "btnPresetHybrid");
+})();
+</script>
+</body>
+</html>

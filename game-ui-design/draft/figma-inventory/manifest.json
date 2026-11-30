@@ -1,0 +1,7 @@
+{
+  "name": "Spike Cross — Night Ticket Inventory Bag Builder",
+  "id": "spike-cross-night-ticket-inventory",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"]
+}

@@ -1,0 +1,36 @@
+:root {
+  --color-bg-canvas: #0d1015;
+  --color-bg-surface: rgba(16, 20, 27, 0.78);
+  --color-bg-elevated: rgba(24, 29, 38, 0.86);
+  --color-text: #FAF7F0;
+  --color-text-secondary: #D4DAE3;
+  --color-text-muted: #9BA4B0;
+  --color-accent: #F4C05A;
+  --color-accent-ink: #151618;
+  --color-secondary: #63D297;
+  --color-sky: #67B7E8;
+  --color-danger: #F06D5B;
+  --color-border: rgba(255, 255, 255, 0.18);
+  --color-focus: #FFE39E;
+
+  --font-display: "Bahnschrift", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Crisp Game Proportions (Matched to The Spike Cross Reference on 1280x720) */
+  --text-xs: 19px;
+  --text-sm: 22px;
+  --text-md: 26px;
+  --text-lg: 32px;
+  --text-xl: 40px;
+  --text-hero: 48px;
+
+  --ico-sm: 26px;
+  --ico-md: 32px;
+  --ico-lg: 42px;
+  --ico-xl: 56px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --stroke-focus: 3px;
+}

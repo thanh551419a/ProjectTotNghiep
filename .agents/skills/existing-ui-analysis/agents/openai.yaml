@@ -1,0 +1,5 @@
+interface:
+  display_name: "Existing Ui Analysis"
+  short_description: "Inventory existing game screens, assets, interaction contracts and visual issues before design consu"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "approval",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "gate": {
+        "enum": [
+          "G0",
+          "G1",
+          "G2",
+          "G3",
+          "G4",
+          "G5"
+        ]
+      },
+      "version": {
+        "type": "string",
+        "minLength": 1
+      },
+      "status": {
+        "enum": [
+          "pending",
+          "approved",
+          "invalidated",
+          "blocked"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "timestamp": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "evidence": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "required": [
+      "gate",
+      "version",
+      "status",
+      "statement",
+      "timestamp",
+      "evidence"
+    ],
+    "additionalProperties": false
+  }
+}

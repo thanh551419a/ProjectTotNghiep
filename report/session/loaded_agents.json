@@ -1,0 +1,11 @@
+{
+  "sessionId": "1f6cd88a-1733-4a41-a070-8a6b0c9ac18f",
+  "loadedAgents": {
+    "spike_contract_engineer": "b9b0c0f3-dbb7-445a-aaed-7e92e6ea80d2",
+    "spike_presentation_a": "e0191de2-da5b-400b-8780-45eedc8c8579",
+    "spike_presentation_b": "5624dc2a-8305-4984-99fe-5345d97b82ca",
+    "spike_unity_guardian": "47d022d6-c2c5-4a5d-b4d2-1a5f06c867f4",
+    "spike_cpp_guardian": "b6db315d-e3e9-4c2d-9ca3-75811b3c6f4b",
+    "spike_qa_release": "dafb96c0-f779-4b67-8e6f-cc11a678f8f7"
+  }
+}

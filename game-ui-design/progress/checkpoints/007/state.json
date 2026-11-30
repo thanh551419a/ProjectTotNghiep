@@ -1,0 +1,239 @@
+{
+  "project_id": "the-spike-cross-remastered",
+  "phase": 6,
+  "version": "0.1.0",
+  "pending_question": {
+    "id": "p21.next-screen",
+    "dimension": "Confirm PvP Arena lottery feel and start Shop / Scouting",
+    "prompt_vi": "Đã khóa cứng kích thước khung 2 bên (đổi bất kỳ nhân vật hay quay số đều giữ nguyên 100% khung), đổi dải giữa thành ELITE CHAMPION + nút Confirm kèm hiệu ứng quay xổ số chọn đối thủ. Sau khi bạn bấm thử nút Confirm, bạn muốn chuyển sang màn Shop / Scouting theo hướng nào?",
+    "visual": "evidence/arena-preview.png",
+    "options": [
+      {
+        "label": "A",
+        "description_vi": "OK phần quay số PvP — Chuyển sang thiết kế màn tiếp theo: Shop / Scouting (Chiêu mộ cầu thủ 1 lần & 10 lần)."
+      },
+      {
+        "label": "B",
+        "description_vi": "Chỉnh thêm tốc độ/hiệu ứng quay xổ số hoặc chi tiết nút Confirm trên màn PvP Arena trước khi qua màn mới."
+      }
+    ],
+    "recommendation": "A — Khung hai bên đã cố định tuyệt đối khi quay số và luồng Chọn mức cược → Ấn Confirm quay đối thủ → Ấn Enter Arena đã sẵn sàng."
+  },
+  "decisions": [
+    {
+      "dimension": "Emotional tone of the home screen",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "visual": "draft/q01-atmosphere.png",
+      "value": "C - Spike Press sports poster",
+      "rationale": "Owner selected C from the illustrated atmosphere study.",
+      "status": "selected",
+      "question_id": "q01.atmosphere"
+    },
+    {
+      "dimension": "Home athlete framing",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "value": "A - Full body",
+      "visual": "draft/q02-athlete-framing.png",
+      "status": "selected",
+      "question_id": "q02.framing",
+      "rationale": "Owner selected the full-body framing sample."
+    },
+    {
+      "question_id": "g1.home-direction",
+      "status": "selected",
+      "value": "C - Night Ticket",
+      "rationale": "Owner selected C in the G1 review.",
+      "visual": "draft/directions/c.png",
+      "dimension": "G1 candidate direction for version 0.1.0",
+      "affected_ids": [
+        "screen.home"
+      ]
+    },
+    {
+      "question_id": "g2.specification",
+      "status": "selected",
+      "rationale": "Explicit owner approval",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "value": "Approve Night Ticket 0.1.0",
+      "visual": "draft/directions/c.png",
+      "dimension": "Art direction specification"
+    },
+    {
+      "affected_ids": [
+        "screen.home"
+      ],
+      "status": "selected",
+      "value": "Main Menu accepted",
+      "rationale": "Owner explicitly finalized Main Menu and requested the next screen.",
+      "visual": "https://www.figma.com/design/yyEKcjh8PhOokoWd0EyZxe?node-id=1-59",
+      "dimension": "Main Menu composition",
+      "question_id": "p15.home-approval"
+    },
+    {
+      "question_id": "p17.campaign-defer",
+      "dimension": "Top HUD EXP icon and PvE Campaign status",
+      "status": "revised",
+      "value": "Added EXP icon to Top HUD; deferred screen.campaign for later redesign",
+      "rationale": "Owner requested adding an icon to EXP and temporarily skipping Campaign to redesign later.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "ui.hub.hud",
+        "screen.campaign"
+      ]
+    },
+    {
+      "question_id": "p18.arena-style",
+      "dimension": "PvP Arena competitive composition and CTA treatment",
+      "status": "selected",
+      "value": "B - Broadcast Fight-Card & Betting Desk with faceted Diamond unit icons and distinct Arena Duel Seal CTA",
+      "rationale": "Owner selected Option B, requested replacing tier lozenges with the actual Diamond unit icon, and differentiating Enter Arena from the standard match ticket.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "screen.arena",
+        "ui.input.stepper",
+        "ui.action.primary"
+      ]
+    },
+    {
+      "question_id": "p21.arena-final",
+      "dimension": "PvP Arena finalization, fixed frame geometry and Confirm lottery spin",
+      "status": "selected",
+      "value": "PvP Arena accepted with 0px fixed frames, ELITE CHAMPION + Confirm bar, and Contender Lottery Spin",
+      "rationale": "Owner finalized PvP Arena while requiring strict fixed frame sizes across contenders and a Stake -> Confirm -> Contender Lottery Roll interaction.",
+      "visual": "evidence/arena-preview.png",
+      "affected_ids": [
+        "screen.arena",
+        "ui.input.stepper",
+        "ui.action.primary"
+      ]
+    }
+  ],
+  "rejected_ids": [
+    "g1.sideline-print",
+    "g1.fixture-sheet",
+    "arena.v1-pve-two-column",
+    "arena.style-a-faceoff",
+    "arena.style-c-deck"
+  ],
+  "gates": [
+    {
+      "gate": "G0",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "Discovery evidence reviewed. Remaining secondary placement and device gaps are recorded for specification.",
+      "timestamp": "2026-11-27T21:49:48.9617176+07:00",
+      "evidence": [
+        "draft/inventory.md",
+        "draft/component-map.json",
+        "draft/screen-map.json",
+        "evidence/baseline/provenance.md",
+        "evidence/capabilities.md",
+        "evidence/baseline/asset-contact-sheet.png"
+      ]
+    },
+    {
+      "gate": "G1",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "C",
+      "timestamp": "2026-11-27T22:02:57.8972824+07:00",
+      "evidence": [
+        "draft/directions/c.png",
+        "draft/directions/README.md"
+      ]
+    },
+    {
+      "gate": "G2",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "duyệt",
+      "timestamp": "2026-11-27T22:04:24.8613343+07:00",
+      "evidence": [
+        "draft/art-direction.md",
+        "draft/directions/c.png"
+      ]
+    },
+    {
+      "gate": "G3",
+      "version": "0.1.0",
+      "status": "blocked",
+      "statement": "Home 1:59 verified in Figma; remote Figma MCP writes hit Starter plan call limit during Campaign expansion. Non-destructive local Figma plugin (draft/figma-campaign) and provisional multi-state web preview (draft/web) verified.",
+      "timestamp": null,
+      "evidence": [
+        "evidence/system-checks.md",
+        "evidence/figma-readback.md",
+        "evidence/capabilities.md",
+        "draft/figma-campaign/README.md",
+        "evidence/campaign-preview.png",
+        "evidence/campaign-compact-844x390.png"
+      ]
+    },
+    {
+      "gate": "G4",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G5",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    }
+  ],
+  "paths": {
+    "capabilities": "evidence/capabilities.md",
+    "asset_study": "evidence/baseline/asset-observations.md",
+    "contact_sheet": "evidence/baseline/asset-contact-sheet.png",
+    "direction_studies": "draft/directions/index.html",
+    "art_direction": "draft/art-direction.md",
+    "tokens": "draft/design-tokens.json",
+    "components": "draft/component-map.json",
+    "layouts": "draft/screen-map.json",
+    "recipes": "draft/component-recipes.md",
+    "css": "draft/tokens.css",
+    "figma_home": "draft/figma-home/manifest.json",
+    "system_checks": "evidence/system-checks.md",
+    "figma_url": "https://www.figma.com/design/yyEKcjh8PhOokoWd0EyZxe?node-id=1-59",
+    "figma_session": "2e24be63-91aa-439f-984f-574ba4951d2d",
+    "resume": "RESUME.md",
+    "prompt_journal": "progress/prompts.jsonl",
+    "figma_readback": "evidence/figma-readback.md",
+    "active_screen": "screen.arena",
+    "figma_campaign_plugin": "draft/figma-campaign/manifest.json",
+    "web_preview": "draft/web/index.html",
+    "campaign_preview": "evidence/campaign-preview.png",
+    "figma_arena_plugin": "draft/figma-arena/manifest.json",
+    "arena_preview": "evidence/arena-preview.png",
+    "arena_directions": "draft/arena-directions/compare-abc.png"
+  },
+  "blockers": [
+    "Figma MCP Starter plan reached monthly tool call limit (mcp_rate_limit_paywall); run draft/figma-campaign/manifest.json in Figma Desktop or upgrade/wait for quota reset to complete native Campaign readback for G3/G4."
+  ],
+  "pending_decisions": [
+    "Redesign screen.campaign (deferred by owner in p17 to revisit after core hub screens).",
+    "Scope alignment note for Phase 11 implementation: Owner requested Stake Confirm -> Contender Lottery Spin on screen.arena instead of manual Prev/Next rival cycling; confirm at handoff whether this updates runtime matchmaking or acts as presentation reveal."
+  ],
+  "revision_log": [
+    "Owner requested faithful reconstruction of approved Night Ticket reference. Corrected Home composition in Figma; source reference remains authoritative.",
+    "Owner requires persistent progress for every prompt. Follow RESUME.md and append prompt/work-unit events before context loss.",
+    "Resumed interrupted p15 Campaign work in p16: verified 11 Studio skills, recorded native Home IDs (1:59, 1:11, 1:27, 1:43), built non-destructive draft/figma-campaign plugin fallback after Figma Starter MCP rate limit, and completed multi-state Home + Campaign interactive web preview verified at 1366x768 and 844x390.",
+    "p17: Added outlined EXP icon to shared Top HUD (ui.hub.hud), marked screen.campaign as deferred for later redesign per owner instruction, and built screen.arena (PvP Arena) in web preview + local Figma plugin.",
+    "p18: Replaced PvE-like 2-column Arena layout with 3 distinct interactive PvP Arena compositions (A Split-Court 1v1 Face-Off, B Broadcast Fight-Card, C 4-Card Portrait Deck + Vertical Ticket Slip) for owner selection.",
+    "p19: Locked Style B (Broadcast Fight-Card) for screen.arena, replaced all lozenge glyphs with faceted Diamond SVG unit icons across tiers/HUD/readouts, redesigned Enter Arena into a chamfered Floodlight Wager-Lock Duel Seal with inset Pot crest, and synced draft/figma-arena/code.js.",
+    "p20: Fixed HTTP cache in serve.js (no-store), restored clean matte Option B Broadcast Fight-Card banner, replaced all 4 tier lozenges with clean solid HUD Diamond unit icons, and refined Enter Arena into a sleek Gold Championship Wager Plaque.",
+    "p21: Finalized screen.arena visual design with strictly locked frame dimensions (0px resize across all contenders/stakes), replaced bottom center strip with ELITE CHAMPION badge + Confirm button, and implemented decelerating Contender Lottery Spin on Confirm."
+  ],
+  "handoff_status": "pending",
+  "implementation_status": "not-started"
+}

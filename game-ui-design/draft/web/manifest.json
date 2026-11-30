@@ -1,0 +1,9 @@
+{
+  "name": "The Spike Cross · Night Ticket UI",
+  "short_name": "Spike Cross UI",
+  "start_url": "/draft/web/index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e1013",
+  "theme_color": "#0e1013"
+}

@@ -1,0 +1,1 @@
+Use the orchestrator `references/visual-quality.md` checklist. Test minimum and maximum target aspect ratios, input reach, contrast over actual gameplay backgrounds, overlap and truncation. Document measured evidence and exceptions.

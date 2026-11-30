@@ -1,0 +1,42 @@
+# ==========================================================
+# 1. Folders already tracked in their own dedicated Git repos
+# ==========================================================
+MyGame/
+Unity/TheSpike/My project/
+Unity/TheSpike/My/
+AI/
+Tài liệu/
+
+# ==========================================================
+# 2. Engine & Third-Party Repos (cloneable from upstream)
+# ==========================================================
+Env/
+RapidJson/
+
+# ==========================================================
+# 3. Heavy Build Outputs, Caches, Diagnostics & Temp Folders
+# ==========================================================
+Build/
+build_win/
+build_android_arm64/
+Diagnostics/
+Logs/
+Temp/
+**/node_modules/
+**/bin/
+**/obj/
+.vs/
+.idea/
+
+# ==========================================================
+# 4. Logs, Locks & OS Temp Files
+# ==========================================================
+*.log
+*.pdb
+*.ipch
+*.tmp
+*.locked_old
+*.locked_old.meta
+editor.lock
+Thumbs.db
+.DS_Store

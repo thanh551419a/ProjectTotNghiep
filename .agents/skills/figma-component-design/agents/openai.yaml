@@ -1,0 +1,5 @@
+interface:
+  display_name: "Figma Component Design"
+  short_description: "Create and verify actual native reusable Figma game UI components, variants, variables, styles and a"
+policy:
+  allow_implicit_invocation: false

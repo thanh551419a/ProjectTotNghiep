@@ -1,0 +1,5 @@
+interface:
+  display_name: "Visual Interview"
+  short_description: "Conduct a sequential Vietnamese visual multiple-choice interview for game art direction"
+policy:
+  allow_implicit_invocation: false

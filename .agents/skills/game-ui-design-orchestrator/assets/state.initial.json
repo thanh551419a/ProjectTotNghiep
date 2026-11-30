@@ -1,0 +1,64 @@
+{
+  "project_id": "SET_PROJECT_ID",
+  "phase": 1,
+  "version": "0.1.0",
+  "pending_question": null,
+  "decisions": [],
+  "rejected_ids": [],
+  "gates": [
+    {
+      "gate": "G0",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G1",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G2",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G3",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G4",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G5",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    }
+  ],
+  "paths": {},
+  "blockers": [],
+  "pending_decisions": [],
+  "revision_log": [],
+  "handoff_status": "pending",
+  "implementation_status": "not-started"
+}

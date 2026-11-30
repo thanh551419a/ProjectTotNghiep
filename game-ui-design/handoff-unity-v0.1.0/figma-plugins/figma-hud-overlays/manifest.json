@@ -1,0 +1,7 @@
+{
+  "name": "Night Ticket v0.1.0 — Match HUD, Pause & Result Overlays",
+  "id": "spike-cross-night-ticket-hud-overlays-010",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"]
+}

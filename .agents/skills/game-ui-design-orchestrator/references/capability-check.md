@@ -1,0 +1,7 @@
+# Capability preflight
+Record in `evidence/capabilities.md` each capability, discovered tool/command, target environment, scope/permission, test result, evidence and fallback. Use `verified`, `blocked`, `not-tested` rather than assumptions.
+- Skill host and discovery: check SKILL.md name/description and actual installation path, tool list and available subagents. Do not require an orchestration tool if sequential execution is supported.
+- Figma: inspect integration, current tool schemas, target file/draft and read/write permissions. Test native creation and readback in authorized scratch space, including component and variable types, variants, properties, style bindings and export. A read token or screenshot is not write proof. If unavailable, provide local Figma Design plugin or manual creation recipe with exact specs; status remains blocked until execution and verification.
+- Web: check local filesystem, runtime, server and browser; test a small served preview, screenshot capture and target viewport. Verify how user and Game AI can reach it; local cloud URL may not be reachable. Supply portable sources and start command.
+- Assets: inspect actual paths, licensing, export formats and transparency. Avoid external transfers without permission. Check handoff source/archive readability and target engine constraints.
+- Do not collect credentials in state, invent tools or bypass permissions. Report unavailable tests. Official docs: https://learn.chatgpt.com/docs/build-skills and https://developers.figma.com/docs/figma-mcp-server/.

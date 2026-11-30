@@ -1,0 +1,98 @@
+{
+  "schema_version": "0.2.0",
+  "design_system": "The Spike Cross — Visual-First Compact Game UI (v0.2.0)",
+  "supersedes": "handoff-unity-v0.1.0",
+  "reference_stage": {
+    "desktop_reference": [1280, 720],
+    "compact_mobile_reference": [1180, 665],
+    "tiny_and_hdplus_mobile_reference": [1040, 590],
+    "unity_canvas_scaler": {
+      "ui_scale_mode": "ScaleWithScreenSize",
+      "reference_resolution": [1280, 720],
+      "screen_match_mode": "MatchWidthOrHeight",
+      "match_width_or_height_wide_landscape": 1.0,
+      "match_width_or_height_narrow_16_9": 0.5,
+      "note": "On 19.5:9-20.5:9 phones (800x360, 785x360, 820x360), match height (1.0) so vertical stage stays 590-720 logical units and extra horizontal width absorbs symmetric >=39dp notch/punch-hole safe areas."
+    }
+  },
+  "colors": {
+    "canvas_bg": "#0D1015",
+    "panel_surface_desktop": "rgba(12, 15, 22, 0.82)",
+    "panel_surface_mobile_noblur": "rgba(12, 16, 24, 0.92)",
+    "card_surface_gradient_top": "rgba(16, 21, 30, 0.88)",
+    "card_surface_gradient_bottom": "rgba(10, 13, 20, 0.96)",
+    "active_card_gold_top": "rgba(46, 37, 20, 0.88)",
+    "text_primary": "#FAF7F0",
+    "text_bright": "#FFFDF7",
+    "text_secondary": "#D4DAE3",
+    "text_muted": "#9BA4B0",
+    "accent_gold": "#F4C05A",
+    "accent_gold_light": "#FFE39E",
+    "accent_gold_ink": "#151618",
+    "accent_emerald": "#63D297",
+    "accent_emerald_light": "#96ECC0",
+    "accent_sky": "#67B7E8",
+    "accent_sky_light": "#A6DCFF",
+    "accent_crimson": "#F06D5B",
+    "accent_crimson_light": "#FFB3A7",
+    "border_subtle": "rgba(255, 255, 255, 0.18)",
+    "border_strong": "rgba(255, 255, 255, 0.28)",
+    "currency_icons": {
+      "exp": "#63D297",
+      "gold": "#F4C05A",
+      "diamond": "#8FD4FF",
+      "breakthrough_stone": "#74C0F0"
+    }
+  },
+  "rarity_tiers": {
+    "S": { "color": "#F4C05A", "soft_bg": "rgba(244, 192, 90, 0.20)", "border": "rgba(244, 192, 90, 0.72)", "growth_pool": 300 },
+    "A": { "color": "#63D297", "soft_bg": "rgba(99, 210, 151, 0.20)", "border": "rgba(99, 210, 151, 0.66)", "growth_pool": 220 },
+    "B": { "color": "#67B7E8", "soft_bg": "rgba(103, 183, 232, 0.20)", "border": "rgba(103, 183, 232, 0.66)", "growth_pool": 160 },
+    "C": { "color": "#C0C8D2", "soft_bg": "rgba(192, 200, 210, 0.18)", "border": "rgba(192, 200, 210, 0.56)", "growth_pool": 100 },
+    "D": { "color": "#98A0AA", "soft_bg": "rgba(152, 160, 170, 0.16)", "border": "rgba(152, 160, 170, 0.48)", "growth_pool": 60 }
+  },
+  "typography_1280x720": {
+    "font_display": "Bahnschrift / TMP Din-Condensed Bold (tabular numerals)",
+    "font_body": "Segoe UI Bold / NotoSans-Bold (tabular numerals)",
+    "scale_px": {
+      "badge_sm": 16,
+      "meta_xs": 19,
+      "body_sm": 22,
+      "title_md": 26,
+      "title_lg": 32,
+      "cta_xl": 40,
+      "modal_hero": 52
+    },
+    "copywriting_rule": "Zero explanatory prose, zero subtitles, zero multi-sentence descriptions. Use 1-2 word labels paired with clear icons/portraits."
+  },
+  "radii_and_strokes": {
+    "radius_sm_px": 8,
+    "radius_md_px": 12,
+    "radius_lg_px": 16,
+    "radius_pill_px": 999,
+    "mobile_panel_border_px": 1.5,
+    "selected_card_border_px": 2.5
+  },
+  "safe_area_and_touch": {
+    "ultrawide_notch_aspect_threshold": 1.92,
+    "ultrawide_symmetric_horizontal_safe_dp": 39,
+    "standard_16_9_horizontal_padding_px": 18,
+    "desktop_horizontal_padding_px": 26,
+    "min_touch_target_dp": 38,
+    "invisible_hit_slop_padding_px": 7,
+    "match_hud_controls_800x360_dp": {
+      "move_pad_diameter_dp": 52.5,
+      "bump_set_diameter_dp": 50.0,
+      "jump_diameter_dp": 52.5,
+      "spike_diameter_dp": 67.1
+    }
+  },
+  "gpu_and_motion": {
+    "mobile_realtime_blur": "FORBIDDEN (0 GrabPass / 0 Kawase blur passes on PowerVR GE8320/GE8322 2GB RAM devices)",
+    "press_scale": 0.97,
+    "press_duration_ms": 130,
+    "tap_ripple_duration_ms": 320,
+    "foil_sheen_period_s": 4.4,
+    "pause_time_mode": "Time.unscaledDeltaTime"
+  }
+}

@@ -1,0 +1,42 @@
+# Reference & Map Indexes (On-Demand Only — Never Broadly Grep)
+AI_READ_SCOPE.md
+*_MAP.md
+
+# Axmol Engine, Third-Party & Heavy Build Outputs (Category B)
+Env/
+RapidJson/
+AI/
+Tài liệu/
+build_win/
+build_android_arm64/
+MyGame/build/
+MyGame/build_native/
+MyGame/build_android_arm64/
+MyGame/out/
+MyGame/proj.win32/
+MyGame/proj.android/
+MyGame/proj.ios_mac/
+MyGame/proj.linux/
+MyGame/proj.wasm/
+MyGame/proj.winrt/
+MyGame/.vs/
+MyGame/Logs/
+MyGame/Source/ThirdParty/
+MyGame/Source/Simulation/Tools/UnityDecoderHarness/bin/
+MyGame/Source/Simulation/Tools/UnityDecoderHarness/obj/
+
+# Unity Editor Generated Caches & Temp (Category B)
+Unity/TheSpike/My project/Library/
+Unity/TheSpike/My project/Temp/
+Unity/TheSpike/My project/Logs/
+Unity/TheSpike/My project/UserSettings/
+Unity/TheSpike/My project/.utmp/
+Unity/TheSpike/My project/.vs/
+Unity/TheSpike/My project/build/
+Unity/TheSpike/My project/obj/
+
+# Logs & Archives
+*.log
+*.zip
+*.pdb
+*.ipch

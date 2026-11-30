@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Handoff"
+  short_description: "Package an explicitly approved game UI design into an implementation-ready immutable release with Fi"
+policy:
+  allow_implicit_invocation: false

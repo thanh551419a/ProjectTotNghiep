@@ -1,0 +1,679 @@
+{
+  "version": "0.1",
+  "components": [
+    {
+      "id": "ui.hub.hud",
+      "purpose": "Account resources and navigation",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.hub.hud\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Retain live wallet, bag access, settings and contextual back navigation."
+      ],
+      "dynamic_slots": [
+        "resource balances",
+        "title"
+      ]
+    },
+    {
+      "id": "ui.account.progress",
+      "purpose": "Coach account progress",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.account.progress\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Read the saved level and experience."
+      ],
+      "dynamic_slots": [
+        "level",
+        "experience"
+      ]
+    },
+    {
+      "id": "ui.athlete.summary",
+      "purpose": "Equipped athlete shortcut",
+      "figma_node_id": "1:43",
+      "web_component": "[data-component-id=\"ui.athlete.summary\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Open management for the equipped athlete."
+      ],
+      "dynamic_slots": [
+        "name",
+        "level",
+        "rarity",
+        "breakthrough",
+        "stats"
+      ]
+    },
+    {
+      "id": "ui.navigation.mode",
+      "purpose": "Choose a match mode",
+      "figma_node_id": "1:11",
+      "web_component": "[data-component-id=\"ui.navigation.mode\"]",
+      "states": {
+        "normal": [
+          "color.ticket",
+          "color.ink"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.ticket",
+        "color.ink"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Keep each destination and dynamic mode summary."
+      ],
+      "dynamic_slots": [
+        "subtitle"
+      ]
+    },
+    {
+      "id": "ui.surface.modal",
+      "purpose": "Modal interaction layer",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.surface.modal\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Preserve dismissal, confirmation and context-specific actions."
+      ],
+      "dynamic_slots": [
+        "title",
+        "body",
+        "actions"
+      ]
+    },
+    {
+      "id": "ui.navigation.utility",
+      "purpose": "Open scouting, roster or inventory",
+      "figma_node_id": "1:27",
+      "web_component": "[data-component-id=\"ui.navigation.utility\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Preserve destination and saved-player summary."
+      ],
+      "dynamic_slots": [
+        "subtitle"
+      ]
+    },
+    {
+      "id": "ui.media.hero",
+      "purpose": "Display the featured athlete",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.media.hero\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Display the featured athlete"
+      ],
+      "dynamic_slots": [
+        "athlete artwork",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.list.collection",
+      "purpose": "Browse selectable records",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.list.collection\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Browse selectable records"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.detail.summary",
+      "purpose": "Read selected record or outcome",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.detail.summary\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Read selected record or outcome"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.action.primary",
+      "purpose": "Invoke the main available action",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.action.primary\"]",
+      "states": {
+        "normal": [
+          "color.ticket",
+          "color.ink"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.ticket",
+        "color.ink"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Invoke the main available action"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.action.secondary",
+      "purpose": "Invoke a secondary action",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.action.secondary\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Invoke a secondary action"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.input.slider",
+      "purpose": "Adjust a continuous setting",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.input.slider\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Adjust a continuous setting"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "current value"
+      ]
+    },
+    {
+      "id": "ui.input.toggle",
+      "purpose": "Choose an existing mode",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.input.toggle\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Choose an existing mode"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.input.stepper",
+      "purpose": "Adjust bounded values",
+      "figma_node_id": null,
+      "web_component": "[data-component-id=\"ui.input.stepper\"]",
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Adjust bounded values"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "current value"
+      ]
+    },
+    {
+      "id": "ui.hud.score",
+      "purpose": "Read the live score",
+      "figma_node_id": null,
+      "web_component": null,
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Read the live score"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "current value"
+      ]
+    },
+    {
+      "id": "ui.hud.feedback",
+      "purpose": "Read transient match telemetry",
+      "figma_node_id": null,
+      "web_component": null,
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Read transient match telemetry"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "current value"
+      ]
+    },
+    {
+      "id": "ui.hud.movement",
+      "purpose": "Drive horizontal movement",
+      "figma_node_id": null,
+      "web_component": null,
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Drive horizontal movement"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    },
+    {
+      "id": "ui.hud.action",
+      "purpose": "Submit native action gestures",
+      "figma_node_id": null,
+      "web_component": null,
+      "states": {
+        "normal": [
+          "color.surface",
+          "color.text"
+        ],
+        "focus": [
+          "color.focus",
+          "stroke.focus"
+        ],
+        "pressed": [
+          "color.pressed",
+          "color.text"
+        ],
+        "disabled": [
+          "opacity.disabled",
+          "color.secondary"
+        ],
+        "selected": [
+          "color.focus"
+        ]
+      },
+      "token_ids": [
+        "space.md",
+        "font.body",
+        "color.surface",
+        "color.text"
+      ],
+      "assets": [],
+      "allowed_changes": [
+        "Layout and styling within the approved Night Ticket specification"
+      ],
+      "protected_behavior": [
+        "Submit native action gestures"
+      ],
+      "dynamic_slots": [
+        "accessible label",
+        "context"
+      ]
+    }
+  ]
+}

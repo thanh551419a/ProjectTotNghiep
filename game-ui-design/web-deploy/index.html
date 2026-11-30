@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0d1015">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json?v=54">
+  <title>The Spike Cross · Visual-First UI Preview</title>
+  <link rel="stylesheet" href="tokens.css?v=55">
+  <link rel="stylesheet" href="style.css?v=55">
+</head>
+<body>
+  <!-- Illustrated Game Icons & Action Pictograms -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="ico-home" viewBox="0 0 28 28">
+        <path d="M4 13L14 4.5L24 13V23a1.5 1.5 0 0 1-1.5 1.5h-5.2v-6.5h-6.6v6.5H5.5A1.5 1.5 0 0 1 4 23V13Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-scout-card" viewBox="0 0 28 28">
+        <rect x="5" y="3.5" width="15" height="20" rx="2.5" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2.1"/>
+        <path d="M12.5 8.5l1.4 2.9 3.1.4-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.4 1.4-2.9Z" fill="currentColor"/>
+        <path d="M22.5 7v5M20 9.5h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-players" viewBox="0 0 28 28">
+        <circle cx="11" cy="9.5" r="4" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.1"/>
+        <path d="M3.8 22.5c1.4-3.7 4-5.5 7.2-5.5s5.8 1.8 7.2 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="19.5" cy="10.5" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/>
+        <path d="M19.5 16.5c2.4.3 4.2 1.8 5 4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-bag-cube" viewBox="0 0 28 28">
+        <path d="M14 3.5L23.5 8.8V19.2L14 24.5L4.5 19.2V8.8L14 3.5Z" fill="currentColor" fill-opacity="0.20" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M4.8 9L14 14.2L23.2 9M14 14.2V24.2" fill="none" stroke="currentColor" stroke-width="1.9"/>
+      </symbol>
+      <symbol id="ico-diamond" viewBox="0 0 24 24">
+        <path d="M7 4h10l4 6-9 10L3 10l4-6Z" fill="currentColor"/>
+        <path d="M3 10h18M12 20L8.5 10 12 4l3.5 6L12 20Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/>
+      </symbol>
+      <symbol id="ico-coin" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.2" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="2.2"/>
+        <circle cx="12" cy="12" r="4.2" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-exp" viewBox="0 0 24 24">
+        <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M8.5 13.5L12 9L15.5 13.5M12 9V17" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </symbol>
+      <symbol id="ico-stone" viewBox="0 0 24 24">
+        <path d="M12 2L20 7.5V16.5L12 22L4 16.5V7.5L12 2Z" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M12 2V22M4 7.5L20 16.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.2"/>
+      </symbol>
+      <symbol id="ico-crystal-lg" viewBox="0 0 64 64">
+        <polygon points="32,4 54,19 48,49 32,60 16,49 10,19" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/>
+        <polygon points="32,12 45,22 41,44 32,52 23,44 19,22" fill="currentColor" fill-opacity="0.45"/>
+        <polyline points="10,19 32,28 54,19" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.8"/>
+        <line x1="32" y1="4" x2="32" y2="60" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1.6"/>
+        <circle cx="25" cy="18" r="2.8" fill="#FFFFFF" opacity="0.92"/>
+      </symbol>
+      <symbol id="ico-duel" viewBox="0 0 28 28">
+        <path d="M6 22L21 7M15 6h7v7M22 22L7 7M13 6H6v7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2"/>
+        <path d="M8 11V7.5a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2"/>
+      </symbol>
+      <symbol id="ico-back" viewBox="0 0 24 24">
+        <path d="M15 5L8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M12 11v5M12 7.5h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-dice" viewBox="0 0 24 24">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3.2" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.1"/>
+        <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
+        <circle cx="15.5" cy="8.5" r="1.5" fill="currentColor"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+        <circle cx="8.5" cy="15.5" r="1.5" fill="currentColor"/>
+        <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-pause" viewBox="0 0 24 24">
+        <rect x="6" y="5" width="4.2" height="14" rx="1" fill="currentColor"/>
+        <rect x="13.8" y="5" width="4.2" height="14" rx="1" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-fullscreen" viewBox="0 0 24 24">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-exit-fullscreen" viewBox="0 0 24 24">
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-scenes" viewBox="0 0 24 24">
+        <rect x="3.5" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2.1"/>
+        <rect x="13.5" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2.1"/>
+        <rect x="3.5" y="13" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2.1"/>
+        <rect x="13.5" y="13" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2.1"/>
+      </symbol>
+
+      <!-- Stat Pictograms -->
+      <symbol id="ico-stat-atk" viewBox="0 0 24 24">
+        <path d="M13 2L4.5 13.5h6.2L9.5 22L19.5 10h-6.3L13 2Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-stat-def" viewBox="0 0 24 24">
+        <path d="M12 2.5L20 6v6c0 5-3.4 8.3-8 9.8C7.4 20.3 4 17 4 12V6l8-3.5Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="2.1"/>
+      </symbol>
+      <symbol id="ico-stat-spd" viewBox="0 0 24 24">
+        <path d="M4 15.5h11l-3-3.5m5 7H6.5M9 8.5h11L16.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-stat-jmp" viewBox="0 0 24 24">
+        <path d="M12 3.5L18.5 10h-4.2v7.5H9.7V10H5.5L12 3.5ZM6 20.5h12" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+
+      <!-- Match HUD Illustrated Volleyball Action Icons -->
+      <symbol id="ico-act-bump" viewBox="0 0 44 44">
+        <circle cx="25" cy="13" r="7.5" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2.4"/>
+        <path d="M20 10.5c3 1.5 6 1.5 9.5-.5M22 17c2.8-2 5.5-2.5 8-2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M7 33l13-7.5 9 3.5M10 37.5l13-7.5 8 3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-act-set" viewBox="0 0 44 44">
+        <circle cx="22" cy="13.5" r="7.5" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2.4"/>
+        <path d="M11 34c1.5-6.5 4.2-10.2 8-11.5M33 34c-1.5-6.5-4.2-10.2-8-11.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M15 26l4-3.5M29 26l-4-3.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-act-jump" viewBox="0 0 44 44">
+        <path d="M22 7l10 10.5h-6.2v11.5h-7.6V17.5H12L22 7Z" fill="currentColor"/>
+        <path d="M11 35c3.5-2.2 7.2-3.2 11-3.2s7.5 1 11 3.2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-act-spike" viewBox="0 0 48 48">
+        <path d="M8 12l14 9M6 20l11 5M15 7l9 10" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" opacity="0.75"/>
+        <circle cx="29" cy="27" r="10.5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="3"/>
+        <path d="M21 23c5 2.5 10 2.5 15.5-1M24 34c4.5-3.5 8.5-4.5 13.5-3.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- External Preview Bar (Outside Simulated Game Stage) -->
+  <aside class="inspector" id="inspector" aria-label="Design preview controls">
+    <div class="insp-brand">
+      <strong>THE SPIKE CROSS · VISUAL UI</strong>
+      <span class="insp-tag" id="insp-screen-tag">HOME</span>
+      <button type="button" id="demo-topup-btn">+10 ◆</button>
+    </div>
+    <div class="insp-tabs" role="tablist" aria-label="Preview screen">
+      <button type="button" data-mode="home" aria-selected="true">Home</button>
+      <button type="button" data-mode="campaign" aria-selected="false">PvE</button>
+      <button type="button" data-mode="arena" aria-selected="false">PvP</button>
+      <button type="button" data-mode="scouting" aria-selected="false">Scouting</button>
+      <button type="button" data-mode="roster" aria-selected="false">Players</button>
+      <button type="button" data-mode="inventory" aria-selected="false">Bag</button>
+      <button type="button" data-mode="match" aria-selected="false">Match HUD</button>
+    </div>
+    <div class="insp-sizes" aria-label="Target viewport">
+      <button type="button" data-vp="fill" class="active">Fit</button>
+      <button type="button" data-vp="800x360" title="Redmi 9A / 9 / 13C / A2 / Realme C11 (1600×720 HD+)">Redmi HD+</button>
+      <button type="button" data-vp="785x360" title="OPPO A6x 5G CPH2823 (1570×720 HD+)">OPPO A6x</button>
+      <button type="button" data-vp="667x375" title="iPhone 6/7/8 (1334×750)">iPhone 6/7</button>
+      <button type="button" data-vp="1280x720">1280×720</button>
+      <button type="button" id="btn-clean">⛶ Full Screen</button>
+    </div>
+  </aside>
+
+  <!-- Compact Floating Helper (Only visible in Fullscreen / Mobile when top bar is hidden) -->
+  <div class="preview-float-dock" id="preview-float-dock">
+    <button type="button" class="pf-btn" id="hud-scenes-btn">
+      <svg width="18" height="18" aria-hidden="true"><use href="#ico-scenes"/></svg>
+      <span>Scenes</span>
+    </button>
+    <button type="button" class="pf-btn gold" id="hud-fullscreen-btn">
+      <svg width="18" height="18" aria-hidden="true"><use id="fs-ico-use" href="#ico-fullscreen"/></svg>
+      <span id="fs-btn-label">Full</span>
+    </button>
+    <button type="button" class="pf-btn" id="restore-inspector" hidden>Bar</button>
+  </div>
+
+  <div class="stage-frame" id="viewport-shell">
+    <div class="game-root" id="game-root">
+
+      <!-- =================================================================== -->
+      <!-- FLOATING TRANSPARENT TOP HUD (Modeled after The Spike Cross)        -->
+      <!-- =================================================================== -->
+      <header class="top-hud" id="top-hud" data-component-id="ui.hub.hud">
+        <!-- Left: Account / Back + Compact Currency Strip -->
+        <div class="hud-left-group">
+          <div class="acct-pill" id="hud-home-acct">
+            <span class="lvl-badge">08</span>
+            <div class="acct-exp-col">
+              <b>LV.08</b>
+              <i class="exp-bar"><span style="width:64%"></span></i>
+            </div>
+          </div>
+
+          <button type="button" class="hud-back-chip js-go-home" id="hud-sub-nav" hidden aria-label="Back to Home">
+            <svg width="26" height="26" aria-hidden="true"><use href="#ico-back"/></svg>
+            <strong id="hud-scene-title">PVE</strong>
+          </button>
+
+          <div class="wallet-strip">
+            <span class="w-chip">
+              <svg class="exp-ico" width="24" height="24" aria-hidden="true"><use href="#ico-exp"/></svg>
+              <b id="hud-exp">320</b>
+            </span>
+            <span class="w-chip">
+              <svg class="coin-ico" width="24" height="24" aria-hidden="true"><use href="#ico-coin"/></svg>
+              <b id="hud-gold">1,240</b>
+            </span>
+            <span class="w-chip">
+              <svg class="gem-ico" width="24" height="24" aria-hidden="true"><use href="#ico-diamond"/></svg>
+              <b id="hud-diamonds">8</b>
+            </span>
+          </div>
+        </div>
+
+        <!-- Center: Lightweight Icon-Over-Label Hub Dock (Like Original Game) -->
+        <nav class="hud-center-dock" aria-label="Hub Navigation">
+          <button type="button" class="dock-tab active" data-dock-nav="home">
+            <svg width="30" height="30" aria-hidden="true"><use href="#ico-home"/></svg>
+            <span>Home</span>
+          </button>
+          <button type="button" class="dock-tab" data-dock-nav="scouting">
+            <svg width="30" height="30" aria-hidden="true"><use href="#ico-scout-card"/></svg>
+            <span>Scouting</span>
+          </button>
+          <button type="button" class="dock-tab" data-dock-nav="roster">
+            <svg width="30" height="30" aria-hidden="true"><use href="#ico-players"/></svg>
+            <span>Players</span>
+            <em class="dock-pip" id="home-owned-pill">4</em>
+          </button>
+          <button type="button" class="dock-tab" data-dock-nav="inventory">
+            <svg width="30" height="30" aria-hidden="true"><use href="#ico-bag-cube"/></svg>
+            <span>Bag</span>
+            <em class="dock-pip sky" id="home-bag-sub">5</em>
+          </button>
+        </nav>
+
+        <!-- Right: Clean Compact Gear Icon -->
+        <div class="hud-right-group">
+          <button type="button" class="hud-icon-btn" id="hud-settings" aria-label="Settings">
+            <svg width="30" height="30" aria-hidden="true"><use href="#ico-settings"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 1: HOME — FULL-BLEED COURT + CENTER ATHLETE + CORNER CTAS     -->
+      <!-- =================================================================== -->
+      <main id="screen-home" class="screen home-screen" aria-label="Main Menu">
+        <div class="scene-bg gym-bg" aria-hidden="true"></div>
+        <div class="sunbeam-flare" aria-hidden="true"></div>
+
+        <!-- Left Floating Illustrated Banner Card (Featured S-Rank Poster) -->
+        <button type="button" class="lobby-poster-card" id="go-scouting" aria-label="Featured Scouting">
+          <div class="poster-art">
+            <img src="assets/char_spike_strong.png" alt="Ryuji Sato">
+          </div>
+          <div class="poster-overlay">
+            <span class="poster-s-tag">S · FEATURED</span>
+            <strong>Ryuji Sato</strong>
+            <span class="poster-pity" id="home-pity-pill">24 / 50</span>
+          </div>
+        </button>
+
+        <!-- Center Open Full-Body Character Standing on Court -->
+        <div class="lobby-hero-stage">
+          <span class="lobby-hero-aura" aria-hidden="true"></span>
+          <span class="lobby-floor-shadow" aria-hidden="true"></span>
+          <button type="button" class="lobby-hero-hit" id="home-athlete-btn" aria-label="Change or upgrade athlete">
+            <img class="home-athlete" src="assets/char_serve.png" alt="K. Tanaka">
+            <span class="lobby-hero-tag">
+              <i class="rar-crest rar-b" id="home-eq-rank">B</i>
+              <span>
+                <b id="home-eq-name">K. Tanaka</b>
+                <small id="home-eq-meta">WS #07 · LV.17</small>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Bottom-Right Compact Action Cluster (~7% screen area, zero bloat!) -->
+        <div class="lobby-corner-actions">
+          <button type="button" class="corner-pvp-card" id="go-arena">
+            <span class="cpvp-ico"><svg width="34" height="34" aria-hidden="true"><use href="#ico-duel"/></svg></span>
+            <b>PvP</b>
+            <small>3–10 <svg class="gem-ico" width="18" height="18" aria-hidden="true"><use href="#ico-diamond"/></svg></small>
+          </button>
+
+          <div class="corner-play-stack">
+            <button type="button" class="corner-stage-chip" id="go-campaign-chip">
+              <span id="home-stage-pill">STAGE 03</span>
+              <span class="mini-stars">★★☆</span>
+            </button>
+            <button type="button" class="corner-play-btn fx-foil-wave" id="go-campaign">
+              <img src="assets/volleyball_icon.png" width="44" height="44" alt="" aria-hidden="true">
+              <strong>Play</strong>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 2: PVE CAMPAIGN — VISUAL PHOTO CARDS + RIVAL COURT SHOWCASE   -->
+      <!-- =================================================================== -->
+      <main id="screen-campaign" class="screen campaign-screen" hidden aria-label="PvE Campaign">
+        <div class="scene-bg gym-bg" id="campaign-atmo-bg" aria-hidden="true"></div>
+        <section class="campaign-mount" id="campaign-mount"></section>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 3: PVP ARENA — OPEN 1V1 COURT DUEL + COMPACT STAKE CHIPS      -->
+      <!-- =================================================================== -->
+      <main id="screen-arena" class="screen arena-screen" hidden aria-label="PvP Arena">
+        <div class="scene-bg stadium-bg" aria-hidden="true"></div>
+
+        <div class="arena-duel-layout">
+          <!-- Open Court 1v1 Face-Off -->
+          <section class="arena-vs-stage">
+            <div class="duel-fighter is-you">
+              <div class="fighter-fig">
+                <span class="fighter-glow warm"></span>
+                <span class="fighter-shadow"></span>
+                <img class="flip-x" id="challenger-sprite" src="assets/char_serve.png" alt="Player">
+              </div>
+              <div class="fighter-tag">
+                <strong id="challenger-name">K. Tanaka</strong>
+                <span id="challenger-meta">WS #07 · LV.17</span>
+              </div>
+            </div>
+
+            <div class="duel-vs-center">
+              <div class="vs-emblem">VS</div>
+              <div class="tug-list" id="tug-bars"></div>
+            </div>
+
+            <div class="duel-fighter is-rival" id="fc-right">
+              <div class="fighter-fig">
+                <span class="fighter-glow cool"></span>
+                <span class="fighter-shadow"></span>
+                <img id="rival-sprite" src="assets/char_spike_strong.png" alt="Rival">
+              </div>
+              <div class="fighter-tag rival-tag-row">
+                <div>
+                  <strong id="rival-name">Ryuji Sato</strong>
+                  <span id="rival-jersey">S · #01</span>
+                </div>
+                <button type="button" class="dice-icon-btn" id="confirm-wager-btn" title="Roll Rival">
+                  <svg width="28" height="28" aria-hidden="true"><use href="#ico-dice"/></svg>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Compact Bottom Dock: 4 Stake Chips + 1 Compact Play Button -->
+          <footer class="arena-bottom-dock">
+            <div class="stake-chips" role="radiogroup" aria-label="Diamond stake">
+              <button type="button" class="wager-placard" data-stake="3" aria-checked="false">
+                <b>3 <svg class="gem-ico" width="24" height="24"><use href="#ico-diamond"/></svg></b>
+                <small>→ 6</small>
+              </button>
+              <button type="button" class="wager-placard" data-stake="5" aria-checked="true">
+                <b>5 <svg class="gem-ico" width="24" height="24"><use href="#ico-diamond"/></svg></b>
+                <small>→ 10</small>
+              </button>
+              <button type="button" class="wager-placard" data-stake="8" aria-checked="false">
+                <b>8 <svg class="gem-ico" width="24" height="24"><use href="#ico-diamond"/></svg></b>
+                <small>→ 16</small>
+              </button>
+              <button type="button" class="wager-placard" data-stake="10" aria-checked="false">
+                <b>10 <svg class="gem-ico" width="24" height="24"><use href="#ico-diamond"/></svg></b>
+                <small>→ 20</small>
+              </button>
+            </div>
+
+            <button type="button" class="compact-gold-cta fx-foil-wave" id="enter-arena">
+              <img src="assets/volleyball_icon.png" width="36" height="36" alt="" aria-hidden="true">
+              <strong id="arena-cta-label">Play</strong>
+              <span class="cta-cost-badge" id="arena-cta-eyebrow">5 <svg class="gem-ico" width="20" height="20"><use href="#ico-diamond"/></svg></span>
+            </button>
+          </footer>
+        </div>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 4: SCOUTING — SPOTLIGHT HERO + PORTRAIT CARDS + COMPACT PULLS -->
+      <!-- =================================================================== -->
+      <main id="screen-scouting" class="screen scouting-screen" hidden aria-label="Scouting">
+        <div class="scene-bg stadium-bg" aria-hidden="true"></div>
+        <div class="spotlight-beam" aria-hidden="true"></div>
+
+        <div class="scouting-open-layout">
+          <!-- Left/Center Open Hero Showcase + Portrait Strip -->
+          <section class="scout-hero-zone">
+            <button type="button" class="round-icon-btn scout-info-trigger" data-open-sinfo="odds" title="Rates & Pool">
+              <svg width="28" height="28" aria-hidden="true"><use href="#ico-info"/></svg>
+            </button>
+
+            <div class="scout-character-stage">
+              <span class="sb-halo" id="stage-halo"></span>
+              <span class="lobby-floor-shadow"></span>
+              <img class="sb-sprite" id="stage-sprite" src="assets/char_spike_strong.png" alt="Featured athlete">
+            </div>
+
+            <!-- Visual Portrait Thumbnails (Pure Image Cards instead of text tabs!) -->
+            <div class="scout-portrait-dock">
+              <div class="feat-portrait-row" id="feat-strip" role="tablist"></div>
+              <div class="scout-hero-caption">
+                <span class="rar-crest" id="stage-rarity-box">S</span>
+                <div class="sh-title">
+                  <strong id="stage-name">Ryuji Sato #01</strong>
+                  <span id="stage-role">WS</span>
+                </div>
+                <span class="ped-own-tag" id="stage-own-tag">NEW</span>
+                <div class="sh-mini-stats" id="stage-stats"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right Compact Gauges + Bottom-Right Pull Buttons -->
+          <aside class="scout-right-dock">
+            <div class="visual-gauge-card gold-rim">
+              <div class="vg-top">
+                <span class="rar-crest rar-s">S</span>
+                <div class="vg-bar-col">
+                  <div class="vg-lbl-row"><span>PITY</span><b id="pity-fraction">24 / 50</b></div>
+                  <div class="pity-track"><span class="pity-fill" id="pity-fill" style="width:48%"></span></div>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="visual-gauge-card mint-rim" id="ms-claim-btn" disabled>
+              <div class="vg-top">
+                <svg class="stone-ico" width="44" height="44" aria-hidden="true"><use href="#ico-crystal-lg"/></svg>
+                <div class="vg-bar-col">
+                  <div class="vg-lbl-row"><span>WS-A</span><b id="ms-progress-txt">24 / 30</b></div>
+                  <div class="pity-track"><span class="pity-fill mint" id="ms-fill" style="width:80%"></span></div>
+                </div>
+              </div>
+            </button>
+
+            <div class="scout-pull-pair">
+              <button type="button" class="compact-pull-btn one" id="btn-recruit-1">
+                <b>×1</b>
+                <span class="pull-cost">1 <svg class="gem-ico" width="22" height="22"><use href="#ico-diamond"/></svg></span>
+              </button>
+              <button type="button" class="compact-pull-btn ten fx-foil-wave" id="btn-recruit-10">
+                <b>×10</b>
+                <span class="pull-cost dark">10 <svg class="gem-ico" width="22" height="22"><use href="#ico-diamond"/></svg></span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 5A: PLAYER MANAGEMENT — CLEAN OWNED ROSTER GRID               -->
+      <!-- =================================================================== -->
+      <main id="screen-roster" class="screen roster-screen" hidden aria-label="Player Management">
+        <div class="scene-bg gym-bg" aria-hidden="true"></div>
+        <section class="roster-mount" id="roster-mount"></section>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 5B: PLAYER UPDATE — 50/50 CHARACTER & STAT UPGRADE            -->
+      <!-- =================================================================== -->
+      <main id="screen-player-update" class="screen player-update-screen" hidden aria-label="Player Update">
+        <div class="scene-bg gym-bg" aria-hidden="true"></div>
+        <section class="player-update-mount" id="player-update-mount"></section>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 6: BAG — VISUAL CRYSTAL LANES + 3-SLOT ALCHEMY CIRCLE         -->
+      <!-- =================================================================== -->
+      <main id="screen-inventory" class="screen inventory-screen" hidden aria-label="Bag">
+        <div class="scene-bg stadium-bg" aria-hidden="true"></div>
+        <section class="inventory-mount" id="inventory-mount"></section>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- SCENE 7: IN-MATCH HUD — OPEN COURT & ILLUSTRATED ROUND CONTROLS     -->
+      <!-- =================================================================== -->
+      <main class="screen match-screen" id="screen-match" hidden>
+        <div class="match-court-bg" aria-hidden="true">
+          <div class="match-court-vignette"></div>
+          <div class="match-court-entities">
+            <div class="m-actor m-player">
+              <span class="m-actor-shadow"></span>
+              <img src="assets/char_spike_strong.png" alt="Player">
+            </div>
+            <div class="m-ball-cluster">
+              <span class="m-ball-trail"></span>
+              <img class="m-ball-img" src="assets/volleyball_icon.png" alt="">
+            </div>
+            <div class="m-actor m-rival">
+              <span class="m-actor-shadow"></span>
+              <img src="assets/opponent.png" alt="Rival">
+            </div>
+          </div>
+        </div>
+
+        <div class="match-hud-layer" id="match-hud-layer">
+          <header class="m-top-bar">
+            <div class="m-top-left">
+              <button type="button" class="m-mini-pill" id="btn-toggle-popups" title="Preview Overlays">Popups ▾</button>
+            </div>
+
+            <div class="m-score-stack">
+              <div class="m-scoreboard">
+                <div class="m-sb-side is-left">
+                  <span class="m-serve-pip on"></span>
+                  <b id="m-sb-p1">TANAKA</b>
+                </div>
+                <div class="m-sb-center">
+                  <span class="m-sb-pts gold" id="m-score-p1">10</span>
+                  <i class="m-sb-colon">:</i>
+                  <span class="m-sb-pts" id="m-score-p2">08</span>
+                </div>
+                <div class="m-sb-side is-right">
+                  <b id="m-sb-p2">KURODA</b>
+                  <span class="m-serve-pip"></span>
+                </div>
+              </div>
+
+              <div class="m-spike-telemetry" id="m-spike-telemetry">
+                <b class="tele-kmh" id="m-tele-kmh">136 km/h</b>
+                <span class="m-tele-sep"></span>
+                <b class="tele-m" id="m-tele-m">3.32 m</b>
+              </div>
+            </div>
+
+            <div class="m-top-right">
+              <button type="button" class="round-icon-btn" id="btn-match-custom" aria-label="Custom HUD">
+                <svg width="26" height="26" aria-hidden="true"><use href="#ico-settings"/></svg>
+              </button>
+              <button type="button" class="round-icon-btn gold" id="btn-match-pause" aria-label="Pause">
+                <svg width="26" height="26" aria-hidden="true"><use href="#ico-pause"/></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="m-proto-dock" id="m-proto-dock" hidden>
+            <button type="button" class="m-proto-chip win" data-open-ov="pve-win">Win 3★</button>
+            <button type="button" class="m-proto-chip loss" data-open-ov="pve-loss">Defeat</button>
+            <button type="button" class="m-proto-chip pvp" data-open-ov="pvp-settle">PvP</button>
+            <button type="button" class="m-proto-chip gold" data-open-ov="level-up">Lv Up</button>
+            <button type="button" class="m-proto-chip" data-open-ov="confirm-upg">Confirm</button>
+            <button type="button" class="m-proto-chip warn" data-open-ov="warn-gem">No ◆</button>
+            <button type="button" class="m-proto-chip" data-open-ov="pause">Pause</button>
+            <button type="button" class="m-proto-chip" data-open-ov="hub">← Home</button>
+          </div>
+
+          <!-- Illustrated Compact Round Controls -->
+          <div class="m-controls-row">
+            <div class="m-move-zone" id="m-move-zone">
+              <div class="m-move-split" id="m-move-split">
+                <button type="button" class="m-round-pad" data-sim-act="MOVE_LEFT" aria-label="Move Left">◀</button>
+                <button type="button" class="m-round-pad" data-sim-act="MOVE_RIGHT" aria-label="Move Right">▶</button>
+              </div>
+              <div class="m-move-slider-box" id="m-move-slider-box" hidden>
+                <div class="m-slider-track"><span>◀</span><span class="m-slider-thumb">⇄</span><span>▶</span></div>
+              </div>
+            </div>
+
+            <div class="m-action-cluster" id="m-action-zone">
+              <button type="button" class="m-round-act bump" id="btn-act-bump" data-sim-act="BUMP_HOLD" aria-label="Bump">
+                <span class="m-cd-overlay" id="cd-bump"></span>
+                <svg width="44" height="44" aria-hidden="true"><use href="#ico-act-bump"/></svg>
+              </button>
+              <button type="button" class="m-round-act set" id="btn-act-set" data-sim-act="SET_TOSS" aria-label="Set">
+                <svg width="44" height="44" aria-hidden="true"><use href="#ico-act-set"/></svg>
+              </button>
+              <button type="button" class="m-round-act jump" id="btn-act-jump" data-sim-act="JUMP_80" aria-label="Jump">
+                <svg width="44" height="44" aria-hidden="true"><use href="#ico-act-jump"/></svg>
+              </button>
+              <button type="button" class="m-round-act spike fx-foil-wave" id="btn-act-spike" data-sim-act="SPIKE_STRIKE" aria-label="Spike">
+                <span class="m-cd-overlay" id="cd-spike"></span>
+                <svg width="54" height="54" aria-hidden="true"><use href="#ico-act-spike"/></svg>
+                <em class="spike-mode-pip" id="m-spike-lbl">M</em>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <section class="m-custom-ui-sheet" id="m-custom-ui-sheet" hidden>
+          <div class="m-custom-panel">
+            <div class="dlg-top-row">
+              <h3>Custom HUD</h3>
+              <span class="c-diff-pill d-norm" id="m-scale-badge">100%</span>
+            </div>
+            <label class="slider-row">
+              <span>Size <b id="m-hud-scale-val">100%</b></span>
+              <input type="range" min="65" max="145" value="100" id="m-hud-scale-slider">
+            </label>
+            <div class="m-custom-row">
+              <span>Move</span>
+              <div class="m-seg-pair">
+                <button type="button" class="m-seg-btn active" data-move-style="split">◀ / ▶</button>
+                <button type="button" class="m-seg-btn" data-move-style="slider">Slider</button>
+              </div>
+            </div>
+            <div class="dlg-actions">
+              <button type="button" class="dlg-btn-sec" id="m-custom-reset">Reset</button>
+              <button type="button" class="dlg-btn-gold" id="m-custom-save">Save</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- =================================================================== -->
+      <!-- VISUAL MODALS & POPUPS (COMPACT, IMAGE-DRIVEN)                      -->
+      <!-- =================================================================== -->
+      <dialog id="modal-scout-info" class="nt-dialog scout-info-dlg">
+        <div class="dlg-top-row">
+          <div class="sinfo-tabs" role="tablist">
+            <button type="button" class="ltab" data-ltab="odds" aria-selected="true">Rates</button>
+            <button type="button" class="ltab" data-ltab="pool" aria-selected="false">Pool 18</button>
+            <button type="button" class="ltab" data-ltab="log" aria-selected="false">Log</button>
+          </div>
+          <button type="button" class="set-x-btn" id="sinfo-close" aria-label="Close">✕</button>
+        </div>
+
+        <div class="ltab-panel" id="lpanel-odds">
+          <div class="rate-grid">
+            <div class="rate-card tier-s"><span class="rar-crest rar-s">S</span><strong>2.0%</strong></div>
+            <div class="rate-card tier-a"><span class="rar-crest rar-a">A</span><strong>13.0%</strong></div>
+            <div class="rate-card tier-b"><span class="rar-crest rar-b">B</span><strong>35.0%</strong></div>
+            <div class="rate-card tier-c"><span class="rar-crest rar-c">C</span><strong>50.0%</strong></div>
+          </div>
+        </div>
+
+        <div class="ltab-panel" id="lpanel-pool" hidden>
+          <div class="pool-portrait-grid" id="pool-scroll-list"></div>
+        </div>
+
+        <div class="ltab-panel" id="lpanel-log" hidden>
+          <div class="pull-log-list" id="pull-log-list"></div>
+        </div>
+      </dialog>
+
+      <dialog id="modal-reveal-single" class="nt-dialog reveal-single-dlg">
+        <div class="rev-single-card">
+          <div class="rev-spotlight-box">
+            <span class="rev-halo"></span>
+            <img id="rev1-img" src="assets/char_spike_strong.png" alt="Recruited">
+          </div>
+          <div class="rev-info">
+            <span class="sa-tier-pill" id="rev1-tier">S · NEW!</span>
+            <h2 id="rev1-name">Ryuji Sato #01</h2>
+            <div class="rev-outcome-box" id="rev1-outcome"></div>
+            <div class="dlg-actions">
+              <button type="button" class="dlg-btn-sec" id="rev1-close">OK</button>
+              <button type="button" class="dlg-btn-sec" id="rev1-equip">Equip</button>
+              <button type="button" class="dlg-btn-gold fx-foil-wave" id="rev1-again">×1 · 1 <svg class="gem-ico" width="22" height="22"><use href="#ico-diamond"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="modal-reveal-ten" class="nt-dialog reveal-ten-dlg">
+        <div class="dlg-top-row">
+          <h2>×10</h2>
+          <div class="rev10-head-right">
+            <div class="rev10-pills">
+              <span class="sum-pill gold" id="rev10-new-pill">NEW 2</span>
+              <span class="sum-pill sky" id="rev10-stone-pill">+8 <svg class="stone-ico" width="20" height="20"><use href="#ico-stone"/></svg></span>
+            </div>
+            <button type="button" class="set-x-btn" id="rev10-x" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="rev10-grid" id="rev10-grid"></div>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn-sec" id="rev10-open-bag">Bag</button>
+          <button type="button" class="dlg-btn-sec" id="rev10-close">OK</button>
+          <button type="button" class="dlg-btn-gold fx-foil-wave" id="rev10-again">×10 · 10 <svg class="gem-ico" width="22" height="22"><use href="#ico-diamond"/></svg></button>
+        </div>
+      </dialog>
+
+      <dialog id="modal-scenes" class="nt-dialog scenes-dlg">
+        <div class="dlg-top-row">
+          <h2>Scenes</h2>
+          <button type="button" class="set-x-btn" id="scenes-close">✕</button>
+        </div>
+        <div class="scenes-grid">
+          <button type="button" class="scene-pick-btn" data-quick-scene="home"><b>Home</b></button>
+          <button type="button" class="scene-pick-btn" data-quick-scene="campaign"><b>PvE</b></button>
+          <button type="button" class="scene-pick-btn" data-quick-scene="arena"><b>PvP</b></button>
+          <button type="button" class="scene-pick-btn" data-quick-scene="scouting"><b>Scouting</b></button>
+          <button type="button" class="scene-pick-btn" data-quick-scene="roster"><b>Players</b></button>
+          <button type="button" class="scene-pick-btn" data-quick-scene="inventory"><b>Bag</b></button>
+          <button type="button" class="scene-pick-btn" data-quick-scene="match"><b>Match HUD</b></button>
+        </div>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn-sec" id="quick-topup-btn">+10 ◆</button>
+          <button type="button" class="dlg-btn-sec" id="quick-toggle-insp">Top Bar</button>
+        </div>
+      </dialog>
+
+      <dialog id="modal-opp-details" class="nt-dialog opp-detail-dlg">
+        <div id="opp-detail-mount"></div>
+      </dialog>
+
+      <dialog id="modal-feedback" class="nt-dialog feedback-dlg">
+        <h2 id="dlg-title">Unlocked</h2>
+        <p id="dlg-body"></p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn-sec" id="dlg-secondary" hidden>+10 ◆</button>
+          <button type="button" class="dlg-btn-gold" id="dlg-close">OK</button>
+        </div>
+      </dialog>
+
+      <dialog id="modal-shared-overlay" class="nt-dialog shared-ov-dlg">
+        <div id="shared-ov-mount"></div>
+      </dialog>
+
+      <dialog id="modal-settings" class="nt-dialog settings-pro-dlg">
+        <div class="dlg-top-row">
+          <h2>Settings</h2>
+          <button type="button" class="set-x-btn" id="settings-cancel">✕</button>
+        </div>
+        <label class="slider-row"><span>BGM <b id="bgm-val">80%</b></span><input type="range" min="0" max="100" value="80" id="bgm-slider"></label>
+        <label class="slider-row"><span>SFX <b id="sfx-val">100%</b></span><input type="range" min="0" max="100" value="100" id="sfx-slider"></label>
+        <div class="m-custom-row">
+          <span>Input</span>
+          <div class="m-seg-pair">
+            <button type="button" class="m-seg-btn active" data-input-mode="touch">Touch</button>
+            <button type="button" class="m-seg-btn" data-input-mode="keys">Keys</button>
+          </div>
+        </div>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn-gold" style="width:100%" id="settings-save">Save</button>
+        </div>
+      </dialog>
+
+    </div>
+  </div>
+
+  <button type="button" class="portrait-rotate-pill" id="portrait-fs-pill">
+    ↻ Rotate Landscape / Full Screen
+  </button>
+
+  <script src="app.js?v=55"></script>
+</body>
+</html>

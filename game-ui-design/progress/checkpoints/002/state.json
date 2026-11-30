@@ -1,0 +1,191 @@
+{
+  "project_id": "the-spike-cross-remastered",
+  "phase": 6,
+  "version": "0.1.0",
+  "pending_question": {
+    "id": "p16.campaign-review",
+    "dimension": "PvE Campaign stage selection layout and states",
+    "prompt_vi": "Màn hình chọn màn PvE Campaign (Night Ticket) đã dựng xong cả 3 trạng thái Đã qua có sao (01), Mới mở (02) và Đang khóa đổi sân đấu (03–08). Bạn chọn hướng nào tiếp theo?",
+    "visual": "evidence/campaign-preview.png",
+    "options": [
+      {
+        "label": "A",
+        "description_vi": "Chốt màn PvE Campaign này và chuyển sang thiết kế màn tiếp theo: PvP Arena (chọn đối thủ & mức cược kim cương)."
+      },
+      {
+        "label": "B",
+        "description_vi": "Đổi bố cục chọn màn: đưa danh sách 8 màn thành cột dọc bên trái thay vì thanh ngang dưới đáy."
+      },
+      {
+        "label": "C",
+        "description_vi": "Giữ bố cục này nhưng tinh chỉnh thêm chi tiết trên thẻ đối thủ hoặc vé Start match (ghi rõ điểm muốn sửa)."
+      }
+    ],
+    "recommendation": "A — Giữ bố cục Poster sân đấu + Vé vào sân bên phải + Thanh chọn màn dưới đáy vì đồng bộ trực tiếp với Main Menu đã chốt và hiển thị trọn vẹn trên cả màn ngang nhỏ 844×390."
+  },
+  "decisions": [
+    {
+      "dimension": "Emotional tone of the home screen",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "visual": "draft/q01-atmosphere.png",
+      "value": "C - Spike Press sports poster",
+      "rationale": "Owner selected C from the illustrated atmosphere study.",
+      "status": "selected",
+      "question_id": "q01.atmosphere"
+    },
+    {
+      "dimension": "Home athlete framing",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "value": "A - Full body",
+      "visual": "draft/q02-athlete-framing.png",
+      "status": "selected",
+      "question_id": "q02.framing",
+      "rationale": "Owner selected the full-body framing sample."
+    },
+    {
+      "question_id": "g1.home-direction",
+      "status": "selected",
+      "value": "C - Night Ticket",
+      "rationale": "Owner selected C in the G1 review.",
+      "visual": "draft/directions/c.png",
+      "dimension": "G1 candidate direction for version 0.1.0",
+      "affected_ids": [
+        "screen.home"
+      ]
+    },
+    {
+      "question_id": "g2.specification",
+      "status": "selected",
+      "rationale": "Explicit owner approval",
+      "affected_ids": [
+        "screen.home"
+      ],
+      "value": "Approve Night Ticket 0.1.0",
+      "visual": "draft/directions/c.png",
+      "dimension": "Art direction specification"
+    },
+    {
+      "affected_ids": [
+        "screen.home"
+      ],
+      "status": "selected",
+      "value": "Main Menu accepted",
+      "rationale": "Owner explicitly finalized Main Menu and requested the next screen.",
+      "visual": "https://www.figma.com/design/yyEKcjh8PhOokoWd0EyZxe?node-id=1-59",
+      "dimension": "Main Menu composition",
+      "question_id": "p15.home-approval"
+    }
+  ],
+  "rejected_ids": [
+    "g1.sideline-print",
+    "g1.fixture-sheet"
+  ],
+  "gates": [
+    {
+      "gate": "G0",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "Discovery evidence reviewed. Remaining secondary placement and device gaps are recorded for specification.",
+      "timestamp": "2026-11-27T21:49:48.9617176+07:00",
+      "evidence": [
+        "draft/inventory.md",
+        "draft/component-map.json",
+        "draft/screen-map.json",
+        "evidence/baseline/provenance.md",
+        "evidence/capabilities.md",
+        "evidence/baseline/asset-contact-sheet.png"
+      ]
+    },
+    {
+      "gate": "G1",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "C",
+      "timestamp": "2026-11-27T22:02:57.8972824+07:00",
+      "evidence": [
+        "draft/directions/c.png",
+        "draft/directions/README.md"
+      ]
+    },
+    {
+      "gate": "G2",
+      "version": "0.1.0",
+      "status": "approved",
+      "statement": "duyệt",
+      "timestamp": "2026-11-27T22:04:24.8613343+07:00",
+      "evidence": [
+        "draft/art-direction.md",
+        "draft/directions/c.png"
+      ]
+    },
+    {
+      "gate": "G3",
+      "version": "0.1.0",
+      "status": "blocked",
+      "statement": "Home 1:59 verified in Figma; remote Figma MCP writes hit Starter plan call limit during Campaign expansion. Non-destructive local Figma plugin (draft/figma-campaign) and provisional multi-state web preview (draft/web) verified.",
+      "timestamp": null,
+      "evidence": [
+        "evidence/system-checks.md",
+        "evidence/figma-readback.md",
+        "evidence/capabilities.md",
+        "draft/figma-campaign/README.md",
+        "evidence/campaign-preview.png",
+        "evidence/campaign-compact-844x390.png"
+      ]
+    },
+    {
+      "gate": "G4",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    },
+    {
+      "gate": "G5",
+      "version": "0.1.0",
+      "status": "pending",
+      "statement": null,
+      "timestamp": null,
+      "evidence": []
+    }
+  ],
+  "paths": {
+    "capabilities": "evidence/capabilities.md",
+    "asset_study": "evidence/baseline/asset-observations.md",
+    "contact_sheet": "evidence/baseline/asset-contact-sheet.png",
+    "direction_studies": "draft/directions/index.html",
+    "art_direction": "draft/art-direction.md",
+    "tokens": "draft/design-tokens.json",
+    "components": "draft/component-map.json",
+    "layouts": "draft/screen-map.json",
+    "recipes": "draft/component-recipes.md",
+    "css": "draft/tokens.css",
+    "figma_home": "draft/figma-home/manifest.json",
+    "system_checks": "evidence/system-checks.md",
+    "figma_url": "https://www.figma.com/design/yyEKcjh8PhOokoWd0EyZxe?node-id=1-59",
+    "figma_session": "2e24be63-91aa-439f-984f-574ba4951d2d",
+    "resume": "RESUME.md",
+    "prompt_journal": "progress/prompts.jsonl",
+    "figma_readback": "evidence/figma-readback.md",
+    "active_screen": "screen.campaign",
+    "figma_campaign_plugin": "draft/figma-campaign/manifest.json",
+    "web_preview": "draft/web/index.html",
+    "campaign_preview": "evidence/campaign-preview.png"
+  },
+  "blockers": [
+    "Figma MCP Starter plan reached monthly tool call limit (mcp_rate_limit_paywall); run draft/figma-campaign/manifest.json in Figma Desktop or upgrade/wait for quota reset to complete native Campaign readback for G3/G4."
+  ],
+  "pending_decisions": [],
+  "revision_log": [
+    "Owner requested faithful reconstruction of approved Night Ticket reference. Corrected Home composition in Figma; source reference remains authoritative.",
+    "Owner requires persistent progress for every prompt. Follow RESUME.md and append prompt/work-unit events before context loss.",
+    "Resumed interrupted p15 Campaign work in p16: verified 11 Studio skills, recorded native Home IDs (1:59, 1:11, 1:27, 1:43), built non-destructive draft/figma-campaign plugin fallback after Figma Starter MCP rate limit, and completed multi-state Home + Campaign interactive web preview verified at 1366x768 and 844x390."
+  ],
+  "handoff_status": "pending",
+  "implementation_status": "not-started"
+}

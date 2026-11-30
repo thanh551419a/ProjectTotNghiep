@@ -1,0 +1,15 @@
+{
+  "documentAccess": "dynamic-page",
+  "main": "code.js",
+  "api": "1.0.0",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  },
+  "name": "Night Ticket Home Study",
+  "editorType": [
+    "figma"
+  ],
+  "id": "1600000000000000001"
+}
