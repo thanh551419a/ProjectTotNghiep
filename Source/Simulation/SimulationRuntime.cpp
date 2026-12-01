@@ -363,12 +363,6 @@ void SimulationRuntime::Update(float dt)
         }
     }
 
-    // Combine any latched pressed/released edges from SubmitButtonInput / frozen slow-mo frames
-    _currentInput.pressedButtons  |= _latchedPressedButtons;
-    _currentInput.releasedButtons |= _latchedReleasedButtons;
-    _latchedPressedButtons         = 0;
-    _latchedReleasedButtons        = 0;
-
     if (_useLegacyPipeline)
     {
         // Original SimulationRuntime::Update body (pre-instrumentation), kept verbatim for equivalence tests.
@@ -391,6 +385,12 @@ void SimulationRuntime::Update(float dt)
         ++_stateVersion;
         return;
     }
+
+    // Combine any latched pressed/released edges from SubmitButtonInput
+    _currentInput.pressedButtons  |= _latchedPressedButtons;
+    _currentInput.releasedButtons |= _latchedReleasedButtons;
+    _latchedPressedButtons         = 0;
+    _latchedReleasedButtons        = 0;
 
     auto* playerPosComp = _storage.GetCharacterPositionPool().get(GameConfig::PLAYER);
     auto* playerActionComp = _storage.GetCharacterActionStatePool().get(GameConfig::PLAYER);
