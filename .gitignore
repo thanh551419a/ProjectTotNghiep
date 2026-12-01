@@ -107,3 +107,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+# Hot-swap locked DLL backups & Unity temp recovery scenes
+*.locked_old
+*.locked_old.meta
+/[Aa]ssets/_Recovery/
+
