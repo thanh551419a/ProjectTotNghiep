@@ -341,6 +341,10 @@ namespace Native
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     public struct NativeSimRoleName32
     {
+        private static System.Collections.Generic.Dictionary<(ulong, ulong, ulong, ulong), string> roleCache =
+            new System.Collections.Generic.Dictionary<(ulong, ulong, ulong, ulong), string>(16);
+        private static readonly object RoleCacheLock = new object();
+
         public ulong part0;
         public ulong part1;
         public ulong part2;
@@ -348,14 +352,58 @@ namespace Native
 
         public string AsString()
         {
-            byte[] bytes = new byte[32];
-            BitConverter.GetBytes(part0).CopyTo(bytes, 0);
-            BitConverter.GetBytes(part1).CopyTo(bytes, 8);
-            BitConverter.GetBytes(part2).CopyTo(bytes, 16);
-            BitConverter.GetBytes(part3).CopyTo(bytes, 24);
-            int len = 0;
-            while (len < 32 && bytes[len] != 0) len++;
-            return len > 0 ? Encoding.ASCII.GetString(bytes, 0, len) : string.Empty;
+            if (part0 == 0UL || (part0 & 0xFFUL) == 0UL)
+            {
+                return string.Empty;
+            }
+
+            var key = (part0, part1, part2, part3);
+            var snapshotCache = System.Threading.Volatile.Read(ref roleCache);
+            if (snapshotCache.TryGetValue(key, out string cached))
+            {
+                return cached;
+            }
+
+            Span<char> chars = stackalloc char[32];
+            int len = AppendAsciiWord(part0, chars, 0);
+            if (len == 8) len = AppendAsciiWord(part1, chars, 8);
+            if (len == 16) len = AppendAsciiWord(part2, chars, 16);
+            if (len == 24) len = AppendAsciiWord(part3, chars, 24);
+
+            string decoded = len > 0 ? new string(chars.Slice(0, len)) : string.Empty;
+            lock (RoleCacheLock)
+            {
+                if (!roleCache.TryGetValue(key, out string existing))
+                {
+                    var next = new System.Collections.Generic.Dictionary<(ulong, ulong, ulong, ulong), string>(
+                        Math.Max(16, roleCache.Count + 1));
+                    foreach (var kvp in roleCache)
+                    {
+                        next[kvp.Key] = kvp.Value;
+                    }
+                    next[key] = decoded;
+                    System.Threading.Volatile.Write(ref roleCache, next);
+                }
+                else
+                {
+                    decoded = existing;
+                }
+            }
+            return decoded;
+        }
+
+        private static int AppendAsciiWord(ulong word, Span<char> dst, int offset)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                byte b = (byte)((word >> (i * 8)) & 0xFFUL);
+                if (b == 0)
+                {
+                    return offset + i;
+                }
+                dst[offset + i] = (char)b;
+            }
+            return offset + 8;
         }
     }
 
@@ -405,7 +453,7 @@ namespace Native
             baseA = -13.0f,
             maxA = -9.5f,
             baseC = 425.0f,
-            maxC = 595.0f,
+            maxC = 736.4667f,
             totalStep = 60.0f,
             tossV0 = 56.0f
         };
@@ -547,6 +595,15 @@ namespace Native
         private const string DLL_NAME = "SpikeCrossCore";
         private const float DefaultMultiplierReality = 1.0f;
         private const float MinValidMultiplierReality = 0.01f;
+        public const float DefaultAttackServeApexMeters = 9.20f;
+        public const float DefaultAttackServeBallHeightPx = 28.8f;
+        private const float AttackServeFloorY = 265.0f;
+        private const float AttackServePixelsPerMeter = 80.0f;
+        private const float LegacyNativeAttackServeMaxC = 595.0f;
+        private const float LegacyNativeAttackServeMaxCTolerance = 0.1f;
+        private const float AttackServeMaxCSyncEpsilon = 0.0005f;
+        private const float MinAttackServeScaleFactor = 0.1f;
+        private const float AttackServeRealitySlope = 0.5f;
 
         public const int MAX_INPUT_BUTTONS = 8;
         public const int ENTITY_PLAYER = 0;
@@ -558,7 +615,7 @@ namespace Native
         public const uint PLAYER_ENTITY_ID = 0u;
         public const uint OPPONENT_ENTITY_ID = 3u;
 
-#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+#if UNITY_EDITOR_WIN
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr LoadLibrary(string lpLibFileName);
 
@@ -631,20 +688,24 @@ namespace Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate IntPtr Del_Sim_GetAttackServeConfigPtr();
 
+#if UNITY_EDITOR_WIN
         private static readonly object HotLoadLock = new object();
-        private static IntPtr hotModuleHandle = IntPtr.Zero;
         private static DateTime loadedSourceWriteUtc = DateTime.MinValue;
         private static long loadedSourceLength = -1;
         private static int hotLoadSequence;
         private static int hotPollCounter;
         private static int getDataHotReloadCheckCounter;
-        private static string lastConfigJsonPath;
-        private static string activeShadowDllPath;
         private static bool hotReloadedSinceLastCommit;
+#endif
+        private static IntPtr hotModuleHandle = IntPtr.Zero;
+        private static string lastConfigJsonPath;
+        private static string activeShadowDllPath = string.Empty;
         private static bool hasInitialNativeAttackServeConfig;
         private static NativeAttackServeConfig initialNativeAttackServeConfig = NativeAttackServeConfig.Default;
         private static bool hasUserAttackServeConfigOverride;
         private static NativeAttackServeConfig userAttackServeConfigOverride = NativeAttackServeConfig.Default;
+        private static bool hasAutoUpgradedAttackServeMaxC;
+        private static float lastAutoUpgradedAttackServeMaxC;
         private static bool hasLoggedAttackServeRamConfig;
         private static IntPtr lastLoggedAttackServeRamPtr = IntPtr.Zero;
         private static NativeAttackServeConfig lastLoggedAttackServeRamConfig;
@@ -681,15 +742,21 @@ namespace Native
         private static Del_Sim_SetFloat fn_Sim_SetMultiplierReality;
 
         public static string ActiveShadowDllPath => activeShadowDllPath;
+        private static bool nativeSpikeHeightExportMissing;
 
         public static bool ConsumeHotReloadedFlag()
         {
+#if UNITY_EDITOR_WIN
+            if (!hotReloadedSinceLastCommit) return false;
             lock (HotLoadLock)
             {
                 if (!hotReloadedSinceLastCommit) return false;
                 hotReloadedSinceLastCommit = false;
                 return true;
             }
+#else
+            return false;
+#endif
         }
 
 #if UNITY_5_3_OR_NEWER
@@ -698,18 +765,21 @@ namespace Native
         {
             hasUserAttackServeConfigOverride = false;
             hasLoggedAttackServeRamConfig = false;
+            nativeSpikeHeightExportMissing = false;
             RamStatsMirror.Clear();
         }
 #endif
 
         static SpikeNativeBridge()
         {
+#if UNITY_EDITOR_WIN
             EnsureNativeLibraryLoaded(checkDiskTimestamp: true);
+#endif
         }
 
+#if UNITY_EDITOR_WIN
         private static TDelegate BindExport<TDelegate>(IntPtr module, string exportName, bool required = true) where TDelegate : class
         {
-#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             if (module == IntPtr.Zero) return null;
             IntPtr proc = GetProcAddress(module, exportName);
             if (proc == IntPtr.Zero)
@@ -719,9 +789,6 @@ namespace Native
                 return null;
             }
             return Marshal.GetDelegateForFunctionPointer(proc, typeof(TDelegate)) as TDelegate;
-#else
-            return null;
-#endif
         }
 
         private static string ResolveAssetsRootPath()
@@ -747,10 +814,11 @@ namespace Native
             return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
 #endif
         }
+#endif
 
         public static void EnsureNativeLibraryLoaded(bool checkDiskTimestamp = false)
         {
-#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+#if UNITY_EDITOR_WIN
             lock (HotLoadLock)
             {
                 if (hotModuleHandle != IntPtr.Zero && !checkDiskTimestamp)
@@ -804,6 +872,7 @@ namespace Native
                 loadedSourceWriteUtc = writeUtc;
                 loadedSourceLength = length;
                 activeShadowDllPath = loadTargetPath;
+                nativeSpikeHeightExportMissing = false;
 
                 fn_Sim_Initialize = BindExport<Del_Sim_Initialize>(newHandle, nameof(Sim_Initialize));
                 fn_Sim_Reset = BindExport<Del_Sim_Void>(newHandle, nameof(Sim_Reset));
@@ -837,13 +906,10 @@ namespace Native
                 {
                     try
                     {
-                        IntPtr cfgPtr = fn_Sim_GetAttackServeConfigPtr();
-                        if (cfgPtr != IntPtr.Zero)
-                        {
-                            initialNativeAttackServeConfig = Marshal.PtrToStructure<NativeAttackServeConfig>(cfgPtr);
-                            hasInitialNativeAttackServeConfig = true;
-                            hasUserAttackServeConfigOverride = false;
-                        }
+                        hasInitialNativeAttackServeConfig = false;
+                        hasUserAttackServeConfigOverride = false;
+                        hasAutoUpgradedAttackServeMaxC = false;
+                        TryReadAttackServeConfigFromRam(out _);
                     }
                     catch { }
                 }
@@ -872,12 +938,13 @@ namespace Native
                     {
                         try
                         {
-                            IntPtr cfgPtr = fn_Sim_GetAttackServeConfigPtr();
-                            if (cfgPtr != IntPtr.Zero)
+                            if (TryReadAttackServeConfigFromRam(out NativeAttackServeConfig syncedCfg))
                             {
-                                initialNativeAttackServeConfig = Marshal.PtrToStructure<NativeAttackServeConfig>(cfgPtr);
-                                hasInitialNativeAttackServeConfig = true;
-                                OnAttackServeConfigRamChanged?.Invoke(initialNativeAttackServeConfig, cfgPtr);
+                                IntPtr cfgPtr = fn_Sim_GetAttackServeConfigPtr();
+                                if (cfgPtr != IntPtr.Zero)
+                                {
+                                    OnAttackServeConfigRamChanged?.Invoke(syncedCfg, cfgPtr);
+                                }
                             }
                         }
                         catch { }
@@ -896,8 +963,14 @@ namespace Native
             lastConfigJsonPath = configJsonPath;
             RamStatsMirror.Clear();
             EnsureNativeLibraryLoaded(checkDiskTimestamp: true);
-            if (fn_Sim_Initialize != null) return fn_Sim_Initialize(configJsonPath);
-            return PInvoke_Sim_Initialize(configJsonPath);
+            bool initialized = fn_Sim_Initialize != null
+                ? fn_Sim_Initialize(configJsonPath)
+                : PInvoke_Sim_Initialize(configJsonPath);
+            if (initialized && !hasUserAttackServeConfigOverride)
+            {
+                TryReadAttackServeConfigFromRam(out _);
+            }
+            return initialized;
         }
 
         [DllImport(DLL_NAME, EntryPoint = "Sim_Reset", CallingConvention = CallingConvention.Cdecl)]
@@ -915,9 +988,11 @@ namespace Native
 
         public static int Sim_CheckAndResetMatch()
         {
+#if UNITY_EDITOR_WIN
             bool checkDisk = (++hotPollCounter % 60) == 0;
             EnsureNativeLibraryLoaded(checkDiskTimestamp: checkDisk);
             if (fn_Sim_CheckAndResetMatch != null) return fn_Sim_CheckAndResetMatch();
+#endif
             return PInvoke_Sim_CheckAndResetMatch();
         }
 
@@ -980,10 +1055,12 @@ namespace Native
 
         public static NativeSimData Get_data(NativeSimInput inputSend)
         {
+#if UNITY_EDITOR_WIN
             int count = ++getDataHotReloadCheckCounter;
             bool checkDisk = count == 1 || (count % 60) == 0;
             EnsureNativeLibraryLoaded(checkDiskTimestamp: checkDisk);
             if (fn_Get_data != null) return fn_Get_data(inputSend);
+#endif
             return PInvoke_Get_data(inputSend);
         }
 
@@ -1161,34 +1238,47 @@ namespace Native
 
         public static float GetLastSpikeContactHeight()
         {
+            if (nativeSpikeHeightExportMissing) return 0f;
             try
             {
                 return Sim_GetLastSpikeContactHeight();
             }
             catch (EntryPointNotFoundException)
             {
+                nativeSpikeHeightExportMissing = true;
                 return 0f;
             }
             catch (DllNotFoundException)
             {
+                nativeSpikeHeightExportMissing = true;
                 return 0f;
             }
         }
 
         public static float GetLastSpikeContactHeight(in NativeSimData data)
         {
+            if (data.rallyState.spikeContactHeight != 0)
+            {
+                return data.rallyState.spikeContactHeight;
+            }
+            if (nativeSpikeHeightExportMissing)
+            {
+                return 0f;
+            }
             try
             {
                 float height = Sim_GetLastSpikeContactHeight();
-                return height > 0f ? height : data.rallyState.spikeContactHeight;
+                return height > 0f ? height : 0f;
             }
             catch (EntryPointNotFoundException)
             {
-                return data.rallyState.spikeContactHeight;
+                nativeSpikeHeightExportMissing = true;
+                return 0f;
             }
             catch (DllNotFoundException)
             {
-                return data.rallyState.spikeContactHeight;
+                nativeSpikeHeightExportMissing = true;
+                return 0f;
             }
         }
 
@@ -1425,13 +1515,36 @@ namespace Native
             }
         }
 
+        public static float ComputeRawAttackServeMaxCForBallTopMeters(float apexMeters = 9.20f, float ballHeightPx = 28.8f)
+        {
+            float reality = Math.Max(MinAttackServeScaleFactor, GetMultiplierReality());
+            float trajMult = Math.Max(MinAttackServeScaleFactor, 1.0f + AttackServeRealitySlope * (reality - 1.0f));
+            float targetScaledC = AttackServeFloorY + (apexMeters * AttackServePixelsPerMeter - ballHeightPx);
+            return AttackServeFloorY + (targetScaledC - AttackServeFloorY) / trajMult;
+        }
+
         public static bool TryReadAttackServeConfigFromRam(out NativeAttackServeConfig config)
         {
             IntPtr ptr = GetAttackServeConfigRamPtr();
             if (ptr != IntPtr.Zero)
             {
                 config = Marshal.PtrToStructure<NativeAttackServeConfig>(ptr);
-                if (!hasInitialNativeAttackServeConfig)
+                if (!hasUserAttackServeConfigOverride &&
+                    (Math.Abs(config.maxC - LegacyNativeAttackServeMaxC) < LegacyNativeAttackServeMaxCTolerance ||
+                     (hasAutoUpgradedAttackServeMaxC && Math.Abs(config.maxC - lastAutoUpgradedAttackServeMaxC) < LegacyNativeAttackServeMaxCTolerance)))
+                {
+                    float upgradedMaxC = ComputeRawAttackServeMaxCForBallTopMeters(DefaultAttackServeApexMeters);
+                    if (Math.Abs(config.maxC - upgradedMaxC) > AttackServeMaxCSyncEpsilon)
+                    {
+                        config.maxC = upgradedMaxC;
+                        Marshal.StructureToPtr(config, ptr, false);
+                    }
+                    hasAutoUpgradedAttackServeMaxC = true;
+                    lastAutoUpgradedAttackServeMaxC = upgradedMaxC;
+                }
+                if (!hasInitialNativeAttackServeConfig ||
+                    Math.Abs(initialNativeAttackServeConfig.maxC - LegacyNativeAttackServeMaxC) < LegacyNativeAttackServeMaxCTolerance ||
+                    (hasAutoUpgradedAttackServeMaxC && !hasUserAttackServeConfigOverride))
                 {
                     initialNativeAttackServeConfig = config;
                     hasInitialNativeAttackServeConfig = true;
@@ -1465,6 +1578,7 @@ namespace Native
 #endif
             userAttackServeConfigOverride = config;
             hasUserAttackServeConfigOverride = true;
+            hasAutoUpgradedAttackServeMaxC = false;
 
             IntPtr ptr = GetAttackServeConfigRamPtr();
             if (ptr != IntPtr.Zero)
@@ -1492,6 +1606,12 @@ namespace Native
         {
             hasUserAttackServeConfigOverride = false;
             restored = hasInitialNativeAttackServeConfig ? initialNativeAttackServeConfig : NativeAttackServeConfig.Default;
+            if (Math.Abs(restored.maxC - LegacyNativeAttackServeMaxC) < LegacyNativeAttackServeMaxCTolerance || hasAutoUpgradedAttackServeMaxC)
+            {
+                restored.maxC = ComputeRawAttackServeMaxCForBallTopMeters(DefaultAttackServeApexMeters);
+                hasAutoUpgradedAttackServeMaxC = true;
+                lastAutoUpgradedAttackServeMaxC = restored.maxC;
+            }
 
             IntPtr ptr = GetAttackServeConfigRamPtr();
             if (ptr != IntPtr.Zero)

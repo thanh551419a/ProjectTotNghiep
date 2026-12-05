@@ -47,13 +47,44 @@ namespace Spike.UI.Meta
 
         public void Bind(BaseDataRoot baseData, string rarity)
         {
-            Color c = SpikeMetaVisualFactory.ResolveRarityColor(baseData, rarity);
+            string cleanRar = string.IsNullOrEmpty(rarity) ? "C" : rarity.Trim().ToUpperInvariant();
+            Color c = SpikeMetaVisualFactory.ResolveRarityColor(baseData, cleanRar);
+            bool usesFiniPatch = background != null &&
+                                 background.sprite != null &&
+                                 (background.sprite.name.IndexOf("fini_gold_patch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  background.sprite.name.IndexOf("fini_mineral_badge", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  (background.sprite.texture != null &&
+                                   (background.sprite.texture.name.IndexOf("fini_gold_patch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    background.sprite.texture.name.IndexOf("fini_mineral_badge", StringComparison.OrdinalIgnoreCase) >= 0)));
+
+            if (usesFiniPatch)
+            {
+                bool isSRank = cleanRar.StartsWith("S", StringComparison.Ordinal);
+                bool isMystery = cleanRar.StartsWith("?", StringComparison.Ordinal);
+                background.sprite = isSRank
+                    ? SpikeMetaVisualFactory.GetFiniGoldPatchSprite()
+                    : SpikeMetaVisualFactory.GetFiniMineralBadgeSprite();
+                background.type = Image.Type.Sliced;
+                background.color = isSRank
+                    ? Color.white
+                    : (isMystery ? new Color32(62, 67, 76, 255) : c);
+                if (border != null) border.color = new Color(1f, 1f, 1f, 0f);
+                if (label != null)
+                {
+                    label.color = isMystery
+                        ? new Color32(198, 204, 214, 255)
+                        : new Color32(20, 18, 14, 255);
+                    label.text = cleanRar;
+                }
+                return;
+            }
+
             if (background != null) background.color = new Color(c.r * 0.22f, c.g * 0.22f, c.b * 0.25f, 0.94f);
             if (border != null) border.color = new Color(c.r, c.g, c.b, 0.90f);
             if (label != null)
             {
                 label.color = c;
-                label.text = string.IsNullOrEmpty(rarity) ? "C" : rarity.ToUpperInvariant();
+                label.text = cleanRar;
             }
         }
     }
@@ -71,8 +102,8 @@ namespace Spike.UI.Meta
             {
                 if (stars[i] == null) continue;
                 bool filled = i < clamped;
-                stars[i].sprite = SpikeMetaVisualFactory.GetIconSprite(filled ? MetaIconKind.StarFilled : MetaIconKind.StarEmpty);
-                stars[i].color = filled ? SpikeMetaVisualFactory.Gold : new Color(0.54f, 0.58f, 0.64f, 0.42f);
+                stars[i].sprite = SpikeMetaVisualFactory.GetFiniTactileIconSprite(filled ? MetaIconKind.StarFilled : MetaIconKind.StarEmpty);
+                stars[i].color = filled ? Color.white : new Color(0.85f, 0.88f, 0.92f, 0.72f);
             }
         }
     }
@@ -88,29 +119,34 @@ namespace Spike.UI.Meta
 
         public void BindPool(int spentPoints, int maxPoolPoints, Color tierColor, int pendingPoints = 0)
         {
-            int effectiveSpent = Mathf.Clamp(spentPoints + Mathf.Max(0, pendingPoints), 0, Mathf.Max(1, maxPoolPoints));
-            bool isMaxed = maxPoolPoints > 0 && effectiveSpent >= maxPoolPoints;
-            float ratio = maxPoolPoints > 0 ? Mathf.Clamp01(effectiveSpent / (float)maxPoolPoints) : 1f;
+            int cleanMax = Mathf.Max(0, maxPoolPoints);
+            int effectiveSpent = cleanMax > 0
+                ? Mathf.Clamp(spentPoints + Mathf.Max(0, pendingPoints), 0, cleanMax)
+                : 0;
+            float ratio = cleanMax > 0 ? Mathf.Clamp01(effectiveSpent / (float)cleanMax) : 0f;
 
-            Color activeColor = isMaxed ? SpikeMetaVisualFactory.Gold : tierColor;
             if (fillRing != null)
             {
-                fillRing.color = activeColor;
+                fillRing.color = tierColor;
                 fillRing.fillAmount = ratio;
             }
             if (trackRing != null)
             {
-                trackRing.color = new Color(activeColor.r, activeColor.g, activeColor.b, 0.20f);
+                trackRing.color = new Color(tierColor.r, tierColor.g, tierColor.b, 0.28f);
             }
             if (mainValueText != null)
             {
-                mainValueText.text = isMaxed ? "MAX" : $"+{effectiveSpent}";
-                mainValueText.color = activeColor;
+                mainValueText.text = $"{effectiveSpent}";
+                mainValueText.color = tierColor;
             }
             if (subLabelText != null)
             {
-                subLabelText.text = isMaxed ? $"{maxPoolPoints}" : $"/{maxPoolPoints}";
-                subLabelText.color = isMaxed ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
+                subLabelText.text = $"/{cleanMax}";
+                subLabelText.color = new Color(
+                    Mathf.Lerp(tierColor.r, 0.88f, 0.18f),
+                    Mathf.Lerp(tierColor.g, 0.90f, 0.18f),
+                    Mathf.Lerp(tierColor.b, 0.94f, 0.18f),
+                    0.86f);
             }
         }
 
@@ -181,13 +217,13 @@ namespace Spike.UI.Meta
             {
                 if (cleanPending > 0)
                 {
-                    valueText.text = $"{currentVal} <color=#F0B64C>+{cleanPending}</color> <color=#8A919B>/ {maxCap}</color>";
+                    valueText.text = $"{currentVal} <color=#F2B84B>+{cleanPending}</color> <color=#8A919B>/ {maxCap}</color>";
                 }
                 else if (compareBaseline.HasValue)
                 {
                     int diff = currentVal - compareBaseline.Value;
-                    if (diff > 0) valueText.text = $"{currentVal} <color=#63D297>(+{diff})</color> <color=#8A919B>/ {maxCap}</color>";
-                    else if (diff < 0) valueText.text = $"{currentVal} <color=#E45858>({diff})</color> <color=#8A919B>/ {maxCap}</color>";
+                    if (diff > 0) valueText.text = $"{currentVal} <color=#52C97A>(+{diff})</color> <color=#8A919B>/ {maxCap}</color>";
+                    else if (diff < 0) valueText.text = $"{currentVal} <color=#CE4E3E>({diff})</color> <color=#8A919B>/ {maxCap}</color>";
                     else valueText.text = $"{currentVal} <color=#8A919B>/ {maxCap}</color>";
                 }
                 else

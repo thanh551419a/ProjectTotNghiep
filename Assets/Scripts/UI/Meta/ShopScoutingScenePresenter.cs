@@ -232,11 +232,15 @@ namespace Spike.UI.Meta
             if (svc == null) return;
             svc.EnsureInitialized();
 
-            if (arenaBackdropImage != null) arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Stadium");
+            if (arenaBackdropImage != null)
+            {
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniScoutingBackdropSprite();
+                arenaBackdropImage.color = Color.white;
+            }
 
             List<CharacterBaseData> chars = svc.BaseData.characters;
             int charCount = chars != null ? chars.Count : 0;
-            featuredCharacterIndex = charCount > 0 ? ((featuredCharacterIndex % charCount) + charCount) % charCount : 0;
+            featuredCharacterIndex = charCount > 0 ? ((featuredCharacterIndex % charCount) + charCount) % rivalSafeMod(charCount) : 0;
 
             // 1. Bind 4 Featured Banner Portrait Thumbnails (Top 4 catalog athletes: S, S, A+, A)
             if (featuredThumbs != null && charCount > 0)
@@ -248,23 +252,26 @@ namespace Spike.UI.Meta
                     if (featuredThumbs[t].button == null) continue;
                     CharacterBaseData tb = chars[catIdx];
                     bool isSel = catIdx == featuredCharacterIndex;
-                    Color tc = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, tb.rarity);
 
                     if (featuredThumbs[t].poseThumb != null)
                     {
-                        featuredThumbs[t].poseThumb.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(tb.spritePose);
+                        featuredThumbs[t].poseThumb.sprite = SpikeMetaVisualFactory.GetFiniFeaturedBustSprite();
+                        featuredThumbs[t].poseThumb.color = Color.white;
                     }
                     featuredThumbs[t].rarityBadge.Bind(svc.BaseData, tb.rarity);
                     if (featuredThumbs[t].nameText != null) featuredThumbs[t].nameText.text = tb.name;
                     if (featuredThumbs[t].border != null)
                     {
-                        featuredThumbs[t].border.color = isSel ? SpikeMetaVisualFactory.Gold : new Color(tc.r, tc.g, tc.b, 0.55f);
+                        featuredThumbs[t].border.color = new Color(1f, 1f, 1f, 0f);
                     }
                     if (featuredThumbs[t].background != null)
                     {
-                        featuredThumbs[t].background.color = isSel
-                            ? new Color(0.20f, 0.16f, 0.08f, 0.94f)
-                            : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                        featuredThumbs[t].background.type = Image.Type.Sliced;
+                        featuredThumbs[t].background.sprite = isSel
+                            ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                            : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                        featuredThumbs[t].background.color = Color.white;
+                        featuredThumbs[t].background.pixelsPerUnitMultiplier = 1.55f;
                     }
                 }
             }
@@ -275,17 +282,32 @@ namespace Spike.UI.Meta
                 CharacterBaseData feat = chars[featuredCharacterIndex];
                 OwnedCharacterData featOwned = svc.GetOwnedCharacter(feat.id);
 
-                featuredRig.Bind(feat.spritePose, $"{feat.rarity}", warmLighting: true, mirrorX: false);
+                if (featuredRig.characterImage != null)
+                {
+                    bool isHeroPose = string.IsNullOrWhiteSpace(feat.spritePose) ||
+                                      feat.spritePose.IndexOf("idle", StringComparison.OrdinalIgnoreCase) >= 0;
+                    featuredRig.characterImage.sprite = isHeroPose
+                        ? SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite()
+                        : SpikeMetaVisualFactory.GetCharacterPoseSprite(feat.spritePose);
+                    featuredRig.characterImage.color = Color.white;
+                    featuredRig.characterImage.rectTransform.localScale = Vector3.one;
+                }
+                if (featuredRig.watermarkText != null) featuredRig.watermarkText.gameObject.SetActive(false);
+                if (featuredRig.skylightBeam != null) featuredRig.skylightBeam.gameObject.SetActive(false);
+                if (featuredRig.floorTapeLine != null) featuredRig.floorTapeLine.gameObject.SetActive(false);
+                if (featuredRig.groundShadow != null) featuredRig.groundShadow.gameObject.SetActive(false);
+                if (featuredRig.radialHalo != null) featuredRig.radialHalo.color = new Color(0.95f, 0.78f, 0.42f, 0.16f);
+
                 featuredRarityBadge.Bind(svc.BaseData, feat.rarity);
                 if (featuredNameText != null)
                 {
-                    featuredNameText.text = $"{feat.name.ToUpperInvariant()}  <color=#8A919B>#{feat.jerseyNumber:00}</color>";
+                    featuredNameText.text = $"{feat.name.ToUpperInvariant()}  <color=#E5A93C>#{feat.jerseyNumber:00}</color>";
                 }
                 if (featuredStatusText != null)
                 {
                     string statusPill = featOwned != null
-                        ? $"<color=#63D297>OWNED (+{featOwned.breakthroughTier})</color>"
-                        : "<color=#F0B64C>NEW</color>";
+                        ? $"<color=#6AA688>OWNED (+{featOwned.breakthroughTier})</color>"
+                        : "<color=#E5A93C>NEW</color>";
                     featuredStatusText.text = $"{feat.DisplayClassCode}  ·  {feat.HeightCm} CM  ·  {statusPill}";
                 }
                 if (featuredStatsSummaryText != null)
@@ -294,26 +316,26 @@ namespace Spike.UI.Meta
                     int def = featOwned != null ? featOwned.defense : feat.baseDefense;
                     int spd = featOwned != null ? featOwned.speed : feat.baseSpeed;
                     int jmp = featOwned != null ? featOwned.jump : feat.baseJump;
-                    featuredStatsSummaryText.text = $"ATK <color=#F6F3EC>{atk}</color>   DEF <color=#F6F3EC>{def}</color>   SPD <color=#F6F3EC>{spd}</color>   JMP <color=#F6F3EC>{jmp}</color>";
+                    featuredStatsSummaryText.text = $"ATK <color=#FCFAF5>{atk}</color>   DEF <color=#FCFAF5>{def}</color>   SPD <color=#FCFAF5>{spd}</color>   JMP <color=#FCFAF5>{jmp}</color>";
                 }
             }
 
-            // 3. Bind Right Compact Recruitment Dock
+            // 3. Bind Right Compact Recruitment Dock (Zero electric cyan!)
             int totalStones = SpikeTopHudBarView.CountOwnedStones(svc);
             if (stoneVaultCountLabel != null)
             {
-                stoneVaultCountLabel.text = $"BAG  ·  <color=#67B7E8>{totalStones} STONES</color>  (3→1) ›";
+                stoneVaultCountLabel.text = $"BAG  ·  <color=#FCFAF5>{totalStones} STONES</color>  (3→1) ›";
             }
             int cost1 = svc.BaseData.matchRules != null ? Mathf.Max(1, svc.BaseData.matchRules.gachaCostDiamonds) : 1;
             int cost10 = svc.GetTenPullDiamondCost();
-            if (scoutOneLabel != null) scoutOneLabel.text = $"×1   <color=#67B7E8>{cost1} ◆</color>";
+            if (scoutOneLabel != null) scoutOneLabel.text = $"×1   {cost1} ◆";
             if (scoutTenLabel != null) scoutTenLabel.text = $"×10   {cost10} ◆";
 
             // 4. Bind Rates & Pool Info Modal Tabs
             if (oddsPaneRoot != null) oddsPaneRoot.SetActive(!showingPoolTab);
             if (poolPaneRoot != null) poolPaneRoot.SetActive(showingPoolTab);
-            if (tabOddsBg != null) tabOddsBg.color = !showingPoolTab ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.PanelCharcoalDeep;
-            if (tabPoolBg != null) tabPoolBg.color = showingPoolTab ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.PanelCharcoalDeep;
+            ApplyModalTabVisual(tabOddsBg, !showingPoolTab);
+            ApplyModalTabVisual(tabPoolBg, showingPoolTab);
 
             List<RarityTierConfig> rarities = svc.BaseData.rarityConfigs;
             if (rarities != null)
@@ -362,10 +384,38 @@ namespace Spike.UI.Meta
                     poolCards[i].statusText.text = $"{cb.DisplayClassCode} · {(owned ? "OWNED" : "NEW")}";
                     poolCards[i].statusText.color = owned ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Gold;
                 }
+                if (poolCards[i].background != null)
+                {
+                    poolCards[i].background.type = Image.Type.Sliced;
+                    poolCards[i].background.sprite = sel
+                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                        : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    poolCards[i].background.color = Color.white;
+                    poolCards[i].background.pixelsPerUnitMultiplier = 1.65f;
+                }
                 if (poolCards[i].border != null)
                 {
-                    poolCards[i].border.color = sel ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.HairlineSoft;
+                    poolCards[i].border.color = new Color(1f, 1f, 1f, 0f);
                 }
+            }
+        }
+
+        private static int rivalSafeMod(int n) => Mathf.Max(1, n);
+
+        private static void ApplyModalTabVisual(Image tabBg, bool active)
+        {
+            if (tabBg == null) return;
+            tabBg.type = Image.Type.Sliced;
+            tabBg.sprite = active
+                ? SpikeMetaVisualFactory.GetFiniAmberButtonSprite()
+                : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+            tabBg.color = Color.white;
+            tabBg.pixelsPerUnitMultiplier = 1.55f;
+            Transform lblTf = tabBg.transform.Find("Label");
+            if (lblTf != null)
+            {
+                Text txt = lblTf.GetComponent<Text>();
+                if (txt != null) txt.color = active ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.TextPrimary;
             }
         }
 
@@ -468,11 +518,11 @@ namespace Spike.UI.Meta
                 if (singleResultOutcomeText != null)
                 {
                     if (!res.isDuplicate)
-                        singleResultOutcomeText.text = "<color=#F0B64C>★ NEW PLAYER UNLOCKED</color>";
+                        singleResultOutcomeText.text = "<color=#E5A93C>★ NEW PLAYER UNLOCKED</color>";
                     else if (res.overflowConverted)
-                        singleResultOutcomeText.text = $"<color=#F0B64C>+{res.overflowGoldAwarded}G  ·  +{res.overflowExpAwarded} EXP</color>";
+                        singleResultOutcomeText.text = $"<color=#E5A93C>+{res.overflowGoldAwarded}G  ·  +{res.overflowExpAwarded} EXP</color>";
                     else
-                        singleResultOutcomeText.text = $"<color=#67B7E8>+1 [{res.materialKey}] STONE</color>";
+                        singleResultOutcomeText.text = $"<color=#6AA688>+1 [{res.materialKey}] STONE</color>";
                 }
                 singleResultRoot.SetAsLastSibling();
                 singleResultRoot.gameObject.SetActive(true);
@@ -513,16 +563,20 @@ namespace Spike.UI.Meta
                     RecruitmentOutcome item = batch.results[i];
                     Color rc = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, item.characterBase.rarity);
 
-                    if (tenPullCards[i].border != null) tenPullCards[i].border.color = rc;
+                    if (tenPullCards[i].border != null) tenPullCards[i].border.color = new Color(1f, 1f, 1f, 0f);
                     if (tenPullCards[i].background != null)
                     {
-                        tenPullCards[i].background.color = !item.isDuplicate
-                            ? new Color(rc.r * 0.18f + 0.05f, rc.g * 0.16f + 0.05f, rc.b * 0.14f + 0.06f, 0.96f)
-                            : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                        tenPullCards[i].background.type = Image.Type.Sliced;
+                        tenPullCards[i].background.sprite = !item.isDuplicate
+                            ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                            : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                        tenPullCards[i].background.color = Color.white;
+                        tenPullCards[i].background.pixelsPerUnitMultiplier = 1.45f;
                     }
                     if (tenPullCards[i].poseImage != null)
                     {
                         tenPullCards[i].poseImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(item.characterBase.spritePose);
+                        tenPullCards[i].poseImage.color = Color.white;
                     }
                     tenPullCards[i].rarityBadge.Bind(svc.BaseData, item.characterBase.rarity);
                     if (tenPullCards[i].nameText != null)
@@ -530,42 +584,52 @@ namespace Spike.UI.Meta
                         tenPullCards[i].nameText.text = item.characterBase.name;
                     }
 
-                    // Top-Right Uniform Outcome Pill (NEW gold | +1 stone sky | +Gold)
+                    // Top-Right Uniform Outcome Tag (Woven Gold for NEW | Mineral Badge for Stone/Gold)
+                    if (tenPullCards[i].outcomePillBorder != null) tenPullCards[i].outcomePillBorder.color = new Color(1f, 1f, 1f, 0f);
                     if (!item.isDuplicate)
                     {
-                        if (tenPullCards[i].outcomePillBg != null) tenPullCards[i].outcomePillBg.color = new Color(0.30f, 0.22f, 0.07f, 0.95f);
-                        if (tenPullCards[i].outcomePillBorder != null) tenPullCards[i].outcomePillBorder.color = SpikeMetaVisualFactory.Gold;
+                        if (tenPullCards[i].outcomePillBg != null)
+                        {
+                            tenPullCards[i].outcomePillBg.sprite = SpikeMetaVisualFactory.GetFiniGoldPatchSprite();
+                            tenPullCards[i].outcomePillBg.color = Color.white;
+                        }
                         if (tenPullCards[i].outcomeTagText != null)
                         {
                             tenPullCards[i].outcomeTagText.text = "NEW";
-                            tenPullCards[i].outcomeTagText.color = SpikeMetaVisualFactory.Gold;
+                            tenPullCards[i].outcomeTagText.color = new Color32(24, 18, 10, 255);
                         }
                     }
                     else if (item.overflowConverted)
                     {
-                        if (tenPullCards[i].outcomePillBg != null) tenPullCards[i].outcomePillBg.color = new Color(0.24f, 0.18f, 0.07f, 0.92f);
-                        if (tenPullCards[i].outcomePillBorder != null) tenPullCards[i].outcomePillBorder.color = SpikeMetaVisualFactory.Gold;
+                        if (tenPullCards[i].outcomePillBg != null)
+                        {
+                            tenPullCards[i].outcomePillBg.sprite = SpikeMetaVisualFactory.GetFiniMineralBadgeSprite();
+                            tenPullCards[i].outcomePillBg.color = SpikeMetaVisualFactory.Gold;
+                        }
                         if (tenPullCards[i].outcomeTagText != null)
                         {
                             tenPullCards[i].outcomeTagText.text = $"+{item.overflowGoldAwarded}G";
-                            tenPullCards[i].outcomeTagText.color = SpikeMetaVisualFactory.Gold;
+                            tenPullCards[i].outcomeTagText.color = new Color32(24, 18, 10, 255);
                         }
                     }
                     else
                     {
-                        if (tenPullCards[i].outcomePillBg != null) tenPullCards[i].outcomePillBg.color = new Color(0.08f, 0.20f, 0.28f, 0.95f);
-                        if (tenPullCards[i].outcomePillBorder != null) tenPullCards[i].outcomePillBorder.color = SpikeMetaVisualFactory.Cyan;
+                        if (tenPullCards[i].outcomePillBg != null)
+                        {
+                            tenPullCards[i].outcomePillBg.sprite = SpikeMetaVisualFactory.GetFiniMineralBadgeSprite();
+                            tenPullCards[i].outcomePillBg.color = rc;
+                        }
                         if (tenPullCards[i].outcomeTagText != null)
                         {
-                            tenPullCards[i].outcomeTagText.text = "+1 ◆";
-                            tenPullCards[i].outcomeTagText.color = SpikeMetaVisualFactory.Cyan;
+                            tenPullCards[i].outcomeTagText.text = "+1 STONE";
+                            tenPullCards[i].outcomeTagText.color = new Color32(18, 20, 24, 255);
                         }
                     }
                 }
 
                 if (tenSummaryText != null)
                 {
-                    tenSummaryText.text = $"NEW <color=#F0B64C>{batch.newCharactersCount}</color>   ·   STONES <color=#67B7E8>+{batch.duplicateStonesCount}</color>   ·   LEFT <color=#F6F3EC>{batch.remainingDiamonds} ◆</color>";
+                    tenSummaryText.text = $"NEW <color=#E5A93C>{batch.newCharactersCount}</color>   ·   STONES <color=#6AA688>+{batch.duplicateStonesCount}</color>   ·   LEFT <color=#FCFAF5>{batch.remainingDiamonds} ◆</color>";
                 }
 
                 tenResultRoot.SetAsLastSibling();

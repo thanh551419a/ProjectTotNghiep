@@ -56,11 +56,12 @@ namespace Simulation
         public const int ActionCount = 8;
         public const int MaxTraceItemsPerTick = 10;
 
-        /// <summary>UI button ids used by UIButtonInputTest components on the gameplay Canvas (Left/Right buttons removed; slider uses virtual ID 9).</summary>
+        /// <summary>UI button ids used by UIButtonInputTest components on the gameplay Canvas (Left/Right buttons removed; Slide is ID 9; slider uses virtual ID 10).</summary>
         public const int UiBump = 2, UiServe = 3;
         public const int UiJump = 4, UiSpikeLight = 5, UiSpikeMedium = 6, UiSpikeStrong = 7;
         public const int UiDedicatedSpike = 8;
-        public const int UiMovementSlider = 9;
+        public const int UiSlide = 9;
+        public const int UiMovementSlider = 10;
         public const uint NativeSlideButtonId = 10u;
         private const string SlideTraceName = "Slide";
 
@@ -92,6 +93,7 @@ namespace Simulation
         private const float MillisecondsPerSecond = 1000f;
 
         [SerializeField] private bool enableKeyboard = true;
+        [SerializeField] private bool logSpikeMDiagnostics = true;
 
         private ButtonMappingConfig mapping;
         private Canvas boundCanvas;
@@ -110,6 +112,7 @@ namespace Simulation
         private bool sliderRightActive;
         private bool keySlideLatch;
         private bool uiSlidePulse;
+        private bool injectedSlide;
         private bool uiJumpPressedWhileAirborne;
         private bool kbJumpPressedWhileAirborne;
         private float dedicatedSpikeDownTime;
@@ -136,8 +139,28 @@ namespace Simulation
         public event Action<SpikeAction?> OnHoveredSpikeOptionChanged;
         public event Action<SpikeAction> OnActiveDedicatedSpikeActionChanged;
 
+        private bool injectionExclusive;
+
+        /// <summary>True when any active SpikeInputAdapter has InjectionExclusive enabled (automated self-tests).</summary>
+        public static bool IsAnyInjectionExclusiveActive { get; private set; }
+
         /// <summary>When true, only test-injected actions are submitted (deterministic self-test).</summary>
-        public bool InjectionExclusive { get; set; }
+        public bool InjectionExclusive
+        {
+            get => injectionExclusive;
+            set
+            {
+                injectionExclusive = value;
+                IsAnyInjectionExclusiveActive = value;
+            }
+        }
+        public bool LogSpikeMDiagnostics => logSpikeMDiagnostics;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInjectionState()
+        {
+            IsAnyInjectionExclusiveActive = false;
+        }
 
         public ButtonMappingConfig Mapping => mapping;
         public uint[] LastSubmittedIds { get; private set; } = Array.Empty<uint>();
@@ -159,6 +182,10 @@ namespace Simulation
 
         private void OnEnable()
         {
+            if (injectionExclusive)
+            {
+                IsAnyInjectionExclusiveActive = true;
+            }
             UIButtonInputTest.LayoutEditModeChanged += HandleLayoutEditModeChanged;
             BindUiButtons(gameObject.scene);
             if (UIButtonInputTest.IsLayoutEditMode)
@@ -183,9 +210,16 @@ namespace Simulation
             SliderHorizontalAxis = 0f;
             sliderLeftActive = false;
             sliderRightActive = false;
+            keySlideLatch = false;
+            uiSlidePulse = false;
+            injectedSlide = false;
             uiJumpPressedWhileAirborne = false;
             kbJumpPressedWhileAirborne = false;
             LastJumpSubmittedAsJumpSpike = false;
+            if (injectionExclusive)
+            {
+                IsAnyInjectionExclusiveActive = false;
+            }
             ResetTraceState();
             CancelDedicatedSpike();
         }
@@ -208,6 +242,10 @@ namespace Simulation
                     if (!b.AllowHold && (b.ButtonId == UiBump || b.ButtonId == UiDedicatedSpike))
                     {
                         b.Configure(b.ButtonId, true);
+                    }
+                    else if (b.AllowHold && b.ButtonId == UiSlide)
+                    {
+                        b.Configure(b.ButtonId, false);
                     }
                     if (boundButtons.Contains(b)) continue;
                     b.OnInput += HandleUiInput;
@@ -278,6 +316,9 @@ namespace Simulation
             SliderHorizontalAxis = 0f;
             sliderLeftActive = false;
             sliderRightActive = false;
+            keySlideLatch = false;
+            uiSlidePulse = false;
+            injectedSlide = false;
             uiJumpPressedWhileAirborne = false;
             kbJumpPressedWhileAirborne = false;
             ResetTraceState();
@@ -359,6 +400,10 @@ namespace Simulation
                     matchesButton = cdAction == SimActionState.Bump;
                     break;
 
+                case UiSlide:
+                    matchesButton = cdAction == SimActionState.Slide;
+                    break;
+
                 case UiDedicatedSpike:
                 case UiSpikeLight:
                 case UiSpikeMedium:
@@ -435,10 +480,25 @@ namespace Simulation
             {
                 if (!isPressed) return;
                 var spikeAction = (SpikeAction)UiIdToAction(uiButtonId);
-                if (!SelectSpikeStrength(spikeAction))
+                bool selectedFromOpenWheel = SelectSpikeStrength(spikeAction);
+                if (!selectedFromOpenWheel)
                 {
                     SetActiveDedicatedSpikeAction(spikeAction);
                     CancelDedicatedSpike();
+                }
+#if UNITY_EDITOR
+                if (ShouldLogSpikeMDiagnostics())
+                {
+                    Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_OPTION_TAP uiButtonId={uiButtonId} selectedAction={spikeAction} selectorWasOpen={selectedFromOpenWheel} willFireSpike=false (mode-switch only) | {FormatPlayerHeightVs80Gate()}");
+                }
+#endif
+                return;
+            }
+            if (uiButtonId == UiSlide)
+            {
+                if (isPressed)
+                {
+                    TriggerSlide();
                 }
                 return;
             }
@@ -704,6 +764,12 @@ namespace Simulation
             dedicatedSpikeSelecting = false;
             ResetDedicatedSpikePointer();
             SetHoveredSpikeOptionInternal(null);
+#if UNITY_EDITOR
+            if (ShouldLogSpikeMDiagnostics())
+            {
+                Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_M_POINTER_DOWN activeAction={activeDedicatedSpikeAction} note=\"waiting for PointerUp\" | {FormatPlayerHeightVs80Gate()}");
+            }
+#endif
         }
 
         /// <summary>Opens the strength selector once the gesture reaches the hold threshold.</summary>
@@ -713,6 +779,12 @@ namespace Simulation
             dedicatedSpikeSelecting = true;
             SetSelectorOpen(true);
             RefreshDedicatedSpikeHoverFromPointer();
+#if UNITY_EDITOR
+            if (ShouldLogSpikeMDiagnostics())
+            {
+                Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_M_SELECTOR_OPENED heldMs={heldSeconds * MillisecondsPerSecond:F1}ms thresholdMs={HoldThresholdSeconds * MillisecondsPerSecond:F0}ms hovered={(hoveredSpikeOption.HasValue ? hoveredSpikeOption.Value.ToString() : "None")} note=\"release will NOT fire spike\" | {FormatPlayerHeightVs80Gate()}");
+            }
+#endif
         }
 
         /// <summary>Ends a gesture; a short tap requests ActiveDedicatedSpikeAction once, while releasing a hold switches ActiveDedicatedSpikeAction to any hovered option without firing and closes the selector immediately.</summary>
@@ -725,9 +797,12 @@ namespace Simulation
                 SetSelectorOpen(false);
                 return;
             }
-            AdvanceDedicatedSpikeHold(Mathf.Max(0f, unscaledTime - dedicatedSpikeDownTime));
+            float heldSeconds = Mathf.Max(0f, unscaledTime - dedicatedSpikeDownTime);
+            AdvanceDedicatedSpikeHold(heldSeconds);
             dedicatedSpikeHeld = false;
-            if (!dedicatedSpikeSelecting)
+            bool willFireSpike = !dedicatedSpikeSelecting;
+            SpikeAction? hoveredAtRelease = null;
+            if (willFireSpike)
             {
                 uiPulse[(int)activeDedicatedSpikeAction] = true;
                 pulsedFromDedicatedSpike = true;
@@ -735,11 +810,22 @@ namespace Simulation
             else
             {
                 RefreshDedicatedSpikeHoverFromPointer();
-                if (hoveredSpikeOption.HasValue)
+                hoveredAtRelease = hoveredSpikeOption;
+                if (hoveredAtRelease.HasValue)
                 {
-                    SetActiveDedicatedSpikeAction(hoveredSpikeOption.Value);
+                    SetActiveDedicatedSpikeAction(hoveredAtRelease.Value);
                 }
             }
+#if UNITY_EDITOR
+            if (ShouldLogSpikeMDiagnostics())
+            {
+                float heldMs = heldSeconds * MillisecondsPerSecond;
+                string fireStatus = willFireSpike
+                    ? "true"
+                    : (hoveredAtRelease.HasValue ? "false (selector/mode-switch)" : "false (selector/cancel)");
+                Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_M_POINTER_UP heldMs={heldMs:F1}ms willFireSpike={fireStatus} selectedAction={activeDedicatedSpikeAction} hovered={(hoveredAtRelease.HasValue ? hoveredAtRelease.Value.ToString() : "None")} | {FormatPlayerHeightVs80Gate()}");
+            }
+#endif
             ResetDedicatedSpikePointer();
             SetHoveredSpikeOptionInternal(null);
             SetSelectorOpen(false);
@@ -781,6 +867,39 @@ namespace Simulation
             SimAnimId anim = table.GetEntityAnim(SpikeNativeBridge.ENTITY_PLAYER);
             return anim == SimAnimId.JumpUp || anim == SimAnimId.Fall;
         }
+
+#if UNITY_EDITOR
+        private bool ShouldLogSpikeMDiagnostics()
+        {
+            return logSpikeMDiagnostics &&
+                   Application.isPlaying &&
+                   !InjectionExclusive &&
+                   (SpikeSimulationManager.Instance == null || !SpikeSimulationManager.Instance.ManualTickMode);
+        }
+
+        private static string FormatPlayerHeightVs80Gate()
+        {
+            const float SimFloorY = 265f;
+            const float BaseJumpLiftPx = 130f;
+            const float GateRatio = 0.80f;
+
+            float reality = Mathf.Max(0.1f, SpikeNativeBridge.GetMultiplierReality());
+            float maxLiftPx = BaseJumpLiftPx * reality;
+            float gate80PosY = SimFloorY + GateRatio * maxLiftPx;
+
+            var table = SimulationDataTable.Instance;
+            if (table == null || !table.IsInitialized || !table.TryGetEntity(SpikeNativeBridge.ENTITY_PLAYER, out SimulationEntityRecord p))
+            {
+                return $"tick=0 t={Time.unscaledTime:F3}s | table=UNINITIALIZED (gate80={gate80PosY:F1}px)";
+            }
+
+            float liftPx = p.posY - SimFloorY;
+            float pct = (liftPx / maxLiftPx) * 100f;
+            float delta80Px = p.posY - gate80PosY;
+            bool canSpike80 = !p.isGrounded && (p.posY >= gate80PosY - 0.5f || p.airborneState == SimAirborneState.Fall);
+            return $"tick={table.CurrentTick} t={Time.unscaledTime:F3}s | posY={p.posY:F1}px (lift={liftPx:F1}/{maxLiftPx:F0}px = {pct:F1}% vs 80% gate={gate80PosY:F1}px, delta80={delta80Px:+0.0;-0.0;0.0}px, state={(canSpike80 ? "CAN_SPIKE>=80%" : "LOCKED<80%")}, air={p.airborneState})";
+        }
+#endif
 
         private static bool IsBumpKeyDown()
         {
@@ -827,9 +946,36 @@ namespace Simulation
                 kbJumpPressedWhileAirborne = airborne;
                 keyLatch[(int)SpikeAction.Jump] = true;
             }
-            if (Input.GetKeyDown(KeyCode.Z)) keyLatch[(int)SpikeAction.SpikeLight] = true;
-            if (Input.GetKeyDown(KeyCode.X)) keyLatch[(int)SpikeAction.SpikeMedium] = true;
-            if (Input.GetKeyDown(KeyCode.C)) keyLatch[(int)SpikeAction.SpikeStrong] = true;
+            if (Input.GetKeyDown(KeyCode.Z))
+            {
+                keyLatch[(int)SpikeAction.SpikeLight] = true;
+#if UNITY_EDITOR
+                if (ShouldLogSpikeMDiagnostics())
+                {
+                    Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_KEY_DOWN key=Z action=SpikeLight | {FormatPlayerHeightVs80Gate()}");
+                }
+#endif
+            }
+            if (Input.GetKeyDown(KeyCode.X))
+            {
+                keyLatch[(int)SpikeAction.SpikeMedium] = true;
+#if UNITY_EDITOR
+                if (ShouldLogSpikeMDiagnostics())
+                {
+                    Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_KEY_DOWN key=X action=SpikeMedium | {FormatPlayerHeightVs80Gate()}");
+                }
+#endif
+            }
+            if (Input.GetKeyDown(KeyCode.C))
+            {
+                keyLatch[(int)SpikeAction.SpikeStrong] = true;
+#if UNITY_EDITOR
+                if (ShouldLogSpikeMDiagnostics())
+                {
+                    Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_KEY_DOWN key=C action=SpikeStrong | {FormatPlayerHeightVs80Gate()}");
+                }
+#endif
+            }
             if (Input.GetKeyDown(KeyCode.E)) keySlideLatch = true;
         }
 
@@ -850,9 +996,29 @@ namespace Simulation
         // ------------------------------------------------------------------
         public void SetInjected(SpikeAction action, bool held) => injected[(int)action] = held;
         public bool GetInjected(SpikeAction action) => injected[(int)action];
+        public void SetInjectedSlide(bool pulse) => injectedSlide = pulse;
+        public void InjectButton(int uiButtonId, bool pressed = true)
+        {
+            if (uiButtonId == UiSlide)
+            {
+                if (pressed) injectedSlide = true;
+                return;
+            }
+            if (uiButtonId == UiDedicatedSpike)
+            {
+                injected[(int)activeDedicatedSpikeAction] = pressed;
+                return;
+            }
+            int actionIdx = UiIdToAction(uiButtonId);
+            if (actionIdx >= 0 && actionIdx < ActionCount)
+            {
+                injected[actionIdx] = pressed;
+            }
+        }
         public void ClearInjected()
         {
             Array.Clear(injected, 0, ActionCount);
+            injectedSlide = false;
             SliderHorizontalAxis = 0f;
             sliderLeftActive = false;
             sliderRightActive = false;
@@ -959,6 +1125,13 @@ namespace Simulation
                     }
                     SetButton(ref input, (int)input.buttonCount, buttonId);
                     input.buttonCount++;
+#if UNITY_EDITOR
+                    if (ShouldLogSpikeMDiagnostics() &&
+                        a >= SpikeAction.SpikeLight && a <= SpikeAction.SpikeStrong)
+                    {
+                        Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SUBMITTED_TO_NATIVE action={a} nativeId={buttonId} source={sources} | {FormatPlayerHeightVs80Gate()}");
+                    }
+#endif
 
                     ushort bit = buttonId < MaxNativeMaskBits ? (ushort)(1u << (int)buttonId) : (ushort)0;
                     currentSubmittedNativeMask |= bit;
@@ -993,11 +1166,16 @@ namespace Simulation
                 }
             }
 
-            if (!InjectionExclusive && (keySlideLatch || uiSlidePulse) && input.buttonCount < SpikeNativeBridge.MAX_INPUT_BUTTONS)
+            bool slideRequested = injectedSlide || (!InjectionExclusive && (keySlideLatch || uiSlidePulse));
+            if (slideRequested && input.buttonCount < SpikeNativeBridge.MAX_INPUT_BUTTONS)
             {
-                SpikeInputSource slideSrc = SpikeInputSource.None;
-                if (uiSlidePulse) slideSrc |= SpikeInputSource.UiPointer;
-                if (keySlideLatch) slideSrc |= SpikeInputSource.Keyboard;
+                SpikeInputSource slideSrc = injectedSlide ? SpikeInputSource.TestInjection : SpikeInputSource.None;
+                if (!InjectionExclusive)
+                {
+                    if (uiSlidePulse) slideSrc |= SpikeInputSource.UiPointer;
+                    if (keySlideLatch) slideSrc |= SpikeInputSource.Keyboard;
+                }
+                injectedSlide = false;
                 keySlideLatch = false;
                 uiSlidePulse = false;
 
@@ -1007,11 +1185,12 @@ namespace Simulation
                 currentSubmittedNativeMask |= bit;
                 if (LastTraceCount < MaxTraceItemsPerTick)
                 {
+                    int slideUiButtonId = (slideSrc & SpikeInputSource.UiPointer) != 0 ? UiSlide : NoUiButtonId;
                     lastTraceItems[LastTraceCount++] = new InputTraceItem
                     {
                         buttonName = SlideTraceName,
                         nativeButtonId = NativeSlideButtonId,
-                        uiButtonId = NoUiButtonId,
+                        uiButtonId = slideUiButtonId,
                         source = slideSrc,
                         eventKind = InputEventKind.Pressed
                     };
@@ -1019,6 +1198,7 @@ namespace Simulation
             }
             else
             {
+                injectedSlide = false;
                 keySlideLatch = false;
                 uiSlidePulse = false;
             }

@@ -96,7 +96,7 @@ namespace EditorTests
                 Debug.Log($"[BUILDER] Standalone build succeeded! Size: {summary.totalSize} bytes. Location: {outputPath}");
 
                 // Copy SpikeCrossCore.dll to build directory next to executable as an extra safeguard
-                string pluginSrc = @"y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Plugins\x86_64\SpikeCrossCore.dll";
+                string pluginSrc = Path.Combine(Application.dataPath, "Plugins", "x86_64", "SpikeCrossCore.dll");
                 string pluginDstExe = Path.Combine(outputDir, "SpikeCrossCore.dll");
                 string pluginDstPlugins = Path.Combine(outputDir, "TheSpikeCross_Data", "Plugins", "x86_64", "SpikeCrossCore.dll");
 
@@ -187,6 +187,7 @@ namespace EditorTests
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.Generic;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.optimizedFramePacing = false;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
 
             BuildPlayerOptions options = new BuildPlayerOptions

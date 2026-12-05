@@ -63,7 +63,9 @@ namespace Spike.UI.Meta
 
         private RectTransform rectTransform;
         private Rect lastSafeArea;
-        private Vector2Int lastScreenSize;
+        private Vector2Int lastScreenSize = new Vector2Int(-1, -1);
+        private ScreenOrientation lastOrientation = (ScreenOrientation)(-1);
+        private bool hasAppliedOnce;
 
         public void Configure(bool includeReferencePadding)
         {
@@ -84,7 +86,10 @@ namespace Spike.UI.Meta
 
         private void Update()
         {
-            if (Screen.safeArea != lastSafeArea || Screen.width != lastScreenSize.x || Screen.height != lastScreenSize.y)
+            if (!hasAppliedOnce ||
+                Screen.width != lastScreenSize.x ||
+                Screen.height != lastScreenSize.y ||
+                Screen.orientation != lastOrientation)
             {
                 ApplyNow();
             }
@@ -124,30 +129,40 @@ namespace Spike.UI.Meta
 
             int sw = Mathf.Max(1, Screen.width);
             int sh = Mathf.Max(1, Screen.height);
+            ScreenOrientation ori = Screen.orientation;
             Rect rawSafe = Screen.safeArea;
             lastSafeArea = rawSafe;
             lastScreenSize = new Vector2Int(sw, sh);
+            lastOrientation = ori;
+            hasAppliedOnce = true;
 
             Rect effectiveSafe = ComputeEffectiveSafeArea(sw, sh, rawSafe);
 
-            rectTransform.anchorMin = new Vector2(effectiveSafe.xMin / sw, effectiveSafe.yMin / sh);
-            rectTransform.anchorMax = new Vector2(effectiveSafe.xMax / sw, effectiveSafe.yMax / sh);
-            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            Vector2 nextAnchorMin = new Vector2(effectiveSafe.xMin / sw, effectiveSafe.yMin / sh);
+            Vector2 nextAnchorMax = new Vector2(effectiveSafe.xMax / sw, effectiveSafe.yMax / sh);
+            Vector2 nextPivot = new Vector2(0.5f, 0.5f);
+            if ((rectTransform.anchorMin - nextAnchorMin).sqrMagnitude > 1e-8f) rectTransform.anchorMin = nextAnchorMin;
+            if ((rectTransform.anchorMax - nextAnchorMax).sqrMagnitude > 1e-8f) rectTransform.anchorMax = nextAnchorMax;
+            if ((rectTransform.pivot - nextPivot).sqrMagnitude > 1e-8f) rectTransform.pivot = nextPivot;
 
+            Vector2 nextOffsetMin;
+            Vector2 nextOffsetMax;
             if (applyReferencePadding)
             {
                 float aspect = sw / (float)sh;
                 bool isUltraWideMobile = aspect >= UltraWideNotchAspectThreshold;
                 float padX = isUltraWideMobile ? 12f : 24f;
                 float padY = 12f;
-                rectTransform.offsetMin = new Vector2(padX, padY);
-                rectTransform.offsetMax = new Vector2(-padX, -padY);
+                nextOffsetMin = new Vector2(padX, padY);
+                nextOffsetMax = new Vector2(-padX, -padY);
             }
             else
             {
-                rectTransform.offsetMin = Vector2.zero;
-                rectTransform.offsetMax = Vector2.zero;
+                nextOffsetMin = Vector2.zero;
+                nextOffsetMax = Vector2.zero;
             }
+            if ((rectTransform.offsetMin - nextOffsetMin).sqrMagnitude > 1e-6f) rectTransform.offsetMin = nextOffsetMin;
+            if ((rectTransform.offsetMax - nextOffsetMax).sqrMagnitude > 1e-6f) rectTransform.offsetMax = nextOffsetMax;
         }
     }
 }

@@ -263,8 +263,10 @@ namespace Assets.Table
         public const uint ENTITY_NET          = 6;
         public const uint ENTITY_BALL         = 7;
 
-        private readonly Dictionary<uint, SimulationEntityRecord> frontEntities = new();
-        private readonly Dictionary<uint, SimulationEntityRecord> backEntities = new();
+        private static bool nativeSpikeHeightExportMissing;
+
+        private Dictionary<uint, SimulationEntityRecord> frontEntities = new Dictionary<uint, SimulationEntityRecord>(8);
+        private Dictionary<uint, SimulationEntityRecord> backEntities = new Dictionary<uint, SimulationEntityRecord>(8);
         private readonly object lockObj = new object();
 
         public ulong CurrentTick { get; private set; }
@@ -305,6 +307,7 @@ namespace Assets.Table
         private static void ResetStatics()
         {
             Instance = null;
+            nativeSpikeHeightExportMissing = false;
         }
 #endif
 
@@ -410,6 +413,7 @@ namespace Assets.Table
             if (SpikeNativeBridge.ConsumeHotReloadedFlag())
             {
                 allowTickRestart = true;
+                nativeSpikeHeightExportMissing = false;
             }
             string reason = ValidateSnapshot(snapshot);
             if (reason == null && IsInitialized && !allowTickRestart && snapshot.tick <= CurrentTick)
@@ -474,19 +478,19 @@ namespace Assets.Table
 #endif
 
             var nextMatch = SimulationMatchRecord.FromNative(snapshot.matchState, snapshot.rallyState);
+            float resolvedSpikeHeight = ResolveSpikeContactHeight(in snapshot);
+            nextMatch.spikeContactHeight = resolvedSpikeHeight;
 
-            // Atomic commit to front buffer
+            // Atomic O(1) reference swap to front buffer (zero entry copy / zero allocation)
             lock (lockObj)
             {
-                frontEntities.Clear();
-                foreach (var kvp in backEntities)
-                {
-                    frontEntities[kvp.Key] = kvp.Value;
-                }
+                var previousFront = frontEntities;
+                frontEntities = backEntities;
+                backEntities = previousFront;
+
                 PreviousSlowMoFramesRemaining = IsInitialized ? SlowMoFramesRemaining : 0;
                 SlowMoFramesRemaining = snapshot.rallyState.slowMoFramesRemaining;
-                SpikeContactHeight = SpikeNativeBridge.GetLastSpikeContactHeight(in snapshot);
-                nextMatch.spikeContactHeight = SpikeContactHeight;
+                SpikeContactHeight = resolvedSpikeHeight;
                 CurrentTick = snapshot.tick;
                 LastStatus = snapshot.status;
                 MatchRecord = nextMatch;
@@ -506,6 +510,33 @@ namespace Assets.Table
 
             OnSnapshotCommitted?.Invoke(CurrentTick);
             return true;
+        }
+
+        private static float ResolveSpikeContactHeight(in NativeSimData snapshot)
+        {
+            if (snapshot.rallyState.spikeContactHeight != 0)
+            {
+                return snapshot.rallyState.spikeContactHeight;
+            }
+            if (nativeSpikeHeightExportMissing)
+            {
+                return 0f;
+            }
+            try
+            {
+                float height = SpikeNativeBridge.Sim_GetLastSpikeContactHeight();
+                return height > 0f ? height : 0f;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                nativeSpikeHeightExportMissing = true;
+                return 0f;
+            }
+            catch (DllNotFoundException)
+            {
+                nativeSpikeHeightExportMissing = true;
+                return 0f;
+            }
         }
 
         public bool TryGetEntity(int entityId, out SimulationEntityRecord record)
@@ -611,6 +642,7 @@ namespace Assets.Table
             {
                 switch (status)
                 {
+                    case SimActionState.Slide: return SimAnimId.Slide;
                     case SimActionState.Spike: return SimAnimId.Spike;
                     case SimActionState.Bump:
                     case SimActionState.Set: return SimAnimId.Bump;
@@ -666,6 +698,7 @@ namespace Assets.Table
             {
                 var fallbackAction = (SimActionState)record.actionStatus;
                 if (fallbackAction == SimActionState.Bump ||
+                    fallbackAction == SimActionState.Slide ||
                     fallbackAction == SimActionState.Spike ||
                     fallbackAction == SimActionState.SpikeLight ||
                     fallbackAction == SimActionState.SpikeMedium ||
@@ -673,15 +706,15 @@ namespace Assets.Table
                 {
                     action = fallbackAction;
                     remainMs = record.actionRemainTime;
-                    durationMs = fallbackAction == SimActionState.Bump ? 300f : 450f;
+                    durationMs = fallbackAction == SimActionState.Bump ? 300f :
+                                 (fallbackAction == SimActionState.Slide ? 750f : 450f);
                 }
             }
 
             if (remainMs > 0f &&
                 action != SimActionState.None &&
                 action != SimActionState.Serve &&
-                action != SimActionState.Jump &&
-                action != SimActionState.Slide)
+                action != SimActionState.Jump)
             {
                 return true;
             }
@@ -791,6 +824,9 @@ namespace Assets.Table
                 case SimAnimId.Serve:
                     return Presentation.State.CharacterState.Bump;
 
+                case SimAnimId.Slide:
+                    return Presentation.State.CharacterState.Slide;
+
                 case SimAnimId.Move:
                     return Presentation.State.CharacterState.Move;
 
@@ -824,6 +860,9 @@ namespace Assets.Table
                 case SimActionState.Set:
                 case SimActionState.Serve:
                     return Presentation.State.CharacterState.Bump;
+
+                case SimActionState.Slide:
+                    return Presentation.State.CharacterState.Slide;
 
                 case SimActionState.None:
                 default:

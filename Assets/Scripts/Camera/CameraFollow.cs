@@ -60,6 +60,9 @@ namespace Presentation.CameraSystem
         [Tooltip("World-unit amplitude of the Spike floor-impact / point-scored camera shake.")]
         [Min(0f)]
         [SerializeField] private float spikeImpactShakeWorld = 0.14f;
+        [Tooltip("Fallback directional Z-roll tilt amplitude (degrees) during ground-impact shake when no external tilt presenter is active (+deg right side, -deg left side).")]
+        [Range(0f, 16f)]
+        [SerializeField] private float fallbackImpactShakeTiltDegrees = DefaultFallbackImpactShakeTiltDegrees;
         [Tooltip("Allow vertical camera lift only during special high-altitude airborne Spike / Boom Jump moments (disabled by default: camera stays ground-locked and uses P03_OffScreenBallArrow when ball Y exceeds camTopY).")]
         [SerializeField] private bool enableSpecialVerticalFollow = false;
         [Tooltip("Vertical follow blend above grounded framing when special vertical follow is active.")]
@@ -103,10 +106,10 @@ namespace Presentation.CameraSystem
         [Tooltip("Desired fraction of the viewport width occupied by the native player bounds, when court fit permits.")]
         [Range(0.05f, 0.8f)]
         [SerializeField] private float targetCharacterWidthFraction = 1f / 3f;
-        [SerializeField] private Color backgroundColor = new Color(0.05f, 0.08f, 0.17f, 1f);
+        [SerializeField] private Color backgroundColor = new Color(0.08f, 0.07f, 0.06f, 1f);
         [Tooltip("Fit the court automatically until either orthographic size is edited.")]
         [SerializeField] private bool autoFitCourt = true;
-        [Tooltip("Scale multiplier applied to full-court orthographic fit when autoFitCourt is enabled (0.75 = Normal 7.425m framing for 2.0x Jump / 1.5x Ball Arc).")]
+        [Tooltip("Scale multiplier applied to full-court orthographic fit when autoFitCourt is enabled (0.585659 = 5.798m ceiling framing for 9.20m toss apex + 25px top margin).")]
         [Range(0.2f, 1f)]
         [SerializeField] private float autoFitViewScale = DefaultAutoFitViewScale;
         [Tooltip("Orthographic half-height in world units. Edit this or Camera Size to set a manual zoom.")]
@@ -184,20 +187,40 @@ namespace Presentation.CameraSystem
         [Tooltip("SmoothDamp time (seconds) when transitioning between prepZoomInOrthoRatio (0.80x) and attackNormalOrthoRatio (1.00x).")]
         [Min(0.01f)]
         [SerializeField] private float lastActZoomSmoothTime = DefaultLastActZoomSmoothTime;
+        [Tooltip("Enable [CAMERA_LAST_ACT] diagnostic Console logs in the Unity Editor (disabled by default).")]
+        [SerializeField] private bool logCameraDiagnostics = false;
+        [Header("Max Camera Top-Edge Ceiling (9.20m Toss Apex + 25px Margin)")]
+        [Tooltip("Cap automatic maximum camera orthographic size so the camera top edge sits maxCameraTopMarginSimPx above maxTossApexMeters.")]
+        [SerializeField] private bool capMaxOrthoToTossApex = true;
+        [Tooltip("Authoritative maximum pre-serve toss ball-top height above ground in meters (9.20m = 9m20).")]
+        [Min(1f)]
+        [SerializeField] private float maxTossApexMeters = DefaultMaxTossApexMeters;
+        [Tooltip("Target margin in Sim pixels (80 px = 1m) between the 9.20m toss apex and the top edge of the largest camera view.")]
+        [Min(0f)]
+        [SerializeField] private float maxCameraTopMarginSimPx = DefaultMaxCameraTopMarginSimPx;
 
         private const int VCamBaseCourtPriority = 10;
         private const int VCamActiveBallZoomPriority = 20;
         private const int VCamInactiveBallZoomPriority = 5;
-        private const float DefaultAutoFitViewScale = 0.75f;
+        private const float DefaultAutoFitViewScale = 0.585659f;
         private const float LegacyAutoFitViewScaleHalf = 0.50f;
         private const float LegacyAutoFitViewScaleMid = 0.625f;
+        private const float LegacyAutoFitViewScaleThreeQuarter = 0.75f;
         private const float FullCourtFramingMinViewScale = 0.99f;
         private const float MinFloorLockedAutoFitAspect = 16.0f / 9.0f;
-        private const float DefaultCourtVCamOrthoSize = 7.425f;
+        private const float DefaultCourtVCamOrthoSize = 5.798023f;
+        private const float DefaultMaxTossApexMeters = 9.20f;
+        private const float DefaultMaxCameraTopMarginSimPx = 25.0f;
+        private const float DefaultAttackServeBallHeightSimPx = 28.8f;
         private const float DefaultPrepZoomInOrthoRatio = 0.80f;
         private const float DefaultAttackNormalOrthoRatio = 1.00f;
         private const float DefaultLastActZoomSmoothTime = 0.22f;
         private const float DefaultPostSlowMoReattachDuration = 0.35f;
+        private const float DefaultFallbackImpactShakeTiltDegrees = 2.5f;
+        private const float MaxFallbackImpactShakeTiltDegrees = 16.0f;
+        private const float ArenaBackgroundSafetyInsetWorld = 0.02f;
+        private const int SlideActionStateValue = 3; // SIM_ACTION_SLIDE = 3
+        private static readonly Color DefaultArenaCharcoalClearColor = new Color(0.08f, 0.07f, 0.06f, 1f);
 
         private const float GroundLockSnapEpsilon = 0.002f;
         public const string OffScreenBallArrowObjectName = "P03_OffScreenBallArrow";
@@ -218,6 +241,10 @@ namespace Presentation.CameraSystem
         public float LastLookAheadOffsetX { get; private set; }
         public Vector3 LastShakeOffset { get; private set; }
         public int ImpactShakeCount { get; private set; }
+        public int LastImpactLandingSideSign { get; private set; }
+        public Rect CurrentArenaBackgroundBounds { get; private set; } = CourtLineRenderer.DefaultArenaBackgroundWorldBounds;
+        public Rect LastRotatedFrustumWorldAABB { get; private set; }
+        public float LastAppliedImpactRollDegrees { get; private set; }
         public Vector2 LastCharacterWorldSize { get; private set; }
         public float LastCharacterScreenHeightFraction { get; private set; }
         public float LastCharacterScreenWidthFraction { get; private set; }
@@ -273,6 +300,27 @@ namespace Presentation.CameraSystem
         public float PostSlowMoReattachProgress => postSlowMoReattachProgress;
         public float PostSlowMoReattachBlendWeight => postSlowMoReattachBlendWeight;
         public int SlowMoFreezeCount { get; private set; }
+        public bool LogCameraDiagnostics
+        {
+            get => logCameraDiagnostics;
+            set => logCameraDiagnostics = value;
+        }
+        public bool CapMaxOrthoToTossApex
+        {
+            get => capMaxOrthoToTossApex;
+            set => capMaxOrthoToTossApex = value;
+        }
+        public float MaxTossApexMeters
+        {
+            get => maxTossApexMeters;
+            set => maxTossApexMeters = Mathf.Max(1f, value);
+        }
+        public float MaxCameraTopMarginSimPx
+        {
+            get => maxCameraTopMarginSimPx;
+            set => maxCameraTopMarginSimPx = Mathf.Max(0f, value);
+        }
+        public float CeilingLockedMaxOrthographicSize => ComputeCeilingLockedMaxHalfHeight(CourtGeometry.RequiredVisibleWorld.yMin);
 
         private Camera cam;
         private float cameraZ;
@@ -292,9 +340,15 @@ namespace Presentation.CameraSystem
         private int lastTeam0Score;
         private int lastTeam1Score;
         private bool rallyHadSpike;
+        private bool rallyShookOnFloorBounce;
         private float lastAirborneBallSpeedWorld;
         private float shakeTimer;
         private float currentShakeMagnitude;
+        private bool wroteSelfShakeRoll;
+        private float lastSelfShakeRollZ;
+        private CourtLineRenderer cachedCourtLineRenderer;
+        private bool arenaBackgroundLookupAttempted;
+        private bool arenaBackgroundOverscanEnsured;
         private float slowMoZoomTimer;
         private float slowMoZoomBlend;
         private float cinemachineBlendProgress;
@@ -326,6 +380,8 @@ namespace Presentation.CameraSystem
         private Component cinemachineBrainComponent;
         private Component courtVCamComponent;
         private Component ballZoomVCamComponent;
+        private VCamAppliedStateCache courtVCamStateCache;
+        private VCamAppliedStateCache ballZoomVCamStateCache;
         private int courtVCamPriority = VCamBaseCourtPriority;
         private int ballZoomVCamPriority = VCamInactiveBallZoomPriority;
         private float courtVCamOrthoSize = DefaultCourtVCamOrthoSize;
@@ -354,6 +410,16 @@ namespace Presentation.CameraSystem
         private int lastLoggedBallLastAct = -999;
         private bool hasLoggedConvergenceForCurrentTarget;
 
+        private struct VCamAppliedStateCache
+        {
+            public Component component;
+            public bool initialized;
+            public int priority;
+            public float orthoSize;
+            public float dutchAngleZ;
+            public Transform followTarget;
+        }
+
         private static bool cinemachineTypesProbed;
         private static Type cmBrainType;
         private static Type cmVCamType;
@@ -366,6 +432,9 @@ namespace Presentation.CameraSystem
         private static PropertyInfo cmLensOrthoSizeProp;
         private static FieldInfo cmLensDutchField;
         private static PropertyInfo cmLensDutchProp;
+        private static Action<Component, int> cmSetPriorityDelegate;
+        private static Action<Component, Transform> cmSetFollowDelegate;
+        private static Action<Component, float, float> cmSetLensOrthoAndDutchDelegate;
 
         private static bool slowMoAccessorsInitialized;
         private static Func<SimulationDataTable, int> getCurrentSlowMoFromTable;
@@ -380,9 +449,38 @@ namespace Presentation.CameraSystem
         private void UpgradeLegacyAutoFitViewScaleIfNeeded()
         {
             if (Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleHalf) < 0.001f ||
-                Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleMid) < 0.001f)
+                Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleMid) < 0.001f ||
+                Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleThreeQuarter) < 0.001f)
             {
                 autoFitViewScale = DefaultAutoFitViewScale;
+            }
+        }
+
+        private float ComputeCeilingLockedMaxHalfHeight(float courtYMin)
+        {
+            float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f);
+            float nearFactor = Mathf.Max(0.2f, 2f * (1f - nearY));
+            float targetMaxCamTopWorldY = Mathf.Max(1f, maxTossApexMeters) +
+                                          (Mathf.Max(0f, maxCameraTopMarginSimPx) / CourtGeometry.PixelsPerMeter);
+            return Mathf.Max(0.5f, (targetMaxCamTopWorldY - courtYMin) / nearFactor);
+        }
+
+        private void UpgradeLegacyBlueBackgroundColorIfNeeded()
+        {
+            if (backgroundColor.b > backgroundColor.r + 0.08f || backgroundColor.a < 0.99f)
+            {
+                backgroundColor = DefaultArenaCharcoalClearColor;
+            }
+            if (cam != null)
+            {
+                if (cam.clearFlags != CameraClearFlags.SolidColor)
+                {
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                }
+                if (cam.backgroundColor != backgroundColor)
+                {
+                    cam.backgroundColor = backgroundColor;
+                }
             }
         }
 
@@ -391,10 +489,12 @@ namespace Presentation.CameraSystem
             cam = GetComponent<Camera>();
             cam.orthographic = true;
             cam.rect = new Rect(0f, 0f, 1f, 1f);
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = backgroundColor;
+            UpgradeLegacyBlueBackgroundColorIfNeeded();
             autoFitCourt = true;
             UpgradeLegacyAutoFitViewScaleIfNeeded();
+            arenaBackgroundOverscanEnsured = false;
+            if (cachedCourtLineRenderer == null) arenaBackgroundLookupAttempted = false;
+            ResolveArenaBackgroundWorldBounds();
             cameraZ = transform.position.z;
             cameraZInitialized = true;
             smoothedPosition = new Vector3(transform.position.x, transform.position.y, cameraZ);
@@ -406,14 +506,18 @@ namespace Presentation.CameraSystem
         private void OnEnable()
         {
             if (cam == null) cam = GetComponent<Camera>();
+            UpgradeLegacyBlueBackgroundColorIfNeeded();
             autoFitCourt = true;
             UpgradeLegacyAutoFitViewScaleIfNeeded();
+            arenaBackgroundOverscanEnsured = false;
+            if (cachedCourtLineRenderer == null) arenaBackgroundLookupAttempted = false;
             BindSceneTable();
             if (!Application.isPlaying) ApplyFramingNow();
         }
 
         private void OnDisable()
         {
+            ClearSelfImpactRollIfNeeded();
             if (subscribedTable != null)
             {
                 subscribedTable.OnSnapshotCommitted -= OnTableSnapshotCommitted;
@@ -423,6 +527,7 @@ namespace Presentation.CameraSystem
 
         private void OnValidate()
         {
+            fallbackImpactShakeTiltDegrees = Mathf.Clamp(fallbackImpactShakeTiltDegrees, 0f, MaxFallbackImpactShakeTiltDegrees);
             targetOrthographicSize = Mathf.Max(0.01f, targetOrthographicSize);
             slowMoZoomDuration = Mathf.Max(0.05f, slowMoZoomDuration);
             slowMoZoomOrthoSize = Mathf.Max(0.5f, slowMoZoomOrthoSize);
@@ -442,7 +547,10 @@ namespace Presentation.CameraSystem
             attackNormalOrthoRatio = Mathf.Clamp(attackNormalOrthoRatio, 0.5f, 1.5f);
             lastActZoomSmoothTime = Mathf.Max(0.01f, lastActZoomSmoothTime);
             postSlowMoReattachDuration = Mathf.Max(0.05f, postSlowMoReattachDuration);
+            maxTossApexMeters = Mathf.Max(1f, maxTossApexMeters);
+            maxCameraTopMarginSimPx = Mathf.Max(0f, maxCameraTopMarginSimPx);
             if (cam == null) cam = GetComponent<Camera>();
+            UpgradeLegacyBlueBackgroundColorIfNeeded();
             if (!autoFitCourt && cam != null)
             {
                 cam.orthographicSize = targetOrthographicSize;
@@ -532,6 +640,7 @@ namespace Presentation.CameraSystem
         private void UpdateFraming(float deltaTime)
         {
             if (cam == null) return;
+            UpgradeLegacyBlueBackgroundColorIfNeeded();
             if (!cameraZInitialized)
             {
                 cameraZ = transform.position.z;
@@ -567,14 +676,23 @@ namespace Presentation.CameraSystem
             }
             else LastCharacterWorldSize = Vector2.zero;
 
-            // Automatic framing applies autoFitViewScale (0.75 = Normal 7.425m viewing span); manual zoom uses targetOrthographicSize.
+            // Automatic framing applies autoFitViewScale and caps the largest camera view so camTopY sits maxCameraTopMarginSimPx above maxTossApexMeters.
             float fitHalfHeight = Mathf.Max(courtHalfHeight * autoFitViewScale, characterHalfHeight);
+            if (capMaxOrthoToTossApex)
+            {
+                float ceilingLockedMaxHalfHeight = ComputeCeilingLockedMaxHalfHeight(court.yMin);
+                fitHalfHeight = Mathf.Abs(autoFitViewScale - DefaultAutoFitViewScale) <= 0.01f
+                    ? ceilingLockedMaxHalfHeight
+                    : Mathf.Min(fitHalfHeight, ceilingLockedMaxHalfHeight);
+            }
             float baseHalfHeight = ResolveOrthographicSize(fitHalfHeight);
             lastBaseOrthographicSize = baseHalfHeight;
             EnsureCinemachineRigInitialized(baseHalfHeight);
             EvaluateSlowMotionCameraEvent();
             float lastActRatio = EvaluateBallLastActCameraZoom(
                 deltaTime,
+                baseHalfHeight,
+                court.yMin,
                 out bool shouldLogCameraEvent,
                 out ulong logTick,
                 out int logEffectiveLastAct,
@@ -695,6 +813,7 @@ namespace Presentation.CameraSystem
             if (freezeCameraDuringSlowMo && isSlowMoCameraFrozen && hasSlowMoFrozenPos)
             {
                 // Freeze camera X/Y stationary right at slowMoFrozenWorldPos throughout the entire JumpSpike slow-motion window.
+                ClearSelfImpactRollIfNeeded();
                 slowMoFrozenWorldPos.z = cameraZ;
                 smoothedPosition = slowMoFrozenWorldPos;
                 smoothingVelocity = Vector3.zero;
@@ -760,6 +879,7 @@ namespace Presentation.CameraSystem
                 Vector3 livePosition = ApplyImpactShakeOffset(smoothedPosition, deltaTime, halfHeight, aspect, required, framed);
                 livePosition.y = baseFramedY;
                 livePosition.z = cameraZ;
+                UpdateFallbackImpactShakeRoll(deltaTime);
 
                 if (freezeCameraDuringSlowMo && isPostSlowMoReattaching)
                 {
@@ -789,6 +909,15 @@ namespace Presentation.CameraSystem
                 }
             }
 
+            ClampFrustumToArenaBackground(
+                ref finalPosition,
+                ref halfHeight,
+                ref effectiveBaseHalfHeight,
+                aspect,
+                out float rotHalfW,
+                out float rotHalfH,
+                out Rect bgBounds);
+
             transform.position = finalPosition;
             Vector3 courtVCamSyncPos = (freezeCameraDuringSlowMo && (isSlowMoCameraFrozen || isPostSlowMoReattaching))
                 ? finalPosition
@@ -796,6 +925,11 @@ namespace Presentation.CameraSystem
             Vector3 ballVCamSyncPos = (freezeCameraDuringSlowMo && hasSlowMoFrozenPos && (isSlowMoCameraFrozen || isPostSlowMoReattaching || slowMoZoomBlend > 0.0001f))
                 ? slowMoFrozenWorldPos
                 : (hasBallZoomVCamPos ? ballZoomVCamDampedPos : finalPosition);
+            if (!(freezeCameraDuringSlowMo && isSlowMoCameraFrozen && hasSlowMoFrozenPos && Mathf.Abs(LastAppliedImpactRollDegrees) <= 0.001f))
+            {
+                courtVCamSyncPos = ClampCenterToRotatedBounds(courtVCamSyncPos, rotHalfW, rotHalfH, bgBounds);
+                ballVCamSyncPos = ClampCenterToRotatedBounds(ballVCamSyncPos, rotHalfW, rotHalfH, bgBounds);
+            }
             SyncCinemachineVirtualCameras(courtVCamSyncPos, ballVCamSyncPos, effectiveBaseHalfHeight);
 
             float visibleHeight = halfHeight * 2f;
@@ -810,11 +944,25 @@ namespace Presentation.CameraSystem
 
             if (shouldLogCameraEvent)
             {
-                float unityCameraOrthoSize = cam != null
-                    ? cam.orthographicSize
-                    : (Camera.main != null ? Camera.main.orthographicSize : 0f);
-                float targetOrtho = baseHalfHeight * logTargetRatio;
-                Debug.Log($"[CAMERA_LAST_ACT] tick={logTick} event={(SimActionState)logEffectiveLastAct}({logEffectiveLastAct}) stateFrame={logBallStateFrame} zoomIn={IsPrepZoomInActive} unityCamera.orthographicSize={unityCameraOrthoSize:F2} (targetOrtho={targetOrtho:F2})");
+#if UNITY_EDITOR
+                if (logCameraDiagnostics)
+                {
+                    float unityCameraOrthoSize = cam != null
+                        ? cam.orthographicSize
+                        : (Camera.main != null ? Camera.main.orthographicSize : 0f);
+                    float targetOrtho = baseHalfHeight * logTargetRatio;
+                    string eventLabel = logEffectiveLastAct == SlideActionStateValue
+                        ? "Slide"
+                        : ((SimActionState)logEffectiveLastAct).ToString();
+                    Debug.Log($"[CAMERA_LAST_ACT] tick={logTick} event={eventLabel}({logEffectiveLastAct}) stateFrame={logBallStateFrame} zoomIn={IsPrepZoomInActive} unityCamera.orthographicSize={unityCameraOrthoSize:F2} (targetOrtho={targetOrtho:F2})");
+                }
+#else
+                _ = logCameraDiagnostics;
+                _ = logTick;
+                _ = logEffectiveLastAct;
+                _ = logBallStateFrame;
+                _ = logTargetRatio;
+#endif
             }
         }
 
@@ -914,6 +1062,8 @@ namespace Presentation.CameraSystem
 
         private float EvaluateBallLastActCameraZoom(
             float deltaTime,
+            float baseHalfHeight,
+            float courtYMin,
             out bool shouldLogEvent,
             out ulong currentTick,
             out int effectiveLastAct,
@@ -1022,6 +1172,7 @@ namespace Presentation.CameraSystem
             {
                 shouldZoomIn = ballEntity.shouldZoomInCamera ||
                                effectiveLastAct == 0 ||
+                               effectiveLastAct == SlideActionStateValue ||
                                effectiveLastAct == (int)SimActionState.Bump ||
                                effectiveLastAct == (int)SimActionState.Set;
             }
@@ -1030,6 +1181,34 @@ namespace Presentation.CameraSystem
             float clampedPrepRatio = Mathf.Clamp(prepZoomInOrthoRatio, 0.5f, 1.2f);
             float clampedAttackRatio = Mathf.Clamp(attackNormalOrthoRatio, 0.5f, 1.5f);
             targetRatio = shouldZoomIn ? clampedPrepRatio : clampedAttackRatio;
+
+            bool isPrepareAttackServe =
+                ballEntity.stateFrame == 0 &&
+                ballEntity.hasBallTrajectory &&
+                ballEntity.trajA < -1e-6f &&
+                ballEntity.trajC > CourtGeometry.FloorY + 1f;
+            bool isLaunchAttackServe =
+                ballEntity.stateFrame == -1 &&
+                table.MatchRecord.touchCount == 0 &&
+                effectiveLastAct == (int)SimActionState.Bump;
+
+            if ((isPrepareAttackServe || isLaunchAttackServe) && baseHalfHeight > 0.01f)
+            {
+                float ballH = (ballEntity.hasSize && ballEntity.sizeY > 0.01f)
+                    ? ballEntity.sizeY
+                    : DefaultAttackServeBallHeightSimPx;
+                float tossPeakSimY = (ballEntity.hasBallTrajectory && ballEntity.trajA < -1e-6f
+                    ? Mathf.Max(ballEntity.posY, ballEntity.trajC)
+                    : ballEntity.posY) + ballH;
+                float neededCamTopWorldY = CourtGeometry.ToWorldY(tossPeakSimY + Mathf.Max(0f, maxCameraTopMarginSimPx));
+                float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f);
+                float neededHalfH = (neededCamTopWorldY - courtYMin) / Mathf.Max(0.2f, 2f * (1f - nearY));
+                float minAllowedRatio = Mathf.Min(clampedPrepRatio, clampedAttackRatio);
+                float maxAllowedRatio = Mathf.Max(clampedPrepRatio, clampedAttackRatio);
+                float neededRatio = Mathf.Clamp(neededHalfH / Mathf.Max(0.01f, baseHalfHeight), minAllowedRatio, maxAllowedRatio);
+                targetRatio = Mathf.Max(targetRatio, neededRatio);
+                IsPrepZoomInActive = targetRatio < maxAllowedRatio - 0.001f;
+            }
 
             if (!lastActRatioInitialized || table.CurrentTick <= 1)
             {
@@ -1106,6 +1285,7 @@ namespace Presentation.CameraSystem
                         status == (int)SimActionState.SpikeLight ||
                         status == (int)SimActionState.SpikeMedium ||
                         status == (int)SimActionState.SpikeStrong ||
+                        status == SlideActionStateValue ||
                         status == (int)SimActionState.Bump ||
                         status == (int)SimActionState.Set)
                     {
@@ -1121,6 +1301,7 @@ namespace Presentation.CameraSystem
                     else if (intent == 9) detectedFromIntent = (int)SimActionState.SpikeLight;
                     else if (intent == 10) detectedFromIntent = (int)SimActionState.SpikeMedium;
                     else if (intent == 11) detectedFromIntent = (int)SimActionState.SpikeStrong;
+                    else if (intent == SlideActionStateValue) detectedFromIntent = SlideActionStateValue;
                     else if (intent == 5 || intent == 12 || intent == 13) detectedFromIntent = (int)SimActionState.Bump;
                     else if (intent == 6) detectedFromIntent = (int)SimActionState.Set;
                 }
@@ -1636,64 +1817,111 @@ namespace Presentation.CameraSystem
 
             if (cinemachinePackageBound)
             {
-                ApplyVCamComponentState(courtVCamComponent, courtVCamPriority, courtVCamOrthoSize, signedDutchZ, null);
-                ApplyVCamComponentState(ballZoomVCamComponent, ballZoomVCamPriority, ballZoomVCamOrthoSize, signedDutchZ, ballZoomTargetProxy);
+                ApplyVCamComponentState(courtVCamComponent, ref courtVCamStateCache, courtVCamPriority, courtVCamOrthoSize, signedDutchZ, null);
+                ApplyVCamComponentState(ballZoomVCamComponent, ref ballZoomVCamStateCache, ballZoomVCamPriority, ballZoomVCamOrthoSize, signedDutchZ, ballZoomTargetProxy);
             }
         }
 
-        private static void ApplyVCamComponentState(Component vcam, int priority, float orthoSize, float dutchAngleZ, Transform followTarget)
+        private static void ApplyVCamComponentState(
+            Component vcam,
+            ref VCamAppliedStateCache cache,
+            int priority,
+            float orthoSize,
+            float dutchAngleZ,
+            Transform followTarget)
         {
             if (vcam == null) return;
+
+            bool sameComponent = cache.initialized && ReferenceEquals(cache.component, vcam);
+            bool priorityDirty = !sameComponent || cache.priority != priority;
+            bool followDirty = followTarget != null && (!sameComponent || !ReferenceEquals(cache.followTarget, followTarget));
+            bool lensDirty = !sameComponent ||
+                             Mathf.Abs(cache.orthoSize - orthoSize) > 0.0005f ||
+                             Mathf.Abs(cache.dutchAngleZ - dutchAngleZ) > 0.0005f;
+
+            if (!priorityDirty && !followDirty && !lensDirty)
+            {
+                return;
+            }
+
             try
             {
-                if (cmVCamPriorityProp != null)
+                if (priorityDirty)
                 {
-                    if (cmVCamPriorityProp.PropertyType == typeof(int))
+                    if (cmSetPriorityDelegate != null)
+                    {
+                        cmSetPriorityDelegate(vcam, priority);
+                    }
+                    else if (cmVCamPriorityProp != null && cmVCamPriorityProp.PropertyType == typeof(int))
                     {
                         cmVCamPriorityProp.SetValue(vcam, priority);
                     }
-                }
-                else if (cmVCamPriorityField != null && cmVCamPriorityField.FieldType == typeof(int))
-                {
-                    cmVCamPriorityField.SetValue(vcam, priority);
-                }
-
-                if (followTarget != null && cmVCamFollowProp != null)
-                {
-                    cmVCamFollowProp.SetValue(vcam, followTarget);
-                }
-
-                if (cmVCamLensProp != null)
-                {
-                    object lens = cmVCamLensProp.GetValue(vcam);
-                    if (lens != null)
+                    else if (cmVCamPriorityField != null && cmVCamPriorityField.FieldType == typeof(int))
                     {
-                        if (cmLensOrthoSizeField != null)
-                            cmLensOrthoSizeField.SetValue(lens, orthoSize);
-                        else if (cmLensOrthoSizeProp != null)
-                            cmLensOrthoSizeProp.SetValue(lens, orthoSize);
-                        if (cmLensDutchField != null)
-                            cmLensDutchField.SetValue(lens, dutchAngleZ);
-                        else if (cmLensDutchProp != null)
-                            cmLensDutchProp.SetValue(lens, dutchAngleZ);
-                        cmVCamLensProp.SetValue(vcam, lens);
+                        cmVCamPriorityField.SetValue(vcam, priority);
                     }
                 }
-                else if (cmVCamLensField != null)
+
+                if (followDirty)
                 {
-                    object lens = cmVCamLensField.GetValue(vcam);
-                    if (lens != null)
+                    if (cmSetFollowDelegate != null)
                     {
-                        if (cmLensOrthoSizeField != null)
-                            cmLensOrthoSizeField.SetValue(lens, orthoSize);
-                        else if (cmLensOrthoSizeProp != null)
-                            cmLensOrthoSizeProp.SetValue(lens, orthoSize);
-                        if (cmLensDutchField != null)
-                            cmLensDutchField.SetValue(lens, dutchAngleZ);
-                        else if (cmLensDutchProp != null)
-                            cmLensDutchProp.SetValue(lens, dutchAngleZ);
-                        cmVCamLensField.SetValue(vcam, lens);
+                        cmSetFollowDelegate(vcam, followTarget);
                     }
+                    else if (cmVCamFollowProp != null)
+                    {
+                        cmVCamFollowProp.SetValue(vcam, followTarget);
+                    }
+                }
+
+                if (lensDirty)
+                {
+                    if (cmSetLensOrthoAndDutchDelegate != null)
+                    {
+                        cmSetLensOrthoAndDutchDelegate(vcam, orthoSize, dutchAngleZ);
+                    }
+                    else if (cmVCamLensProp != null)
+                    {
+                        object lens = cmVCamLensProp.GetValue(vcam);
+                        if (lens != null)
+                        {
+                            if (cmLensOrthoSizeField != null)
+                                cmLensOrthoSizeField.SetValue(lens, orthoSize);
+                            else if (cmLensOrthoSizeProp != null)
+                                cmLensOrthoSizeProp.SetValue(lens, orthoSize);
+                            if (cmLensDutchField != null)
+                                cmLensDutchField.SetValue(lens, dutchAngleZ);
+                            else if (cmLensDutchProp != null)
+                                cmLensDutchProp.SetValue(lens, dutchAngleZ);
+                            cmVCamLensProp.SetValue(vcam, lens);
+                        }
+                    }
+                    else if (cmVCamLensField != null)
+                    {
+                        object lens = cmVCamLensField.GetValue(vcam);
+                        if (lens != null)
+                        {
+                            if (cmLensOrthoSizeField != null)
+                                cmLensOrthoSizeField.SetValue(lens, orthoSize);
+                            else if (cmLensOrthoSizeProp != null)
+                                cmLensOrthoSizeProp.SetValue(lens, orthoSize);
+                            if (cmLensDutchField != null)
+                                cmLensDutchField.SetValue(lens, dutchAngleZ);
+                            else if (cmLensDutchProp != null)
+                                cmLensDutchProp.SetValue(lens, dutchAngleZ);
+                            cmVCamLensField.SetValue(vcam, lens);
+                        }
+                    }
+                }
+
+                cache.component = vcam;
+                cache.initialized = true;
+                cache.priority = priority;
+                cache.orthoSize = orthoSize;
+                cache.dutchAngleZ = dutchAngleZ;
+                if (followTarget != null)
+                {
+                    cache.followTarget = followTarget;
                 }
             }
             catch
@@ -1743,6 +1971,153 @@ namespace Presentation.CameraSystem
                     cmLensDutchField = lensType.GetField("Dutch", flags);
                     cmLensDutchProp = lensType.GetProperty("Dutch", flags);
                 }
+
+                CompileCinemachineVCamDelegates(lensType, flags);
+            }
+        }
+
+        private static void CompileCinemachineVCamDelegates(Type lensType, BindingFlags flags)
+        {
+            try
+            {
+                if (cmVCamPriorityProp != null && cmVCamPriorityProp.CanWrite)
+                {
+                    ParameterExpression vParam = Expression.Parameter(typeof(Component), "vcam");
+                    ParameterExpression pParam = Expression.Parameter(typeof(int), "priority");
+                    UnaryExpression castV = Expression.Convert(vParam, cmVCamType);
+                    Type prioType = cmVCamPriorityProp.PropertyType;
+                    if (prioType == typeof(int))
+                    {
+                        cmSetPriorityDelegate = Expression.Lambda<Action<Component, int>>(
+                            Expression.Assign(Expression.Property(castV, cmVCamPriorityProp), pParam),
+                            vParam,
+                            pParam).Compile();
+                    }
+                    else if (prioType.IsValueType && cmVCamPriorityProp.CanRead)
+                    {
+                        FieldInfo valField = prioType.GetField("Value", flags) ?? prioType.GetField("m_Value", flags);
+                        PropertyInfo valProp = prioType.GetProperty("Value", flags);
+                        FieldInfo enabledField = prioType.GetField("Enabled", flags);
+                        if ((valField != null && valField.FieldType == typeof(int)) ||
+                            (valProp != null && valProp.CanWrite && valProp.PropertyType == typeof(int)))
+                        {
+                            MemberExpression prioMember = Expression.Property(castV, cmVCamPriorityProp);
+                            ParameterExpression prioLocal = Expression.Variable(prioType, "prio");
+                            var stmts = new System.Collections.Generic.List<Expression>(4)
+                            {
+                                Expression.Assign(prioLocal, prioMember)
+                            };
+                            if (enabledField != null && enabledField.FieldType == typeof(bool))
+                            {
+                                stmts.Add(Expression.Assign(Expression.Field(prioLocal, enabledField), Expression.Constant(true)));
+                            }
+                            if (valField != null && valField.FieldType == typeof(int))
+                            {
+                                stmts.Add(Expression.Assign(Expression.Field(prioLocal, valField), pParam));
+                            }
+                            else if (valProp != null)
+                            {
+                                stmts.Add(Expression.Assign(Expression.Property(prioLocal, valProp), pParam));
+                            }
+                            stmts.Add(Expression.Assign(prioMember, prioLocal));
+                            cmSetPriorityDelegate = Expression.Lambda<Action<Component, int>>(
+                                Expression.Block(new[] { prioLocal }, stmts),
+                                vParam,
+                                pParam).Compile();
+                        }
+                    }
+                }
+                else if (cmVCamPriorityField != null && cmVCamPriorityField.FieldType == typeof(int))
+                {
+                    ParameterExpression vParam = Expression.Parameter(typeof(Component), "vcam");
+                    ParameterExpression pParam = Expression.Parameter(typeof(int), "priority");
+                    UnaryExpression castV = Expression.Convert(vParam, cmVCamType);
+                    cmSetPriorityDelegate = Expression.Lambda<Action<Component, int>>(
+                        Expression.Assign(Expression.Field(castV, cmVCamPriorityField), pParam),
+                        vParam,
+                        pParam).Compile();
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (cmVCamFollowProp != null &&
+                    cmVCamFollowProp.CanWrite &&
+                    cmVCamFollowProp.PropertyType.IsAssignableFrom(typeof(Transform)))
+                {
+                    ParameterExpression vParam = Expression.Parameter(typeof(Component), "vcam");
+                    ParameterExpression fParam = Expression.Parameter(typeof(Transform), "follow");
+                    UnaryExpression castV = Expression.Convert(vParam, cmVCamType);
+                    Expression rhs = cmVCamFollowProp.PropertyType == typeof(Transform)
+                        ? (Expression)fParam
+                        : Expression.Convert(fParam, cmVCamFollowProp.PropertyType);
+                    cmSetFollowDelegate = Expression.Lambda<Action<Component, Transform>>(
+                        Expression.Assign(Expression.Property(castV, cmVCamFollowProp), rhs),
+                        vParam,
+                        fParam).Compile();
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (lensType != null && lensType.IsValueType)
+                {
+                    ParameterExpression vParam = Expression.Parameter(typeof(Component), "vcam");
+                    ParameterExpression orthoParam = Expression.Parameter(typeof(float), "ortho");
+                    ParameterExpression dutchParam = Expression.Parameter(typeof(float), "dutch");
+                    UnaryExpression castV = Expression.Convert(vParam, cmVCamType);
+                    MemberExpression lensMember = null;
+                    if (cmVCamLensProp != null && cmVCamLensProp.CanRead && cmVCamLensProp.CanWrite)
+                    {
+                        lensMember = Expression.Property(castV, cmVCamLensProp);
+                    }
+                    else if (cmVCamLensField != null)
+                    {
+                        lensMember = Expression.Field(castV, cmVCamLensField);
+                    }
+
+                    if (lensMember != null)
+                    {
+                        ParameterExpression lensLocal = Expression.Variable(lensType, "lens");
+                        var stmts = new System.Collections.Generic.List<Expression>(4)
+                        {
+                            Expression.Assign(lensLocal, lensMember)
+                        };
+                        if (cmLensOrthoSizeField != null && cmLensOrthoSizeField.FieldType == typeof(float))
+                        {
+                            stmts.Add(Expression.Assign(Expression.Field(lensLocal, cmLensOrthoSizeField), orthoParam));
+                        }
+                        else if (cmLensOrthoSizeProp != null && cmLensOrthoSizeProp.CanWrite && cmLensOrthoSizeProp.PropertyType == typeof(float))
+                        {
+                            stmts.Add(Expression.Assign(Expression.Property(lensLocal, cmLensOrthoSizeProp), orthoParam));
+                        }
+
+                        if (cmLensDutchField != null && cmLensDutchField.FieldType == typeof(float))
+                        {
+                            stmts.Add(Expression.Assign(Expression.Field(lensLocal, cmLensDutchField), dutchParam));
+                        }
+                        else if (cmLensDutchProp != null && cmLensDutchProp.CanWrite && cmLensDutchProp.PropertyType == typeof(float))
+                        {
+                            stmts.Add(Expression.Assign(Expression.Property(lensLocal, cmLensDutchProp), dutchParam));
+                        }
+
+                        stmts.Add(Expression.Assign(lensMember, lensLocal));
+                        cmSetLensOrthoAndDutchDelegate = Expression.Lambda<Action<Component, float, float>>(
+                            Expression.Block(new[] { lensLocal }, stmts),
+                            vParam,
+                            orthoParam,
+                            dutchParam).Compile();
+                    }
+                }
+            }
+            catch
+            {
             }
         }
 
@@ -2316,20 +2691,25 @@ namespace Presentation.CameraSystem
             int currentStateFrame = hasBall && ball.hasBallGameplayState ? ball.stateFrame : 0;
             int currentCollisionState = hasBall && ball.hasBallGameplayState ? ball.collisionState : 0;
 
-            if (!rallyTrackingInitialized || currentTick <= 1 || currentTick < lastObservedTick)
+            bool wasInitialized = rallyTrackingInitialized;
+            ulong prevObservedTick = lastObservedTick;
+            lastObservedTick = currentTick;
+            bool isResetOrRewind = currentTick <= 1 || (wasInitialized && currentTick < prevObservedTick);
+            if (!wasInitialized || isResetOrRewind)
             {
                 rallyTrackingInitialized = true;
-                lastObservedTick = currentTick;
                 lastBallStateFrame = currentStateFrame;
                 lastBallCollisionState = currentCollisionState;
                 lastTeam0Score = team0Score;
                 lastTeam1Score = team1Score;
-                if (currentTick <= 1)
+                if (isResetOrRewind)
                 {
                     rallyHadSpike = false;
+                    rallyShookOnFloorBounce = false;
                     lastAirborneBallSpeedWorld = 0f;
                     shakeTimer = 0f;
                     LastShakeOffset = Vector3.zero;
+                    ClearSelfImpactRollIfNeeded();
                 }
                 return;
             }
@@ -2342,8 +2722,36 @@ namespace Presentation.CameraSystem
                                     (lastBallCollisionState == 0 && currentCollisionState != 0 && highSpeedOrSpiked));
                 bool pointScored = team0Score > lastTeam0Score || team1Score > lastTeam1Score;
 
-                if (floorImpact || pointScored)
+                if (floorImpact)
                 {
+                    float netCenterWorldX = CourtGeometry.ToWorldX(CourtGeometry.NetX);
+                    float impactWorldX;
+                    if (BallTargetAvailable)
+                    {
+                        impactWorldX = LastBallTargetWorld.x;
+                    }
+                    else if (hasBall && ball.hasPosition)
+                    {
+                        float simCenterX = ball.posX + (ball.hasSize ? ball.sizeX * 0.5f : 0f);
+                        impactWorldX = CourtGeometry.ToWorldX(simCenterX);
+                    }
+                    else
+                    {
+                        impactWorldX = netCenterWorldX;
+                    }
+
+                    LastImpactLandingSideSign = impactWorldX >= netCenterWorldX ? 1 : -1;
+                    rallyShookOnFloorBounce = true;
+                    shakeTimer = shakeDurationSeconds;
+                    currentShakeMagnitude = spikeImpactShakeWorld;
+                    ImpactShakeCount++;
+                }
+                else if (pointScored && !rallyShookOnFloorBounce)
+                {
+                    // Direct score jump without a preceding floor-bounce shake (e.g., fault or synthetic score test):
+                    // never read LastBallTargetWorld.x on Reset (stateFrame == 0) where the ball already teleported
+                    // into the next server's hands; infer landing side from scoring team (team0 -> +1 right, team1 -> -1 left).
+                    LastImpactLandingSideSign = team0Score > lastTeam0Score ? 1 : -1;
                     shakeTimer = shakeDurationSeconds;
                     currentShakeMagnitude = spikeImpactShakeWorld;
                     ImpactShakeCount++;
@@ -2353,6 +2761,7 @@ namespace Presentation.CameraSystem
             if (hasBall && ball.hasBallGameplayState && currentStateFrame == 0)
             {
                 rallyHadSpike = false;
+                rallyShookOnFloorBounce = false;
                 lastAirborneBallSpeedWorld = 0f;
             }
 
@@ -2397,18 +2806,196 @@ namespace Presentation.CameraSystem
             if (shakeTimer <= 0f)
             {
                 LastShakeOffset = Vector3.zero;
+                ClearSelfImpactRollIfNeeded();
                 return basePosition;
             }
 
             float decay = Mathf.Clamp01(shakeTimer / shakeDurationSeconds);
             float phase = (1f - decay) * Mathf.PI * 10f;
-            float offsetX = Mathf.Sin(phase) * currentShakeMagnitude * decay;
+            int sideSign = LastImpactLandingSideSign != 0 ? LastImpactLandingSideSign : 1;
+            float offsetX = sideSign * Mathf.Sin(phase) * currentShakeMagnitude * decay;
             // Camera stays strictly floor-anchored on Y (horizontal-only shake offset).
             float offsetY = 0f;
 
             Vector3 shakeOffset = new Vector3(offsetX, offsetY, 0f);
             LastShakeOffset = shakeOffset;
             return ClampToCourtBounds(basePosition + shakeOffset, halfHeight, aspect, required, framed);
+        }
+
+        private void UpdateFallbackImpactShakeRoll(float deltaTime)
+        {
+            Presentation.Feedback.BallFeedbackPresenter feedbackPresenter = Presentation.Feedback.BallFeedbackPresenter.Instance;
+            if (feedbackPresenter != null && feedbackPresenter.isActiveAndEnabled)
+            {
+                if (wroteSelfShakeRoll)
+                {
+                    ClearSelfImpactRollIfNeeded();
+                }
+                else
+                {
+                    lastSelfShakeRollZ = 0f;
+                }
+                return;
+            }
+
+            if (deltaTime <= 0f)
+            {
+                if (shakeTimer <= 0f && wroteSelfShakeRoll)
+                {
+                    ClearSelfImpactRollIfNeeded();
+                }
+                return;
+            }
+
+            float currentZ = Mathf.DeltaAngle(0f, transform.eulerAngles.z);
+            bool externalTiltActive =
+                Mathf.Abs(currentZ) >= 0.01f &&
+                (!wroteSelfShakeRoll || Mathf.Abs(Mathf.DeltaAngle(currentZ, lastSelfShakeRollZ)) >= 0.01f);
+
+            if (externalTiltActive)
+            {
+                wroteSelfShakeRoll = false;
+                lastSelfShakeRollZ = 0f;
+                return;
+            }
+
+            if (Application.isPlaying &&
+                enableImpactShake &&
+                shakeTimer > 0f &&
+                shakeDurationSeconds > 0.0001f &&
+                fallbackImpactShakeTiltDegrees > 0.001f)
+            {
+                int sideSign = LastImpactLandingSideSign != 0 ? LastImpactLandingSideSign : 1;
+                float decay = Mathf.Clamp01(shakeTimer / shakeDurationSeconds);
+                float tiltAmp = Mathf.Clamp(fallbackImpactShakeTiltDegrees, 0f, MaxFallbackImpactShakeTiltDegrees);
+                float selfRollZ = sideSign * tiltAmp * Mathf.Sin((1f - decay) * Mathf.PI) * decay;
+                Vector3 euler = transform.eulerAngles;
+                transform.rotation = Quaternion.Euler(euler.x, euler.y, selfRollZ);
+                wroteSelfShakeRoll = true;
+                lastSelfShakeRollZ = selfRollZ;
+            }
+            else if (wroteSelfShakeRoll)
+            {
+                ClearSelfImpactRollIfNeeded();
+            }
+        }
+
+        private void ClearSelfImpactRollIfNeeded()
+        {
+            if (!wroteSelfShakeRoll)
+            {
+                lastSelfShakeRollZ = 0f;
+                return;
+            }
+
+            float currentZ = Mathf.DeltaAngle(0f, transform.eulerAngles.z);
+            if (Mathf.Abs(Mathf.DeltaAngle(currentZ, lastSelfShakeRollZ)) < 0.02f)
+            {
+                Vector3 euler = transform.eulerAngles;
+                transform.rotation = Quaternion.Euler(euler.x, euler.y, 0f);
+            }
+
+            wroteSelfShakeRoll = false;
+            lastSelfShakeRollZ = 0f;
+        }
+
+        private Rect ResolveArenaBackgroundWorldBounds()
+        {
+            if (Application.isPlaying && !arenaBackgroundOverscanEnsured)
+            {
+                CourtLineRenderer.EnsureSceneArenaBackgroundOverscan(
+                    ref cachedCourtLineRenderer,
+                    ref arenaBackgroundLookupAttempted);
+                if (cachedCourtLineRenderer != null || arenaBackgroundLookupAttempted)
+                {
+                    arenaBackgroundOverscanEnsured = true;
+                }
+            }
+
+            Rect bgBounds = CourtLineRenderer.ArenaBackgroundWorldBounds;
+            if (bgBounds.width <= 1f || bgBounds.height <= 1f)
+            {
+                bgBounds = CourtLineRenderer.DefaultArenaBackgroundWorldBounds;
+            }
+            CurrentArenaBackgroundBounds = bgBounds;
+            return bgBounds;
+        }
+
+        private void ClampFrustumToArenaBackground(
+            ref Vector3 finalPosition,
+            ref float halfHeight,
+            ref float effectiveBaseHalfHeight,
+            float aspect,
+            out float rotHalfW,
+            out float rotHalfH,
+            out Rect bgBounds)
+        {
+            bgBounds = ResolveArenaBackgroundWorldBounds();
+            float signedTiltDeg = Mathf.DeltaAngle(0f, transform.eulerAngles.z);
+            LastAppliedImpactRollDegrees = signedTiltDeg;
+            float absTiltDeg = Mathf.Min(Mathf.Abs(signedTiltDeg), 89f);
+            float absTiltRad = absTiltDeg * Mathf.Deg2Rad;
+            float cosT = Mathf.Cos(absTiltRad);
+            float sinT = Mathf.Sin(absTiltRad);
+
+            float availHalfW = Mathf.Max(0.5f, bgBounds.width * 0.5f - ArenaBackgroundSafetyInsetWorld);
+            float availHalfH = Mathf.Max(0.5f, bgBounds.height * 0.5f - ArenaBackgroundSafetyInsetWorld);
+            float widthFactor = Mathf.Max(0.0001f, aspect * cosT + sinT);
+            float heightFactor = Mathf.Max(0.0001f, aspect * sinT + cosT);
+            float maxSafeHalfHeight = Mathf.Min(availHalfW / widthFactor, availHalfH / heightFactor);
+
+            if (halfHeight > maxSafeHalfHeight)
+            {
+                halfHeight = maxSafeHalfHeight;
+                appliedOrthographicSize = halfHeight;
+                cam.orthographicSize = halfHeight;
+                LastCharacterScreenHeightFraction = LastCharacterWorldSize.y / (2f * halfHeight);
+                LastCharacterScreenWidthFraction = LastCharacterWorldSize.x / (2f * halfHeight * aspect);
+            }
+
+            if (effectiveBaseHalfHeight > maxSafeHalfHeight)
+            {
+                effectiveBaseHalfHeight = maxSafeHalfHeight;
+            }
+
+            float halfWidth = halfHeight * aspect;
+            rotHalfW = halfWidth * cosT + halfHeight * sinT;
+            rotHalfH = halfWidth * sinT + halfHeight * cosT;
+
+            bool preserveExactSlowMoFreeze =
+                freezeCameraDuringSlowMo &&
+                isSlowMoCameraFrozen &&
+                hasSlowMoFrozenPos &&
+                absTiltDeg <= 0.001f;
+
+            if (!preserveExactSlowMoFreeze)
+            {
+                finalPosition = ClampCenterToRotatedBounds(finalPosition, rotHalfW, rotHalfH, bgBounds);
+                finalPosition.z = cameraZ;
+                LastClampedTarget = ClampCenterToRotatedBounds(LastClampedTarget, rotHalfW, rotHalfH, bgBounds);
+                if (!IsSpecialVerticalFollowActive && !isSlowMoCameraFrozen && !isPostSlowMoReattaching)
+                {
+                    GroundLockedY = finalPosition.y;
+                }
+            }
+
+            LastRotatedFrustumWorldAABB = new Rect(
+                finalPosition.x - rotHalfW,
+                finalPosition.y - rotHalfH,
+                rotHalfW * 2f,
+                rotHalfH * 2f);
+        }
+
+        private Vector3 ClampCenterToRotatedBounds(Vector3 pos, float rotHalfW, float rotHalfH, Rect bgBounds)
+        {
+            float minBgX = bgBounds.xMin + ArenaBackgroundSafetyInsetWorld + rotHalfW;
+            float maxBgX = bgBounds.xMax - ArenaBackgroundSafetyInsetWorld - rotHalfW;
+            float minBgY = bgBounds.yMin + ArenaBackgroundSafetyInsetWorld + rotHalfH;
+            float maxBgY = bgBounds.yMax - ArenaBackgroundSafetyInsetWorld - rotHalfH;
+            pos.x = minBgX <= maxBgX ? Mathf.Clamp(pos.x, minBgX, maxBgX) : bgBounds.center.x;
+            pos.y = minBgY <= maxBgY ? Mathf.Clamp(pos.y, minBgY, maxBgY) : bgBounds.center.y;
+            pos.z = cameraZ;
+            return pos;
         }
 
         private bool TryReadBallRecord(out SimulationEntityRecord ball)

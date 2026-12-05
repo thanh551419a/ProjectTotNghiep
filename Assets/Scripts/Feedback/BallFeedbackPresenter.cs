@@ -61,7 +61,8 @@ namespace Presentation.Feedback
         private const float SpikeContactMaxDistanceWorld = 2.5f;
         private const float MidAirBurstDuration = 0.28f;
         private const float OriginPuffDuration = 0.36f;
-        private const float SpikeBeamMaxDuration = 0.56f;
+        private const float SpikeBeamMaxDuration = 0.22f;
+        private const float SpikeContactFlashLengthMeters = 0.26f;
         private const int SpikeLightningVertexCount = 7;
         private const float GroundCrossRingDuration = 0.58f;
         private const float GroundExplosionDuration = 0.58f;
@@ -74,7 +75,13 @@ namespace Presentation.Feedback
         private const int ActiveSingleBoomRingCount = 1;
         private const float GroundEllipseAspectY = 0.36f;
         public const float GroundTiltBaseAngleDeg = 10.0f;
-        public const float GroundTiltBaseSpeedKmh = 100.0f;
+        public const float GroundTiltBaseSpeedKmh = 40.0f;
+        private const float LegacyGroundTiltBaseSpeedKmhThreshold = 95.0f;
+        public const float DefaultMaxGroundTiltAngleDeg = 20.0f;
+        private const float MinGroundTiltMaxAngleDeg = 5.0f;
+        private const float MaxGroundTiltMaxAngleDeg = 25.0f;
+        private const float CameraTiltActiveEpsilonDeg = 0.0001f;
+        private const float BackgroundEdgeSafetyMarginMeters = 0.04f;
         private const float DefaultGroundTiltAngleDeg = 20.0f;
         private const float DefaultGroundTiltPercent = DefaultGroundTiltAngleDeg / 90.0f;
         private const float DefaultGroundTiltDuration = 0.90f;
@@ -124,20 +131,20 @@ namespace Presentation.Feedback
         private const int PointScoreParticleCount = 14;
         private const int MinSpikePopupKmh = 0;
         private const int MaxSpikePopupKmh = 2000;
-        private const float SimSpeedToKmhScale = 10f;
-        private const float JumpSpikeScreenV0BoostThreshold = 32.0f;
-        private const float JumpSpikeScreenV0BoostFactor = 4.0f;
-        private const float FullPathSpeedToDisplayKmhScale = 7.85f;
-        private const float DefaultSpikeHorizontalSpanPx = 380.0f;
+        public const float SimTicksPerSecond = 60f;
+        public const float MetersPerSecondToKmh = 3.6f;
+        public const float SimPxPerTickToKmh = (SimTicksPerSecond / CourtGeometry.PixelsPerMeter) * MetersPerSecondToKmh;
+        public const float TwoTickAverageToKmh = 0.5f * SimPxPerTickToKmh;
+        private const int ParabolaTrajectoryTypeId = 1;
+        private const float ParabolaCurvatureEpsilon = 1e-7f;
+        private const float ContactHeightPrevTickTieBiasPx = 0.5f;
+        private const float MinBallTrajectoryScaleGuard = 0.1f;
         private const float SpikeSpeedPopupOffsetY = 0.24f;
         private const float BeamWidthLight = 0.085f;
         private const float BeamWidthMedium = 0.135f;
         private const float BeamWidthStrong = 0.195f;
-        private const float TrailSubdivisionMinStepMeters = 0.045f;
-        private const float TrailSubdivisionMaxStepMeters = 2.50f;
-        private const float TrailSubdivisionTargetSpacingMeters = 0.035f;
-        private const int TrailSubdivisionMinSteps = 2;
-        private const int TrailSubdivisionMaxSteps = 36;
+        private const float DefaultTrailMinVertexDistanceMeters = 0.01f;
+        private const float MidAirTrajApexRiseThresholdPx = 0.10f;
         public const float PausedTrailHoldSeconds = 3600f;
         private const float FixedSimTickSeconds = 1f / 60f;
         private const float MaxSlowMoTrailLifetimeExtension = 0.45f;
@@ -151,7 +158,8 @@ namespace Presentation.Feedback
         private const float DefaultAttackServeBaseA = -13.0f;
         private const float DefaultAttackServeMaxA = -9.5f;
         private const float DefaultAttackServeBaseC = 425.0f;
-        private const float DefaultAttackServeMaxC = 595.0f;
+        private const float DefaultAttackServeMaxC = 736.4667f;
+        private const float LegacyAttackServeMaxC = 595.0f;
         private const float DefaultAttackServeTotalStep = 60.0f;
         private const float DefaultAttackServeTossV0 = 56.0f;
         public const float DefaultAttackServeDotSpacingSimPx = 28.0f;
@@ -185,7 +193,8 @@ namespace Presentation.Feedback
         public const float DefaultHandSmokeRingEndScale = 1.95f;
         public const float DefaultFlightSonicRingDistance1Units = 2.10f;
         public const float DefaultFlightSonicRingDistance2Units = 5.00f;
-        private const float DefaultFlightSonicRingMinSpeedKmh = 120.0f;
+        private const float DefaultFlightSonicRingMinSpeedKmh = 45.0f;
+        private const float LegacyFlightSonicRingMinSpeedKmhThreshold = 115.0f;
         private const bool DefaultEnableSecondFlightSonicRing = false;
         public const float DefaultFlightSonicRingDurationSeconds = 0.40f;
         public const float DefaultFlightSonicRingMinorStartScale = 0.42f;
@@ -220,6 +229,7 @@ namespace Presentation.Feedback
         [SerializeField, Range(0f, 100f)] private float slowMoTriggerChancePercent = 100f;
         [SerializeField, Min(0.1f)] private float groundTiltBaseAngleDeg = GroundTiltBaseAngleDeg;
         [SerializeField, Min(1.0f)] private float groundTiltBaseSpeedKmh = GroundTiltBaseSpeedKmh;
+        [SerializeField, Range(5.0f, 25.0f)] private float maxGroundTiltAngleDegrees = DefaultMaxGroundTiltAngleDeg;
         [SerializeField, Range(0f, 0.50f)] private float jumpSpikeGroundTiltPercent = DefaultGroundTiltPercent;
         [SerializeField, Min(0.1f)] private float jumpSpikeGroundTiltDuration = DefaultGroundTiltDuration;
         [SerializeField] private bool showSimSpeedPopup = true;
@@ -341,11 +351,19 @@ namespace Presentation.Feedback
         private SimulationDataTable boundTable;
 
         // Pre-allocated RcTdc--AdaI, KIQbyAcdmSM & F_ds3BmnfSA VFX child renderers & cached gradients
+        private const int TrailGradientNoneId = 0;
+        private const int TrailGradientDefaultId = 1;
+        private const int TrailGradientHighSpeedServeId = 2;
+        private const int TrailGradientSpikeLightId = 3;
+        private const int TrailGradientSpikeMediumId = 4;
+        private const int TrailGradientSpikeStrongId = 5;
+
         private Gradient defaultTrailGradient;
         private Gradient highSpeedServeTrailGradient;
         private Gradient spikeLightTrailGradient;
         private Gradient spikeMediumTrailGradient;
         private Gradient spikeStrongTrailGradient;
+        private int lastAppliedTrailGradientId;
         private Gradient runtimeSpikeBeamGradient;
         private Gradient runtimeSpikeBeamShadowGradient;
         private readonly GradientColorKey[] cachedBeamColorKeys = new GradientColorKey[3];
@@ -372,7 +390,14 @@ namespace Presentation.Feedback
         private readonly SpriteRenderer[] groundSonicWaveRenderers = new SpriteRenderer[GroundSonicWaveCount];
         private Transform boomJumpRingTransform;
         private SpriteRenderer boomJumpRingRenderer;
+        private Camera cachedMainCamera;
         private Transform[] cachedTiltableTransforms;
+        private Camera[] cachedTiltableCameras;
+        private SpriteRenderer cachedArenaBackgroundRenderer;
+        private bool attemptedLazyArenaBackgroundLookup;
+        private float savedPreClampMainCamOrthoSize;
+        private float lastAppliedClampedMainCamOrthoSize;
+        private bool didClampMainCamOrthoSize;
         private Transform spikeSpeedPopupTransform;
         private TextMesh spikeSpeedPopupText;
         private MeshRenderer spikeSpeedPopupRenderer;
@@ -391,6 +416,8 @@ namespace Presentation.Feedback
         private readonly float[] arcSampleCumulativeLen = new float[ArcSampleResolution + 1];
         private int activeAttackServeDotCount;
         private bool isAttackServePreviewActive;
+        private bool areAttackServeDotsVisible = true;
+        private bool attackServeDotsRenderedThisFrame;
         private bool isAttackServeAtMaxApex;
         private float attackServeDotFlowPhase;
         private Vector4 lastPreviewBallTraj;
@@ -473,11 +500,10 @@ namespace Presentation.Feedback
         private float spikeDirectionSign = 1f;
         private float lastGroundRingTierScale = 1f;
         private float lastActiveBallSpeed;
+        private float lastActiveSignedBallSpeed;
         private float targetTrailWidth;
         private float currentRenderedTrailWidth;
         private float postImpactTrailShrinkTimer;
-        private Vector3 previousRenderedBallWorldPos;
-        private bool hasPreviousRenderedBallWorldPos;
         private float baseTrailTime = HighSpeedConnectingTrailDuration;
         private float pausedTrailLifetimeExtension;
         private float scaledTimeSinceLastSimTick;
@@ -534,6 +560,7 @@ namespace Presentation.Feedback
         public float SlowMoTriggerChancePercent { get => slowMoTriggerChancePercent; set => slowMoTriggerChancePercent = Mathf.Clamp(value, 0f, 100f); }
         public float GroundTiltBaseAngleDegrees { get => groundTiltBaseAngleDeg; set => groundTiltBaseAngleDeg = Mathf.Max(0.1f, value); }
         public float GroundTiltBaseSpeedInKmh { get => groundTiltBaseSpeedKmh; set => groundTiltBaseSpeedKmh = Mathf.Max(1.0f, value); }
+        public float MaxGroundTiltAngleDegrees { get => maxGroundTiltAngleDegrees; set => maxGroundTiltAngleDegrees = Mathf.Clamp(value, MinGroundTiltMaxAngleDeg, MaxGroundTiltMaxAngleDeg); }
         public float JumpSpikeGroundTiltPercent { get => jumpSpikeGroundTiltPercent; set => jumpSpikeGroundTiltPercent = Mathf.Clamp(value, 0f, 0.50f); }
         public float LastGroundTiltImpactSpeedKmh { get; private set; }
         public float LastJumpSpikeGroundTiltAngleDeg { get; private set; }
@@ -772,6 +799,7 @@ namespace Presentation.Feedback
         private void Awake()
         {
             Instance = this;
+            useGUILayout = false;
             arenaBgmVolume = Mathf.Clamp01(arenaBgmVolume);
             sfxMasterVolume = Mathf.Clamp01(sfxMasterVolume);
             UpgradeLegacyGroundSonicRadius();
@@ -793,6 +821,7 @@ namespace Presentation.Feedback
         {
             arenaBgmVolume = Mathf.Clamp01(arenaBgmVolume);
             sfxMasterVolume = Mathf.Clamp01(sfxMasterVolume);
+            maxGroundTiltAngleDegrees = Mathf.Clamp(maxGroundTiltAngleDegrees, MinGroundTiltMaxAngleDeg, MaxGroundTiltMaxAngleDeg);
             UpgradeLegacyGroundSonicRadius();
             ApplyBgmAudioSettings();
             ApplySfxAudioSettings();
@@ -814,6 +843,7 @@ namespace Presentation.Feedback
         private void ApplyCppAttackServeConfigToInspector(in NativeAttackServeConfig cppCfg, IntPtr ramPtr)
         {
             UpdateCachedAttackServeRamPointerAddress(ramPtr);
+#if UNITY_EDITOR
             bool changedInEditor =
                 !Mathf.Approximately(attackServeBaseA, cppCfg.baseA) ||
                 !Mathf.Approximately(attackServeMaxA, cppCfg.maxA) ||
@@ -821,6 +851,7 @@ namespace Presentation.Feedback
                 !Mathf.Approximately(attackServeMaxC, cppCfg.maxC) ||
                 !Mathf.Approximately(attackServeTotalStep, cppCfg.totalStep) ||
                 !Mathf.Approximately(attackServeTossV0, cppCfg.tossV0);
+#endif
 
             attackServeBaseA = cppCfg.baseA;
             attackServeMaxA = cppCfg.maxA;
@@ -862,6 +893,11 @@ namespace Presentation.Feedback
 
         private void InitializeAndSyncAttackServeConfigWithCppRam()
         {
+            if (Mathf.Abs(attackServeMaxC - LegacyAttackServeMaxC) < 0.1f)
+            {
+                attackServeMaxC = DefaultAttackServeMaxC;
+            }
+
             IntPtr ramPtr = SpikeNativeBridge.GetAttackServeConfigRamPtr();
             UpdateCachedAttackServeRamPointerAddress(ramPtr);
             if (ramPtr == IntPtr.Zero) return;
@@ -889,10 +925,6 @@ namespace Presentation.Feedback
                 return;
             }
 
-            IntPtr ramPtr = SpikeNativeBridge.GetAttackServeConfigRamPtr();
-            UpdateCachedAttackServeRamPointerAddress(ramPtr);
-            if (ramPtr == IntPtr.Zero) return;
-
             bool changed =
                 forceWrite ||
                 !Mathf.Approximately(attackServeBaseA, lastSyncedInspectorAttackServeConfig.baseA) ||
@@ -902,6 +934,10 @@ namespace Presentation.Feedback
                 !Mathf.Approximately(attackServeTotalStep, lastSyncedInspectorAttackServeConfig.totalStep) ||
                 !Mathf.Approximately(attackServeTossV0, lastSyncedInspectorAttackServeConfig.tossV0);
             if (!changed) return;
+
+            IntPtr ramPtr = SpikeNativeBridge.GetAttackServeConfigRamPtr();
+            UpdateCachedAttackServeRamPointerAddress(ramPtr);
+            if (ramPtr == IntPtr.Zero) return;
 
             lastSyncedInspectorAttackServeConfig.baseA = attackServeBaseA;
             lastSyncedInspectorAttackServeConfig.maxA = attackServeMaxA;
@@ -973,8 +1009,14 @@ namespace Presentation.Feedback
                 jumpSpikeGroundTiltDuration = DefaultGroundTiltDuration;
             if (groundTiltBaseAngleDeg <= 0.1f)
                 groundTiltBaseAngleDeg = GroundTiltBaseAngleDeg;
-            if (groundTiltBaseSpeedKmh <= 1.0f)
+            if (groundTiltBaseSpeedKmh <= 0.01f || groundTiltBaseSpeedKmh >= LegacyGroundTiltBaseSpeedKmhThreshold)
                 groundTiltBaseSpeedKmh = GroundTiltBaseSpeedKmh;
+            if (flightSonicRingMinSpeedKmh >= LegacyFlightSonicRingMinSpeedKmhThreshold)
+                flightSonicRingMinSpeedKmh = DefaultFlightSonicRingMinSpeedKmh;
+            if (maxGroundTiltAngleDegrees < MinGroundTiltMaxAngleDeg)
+                maxGroundTiltAngleDegrees = DefaultMaxGroundTiltAngleDeg;
+            else
+                maxGroundTiltAngleDegrees = Mathf.Clamp(maxGroundTiltAngleDegrees, MinGroundTiltMaxAngleDeg, MaxGroundTiltMaxAngleDeg);
             if (slowMoTriggerChancePercent < 100f)
                 slowMoTriggerChancePercent = 100f;
             showSimSpeedPopup = true;
@@ -1002,8 +1044,13 @@ namespace Presentation.Feedback
             {
                 attackServeDotSizeSimPx = DefaultAttackServeDotSizeSimPx;
             }
+            if (Mathf.Abs(attackServeMaxC - LegacyAttackServeMaxC) < 0.1f)
+            {
+                attackServeMaxC = DefaultAttackServeMaxC;
+            }
             if (trail != null)
             {
+                trail.minVertexDistance = DefaultTrailMinVertexDistanceMeters;
                 trail.numCornerVertices = 0;
                 trail.numCapVertices = 0;
                 trail.widthCurve = AnimationCurve.Constant(0f, 1f, 1f);
@@ -1013,6 +1060,7 @@ namespace Presentation.Feedback
         private void OnEnable()
         {
             Instance = this;
+            useGUILayout = false;
             hasSyncedAttackServeConfigFromCppRam = false;
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigChanged;
             SpikeNativeBridge.OnAttackServeConfigRamChanged += HandleExternalAttackServeConfigChanged;
@@ -1042,6 +1090,11 @@ namespace Presentation.Feedback
 
         private void OnDisable()
         {
+            Camera.onPreCull -= OnCameraPreCullTilt;
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRenderingTilt;
+            jumpSpikeGroundTiltTimer = 0f;
+            CurrentJumpSpikeGroundTiltAngleDeg = 0f;
+            ApplyWorldObjectsTilt(0f);
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigChanged;
             if (subscribedSettingsService != null)
             {
@@ -1049,8 +1102,6 @@ namespace Presentation.Feedback
                 subscribedSettingsService = null;
             }
             if (!Application.isPlaying) return;
-            Camera.onPreCull -= OnCameraPreCullTilt;
-            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRenderingTilt;
             if (boundTable != null)
                 boundTable.OnSnapshotCommitted -= OnSnapshotCommitted;
             boundTable = null;
@@ -1089,13 +1140,14 @@ namespace Presentation.Feedback
         {
             if (!Application.isPlaying) return;
             SyncInspectorAudioSettingsIfChanged();
+#if UNITY_EDITOR
             PushInspectorAttackServeConfigToRam();
+#endif
             BindTable();
             if (pendingTrailClearAfterMove && trail != null)
             {
                 trail.Clear();
                 pendingTrailClearAfterMove = false;
-                hasPreviousRenderedBallWorldPos = false;
                 if (hasPreviousBall && previousBall.stateFrame != 0 &&
                     Mathf.Max(Mathf.Abs(previousBall.ballSpeed), lastActiveBallSpeed) >= minimumTrailSpeed)
                 {
@@ -1103,31 +1155,20 @@ namespace Presentation.Feedback
                 }
             }
 
-            Vector3 currentRenderedPos = transform.position;
-            if (trail != null && trail.emitting)
+            // Let Unity's TrailRenderer natively and monotonically sample forward transform.position updates
+            // (minVertexDistance = 0.01m) with distinct per-frame birth timestamps — zero manual AddPosition
+            // chord subdivisions behind transform.position (eliminating 180-deg fold-backs and slow-mo chunk pop-offs).
+            // Only append current position manually when running headless (-nographics / GraphicsDeviceType.Null)
+            // where Unity skips renderer vertex updates.
+            if (trail != null && trail.emitting && SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
             {
-                if (hasPreviousRenderedBallWorldPos)
+                Vector3 currentRenderedPos = transform.position;
+                int posCount = trail.positionCount;
+                if (posCount == 0 ||
+                    Vector2.Distance(trail.GetPosition(posCount - 1), currentRenderedPos) >= DefaultTrailMinVertexDistanceMeters)
                 {
-                    float stepDist = Vector2.Distance(previousRenderedBallWorldPos, currentRenderedPos);
-                    if (stepDist > TrailSubdivisionMinStepMeters && stepDist <= TrailSubdivisionMaxStepMeters)
-                    {
-                        int steps = Mathf.Clamp(
-                            Mathf.CeilToInt(stepDist / TrailSubdivisionTargetSpacingMeters),
-                            TrailSubdivisionMinSteps,
-                            TrailSubdivisionMaxSteps);
-                        for (int i = 1; i <= steps; i++)
-                        {
-                            trail.AddPosition(Vector3.Lerp(previousRenderedBallWorldPos, currentRenderedPos, i / (float)steps));
-                        }
-                    }
+                    trail.AddPosition(currentRenderedPos);
                 }
-                previousRenderedBallWorldPos = currentRenderedPos;
-                hasPreviousRenderedBallWorldPos = true;
-            }
-            else
-            {
-                previousRenderedBallWorldPos = currentRenderedPos;
-                hasPreviousRenderedBallWorldPos = false;
             }
 
             // Synchronize Two-Layer Pause (Time.timeScale == 0f -> 3600s hold) and bounded 1/6 Slow-Motion extension:
@@ -1224,8 +1265,9 @@ namespace Presentation.Feedback
             float overlayDt = isTimeScalePaused ? 0f : renderFrameDt;
             if (midAirBurstTimer > 0f || originPuffTimer > 0f || spikeBeamTimer > 0f ||
                 groundCrossRingTimer > 0f || groundExplosionTimer > 0f || groundSonicWaveTimer > 0f ||
-                boomJumpRingTimer > 0f || jumpSpikeGroundTiltTimer > 0f || spikeSpeedPopupTimer > 0f ||
-                pointScoreRingTimer > 0f)
+                boomJumpRingTimer > 0f || jumpSpikeGroundTiltTimer > 0f ||
+                CurrentJumpSpikeGroundTiltAngleDeg != 0f || didClampMainCamOrthoSize ||
+                spikeSpeedPopupTimer > 0f || pointScoreRingTimer > 0f)
             {
                 UpdateOverlayVisuals(overlayDt);
             }
@@ -1243,14 +1285,22 @@ namespace Presentation.Feedback
                 {
                     float flowDt = Time.unscaledDeltaTime > 0.0001f ? Time.unscaledDeltaTime : (1f / 60f);
                     attackServeDotFlowPhase = Mathf.Repeat(attackServeDotFlowPhase + flowDt * attackServeDotFlowSpeed, 1f);
+                    if (!attackServeDotsRenderedThisFrame)
+                    {
+                        RenderAttackServeTrajectoryPreviewDots();
+                    }
                 }
                 else
                 {
                     attackServeDotFlowPhase = 0f;
+                    if (!areAttackServeDotsVisible && !attackServeDotsRenderedThisFrame)
+                    {
+                        RenderAttackServeTrajectoryPreviewDots();
+                    }
                 }
-                RenderAttackServeTrajectoryPreviewDots();
             }
 
+            attackServeDotsRenderedThisFrame = false;
             didTickAdvanceThisFrame = false;
         }
 
@@ -1271,7 +1321,6 @@ namespace Presentation.Feedback
         private void OnSnapshotCommitted(ulong tick)
         {
             if (boundTable == null || !boundTable.IsInitialized) return;
-            PushInspectorAttackServeConfigToRam();
 
             // A duplicate callback cannot replay a one-shot. A lower tick is a simulation reset.
             if (hasProcessedTick && tick == lastProcessedTick) return;
@@ -1334,9 +1383,12 @@ namespace Presentation.Feedback
                                     acceptedTouchEntity < 0 &&
                                     (frameDelta.sqrMagnitude < 0.000001f ||
                                      (Mathf.Abs(ball.ballSpeed) < 0.0001f && lastActiveBallSpeed >= minimumTrailSpeed));
+            bool nonTouchMidAirRedirect = hasPreviousBall && previousBall.stateFrame == -1 && ball.stateFrame == -1 &&
+                                          acceptedTouchEntity < 0 &&
+                                          DidNonTouchMidAirTrajectoryRedirect(previousBall, ball, lastActiveBallSpeed, lastActiveSignedBallSpeed);
             bool midRallyTrajectoryChanged = ball.stateFrame == -1 && hasPreviousBall && previousBall.stateFrame == -1 &&
                                              !serveOrReset && !teleported && !frozenSlowMoTick &&
-                                             (acceptedTouchEntity >= 0 || ballTrajectoryChangedThisTick);
+                                             (acceptedTouchEntity >= 0 || nonTouchMidAirRedirect);
             isLastTickSimFrozen = frozenSlowMoTick;
             if (enteredResetThisTick || teleported)
             {
@@ -1366,26 +1418,14 @@ namespace Presentation.Feedback
                 {
                     activeSpikeTier = 0;
                     lastActiveBallSpeed = Mathf.Abs(ball.ballSpeed);
+                    if (Mathf.Abs(ball.ballSpeed) > 0.0001f)
+                        lastActiveSignedBallSpeed = ball.ballSpeed;
+                    LastSpikeDisplayedPathSpeedKmh = 0f;
                     if (previousBall.ballSpeed * ball.ballSpeed < -0.01f)
                     {
                         spikeBeamTimer = 0f;
                         if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
                         if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
-                    }
-                }
-                else if (trail != null)
-                {
-                    // Purge pre-spike Set / incoming opponent vertices so the wide golden Spike ribbon and
-                    // 1/6 slow-motion extension start cleanly from the spiker's hand instead of inflating old trajectories.
-                    trail.Clear();
-                    if (Vector2.Distance(previousAnchor, anchor) <= TrailSubdivisionMaxStepMeters)
-                    {
-                        previousRenderedBallWorldPos = previousAnchor;
-                        hasPreviousRenderedBallWorldPos = true;
-                    }
-                    else
-                    {
-                        hasPreviousRenderedBallWorldPos = false;
                     }
                 }
             }
@@ -1423,6 +1463,7 @@ namespace Presentation.Feedback
                 if (ball.stateFrame == 0)
                 {
                     lastActiveBallSpeed = 0f;
+                    lastActiveSignedBallSpeed = 0f;
                     LastSpikeDisplayedPathSpeedKmh = 0f;
                 }
                 ClearTrail();
@@ -1481,17 +1522,6 @@ namespace Presentation.Feedback
             if (!strikeExplosionTriggeredThisTick)
             {
                 AdvanceStrikeFlightSonicTrackingOnTick(ball, anchor, teleported, frozenSlowMoTick, acceptedTouchEntity);
-            }
-
-            if (spikeBeamTimer > 0f && activeBall && spikeLaserBeam != null && acceptedTouchEntity < 0)
-            {
-                // Keep the jagged golden-yellow lightning bolt & dark burnt-amber shadow connected from
-                // the mid-air spike contact point down to the flying ball / floor impact point (matching reference image).
-                if (ball.stateFrame == -1)
-                {
-                    spikeLightningEndWorldPos = anchor;
-                }
-                UpdateSpikeLightningPolyline(spikeOriginWorldPos, spikeLightningEndWorldPos);
             }
 
             previousBall = ball;
@@ -1622,6 +1652,49 @@ namespace Presentation.Feedback
                    !Mathf.Approximately(current.trajC, previous.trajC);
         }
 
+        private static bool DidNonTouchMidAirTrajectoryRedirect(
+            SimulationEntityRecord previous,
+            SimulationEntityRecord current,
+            float latchedSpeedAbs,
+            float latchedSignedSpeed)
+        {
+            if (current.trajectoryType != previous.trajectoryType ||
+                !Mathf.Approximately(current.trajA, previous.trajA))
+            {
+                return true;
+            }
+
+            // C++ TrajectoryUpdate.cpp applies decreaseC != 0 on airborne ticks, which only decreases (or clamps) trajC
+            // and recalculates trajB while keeping trajA, trajectoryType, and ballSpeed constant. An upward jump in trajC
+            // indicates an external redirect (Bump/Set/net pop).
+            if (current.trajC > previous.trajC + MidAirTrajApexRiseThresholdPx)
+            {
+                return true;
+            }
+
+            float currAbs = Mathf.Abs(current.ballSpeed);
+            float prevAbs = Mathf.Abs(previous.ballSpeed);
+            if (currAbs > 0.0001f)
+            {
+                if (prevAbs > 0.0001f)
+                {
+                    return !Mathf.Approximately(current.ballSpeed, previous.ballSpeed);
+                }
+
+                if (Mathf.Abs(currAbs - latchedSpeedAbs) > 0.01f)
+                {
+                    return true;
+                }
+
+                if (Mathf.Abs(latchedSignedSpeed) > 0.0001f && current.ballSpeed * latchedSignedSpeed < 0f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool DidSpikeContactBall(SimulationEntityRecord character, SimulationEntityRecord ball,
             bool ballTrajectoryChangedThisTick)
         {
@@ -1688,8 +1761,7 @@ namespace Presentation.Feedback
                             spikeBeamTimer = 0f;
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
                             if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
-                            if (trail != null && defaultTrailGradient != null)
-                                trail.colorGradient = defaultTrailGradient;
+                            ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
                             if (PlayOneShot(bumpClip, bumpVolume))
                             {
                                 BumpSoundCount++;
@@ -1710,8 +1782,7 @@ namespace Presentation.Feedback
                             spikeBeamTimer = 0f;
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
                             if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
-                            if (trail != null && defaultTrailGradient != null)
-                                trail.colorGradient = defaultTrailGradient;
+                            ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
                         }
                     }
                     else if (ServeActionStatusId != -999 && character.actionStatus == ServeActionStatusId)
@@ -1770,25 +1841,30 @@ namespace Presentation.Feedback
             UpdateOverlayVisuals(0f);
         }
 
+        private void ApplyTrailGradientIfChanged(int gradientId, Gradient gradient)
+        {
+            if (trail == null || gradient == null) return;
+            if (lastAppliedTrailGradientId == gradientId) return;
+            lastAppliedTrailGradientId = gradientId;
+            trail.colorGradient = gradient;
+        }
+
         private void ApplySpikeTierTrail(SimActionState state)
         {
             if (state == SimActionState.SpikeLight)
             {
                 activeSpikeTier = 1;
-                if (trail != null && spikeLightTrailGradient != null)
-                    trail.colorGradient = spikeLightTrailGradient;
+                ApplyTrailGradientIfChanged(TrailGradientSpikeLightId, spikeLightTrailGradient);
             }
             else if (state == SimActionState.SpikeMedium)
             {
                 activeSpikeTier = 2;
-                if (trail != null && spikeMediumTrailGradient != null)
-                    trail.colorGradient = spikeMediumTrailGradient;
+                ApplyTrailGradientIfChanged(TrailGradientSpikeMediumId, spikeMediumTrailGradient);
             }
             else
             {
                 activeSpikeTier = 3;
-                if (trail != null && spikeStrongTrailGradient != null)
-                    trail.colorGradient = spikeStrongTrailGradient;
+                ApplyTrailGradientIfChanged(TrailGradientSpikeStrongId, spikeStrongTrailGradient);
             }
         }
 
@@ -1816,6 +1892,10 @@ namespace Presentation.Feedback
             if (active && candidateSpeed >= minimumTrailSpeed)
             {
                 lastActiveBallSpeed = candidateSpeed;
+                if (Mathf.Abs(ball.ballSpeed) >= 0.0001f)
+                {
+                    lastActiveSignedBallSpeed = ball.ballSpeed;
+                }
             }
 
             // Preserve latched C++ Sim flight speed ONLY during slow-motion frozen ticks or post-impact bounces (stateFrame > 0),
@@ -1861,8 +1941,7 @@ namespace Presentation.Feedback
             else if (isHighSpeedServeFlight && simSpeed >= HighSpeedConnectingThresholdSim)
             {
                 baseTrailTime = Mathf.Max(0.05f, fastTrailDuration);
-                if (highSpeedServeTrailGradient != null)
-                    trail.colorGradient = highSpeedServeTrailGradient;
+                ApplyTrailGradientIfChanged(TrailGradientHighSpeedServeId, highSpeedServeTrailGradient);
             }
             else
             {
@@ -1870,8 +1949,7 @@ namespace Presentation.Feedback
                 float minLowTime = Mathf.Max(0.05f, slowTrailDuration);
                 float maxLowTime = Mathf.Max(minLowTime, fastTrailDuration * 0.72f);
                 baseTrailTime = Mathf.Lerp(minLowTime, maxLowTime, lowSpeedT);
-                if (defaultTrailGradient != null)
-                    trail.colorGradient = defaultTrailGradient;
+                ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
             }
 
             float activeTrailTime = Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
@@ -1905,7 +1983,21 @@ namespace Presentation.Feedback
             midAirBurstTimer = MidAirBurstDuration;
             originPuffTimer = OriginPuffDuration;
             spikeBeamTimer = SpikeBeamMaxDuration;
-            spikeLightningEndWorldPos = currentBallWorldPos;
+            Vector3 initialFlashDir;
+            if (ball.hasBallTrajectory && Mathf.Abs(ball.trajA) > 0.0000001f)
+            {
+                float slope = 2f * ball.trajA * (ball.posX + ball.trajB);
+                initialFlashDir = new Vector3(spikeDirectionSign, slope * spikeDirectionSign, 0f).normalized;
+            }
+            else if (currentBallVelocityDir.sqrMagnitude > 0.001f)
+            {
+                initialFlashDir = currentBallVelocityDir.normalized;
+            }
+            else
+            {
+                initialFlashDir = new Vector3(spikeDirectionSign * 0.85f, -0.52f, 0f).normalized;
+            }
+            spikeLightningEndWorldPos = spikeOriginWorldPos + initialFlashDir * SpikeContactFlashLengthMeters;
 
             if (spikeLaserBeam != null)
             {
@@ -2030,16 +2122,26 @@ namespace Presentation.Feedback
             {
                 preBounceSimSpeed = lastActiveBallSpeed;
             }
-            float fallbackSpeedKmh = preBounceSimSpeed > JumpSpikeScreenV0BoostThreshold
-                ? (preBounceSimSpeed / JumpSpikeScreenV0BoostFactor) * SimSpeedToKmhScale
-                : preBounceSimSpeed * SimSpeedToKmhScale;
+            if (preBounceSimSpeed <= 0.0001f && hasPreviousBall)
+            {
+                preBounceSimSpeed = Mathf.Max(0.50f, Mathf.Abs(previousBall.posY - ball.posY));
+            }
+            SimulationEntityRecord preBounceRefBall = (hasPreviousBall && previousBall.hasBallTrajectory) ? previousBall : ball;
+            float pythagoreanFallbackKmh = ComputeStrikeDisplayedSpeedKmh(preBounceRefBall, isSpikeAction: false, out _, out _, out _, out _);
+            float fallbackSpeedKmh = pythagoreanFallbackKmh > 0.01f
+                ? pythagoreanFallbackKmh
+                : preBounceSimSpeed * SimPxPerTickToKmh;
             float speedKmhForTilt = LastSpikeDisplayedPathSpeedKmh > 0.01f
                 ? LastSpikeDisplayedPathSpeedKmh
                 : fallbackSpeedKmh;
             LastGroundTiltImpactSpeedKmh = speedKmhForTilt;
 
-            float targetTiltAngleMag = ComputeGroundTiltAngleDegrees(speedKmhForTilt);
-            float tiltDir = spikeDirectionSign >= 0f ? -1f : 1f;
+            float clampedMaxTiltDeg = Mathf.Clamp(maxGroundTiltAngleDegrees, MinGroundTiltMaxAngleDeg, MaxGroundTiltMaxAngleDeg);
+            float targetTiltAngleMag = Mathf.Min(ComputeGroundTiltAngleDegrees(speedKmhForTilt), clampedMaxTiltDeg);
+            // Landing-side directional tilt: right court (contact.x >= netWorldX) -> +tiltDeg (camera CCW, right side of view dips down);
+            // left court (contact.x < netWorldX) -> -tiltDeg (camera CW, left side of view dips down).
+            float netWorldX = CourtGeometry.ToWorldX(CourtGeometry.NetX);
+            float tiltDir = contact.x >= netWorldX ? 1f : -1f;
             float tiltDeg = tiltDir * targetTiltAngleMag;
             LastJumpSpikeGroundTiltAngleDeg = tiltDeg;
             CurrentJumpSpikeGroundTiltAngleDeg = tiltDeg;
@@ -2049,31 +2151,16 @@ namespace Presentation.Feedback
 
             if (spikeLaserBeam != null)
             {
-                if (isJumpSpikeOrSpikeLanding)
-                {
-                    // Latch the jagged golden-yellow lightning bolt endpoint to the floor impact center
-                    // so the mid-air-to-floor lightning bolt + dark shadow remains visible during the ground ellipse ring!
-                    spikeLightningEndWorldPos = contact;
-                    spikeBeamTimer = Mathf.Max(spikeBeamTimer, groundSonicWaveDuration * 0.82f);
-                    UpdateSpikeLightningPolyline(spikeOriginWorldPos, spikeLightningEndWorldPos);
-                    spikeLaserBeam.enabled = true;
-                    if (spikeLaserBeamShadow != null)
-                        spikeLaserBeamShadow.enabled = true;
-                }
-                else
-                {
-                    spikeBeamTimer = 0f;
-                    spikeLaserBeam.enabled = false;
-                    if (spikeLaserBeamShadow != null)
-                        spikeLaserBeamShadow.enabled = false;
-                }
+                spikeBeamTimer = 0f;
+                spikeLaserBeam.enabled = false;
+                if (spikeLaserBeamShadow != null)
+                    spikeLaserBeamShadow.enabled = false;
             }
 
-            // Speed is 100% computed from C++ Sim layer ball.ballSpeed (|traj->speed|);
-            // Top-center HUD popup is triggered on eventSpike (when spike hits the ball in EmitSpikeShockwave).
+            // Preserve coherent Pythagorean km/h across Spike HUD contact and floor impact diagnostics.
             float simImpactSpeed = Mathf.Abs(ball.ballSpeed) > 0.0001f ? Mathf.Abs(ball.ballSpeed) : lastActiveBallSpeed;
             LastSpikeImpactSimSpeed = simImpactSpeed;
-            LastSpikeImpactKmh = Mathf.RoundToInt(simImpactSpeed * SimSpeedToKmhScale);
+            LastSpikeImpactKmh = Mathf.RoundToInt(speedKmhForTilt);
 
             UpdateOverlayVisuals(0f);
 
@@ -2140,7 +2227,7 @@ namespace Presentation.Feedback
             spikeStrongTrailGradient = CreateSpikeStrongTrailGradient();
             trail.emitting = false;
             trail.time = slowTrailDuration;
-            trail.minVertexDistance = 0.025f;
+            trail.minVertexDistance = DefaultTrailMinVertexDistanceMeters;
             trail.alignment = LineAlignment.View;
             trail.textureMode = LineTextureMode.Stretch;
             // Rectangular-corner ribbon profile (0 cap vertices, 0 corner vertices, constant 1.0f width from head to tail instead of meteor cone)
@@ -2148,7 +2235,8 @@ namespace Presentation.Feedback
             trail.numCapVertices = 0;
             trail.widthCurve = AnimationCurve.Constant(0f, 1f, 1f);
             trail.widthMultiplier = CourtGeometry.ToWorldLength(slowTrailWidth);
-            trail.colorGradient = defaultTrailGradient;
+            lastAppliedTrailGradientId = TrailGradientNoneId;
+            ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
             trail.autodestruct = false;
             SpriteRenderer sprite = GetComponent<SpriteRenderer>();
             if (sprite != null)
@@ -2796,23 +2884,67 @@ namespace Presentation.Feedback
             return gradient;
         }
 
+        private static readonly GradientColorKey[] SpikeLightColorKeys =
+        {
+            new GradientColorKey(new Color(1.00f, 0.98f, 0.66f), 0f),
+            new GradientColorKey(new Color(1.00f, 0.85f, 0.18f), 0.50f),
+            new GradientColorKey(new Color(0.72f, 0.43f, 0.02f), 1f)
+        };
+
+        private static readonly GradientAlphaKey[] SpikeLightAlphaKeys =
+        {
+            new GradientAlphaKey(0.95f, 0f),
+            new GradientAlphaKey(0.50f, 0.48f),
+            new GradientAlphaKey(0f, 1f)
+        };
+
+        private static readonly GradientColorKey[] SpikeMediumColorKeys =
+        {
+            new GradientColorKey(new Color(1.00f, 0.94f, 0.40f), 0f),
+            new GradientColorKey(new Color(1.00f, 0.80f, 0.08f), 0.50f),
+            new GradientColorKey(new Color(0.62f, 0.35f, 0.02f), 1f)
+        };
+
+        private static readonly GradientAlphaKey[] SpikeMediumAlphaKeys =
+        {
+            new GradientAlphaKey(0.97f, 0f),
+            new GradientAlphaKey(0.52f, 0.50f),
+            new GradientAlphaKey(0f, 1f)
+        };
+
+        private static readonly GradientColorKey[] SpikeStrongColorKeys =
+        {
+            new GradientColorKey(new Color(1.00f, 0.94f, 0.36f), 0f),
+            new GradientColorKey(new Color(1.00f, 0.82f, 0.08f), 0.52f),
+            new GradientColorKey(new Color(0.56f, 0.30f, 0.02f), 1f)
+        };
+
+        private static readonly GradientAlphaKey[] SpikeStrongAlphaKeys =
+        {
+            new GradientAlphaKey(0.98f, 0f),
+            new GradientAlphaKey(0.55f, 0.52f),
+            new GradientAlphaKey(0f, 1f)
+        };
+
+        private static readonly GradientColorKey[] SpikeShadowColorKeys =
+        {
+            new GradientColorKey(new Color(0.42f, 0.21f, 0.04f), 0f),
+            new GradientColorKey(new Color(0.32f, 0.15f, 0.03f), 0.60f),
+            new GradientColorKey(new Color(0.20f, 0.09f, 0.02f), 1f)
+        };
+
+        private static readonly GradientAlphaKey[] SpikeShadowAlphaKeys =
+        {
+            new GradientAlphaKey(0.58f, 0f),
+            new GradientAlphaKey(0.48f, 0.72f),
+            new GradientAlphaKey(0f, 1f)
+        };
+
         private static Gradient CreateSpikeLightTrailGradient()
         {
             // SpikeLight: Bright White-Gold -> Golden-Yellow connecting ribbon (#FFFAA8 -> #FFD82E -> #B86E05) with progressive tail fade
             var gradient = new Gradient();
-            gradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(1.00f, 0.98f, 0.66f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.85f, 0.18f), 0.50f),
-                    new GradientColorKey(new Color(0.72f, 0.43f, 0.02f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0.95f, 0f),
-                    new GradientAlphaKey(0.50f, 0.48f),
-                    new GradientAlphaKey(0f, 1f)
-                });
+            gradient.SetKeys(SpikeLightColorKeys, SpikeLightAlphaKeys);
             return gradient;
         }
 
@@ -2820,19 +2952,7 @@ namespace Presentation.Feedback
         {
             // SpikeMedium: Electric Golden-Yellow -> Warm Amber connecting ribbon (#FFF066 -> #FFCC14 -> #9E5804) with progressive tail fade
             var gradient = new Gradient();
-            gradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(1.00f, 0.94f, 0.40f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.80f, 0.08f), 0.50f),
-                    new GradientColorKey(new Color(0.62f, 0.35f, 0.02f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0.97f, 0f),
-                    new GradientAlphaKey(0.52f, 0.50f),
-                    new GradientAlphaKey(0f, 1f)
-                });
+            gradient.SetKeys(SpikeMediumColorKeys, SpikeMediumAlphaKeys);
             return gradient;
         }
 
@@ -2840,19 +2960,7 @@ namespace Presentation.Feedback
         {
             // SpikeStrong / Spike (Golden-Yellow Lightning Streak #FFD82E -> #F5B800 -> #7A4204) with progressive tail fade
             var gradient = new Gradient();
-            gradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(1.00f, 0.94f, 0.36f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.82f, 0.08f), 0.52f),
-                    new GradientColorKey(new Color(0.56f, 0.30f, 0.02f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0.98f, 0f),
-                    new GradientAlphaKey(0.55f, 0.52f),
-                    new GradientAlphaKey(0f, 1f)
-                });
+            gradient.SetKeys(SpikeStrongColorKeys, SpikeStrongAlphaKeys);
             return gradient;
         }
 
@@ -2860,19 +2968,7 @@ namespace Presentation.Feedback
         {
             // Dark Burnt-Amber / Smoky Brown-Orange shadow streak offset behind the golden lightning bolt
             var gradient = new Gradient();
-            gradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(0.42f, 0.21f, 0.04f), 0f),
-                    new GradientColorKey(new Color(0.32f, 0.15f, 0.03f), 0.60f),
-                    new GradientColorKey(new Color(0.20f, 0.09f, 0.02f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0.58f, 0f),
-                    new GradientAlphaKey(0.48f, 0.72f),
-                    new GradientAlphaKey(0f, 1f)
-                });
+            gradient.SetKeys(SpikeShadowColorKeys, SpikeShadowAlphaKeys);
             return gradient;
         }
 
@@ -2941,7 +3037,8 @@ namespace Presentation.Feedback
             spikeSpeedPopupText.lineSpacing = 0.88f;
             spikeSpeedPopupText.fontStyle = FontStyle.Bold;
             spikeSpeedPopupText.richText = false;
-            spikeSpeedPopupText.color = Color.white;
+            spikeSpeedPopupText.color = new Color(1f, 1f, 1f, 0f);
+            spikeSpeedPopupTransform.localScale = Vector3.zero;
             spikeSpeedPopupRenderer = popupObj.GetComponent<MeshRenderer>();
             if (spikeSpeedPopupRenderer != null)
             {
@@ -2985,7 +3082,7 @@ namespace Presentation.Feedback
                 outlineText.lineSpacing = 0.88f;
                 outlineText.fontStyle = FontStyle.Bold;
                 outlineText.richText = false;
-                outlineText.color = Color.black;
+                outlineText.color = new Color(0f, 0f, 0f, 0f);
                 spikeSpeedPopupOutlineTexts[i] = outlineText;
 
                 MeshRenderer outlineRenderer = outlineObj.GetComponent<MeshRenderer>();
@@ -3055,30 +3152,37 @@ namespace Presentation.Feedback
             if (spikeLaserBeamShadow != null && spikeLaserBeamShadow.positionCount != SpikeLightningVertexCount)
                 spikeLaserBeamShadow.positionCount = SpikeLightningVertexCount;
 
-            Vector3 delta = endWorld - startWorld;
-            float length = delta.magnitude;
-            Vector3 dir = length > 0.001f ? (delta / length) : new Vector3(spikeDirectionSign, -0.7f, 0f).normalized;
-            Vector3 perp = new Vector3(-dir.y, dir.x, 0f);
-            float kinkAmp = Mathf.Clamp(length * 0.065f, 0.05f, 0.24f);
-            // Jagged zig-zag offsets matching the reference screenshot's golden lightning bolt
-            float[] zigOffsets = { 0f, 0.55f, -0.70f, 0.85f, -0.60f, 0.35f, 0f };
-            Vector3 shadowOffset = new Vector3(-spikeDirectionSign * 0.11f, -0.16f, 0f);
-
+            // Concise, smooth contact-flash streak localized at spikeOriginWorldPos (zero zig-zag chord or detached shadow line
+            // competing with the continuous curved TrailRenderer ribbon).
             for (int i = 0; i < SpikeLightningVertexCount; i++)
             {
                 float t = i / (float)(SpikeLightningVertexCount - 1);
-                Vector3 pt = Vector3.Lerp(startWorld, endWorld, t) + perp * (zigOffsets[i] * kinkAmp * spikeDirectionSign);
+                Vector3 pt = Vector3.Lerp(startWorld, endWorld, t);
                 spikeLaserBeam.SetPosition(i, pt);
                 if (spikeLaserBeamShadow != null)
                 {
-                    spikeLaserBeamShadow.SetPosition(i, pt + shadowOffset);
+                    spikeLaserBeamShadow.SetPosition(i, pt);
                 }
             }
         }
 
-        private static Vector3 ComputeTopCenterPopupWorldPosition()
+        private Camera GetCachedMainCamera()
         {
-            Camera mainCam = Camera.main;
+            if (cachedMainCamera != null && cachedMainCamera.isActiveAndEnabled)
+            {
+                return cachedMainCamera;
+            }
+            cachedMainCamera = Camera.main;
+            return cachedMainCamera;
+        }
+
+        private Vector3 ComputeTopCenterPopupWorldPosition()
+        {
+            return ComputeTopCenterPopupWorldPosition(GetCachedMainCamera());
+        }
+
+        private static Vector3 ComputeTopCenterPopupWorldPosition(Camera mainCam)
+        {
             if (mainCam != null)
             {
                 Vector3 camPos = mainCam.transform.position;
@@ -3113,42 +3217,150 @@ namespace Presentation.Feedback
 
         private void CacheTiltableSceneObjects()
         {
-            // Unified Camera-View Tilt:
-            // Do NOT rotate individual world objects around separate local pivots (which detaches characters from the floor,
-            // leaves useWorldSpace=true CourtLineRenderer and Boom Rings at 0 deg, and cancels out camera rotation!).
-            // Instead, reset any stale localRotation on world objects to identity and cache all Camera / VCam transforms
-            // so tilting the camera view tilts 100% of every element on screen (background, court lines, net, characters,
-            // ball, shadow, trail, lightning bolt, boom rings, and popup HUD) coherently around the screen center!
+            // Unified Camera-View Tilt (zero writes to SimulationEntityReader or non-camera world Transforms):
+            // Cache ONLY scene Camera components and the "ArenaBackground" SpriteRenderer for pre-cull frustum clamping.
             Camera[] cameras = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Include);
-            SimulationEntityReader[] readers = UnityEngine.Object.FindObjectsByType<SimulationEntityReader>(FindObjectsInactive.Include);
             SpriteRenderer[] renderers = UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include);
             var list = new System.Collections.Generic.List<Transform>(8);
+            var camList = new System.Collections.Generic.List<Camera>(8);
             for (int i = 0; i < cameras.Length; i++)
             {
                 if (cameras[i] != null && cameras[i].gameObject.scene.IsValid() && !list.Contains(cameras[i].transform))
                 {
                     list.Add(cameras[i].transform);
+                    camList.Add(cameras[i]);
                 }
             }
-            for (int i = 0; i < readers.Length; i++)
-            {
-                if (readers[i] != null && readers[i].gameObject.scene.IsValid())
-                {
-                    readers[i].transform.localRotation = Quaternion.identity;
-                }
-            }
+            cachedArenaBackgroundRenderer = null;
+            attemptedLazyArenaBackgroundLookup = false;
             for (int i = 0; i < renderers.Length; i++)
             {
-                if (renderers[i] != null && renderers[i].gameObject.scene.IsValid())
+                SpriteRenderer sr = renderers[i];
+                if (sr != null && sr.gameObject.scene.IsValid() && sr.gameObject.name == "ArenaBackground")
                 {
-                    Transform root = renderers[i].transform.root;
-                    if (root != null && root.GetComponent<Camera>() == null)
-                    {
-                        root.localRotation = Quaternion.identity;
-                    }
+                    cachedArenaBackgroundRenderer = sr;
+                    break;
                 }
             }
             cachedTiltableTransforms = list.ToArray();
+            cachedTiltableCameras = camList.ToArray();
+        }
+
+        private bool TryGetArenaBackgroundBounds(out Bounds bgBounds)
+        {
+            if (cachedArenaBackgroundRenderer == null && !attemptedLazyArenaBackgroundLookup)
+            {
+                attemptedLazyArenaBackgroundLookup = true;
+                SpriteRenderer[] renderers = UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    SpriteRenderer sr = renderers[i];
+                    if (sr != null && sr.gameObject.scene.IsValid() && sr.gameObject.name == "ArenaBackground")
+                    {
+                        cachedArenaBackgroundRenderer = sr;
+                        break;
+                    }
+                }
+            }
+
+            if (cachedArenaBackgroundRenderer != null && cachedArenaBackgroundRenderer.sprite != null)
+            {
+                bgBounds = cachedArenaBackgroundRenderer.bounds;
+                if (bgBounds.size.x > 1.0f && bgBounds.size.y > 1.0f)
+                {
+                    return true;
+                }
+            }
+
+            bgBounds = default;
+            return false;
+        }
+
+        private void ApplyCameraTiltAndClamp(Camera cam, float tiltAngleDeg)
+        {
+            if (cam == null || cam.cameraType != CameraType.Game) return;
+
+            Camera mainCam = GetCachedMainCamera();
+            bool isMainCam = cam == mainCam;
+            if (Mathf.Abs(tiltAngleDeg) <= CameraTiltActiveEpsilonDeg)
+            {
+                cam.transform.localRotation = Quaternion.identity;
+                if (isMainCam && didClampMainCamOrthoSize)
+                {
+                    if (cam.orthographic && Mathf.Abs(cam.orthographicSize - lastAppliedClampedMainCamOrthoSize) < 0.01f)
+                    {
+                        cam.orthographicSize = savedPreClampMainCamOrthoSize;
+                    }
+                    didClampMainCamOrthoSize = false;
+                }
+                return;
+            }
+
+            cam.transform.localRotation = Quaternion.Euler(0f, 0f, tiltAngleDeg);
+
+            if (!cam.orthographic || !TryGetArenaBackgroundBounds(out Bounds bgBounds))
+            {
+                return;
+            }
+
+            int bgLayerMask = 1 << cachedArenaBackgroundRenderer.gameObject.layer;
+            if ((cam.cullingMask & bgLayerMask) == 0)
+            {
+                return;
+            }
+
+            float aspect = cam.aspect > 0.01f ? cam.aspect : (16f / 9f);
+            float rad = Mathf.Abs(tiltAngleDeg) * Mathf.Deg2Rad;
+            float cosA = Mathf.Cos(rad);
+            float sinA = Mathf.Sin(rad);
+
+            float bgMinX = bgBounds.min.x;
+            float bgMaxX = bgBounds.max.x;
+            float bgMinY = bgBounds.min.y;
+            float bgMaxY = bgBounds.max.y;
+            float availHalfW = Mathf.Max(0.5f, (bgMaxX - bgMinX) * 0.5f - BackgroundEdgeSafetyMarginMeters);
+            float availHalfH = Mathf.Max(0.5f, (bgMaxY - bgMinY) * 0.5f - BackgroundEdgeSafetyMarginMeters);
+
+            float maxSafeOrthoW = availHalfW / Mathf.Max(0.01f, aspect * cosA + sinA);
+            float maxSafeOrthoH = availHalfH / Mathf.Max(0.01f, aspect * sinA + cosA);
+            float maxSafeOrthoSize = Mathf.Min(maxSafeOrthoW, maxSafeOrthoH);
+
+            if (isMainCam)
+            {
+                if (!didClampMainCamOrthoSize || Mathf.Abs(cam.orthographicSize - lastAppliedClampedMainCamOrthoSize) > 0.01f)
+                {
+                    savedPreClampMainCamOrthoSize = cam.orthographicSize;
+                }
+                float baseOrtho = didClampMainCamOrthoSize ? savedPreClampMainCamOrthoSize : cam.orthographicSize;
+                if (baseOrtho > maxSafeOrthoSize)
+                {
+                    cam.orthographicSize = maxSafeOrthoSize;
+                    lastAppliedClampedMainCamOrthoSize = maxSafeOrthoSize;
+                    didClampMainCamOrthoSize = true;
+                }
+                else if (didClampMainCamOrthoSize)
+                {
+                    cam.orthographicSize = savedPreClampMainCamOrthoSize;
+                    didClampMainCamOrthoSize = false;
+                }
+            }
+            else if (cam.orthographicSize > maxSafeOrthoSize)
+            {
+                cam.orthographicSize = maxSafeOrthoSize;
+            }
+
+            float h = cam.orthographicSize;
+            float rotHalfW = h * (aspect * cosA + sinA) + BackgroundEdgeSafetyMarginMeters;
+            float rotHalfH = h * (aspect * sinA + cosA) + BackgroundEdgeSafetyMarginMeters;
+            float minCamX = bgMinX + rotHalfW;
+            float maxCamX = bgMaxX - rotHalfW;
+            float minCamY = bgMinY + rotHalfH;
+            float maxCamY = bgMaxY - rotHalfH;
+
+            Vector3 pos = cam.transform.position;
+            pos.x = minCamX <= maxCamX ? Mathf.Clamp(pos.x, minCamX, maxCamX) : (bgMinX + bgMaxX) * 0.5f;
+            pos.y = minCamY <= maxCamY ? Mathf.Clamp(pos.y, minCamY, maxCamY) : (bgMinY + bgMaxY) * 0.5f;
+            cam.transform.position = pos;
         }
 
         private void OnBeginCameraRenderingTilt(ScriptableRenderContext context, Camera cam)
@@ -3158,30 +3370,30 @@ namespace Presentation.Feedback
 
         private void OnCameraPreCullTilt(Camera cam)
         {
-            if (cam == null) return;
-            if (Mathf.Abs(CurrentJumpSpikeGroundTiltAngleDeg) > 0.0001f)
+            if (cam == null || cam.cameraType != CameraType.Game) return;
+            if (Mathf.Abs(CurrentJumpSpikeGroundTiltAngleDeg) > CameraTiltActiveEpsilonDeg)
             {
-                cam.transform.localRotation = Quaternion.Euler(0f, 0f, CurrentJumpSpikeGroundTiltAngleDeg);
+                ApplyCameraTiltAndClamp(cam, CurrentJumpSpikeGroundTiltAngleDeg);
             }
         }
 
         private void ApplyWorldObjectsTilt(float tiltAngleDeg)
         {
-            CurrentJumpSpikeGroundTiltAngleDeg = tiltAngleDeg;
-            Quaternion rot = Quaternion.Euler(0f, 0f, tiltAngleDeg);
-            Camera mainCam = Camera.main;
+            float effectiveTiltDeg = Mathf.Abs(tiltAngleDeg) > CameraTiltActiveEpsilonDeg ? tiltAngleDeg : 0f;
+            CurrentJumpSpikeGroundTiltAngleDeg = effectiveTiltDeg;
+            Camera mainCam = GetCachedMainCamera();
             if (mainCam != null)
             {
-                mainCam.transform.localRotation = rot;
+                ApplyCameraTiltAndClamp(mainCam, effectiveTiltDeg);
             }
-            if (cachedTiltableTransforms != null)
+            if (cachedTiltableCameras != null)
             {
-                for (int i = 0; i < cachedTiltableTransforms.Length; i++)
+                for (int i = 0; i < cachedTiltableCameras.Length; i++)
                 {
-                    Transform t = cachedTiltableTransforms[i];
-                    if (t != null)
+                    Camera cachedCam = cachedTiltableCameras[i];
+                    if (cachedCam != null && cachedCam != mainCam)
                     {
-                        t.localRotation = rot;
+                        ApplyCameraTiltAndClamp(cachedCam, effectiveTiltDeg);
                     }
                 }
             }
@@ -3202,21 +3414,9 @@ namespace Presentation.Feedback
                 {
                     sonicCrescentRenderer.enabled = midAirBurstTimer > 0f;
                     float scale = Mathf.Lerp(CrescentStartScale, CrescentEndScale, progress);
-                    Vector3 beamDelta = currentBallWorldPos - spikeOriginWorldPos;
-                    if (beamDelta.sqrMagnitude > 0.0016f && currentBallWorldPos.y <= spikeOriginWorldPos.y + 0.05f)
-                    {
-                        float ringDist = Mathf.Min(beamDelta.magnitude * SonicRingShaftFraction, MaxLaserBeamTailLength * 0.65f);
-                        Vector3 ringDir = currentBallVelocityDir.sqrMagnitude > 0.001f ? currentBallVelocityDir : beamDelta.normalized;
-                        sonicCrescentTransform.position = currentBallWorldPos - ringDir * ringDist;
-                        float beamAngleDeg = Mathf.Atan2(ringDir.y, ringDir.x) * Mathf.Rad2Deg;
-                        sonicCrescentTransform.localRotation = Quaternion.Euler(0f, 0f, beamAngleDeg);
-                    }
-                    else
-                    {
-                        Vector3 offset = new Vector3(-spikeDirectionSign * Mathf.Lerp(0.06f, 0.22f, progress), 0.04f, 0f);
-                        sonicCrescentTransform.position = spikeOriginWorldPos + offset;
-                        sonicCrescentTransform.localRotation = Quaternion.Euler(0f, 0f, spikeDirectionSign >= 0f ? -18f : 162f);
-                    }
+                    Vector3 offset = new Vector3(-spikeDirectionSign * Mathf.Lerp(0.06f, 0.18f, progress), 0.04f, 0f);
+                    sonicCrescentTransform.position = spikeOriginWorldPos + offset;
+                    sonicCrescentTransform.localRotation = Quaternion.Euler(0f, 0f, spikeDirectionSign >= 0f ? -18f : 162f);
                     sonicCrescentTransform.localScale = new Vector3(scale / parentScaleX, scale / parentScaleY, 1f);
                     sonicCrescentRenderer.color = new Color(1f, 1f, 1f, alpha * 0.96f);
                 }
@@ -3282,17 +3482,20 @@ namespace Presentation.Feedback
                 {
                     spikeLaserBeam.enabled = beamActive;
                     spikeLaserBeam.widthMultiplier = currentBeamWidth;
-                    ApplySmoothBeamFadeGradient(spikeLaserBeam,
-                        activeSpikeTier == 1
-                            ? spikeLightTrailGradient
-                            : (activeSpikeTier == 2 ? spikeMediumTrailGradient : spikeStrongTrailGradient),
+                    GradientColorKey[] srcBeamCols = activeSpikeTier == 1
+                        ? SpikeLightColorKeys
+                        : (activeSpikeTier == 2 ? SpikeMediumColorKeys : SpikeStrongColorKeys);
+                    GradientAlphaKey[] srcBeamAlphas = activeSpikeTier == 1
+                        ? SpikeLightAlphaKeys
+                        : (activeSpikeTier == 2 ? SpikeMediumAlphaKeys : SpikeStrongAlphaKeys);
+                    ApplySmoothBeamFadeGradient(spikeLaserBeam, srcBeamCols, srcBeamAlphas,
                         runtimeSpikeBeamGradient, cachedBeamColorKeys, cachedBeamAlphaKeys, beamAlphaFade);
                 }
                 if (spikeLaserBeamShadow != null)
                 {
                     spikeLaserBeamShadow.enabled = beamActive;
                     spikeLaserBeamShadow.widthMultiplier = currentBeamWidth * 1.35f;
-                    ApplySmoothBeamFadeGradient(spikeLaserBeamShadow, spikeLightningShadowGradient,
+                    ApplySmoothBeamFadeGradient(spikeLaserBeamShadow, SpikeShadowColorKeys, SpikeShadowAlphaKeys,
                         runtimeSpikeBeamShadowGradient, cachedBeamShadowColorKeys, cachedBeamShadowAlphaKeys, beamAlphaFade);
                 }
             }
@@ -3408,16 +3611,17 @@ namespace Presentation.Feedback
                 jumpSpikeGroundTiltTimer = Mathf.Max(0f, jumpSpikeGroundTiltTimer - dt);
                 float totalTiltDur = Mathf.Max(0.01f, jumpSpikeGroundTiltDuration);
                 float tiltElapsedFraction = 1f - Mathf.Clamp01(jumpSpikeGroundTiltTimer / totalTiltDur);
-                // Hold the full 20.0 deg screen rotation for the initial plateau (25% of 0.90s duration) before smoothly damping back to 0 deg
+                // Hold the full screen rotation for the initial plateau (25% of 0.90s duration) before smoothly damping back to 0 deg
                 float decayRatio = tiltElapsedFraction <= GroundTiltHoldPlateauFraction
                     ? 1.0f
                     : Mathf.Clamp01(1f - ((tiltElapsedFraction - GroundTiltHoldPlateauFraction) /
                                           Mathf.Max(0.01f, 1f - GroundTiltHoldPlateauFraction)));
                 float dampedTilt = LastJumpSpikeGroundTiltAngleDeg * (decayRatio * decayRatio);
-                ApplyWorldObjectsTilt(jumpSpikeGroundTiltTimer > 0f ? dampedTilt : 0f);
+                ApplyWorldObjectsTilt(jumpSpikeGroundTiltTimer > 0f && Mathf.Abs(dampedTilt) > CameraTiltActiveEpsilonDeg ? dampedTilt : 0f);
             }
-            else if (Mathf.Abs(CurrentJumpSpikeGroundTiltAngleDeg) > 0.001f)
+            else if (CurrentJumpSpikeGroundTiltAngleDeg != 0f || didClampMainCamOrthoSize)
             {
+                CurrentJumpSpikeGroundTiltAngleDeg = 0f;
                 ApplyWorldObjectsTilt(0f);
             }
 
@@ -3426,38 +3630,15 @@ namespace Presentation.Feedback
                 float popupDt = dt > 0f ? dt : Time.deltaTime;
                 spikeSpeedPopupTimer = Mathf.Max(0f, spikeSpeedPopupTimer - popupDt);
                 simSpeedPopupTimer = spikeSpeedPopupTimer;
-                float elapsed = Mathf.Max(0f, SimSpeedPopupDurationSeconds - simSpeedPopupTimer);
-                ComputeSimSpeedPopupAnimation(elapsed, out float animScale, out float yRiseOffsetPx, out float alpha);
-
-                float currentScale = SpikeSpeedPopupTargetScale * animScale;
-                bool popupVisible = spikeSpeedPopupTimer > 0f && animScale > 0.01f && alpha > 0.01f;
-                spikeSpeedPopupOrigin = ComputeTopCenterPopupWorldPosition();
-                if (spikeSpeedPopupRenderer != null && spikeSpeedPopupTransform != null && spikeSpeedPopupText != null)
+                bool popupActive = spikeSpeedPopupTimer > 0f;
+                // OnGUI renders the visible 2-column HUD; keep 8 outline MeshRenderers disabled and main TextMesh at
+                // localScale = Vector3.zero (alpha = 0) so zero glyphs rasterize while preserving P04 active-VFX checks.
+                if (spikeSpeedPopupRenderer != null && spikeSpeedPopupRenderer.enabled != popupActive)
                 {
-                    Camera mainCam = Camera.main;
-                    Vector3 upDir = mainCam != null ? mainCam.transform.up : Vector3.up;
-                    float worldRiseOffset = -yRiseOffsetPx * 0.0045f;
-                    spikeSpeedPopupRenderer.enabled = popupVisible;
-                    spikeSpeedPopupTransform.position = spikeSpeedPopupOrigin + upDir * worldRiseOffset;
-                    spikeSpeedPopupTransform.rotation = mainCam != null
-                        ? mainCam.transform.rotation
-                        : Quaternion.Euler(0f, 0f, CurrentJumpSpikeGroundTiltAngleDeg);
-                    spikeSpeedPopupTransform.localScale = new Vector3(
-                        currentScale / parentScaleX,
-                        currentScale / parentScaleY,
-                        1f);
-                    // World TextMesh stays synced for P04 acceptance tests while OnGUI renders the crisp 2-column horizontal HUD + pills
-                    spikeSpeedPopupText.color = new Color(1f, 1f, 1f, 0f);
-                }
-                for (int i = 0; i < SpikeSpeedPopupOutlineCount; i++)
-                {
-                    if (spikeSpeedPopupOutlineRenderers[i] != null)
-                        spikeSpeedPopupOutlineRenderers[i].enabled = popupVisible;
-                    if (spikeSpeedPopupOutlineTexts[i] != null)
-                        spikeSpeedPopupOutlineTexts[i].color = new Color(0f, 0f, 0f, 0f);
+                    spikeSpeedPopupRenderer.enabled = popupActive;
                 }
             }
-            else if (spikeSpeedPopupRenderer != null)
+            else if (spikeSpeedPopupRenderer != null && spikeSpeedPopupRenderer.enabled)
             {
                 simSpeedPopupTimer = 0f;
                 SetSpikePopupEnabled(false);
@@ -3496,8 +3677,9 @@ namespace Presentation.Feedback
             jumpSpikeGroundTiltTimer = 0f;
             spikeSpeedPopupTimer = 0f;
             simSpeedPopupTimer = 0f;
-            if (Mathf.Abs(CurrentJumpSpikeGroundTiltAngleDeg) > 0.001f)
+            if (CurrentJumpSpikeGroundTiltAngleDeg != 0f || didClampMainCamOrthoSize)
             {
+                CurrentJumpSpikeGroundTiltAngleDeg = 0f;
                 ApplyWorldObjectsTilt(0f);
             }
             if (sonicCrescentRenderer != null) sonicCrescentRenderer.enabled = false;
@@ -3517,8 +3699,7 @@ namespace Presentation.Feedback
             SetSpikePopupEnabled(false);
             HideAttackServeTrajectoryPreviewDots();
             DisableAllStrikeExplosionsAndFlightRings();
-            if (trail != null && defaultTrailGradient != null)
-                trail.colorGradient = defaultTrailGradient;
+            ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
         }
 
         private void EnsureAttackServeTrajectoryRoot(int sortingLayerId, int baseOrder)
@@ -3569,17 +3750,7 @@ namespace Presentation.Feedback
                     dotSortingOrder,
                     out attackServeDotTransforms[i]);
             }
-        }
-
-        private static bool IsPlayerHoldingBumpInReset()
-        {
-            return Input.GetKey(KeyCode.S) ||
-                   Input.GetKey(KeyCode.K) ||
-                   Input.GetKey(KeyCode.J) ||
-                   Input.GetKey(KeyCode.DownArrow) ||
-                   Input.GetKey(KeyCode.LeftShift) ||
-                   Input.GetKey(KeyCode.RightShift) ||
-                   Input.GetMouseButton(0);
+            areAttackServeDotsVisible = false;
         }
 
         private void UpdateAttackServeTrajectoryPreviewState(SimulationDataTable table, SimulationEntityRecord ballEntity)
@@ -3592,7 +3763,6 @@ namespace Presentation.Feedback
 
             bool hasPlayer = table.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord playerEntity);
             int playerIntent = hasPlayer ? playerEntity.finalIntent : 0;
-            bool isBumpHeld = IsPlayerHoldingBumpInReset();
             float trajA = ballEntity.trajA;
             float trajB = ballEntity.trajB;
             float trajC = ballEntity.trajC;
@@ -3659,7 +3829,11 @@ namespace Presentation.Feedback
                 attackServeDotFlowPhase = 0f;
             }
 
-            RenderAttackServeTrajectoryPreviewDots();
+            if (stateOrIntentChanged || parabolaChanged || !areAttackServeDotsVisible)
+            {
+                RenderAttackServeTrajectoryPreviewDots();
+                attackServeDotsRenderedThisFrame = true;
+            }
 
             if (stateOrIntentChanged || parabolaChanged || activeAttackServeDotCount != lastLoggedAttackServeDotCount || (isAttackServeAtMaxApex && (table.CurrentTick % 15 == 0)))
             {
@@ -3792,11 +3966,12 @@ namespace Presentation.Feedback
             for (int i = computedDots; i < AttackServeDotPoolSize; i++)
             {
                 SpriteRenderer dotRenderer = attackServeDotRenderers[i];
-                if (dotRenderer != null)
+                if (dotRenderer != null && dotRenderer.enabled)
                     dotRenderer.enabled = false;
             }
 
             activeAttackServeDotCount = visibleCount;
+            areAttackServeDotsVisible = visibleCount > 0;
         }
 
         private void HideAttackServeTrajectoryPreviewDots()
@@ -3805,9 +3980,11 @@ namespace Presentation.Feedback
             isAttackServeAtMaxApex = false;
             attackServeDotFlowPhase = 0f;
             activeAttackServeDotCount = 0;
+            if (!areAttackServeDotsVisible) return;
+            areAttackServeDotsVisible = false;
             for (int i = 0; i < AttackServeDotPoolSize; i++)
             {
-                if (attackServeDotRenderers[i] != null)
+                if (attackServeDotRenderers[i] != null && attackServeDotRenderers[i].enabled)
                 {
                     attackServeDotRenderers[i].enabled = false;
                 }
@@ -4033,10 +4210,10 @@ namespace Presentation.Feedback
 
             // Anchor at the current top-center position right below the VS scoreboard badge
             Vector2 baseCenter = new Vector2(screenW * 0.5f, screenH * 0.21f);
-            Camera mainCam = Camera.main;
+            Camera mainCam = GetCachedMainCamera();
             if (mainCam != null)
             {
-                Vector3 worldAnchor = ComputeTopCenterPopupWorldPosition();
+                Vector3 worldAnchor = ComputeTopCenterPopupWorldPosition(mainCam);
                 Vector3 screenPt = mainCam.WorldToScreenPoint(worldAnchor);
                 if (screenPt.z > 0f)
                 {
@@ -4112,8 +4289,8 @@ namespace Presentation.Feedback
                 spikeSpeedPopupRenderer.enabled = visible;
             for (int i = 0; i < SpikeSpeedPopupOutlineCount; i++)
             {
-                if (spikeSpeedPopupOutlineRenderers[i] != null)
-                    spikeSpeedPopupOutlineRenderers[i].enabled = visible;
+                if (spikeSpeedPopupOutlineRenderers[i] != null && spikeSpeedPopupOutlineRenderers[i].enabled)
+                    spikeSpeedPopupOutlineRenderers[i].enabled = false;
             }
         }
 
@@ -4533,12 +4710,16 @@ namespace Presentation.Feedback
             return true;
         }
 
-        private static void ApplySmoothBeamFadeGradient(LineRenderer line, Gradient sourceGradient,
-            Gradient targetGradient, GradientColorKey[] colorBuffer, GradientAlphaKey[] alphaBuffer, float alphaMul)
+        private static void ApplySmoothBeamFadeGradient(
+            LineRenderer line,
+            GradientColorKey[] srcColors,
+            GradientAlphaKey[] srcAlphas,
+            Gradient targetGradient,
+            GradientColorKey[] colorBuffer,
+            GradientAlphaKey[] alphaBuffer,
+            float alphaMul)
         {
-            if (line == null || sourceGradient == null || targetGradient == null) return;
-            GradientColorKey[] srcColors = sourceGradient.colorKeys;
-            GradientAlphaKey[] srcAlphas = sourceGradient.alphaKeys;
+            if (line == null || srcColors == null || srcAlphas == null || targetGradient == null) return;
             int cCount = Mathf.Min(colorBuffer.Length, srcColors.Length);
             for (int i = 0; i < cCount; i++)
             {
@@ -4558,7 +4739,6 @@ namespace Presentation.Feedback
             if (trail == null) return;
             trail.emitting = false;
             trail.Clear();
-            hasPreviousRenderedBallWorldPos = false;
             TrailClearCount++;
         }
 
@@ -4581,12 +4761,13 @@ namespace Presentation.Feedback
                 impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (!resetHistory) return;
             lastActiveBallSpeed = 0f;
+            lastActiveSignedBallSpeed = 0f;
+            lastAppliedTrailGradientId = TrailGradientNoneId;
             LastSpikeDisplayedPathSpeedKmh = 0f;
             LastGroundTiltImpactSpeedKmh = 0f;
             targetTrailWidth = 0f;
             currentRenderedTrailWidth = 0f;
             postImpactTrailShrinkTimer = 0f;
-            hasPreviousRenderedBallWorldPos = false;
             pausedTrailLifetimeExtension = 0f;
             scaledTimeSinceLastSimTick = 0f;
             isTimeScalePausedInFlight = false;
@@ -4947,6 +5128,17 @@ namespace Presentation.Feedback
             return BallTrajectoryRealityBaseline + BallTrajectoryRealityScaleBlend * (clampedReality - BallTrajectoryRealityBaseline);
         }
 
+        private static float EvalParabola(float a, float b, float c, float x)
+        {
+            float dx = x + b;
+            return a * dx * dx + c;
+        }
+
+        public float ComputeStrikeDisplayedSpeedKmh(in SimulationEntityRecord ball)
+        {
+            return ComputeStrikeDisplayedSpeedKmh(ball, isSpikeAction: true, out _, out _, out _, out _);
+        }
+
         public float ComputeStrikeDisplayedSpeedKmh(
             SimulationEntityRecord ball,
             bool isSpikeAction,
@@ -4955,33 +5147,62 @@ namespace Presentation.Feedback
             out float simContactHeight,
             out float baselineFloorPx)
         {
-            float dllBallSpeed = ball.ballSpeed;
-            simHorizontalV0Speed = Mathf.Abs(dllBallSpeed) > 0.0001f ? Mathf.Abs(dllBallSpeed) : lastActiveBallSpeed;
             simContactHeight = (isSpikeAction && boundTable != null && boundTable.SpikeContactHeight > 0.001f)
                 ? boundTable.SpikeContactHeight
                 : ball.posY;
             baselineFloorPx = CourtGeometry.FloorY > 0.001f ? CourtGeometry.FloorY : SimFloorReferencePx;
 
-            float realityScale = Mathf.Max(MinRealityScaleGuard, SpikeNativeBridge.GetMultiplierReality());
-            float ballTrajectoryScale = ComputeBallTrajectoryScale(realityScale);
-            float contactX = ball.posX;
-            float rawDeltaX = (ball.landingX > 0.001f && Mathf.Abs(ball.landingX - contactX) > 1.0f)
-                ? Mathf.Abs(ball.landingX - contactX)
-                : DefaultSpikeHorizontalSpanPx;
-            float deltaX = Mathf.Max(1.0f, rawDeltaX);
-            float unscaledContactAboveFloor = Mathf.Max(0f, simContactHeight - baselineFloorPx) / realityScale;
-            float unscaledTrajApexAboveFloor = (ball.hasBallTrajectory && ball.trajC > baselineFloorPx)
-                ? (ball.trajC - baselineFloorPx) / ballTrajectoryScale
-                : 0f;
-            float unscaledApexAboveFloor = Mathf.Max(unscaledContactAboveFloor, unscaledTrajApexAboveFloor);
-            float deltaYTotal = Mathf.Max(0f, unscaledApexAboveFloor - unscaledContactAboveFloor) + unscaledApexAboveFloor;
-            float fullPathDistancePx = Mathf.Sqrt(deltaX * deltaX + deltaYTotal * deltaYTotal);
-            pathToHorizontalRatio = Mathf.Clamp(fullPathDistancePx / deltaX, 1.0f, 2.25f);
+            float stepX = (ball.hasBallTrajectory && Mathf.Abs(ball.ballSpeed) > 0.0001f)
+                ? ball.ballSpeed
+                : (Mathf.Abs(lastActiveSignedBallSpeed) > 0.0001f ? lastActiveSignedBallSpeed : Mathf.Max(0f, lastActiveBallSpeed));
+            simHorizontalV0Speed = Mathf.Abs(stepX);
+            if (simHorizontalV0Speed <= 0.0001f)
+            {
+                pathToHorizontalRatio = 1.0f;
+                return 0f;
+            }
 
-            float unboostedHorizontalRef = simHorizontalV0Speed > JumpSpikeScreenV0BoostThreshold
-                ? (simHorizontalV0Speed / JumpSpikeScreenV0BoostFactor)
-                : simHorizontalV0Speed;
-            return unboostedHorizontalRef * pathToHorizontalRatio * FullPathSpeedToDisplayKmhScale;
+            if (ball.hasBallTrajectory &&
+                ball.trajectoryType == ParabolaTrajectoryTypeId &&
+                Mathf.Abs(ball.trajA) > ParabolaCurvatureEpsilon)
+            {
+                float a = ball.trajA;
+                float b = ball.trajB;
+                float c = ball.trajC;
+                float currX = ball.posX;
+                float x0 = currX;
+                if (isSpikeAction && boundTable != null && boundTable.SpikeContactHeight > 0f)
+                {
+                    float prevX = currX - stepX;
+                    float prevErr = Mathf.Abs(EvalParabola(a, b, c, prevX) - boundTable.SpikeContactHeight);
+                    float currErr = Mathf.Abs(EvalParabola(a, b, c, currX) - boundTable.SpikeContactHeight);
+                    if (prevErr + ContactHeightPrevTickTieBiasPx < currErr)
+                    {
+                        x0 = prevX;
+                    }
+                }
+
+                float y0 = EvalParabola(a, b, c, x0);
+                float x1 = x0 + stepX;
+                float y1 = EvalParabola(a, b, c, x1);
+                float x2 = x1 + stepX;
+                float y2 = EvalParabola(a, b, c, x2);
+
+                float realityScale = Mathf.Max(MinRealityScaleGuard, SpikeNativeBridge.GetMultiplierReality());
+                float ballTrajectoryScale = Mathf.Max(MinBallTrajectoryScaleGuard, ComputeBallTrajectoryScale(realityScale));
+                float dy1 = (y1 - y0) / ballTrajectoryScale;
+                float dy2 = (y2 - y1) / ballTrajectoryScale;
+
+                float stepXSq = stepX * stepX;
+                float d1 = Mathf.Sqrt(stepXSq + dy1 * dy1);
+                float d2 = Mathf.Sqrt(stepXSq + dy2 * dy2);
+                float avgStepSimPx = 0.5f * (d1 + d2);
+                pathToHorizontalRatio = avgStepSimPx / simHorizontalV0Speed;
+                return (d1 + d2) * TwoTickAverageToKmh;
+            }
+
+            pathToHorizontalRatio = 1.0f;
+            return simHorizontalV0Speed * SimPxPerTickToKmh;
         }
 
         private void TriggerStrikeHandExplosionAndFlightRings(

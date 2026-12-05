@@ -155,7 +155,11 @@ namespace Spike.UI.Meta
             if (svc == null) return;
             svc.EnsureInitialized();
 
-            if (arenaBackdropImage != null) arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Gym");
+            if (arenaBackdropImage != null)
+            {
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniBagBackdropSprite();
+                arenaBackdropImage.color = Color.white;
+            }
 
             cachedInventory = svc.GetBreakthroughStoneInventory("WS");
             if (cachedInventory.Count == 0) return;
@@ -166,7 +170,19 @@ namespace Spike.UI.Meta
             {
                 if (filterChipBgs[f] != null)
                 {
-                    filterChipBgs[f].color = f == filterMode ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                    bool activeFilter = f == filterMode;
+                    filterChipBgs[f].type = Image.Type.Sliced;
+                    filterChipBgs[f].sprite = activeFilter
+                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                        : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    filterChipBgs[f].color = Color.white;
+                    filterChipBgs[f].pixelsPerUnitMultiplier = activeFilter ? 1.85f : 1.75f;
+                    Transform lblTf = filterChipBgs[f].transform.Find("Label");
+                    if (lblTf != null)
+                    {
+                        Text txt = lblTf.GetComponent<Text>();
+                        if (txt != null) txt.color = activeFilter ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextPrimary;
+                    }
                 }
             }
 
@@ -201,9 +217,10 @@ namespace Spike.UI.Meta
 
                 if (stoneSlots[i].crystalIcon != null)
                 {
+                    stoneSlots[i].crystalIcon.sprite = SpikeMetaVisualFactory.GetFiniMineralCrystalSprite();
                     stoneSlots[i].crystalIcon.color = info.ownedCount > 0
                         ? tierCol
-                        : new Color(tierCol.r * 0.45f, tierCol.g * 0.45f, tierCol.b * 0.45f, 0.55f);
+                        : new Color(tierCol.r * 0.45f + 0.16f, tierCol.g * 0.45f + 0.16f, tierCol.b * 0.45f + 0.18f, 0.56f);
                 }
                 if (stoneSlots[i].keyLabel != null) stoneSlots[i].keyLabel.text = info.rarity;
                 if (stoneSlots[i].countLabel != null)
@@ -214,21 +231,22 @@ namespace Spike.UI.Meta
                 if (stoneSlots[i].craftableTagObj != null) stoneSlots[i].craftableTagObj.SetActive(canCraft);
                 if (stoneSlots[i].border != null)
                 {
-                    stoneSlots[i].border.color = isSel
-                        ? SpikeMetaVisualFactory.Gold
-                        : (canCraft ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.HairlineSoft);
+                    stoneSlots[i].border.color = new Color(1f, 1f, 1f, 0f);
                 }
                 if (stoneSlots[i].background != null)
                 {
-                    stoneSlots[i].background.color = isSel
-                        ? new Color(0.18f, 0.15f, 0.08f, 0.95f)
-                        : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                    stoneSlots[i].background.type = Image.Type.Sliced;
+                    stoneSlots[i].background.sprite = isSel
+                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                        : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    stoneSlots[i].background.color = Color.white;
+                    stoneSlots[i].background.pixelsPerUnitMultiplier = 1.65f;
                 }
             }
 
             if (vaultSummaryText != null)
             {
-                vaultSummaryText.text = $"STONES <color=#F6F3EC>{totalOwnedStones}</color>   ·   3→1 <color=#63D297>{craftableKinds}</color>";
+                vaultSummaryText.text = $"STONES <color=#FCFAF5>{totalOwnedStones}</color>";
             }
 
             BindSelectedStoneInspector(svc, cachedInventory[selectedSlotIndex]);
@@ -240,10 +258,10 @@ namespace Spike.UI.Meta
             Color srcColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, slot.rarity);
 
             inspectorRarityBadge.Bind(svc.BaseData, slot.rarity);
-            if (inspectorMaterialTitleText != null) inspectorMaterialTitleText.text = slot.materialKey;
+            if (inspectorMaterialTitleText != null) inspectorMaterialTitleText.text = $"BREAKTHROUGH STONE · {slot.rarity}";
             if (inspectorOwnedCountText != null)
             {
-                inspectorOwnedCountText.text = $"OWNED <color=#67B7E8>×{slot.ownedCount}</color>";
+                inspectorOwnedCountText.text = $"OWNED <color=#FCFAF5>×{slot.ownedCount}</color>";
             }
 
             // Visual 3-Socket Input Crystals
@@ -255,13 +273,14 @@ namespace Spike.UI.Meta
                     bool filled = hasNextTier && slot.ownedCount > s;
                     if (socketCrystalIcons[s] != null)
                     {
+                        socketCrystalIcons[s].sprite = SpikeMetaVisualFactory.GetFiniMineralCrystalSprite();
                         socketCrystalIcons[s].color = filled
                             ? srcColor
-                            : new Color(1f, 1f, 1f, 0.12f);
+                            : new Color(0.55f, 0.58f, 0.64f, 0.18f);
                     }
                     if (socketBorders != null && s < socketBorders.Length && socketBorders[s] != null)
                     {
-                        socketBorders[s].color = filled ? srcColor : SpikeMetaVisualFactory.HairlineSoft;
+                        socketBorders[s].color = filled ? srcColor : new Color(1f, 1f, 1f, 0.14f);
                     }
                 }
             }
@@ -273,13 +292,14 @@ namespace Spike.UI.Meta
 
             if (dstCrystalIcon != null)
             {
+                dstCrystalIcon.sprite = SpikeMetaVisualFactory.GetFiniMineralCrystalSprite();
                 dstCrystalIcon.color = canFuse
                     ? dstColor
-                    : new Color(dstColor.r, dstColor.g, dstColor.b, 0.35f);
+                    : new Color(dstColor.r, dstColor.g, dstColor.b, 0.36f);
             }
             if (dstOrbBorder != null)
             {
-                dstOrbBorder.color = canFuse ? dstColor : SpikeMetaVisualFactory.HairlineStrong;
+                dstOrbBorder.color = canFuse ? SpikeMetaVisualFactory.Gold : new Color(dstColor.r, dstColor.g, dstColor.b, 0.35f);
             }
 
             fusionSrcBadge.Bind(svc.BaseData, slot.rarity);
@@ -313,14 +333,17 @@ namespace Spike.UI.Meta
             if (executeFusionBtn != null) executeFusionBtn.interactable = canFuse;
             if (executeFusionBg != null)
             {
-                executeFusionBg.color = canFuse ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.DisabledSurface;
+                executeFusionBg.sprite = canFuse
+                    ? SpikeMetaVisualFactory.GetFiniAmberButtonSprite()
+                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                executeFusionBg.color = canFuse ? Color.white : new Color(0.66f, 0.68f, 0.72f, 0.88f);
             }
             if (executeFusionLabel != null)
             {
                 executeFusionLabel.text = !hasNextTier
                     ? "MAX S TIER"
                     : (canFuse ? $"FUSE {consumeTotal} → {selectedBatchCount} [{dstRarity ?? nextRar}]" : $"NEED 3 ({slot.ownedCount}/3)");
-                executeFusionLabel.color = canFuse ? SpikeMetaVisualFactory.TicketInk : SpikeMetaVisualFactory.TextMuted;
+                executeFusionLabel.color = canFuse ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.TextMuted;
             }
 
             if (fusionFeedbackText != null)
@@ -330,7 +353,7 @@ namespace Spike.UI.Meta
                     : string.Empty;
             }
 
-            // Compatible Athletes Quick-Jump Pills (-> PlayerUpgrade)
+            // Compatible Athletes Quick-Jump Cards (-> PlayerUpgrade)
             for (int r = 0; r < compatibleRows.Length; r++)
             {
                 if (compatibleRows[r].button == null) continue;
@@ -343,10 +366,10 @@ namespace Spike.UI.Meta
                 CharacterBaseData ch = slot.compatibleCharacters[r];
                 OwnedCharacterData chOwned = svc.GetOwnedCharacter(ch.id);
                 compatibleRows[r].rarityBadge.Bind(svc.BaseData, ch.rarity);
-                if (compatibleRows[r].nameText != null) compatibleRows[r].nameText.text = $"{ch.name} · {ch.DisplayClassCode}";
+                if (compatibleRows[r].nameText != null) compatibleRows[r].nameText.text = ch.name;
                 if (compatibleRows[r].statusText != null)
                 {
-                    compatibleRows[r].statusText.text = chOwned != null ? $"<color=#63D297>BT +{chOwned.breakthroughTier} ›</color>" : "<color=#8A919B>LOCKED</color>";
+                    compatibleRows[r].statusText.text = chOwned != null ? $"<color=#E5A93C>BT +{chOwned.breakthroughTier} ›</color>" : "<color=#8A919B>LOCKED</color>";
                 }
             }
         }
@@ -403,13 +426,13 @@ namespace Spike.UI.Meta
             if (!svc.TryFuseStoneTierUp(srcKey, selectedBatchCount, out StoneFusionResult res))
             {
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Error);
-                lastFusionFeedbackMessage = $"<color=#E45858>{res.errorMessage}</color>";
+                lastFusionFeedbackMessage = $"<color=#DE5A48>{res.errorMessage}</color>";
                 Refresh();
                 return;
             }
 
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Breakthrough);
-            lastFusionFeedbackMessage = $"<color=#63D297>+{res.createdCount} [{res.targetMaterialKey}]!</color>";
+            lastFusionFeedbackMessage = $"<color=#E5A93C>+{res.createdCount} [{res.targetMaterialKey}]!</color>";
             selectedBatchCount = 1;
             Refresh();
         }

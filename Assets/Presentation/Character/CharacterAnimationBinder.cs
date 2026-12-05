@@ -30,13 +30,26 @@ namespace Presentation.Character
         private const int SpikeStrongHoldTicks = 22; // 5 frames @ 14 FPS = 0.357s
 
         private const float CooldownRemainResetEpsilonMs = 0.0001f;
+#if UNITY_EDITOR
+        private const float DiagSimFloorY = 265f;
+        private const float DiagBaseMaxLiftPx = 130f;
+        private const float DiagMinSpikeHeightRatio = 0.80f;
+        private const float DiagGateEpsilonPx = 0.5f;
+#endif
 
-        // Stickman Fall sprite sheet parameters (Assets/Resources/Stickman/Fall.png: 3328x256, 13 frames of 256x256)
+        // Stickman Fall & Slide sprite sheet parameters
+        // Fall:  Assets/Resources/Stickman/Fall.png  (3328x256, 13 frames of 256x256 @ 24 FPS)
+        // Slide: Assets/Resources/Stickman/Slide.png (4608x256, 18 frames of 256x256 @ 24 FPS = 0.750s: 450ms dive + 300ms stand-up)
         private const string FallResourcePath = "Stickman/Fall";
         private const int FallFrameCount = 13;
         private const int FallFrameSize = 256;
         private const float FallPixelsPerUnit = 385f;
         private const float FallFrameRate = 24f;
+        private const string SlideResourcePath = "Stickman/Slide";
+        private const int SlideFrameCount = 18;
+        private const int SlideFrameSize = 256;
+        private const float SlidePixelsPerUnit = 385f;
+        private const float SlideFrameRate = 24f;
         private static readonly Vector2 StickmanPivot = new Vector2(0.5f, 0.375f);
 
         // Boom Jump court shockwave ellipses & afterimage ghost pool parameters (RcTdc--AdaI)
@@ -57,6 +70,8 @@ namespace Presentation.Character
 
         private static Sprite[] cachedFallSprites;
         private static bool fallSpritesAttempted;
+        private static Sprite[] cachedSlideSprites;
+        private static bool slideSpritesAttempted;
         private static Sprite cachedShockwaveRingSprite;
 
         private static bool slowMoAccessorsInitialized;
@@ -69,6 +84,8 @@ namespace Presentation.Character
         [Tooltip("Animator and character VFX playback speed multiplier while lower-layer slow-motion (slowMoFramesRemaining > 0) is active (1/6 = 0.1666667).")]
         [Range(0.01f, 1f)]
         [SerializeField] private float slowMoAnimatorSpeedScale = 1f / 6f;
+        [Tooltip("Editor-only diagnostic logs ([SPIKE_M_DIAG][ANIM] for SpikeLight/SpikeMedium/SpikeStrong) for Player (entityId = 0).")]
+        [SerializeField] private bool logSpikeMDiagnostics = true;
 
         private static readonly int StateHash =
             Animator.StringToHash("State");
@@ -78,6 +95,9 @@ namespace Presentation.Character
 
         private static readonly int BumpShortHash =
             Animator.StringToHash("KnightBump");
+
+        private static readonly int SlideShortHash =
+            Animator.StringToHash("KnightSlide");
 
         private static readonly int ServeShortHash =
             Animator.StringToHash("KnightServe");
@@ -125,6 +145,7 @@ namespace Presentation.Character
         private bool boundIsFalling;
 
         private float fallElapsedSeconds;
+        private float slideElapsedSeconds;
 
         private Transform vfxPoolRoot;
         private readonly SpriteRenderer[] courtRingRenderers = new SpriteRenderer[CourtShockwaveRingPoolSize];
@@ -147,6 +168,7 @@ namespace Presentation.Character
         public event System.Action<Native.SimAirborneState> OnAirborneStateChanged;
 
         public int FallSpriteFrameCount => cachedFallSprites != null ? cachedFallSprites.Length : 0;
+        public int SlideSpriteFrameCount => cachedSlideSprites != null ? cachedSlideSprites.Length : 0;
         public int CourtRingCount => courtRingRenderers.Length;
         public int AfterimagePoolCount => afterimageRenderers.Length;
         public bool IsBoomJumpShockwaveActive => shockwaveTimer > 0f;
@@ -157,6 +179,7 @@ namespace Presentation.Character
         public float AppliedAnimatorSpeed { get; private set; } = 1.0f;
         public float SlowMoAnimatorSpeedScale => slowMoAnimatorSpeedScale;
         public float NormalAnimatorSpeed => normalAnimatorSpeed;
+        public bool LogSpikeMDiagnostics => logSpikeMDiagnostics;
 
         public SpriteRenderer GetCourtRingRenderer(int index)
         {
@@ -203,6 +226,13 @@ namespace Presentation.Character
             HideAllVfxRenderers();
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticSpriteCaches()
+        {
+            fallSpritesAttempted = false;
+            slideSpritesAttempted = false;
+        }
+
         private void ResetTrackingState()
         {
             hasPreviousSnapshot = false;
@@ -217,6 +247,7 @@ namespace Presentation.Character
             boundAirborneState = Native.SimAirborneState.Grounded;
             boundIsFalling = false;
             fallElapsedSeconds = 0f;
+            slideElapsedSeconds = 0f;
             shockwaveTimer = 0f;
             afterimageSpawnCooldown = 0f;
             IsSlowMotionActive = false;
@@ -249,6 +280,7 @@ namespace Presentation.Character
             }
 
             EnsureFallSpritesLoaded();
+            EnsureSlideSpritesLoaded();
             EnsureShockwaveRingSpriteCreated();
 
             Transform existingRoot = transform.Find("BoomJumpVfxPool");
@@ -363,6 +395,43 @@ namespace Presentation.Character
                 Sprite s = Sprite.Create(fallTex, rect, StickmanPivot, FallPixelsPerUnit);
                 s.name = "FALL_" + i;
                 cachedFallSprites[i] = s;
+            }
+        }
+
+        private static void EnsureSlideSpritesLoaded()
+        {
+            if (slideSpritesAttempted && cachedSlideSprites != null && cachedSlideSprites.Length == SlideFrameCount && cachedSlideSprites[0] != null)
+            {
+                return;
+            }
+            if (slideSpritesAttempted)
+            {
+                return;
+            }
+            slideSpritesAttempted = true;
+
+            Sprite[] imported = Resources.LoadAll<Sprite>(SlideResourcePath);
+            if (imported != null && imported.Length >= SlideFrameCount)
+            {
+                cachedSlideSprites = imported;
+                return;
+            }
+
+            Texture2D slideTex = Resources.Load<Texture2D>(SlideResourcePath);
+            if (slideTex == null)
+            {
+                return;
+            }
+
+            cachedSlideSprites = new Sprite[SlideFrameCount];
+            int frameWidth = Mathf.Min(SlideFrameSize, slideTex.width / SlideFrameCount);
+            int frameHeight = Mathf.Min(SlideFrameSize, slideTex.height);
+            for (int i = 0; i < SlideFrameCount; i++)
+            {
+                Rect rect = new Rect(i * frameWidth, 0f, frameWidth, frameHeight);
+                Sprite s = Sprite.Create(slideTex, rect, StickmanPivot, SlidePixelsPerUnit);
+                s.name = "SLIDE_" + i;
+                cachedSlideSprites[i] = s;
             }
         }
 
@@ -707,12 +776,26 @@ namespace Presentation.Character
 
             if (visualHoldTicks > 0)
             {
-                visualHoldTicks--;
-                if (visualHoldTicks == 0)
+                if (CurrentAirborneState != Native.SimAirborneState.Grounded && visualHoldState == CharacterState.Slide)
                 {
+                    visualHoldTicks = 0;
                     visualHoldState = CharacterState.None;
                 }
+                else
+                {
+                    visualHoldTicks--;
+                    if (visualHoldTicks == 0)
+                    {
+                        visualHoldState = CharacterState.None;
+                    }
+                }
             }
+
+#if UNITY_EDITOR
+            SimAnimId prevAnimSnapshot = previousAnim;
+            bool hadPrevSnapshot = hasPreviousSnapshot;
+            bool didCooldownResetOneShot = false;
+#endif
 
             CharacterState mappedAction = MapAnimIdToOneShotState(anim);
             activeAcceptedAction = mappedAction;
@@ -722,11 +805,18 @@ namespace Presentation.Character
                 bool enteredNewOneShot = !hasPreviousSnapshot || anim != previousAnim;
                 bool sameOneShotCooldownReset = anim == previousAnim &&
                                                 cdRemainMs > previousCooldownRemainMs + CooldownRemainResetEpsilonMs;
+#if UNITY_EDITOR
+                didCooldownResetOneShot = sameOneShotCooldownReset;
+#endif
                 if (enteredNewOneShot || sameOneShotCooldownReset)
                 {
                     if (hasPreviousSnapshot)
                     {
                         pendingActionStart = true;
+                    }
+                    if (mappedAction == CharacterState.Slide)
+                    {
+                        slideElapsedSeconds = 0f;
                     }
                     visualHoldState = mappedAction;
                     visualHoldTicks = GetOneShotHoldTicks(mappedAction);
@@ -738,6 +828,17 @@ namespace Presentation.Character
             hasPreviousSnapshot = true;
             lastCommittedTick = tick;
             SyncSlowMotionAnimationSpeed();
+
+#if UNITY_EDITOR
+            EmitEditorSpikeMSnapshotDiagnostics(
+                entityId,
+                tick,
+                hadPrevSnapshot,
+                prevAnimSnapshot,
+                anim,
+                didCooldownResetOneShot,
+                cdRemainMs);
+#endif
         }
 
         private void SyncSlowMotionAnimationSpeed()
@@ -930,7 +1031,7 @@ namespace Presentation.Character
             switch (state)
             {
                 case CharacterState.Bump: return BumpShortHash;
-                case CharacterState.Slide: return BumpShortHash; // Placeholder until KnightSlide clip is added
+                case CharacterState.Slide: return SlideShortHash;
                 case ServeVisualState: return ServeShortHash;
                 case CharacterState.Spike: return SpikeShortHash;
                 case CharacterState.SpikeLight: return SpikeLightShortHash;
@@ -1008,6 +1109,9 @@ namespace Presentation.Character
             SyncAirborneAnimatorParameters();
             SyncSlowMotionAnimationSpeed();
 
+#if UNITY_EDITOR
+            bool didPlayOneShotClip = false;
+#endif
             if (IsOneShotAction(state) && (stateChanged || pendingActionStart))
             {
                 Animator animator = characterView.Animator;
@@ -1019,11 +1123,17 @@ namespace Presentation.Character
                     {
                         animator.Play(currentAnimation.fullPathHash, 0, 0f);
                         ReplayTriggerCount++;
+#if UNITY_EDITOR
+                        didPlayOneShotClip = true;
+#endif
                     }
                 }
                 else if (targetShortHash != 0)
                 {
                     animator.Play(targetShortHash, 0, 0f);
+#if UNITY_EDITOR
+                    didPlayOneShotClip = true;
+#endif
                     if (!stateChanged && pendingActionStart)
                     {
                         ReplayTriggerCount++;
@@ -1031,8 +1141,142 @@ namespace Presentation.Character
                 }
             }
 
+#if UNITY_EDITOR
+            if ((didPlayOneShotClip || stateChanged) && IsTieredSpikeCharacterState(state))
+            {
+                EmitEditorAnimatorPlayClipDiagnostic(state, characterView.Animator);
+            }
+#endif
+
             pendingActionStart = false;
         }
+
+#if UNITY_EDITOR
+        // Editor-only diagnostic telemetry ([SPIKE_M_DIAG][ANIM]) for Player (entityId == 0),
+        // restricted strictly to SpikeLight / SpikeMedium / SpikeStrong.
+        // Strictly read-only logging inside #if UNITY_EDITOR; never drives or branches gameplay/animation state.
+        private struct PlayerSpikeGateDiagMetrics
+        {
+            public bool valid;
+            public float posY;
+            public float liftPx;
+            public float maxLiftPx;
+            public float gate80PosY;
+            public float pct;
+            public float delta80Px;
+            public bool canSpike80;
+        }
+
+        private static bool IsTieredSpikeSimAnim(SimAnimId anim)
+        {
+            return anim == SimAnimId.SpikeLight ||
+                   anim == SimAnimId.SpikeMedium ||
+                   anim == SimAnimId.SpikeStrong;
+        }
+
+        private static bool IsTieredSpikeCharacterState(CharacterState state)
+        {
+            return state == CharacterState.SpikeLight ||
+                   state == CharacterState.SpikeMedium ||
+                   state == CharacterState.SpikeStrong;
+        }
+
+        private PlayerSpikeGateDiagMetrics ReadPlayerSpikeGateDiagMetrics()
+        {
+            PlayerSpikeGateDiagMetrics m = default;
+            if (dataTable == null || !dataTable.IsInitialized || !dataTable.TryGetEntity(0, out var p))
+            {
+                return m;
+            }
+
+            float maxLiftPx = DiagBaseMaxLiftPx * Mathf.Max(0.1f, SpikeNativeBridge.GetMultiplierReality());
+            float gate80PosY = DiagSimFloorY + DiagMinSpikeHeightRatio * maxLiftPx;
+            float liftPx = p.posY - DiagSimFloorY;
+            float pct = (liftPx / maxLiftPx) * 100f;
+            float delta80Px = p.posY - gate80PosY;
+            bool canSpike80 = !p.isGrounded &&
+                              (p.posY >= gate80PosY - DiagGateEpsilonPx ||
+                               p.airborneState == Native.SimAirborneState.Fall);
+
+            m.valid = true;
+            m.posY = p.posY;
+            m.liftPx = liftPx;
+            m.maxLiftPx = maxLiftPx;
+            m.gate80PosY = gate80PosY;
+            m.pct = pct;
+            m.delta80Px = delta80Px;
+            m.canSpike80 = canSpike80;
+            return m;
+        }
+
+        private bool ShouldLogEditorSpikeMDiagnostics(int entityId)
+        {
+            return logSpikeMDiagnostics &&
+                   Application.isPlaying &&
+                   entityId == 0 &&
+                   !Simulation.SpikeInputAdapter.IsAnyInjectionExclusiveActive &&
+                   (Simulation.SpikeSimulationManager.Instance == null ||
+                    !Simulation.SpikeSimulationManager.Instance.ManualTickMode);
+        }
+
+        private void EmitEditorSpikeMSnapshotDiagnostics(
+            int entityId,
+            ulong tick,
+            bool hadPrevSnapshot,
+            SimAnimId prevAnim,
+            SimAnimId currentAnim,
+            bool didCooldownResetOneShot,
+            float cdRemainMs)
+        {
+            if (!IsTieredSpikeSimAnim(currentAnim) ||
+                !((hadPrevSnapshot && currentAnim != prevAnim) || didCooldownResetOneShot) ||
+                !ShouldLogEditorSpikeMDiagnostics(entityId))
+            {
+                return;
+            }
+
+            PlayerSpikeGateDiagMetrics m = ReadPlayerSpikeGateDiagMetrics();
+            if (!m.valid)
+            {
+                return;
+            }
+
+            string resetSuffix = didCooldownResetOneShot ? ", cooldownReset=True" : string.Empty;
+            Debug.Log($"[SPIKE_M_DIAG][ANIM] tick={tick} frame={Time.frameCount} t={Time.unscaledTime:F3}s | EVENT=SIM_ANIM_CHANGED | {prevAnim} -> {currentAnim} (cdRemain={cdRemainMs:F0}ms{resetSuffix}) | posY={m.posY:F1}px (lift={m.liftPx:F1}/{m.maxLiftPx:F1}px, pct={m.pct:F1}% vs 80% gate={m.gate80PosY:F1}px, delta80Px={m.delta80Px:+0.0;-0.0;0.0}px, canSpike80={m.canSpike80})");
+        }
+
+        private void EmitEditorAnimatorPlayClipDiagnostic(CharacterState targetState, Animator animator)
+        {
+            if (!IsTieredSpikeCharacterState(targetState) || animator == null || dataTable == null)
+            {
+                return;
+            }
+            if (!TryResolveEntityId(out int entityId) || !ShouldLogEditorSpikeMDiagnostics(entityId))
+            {
+                return;
+            }
+
+            PlayerSpikeGateDiagMetrics m = ReadPlayerSpikeGateDiagMetrics();
+            if (!m.valid)
+            {
+                return;
+            }
+
+            string stateName = ResolveEditorDiagClipName(targetState);
+            Debug.Log($"[SPIKE_M_DIAG][ANIM] tick={lastCommittedTick} frame={Time.frameCount} t={Time.unscaledTime:F3}s | EVENT=ANIMATOR_PLAY_CLIP | clip={stateName} (CharacterState={targetState}, animatorSpeed={animator.speed:F2}) | posY={m.posY:F1}px (lift={m.liftPx:F1}/{m.maxLiftPx:F1}px, pct={m.pct:F1}% vs 80% gate={m.gate80PosY:F1}px, delta80Px={m.delta80Px:+0.0;-0.0;0.0}px, canSpike80={m.canSpike80})");
+        }
+
+        private static string ResolveEditorDiagClipName(CharacterState state)
+        {
+            switch (state)
+            {
+                case CharacterState.SpikeLight: return "SpikeLight";
+                case CharacterState.SpikeMedium: return "SpikeMedium";
+                case CharacterState.SpikeStrong: return "SpikeStrong";
+                default: return state.ToString();
+            }
+        }
+#endif
 
         public void LateUpdate()
         {
@@ -1044,9 +1288,27 @@ namespace Presentation.Character
             }
 
             float dt = Time.deltaTime > 0.0001f ? Time.deltaTime : (1f / 60f);
+            float animSpeedScale = IsSlowMotionActive ? slowMoAnimatorSpeedScale : normalAnimatorSpeed;
 
-            // 1. Stickman Fall animation override when C++ emits SimAnimId.Fall with no active one-shot hold
-            if (latestAnim == SimAnimId.Fall &&
+            // 1a. Stickman 2-phase Slide animation sync (450ms horizontal pancake dive + 300ms stand-up recovery)
+            bool isSlideVisualActive =
+                activeAcceptedAction == CharacterState.Slide ||
+                (visualHoldTicks > 0 && visualHoldState == CharacterState.Slide);
+            if (isSlideVisualActive &&
+                spriteRenderer != null &&
+                cachedSlideSprites != null &&
+                cachedSlideSprites.Length > 0)
+            {
+                int slideFrameIndex = Mathf.Clamp((int)(slideElapsedSeconds * SlideFrameRate), 0, cachedSlideSprites.Length - 1);
+                Sprite slideSprite = cachedSlideSprites[slideFrameIndex];
+                if (slideSprite != null)
+                {
+                    spriteRenderer.sprite = slideSprite;
+                }
+                slideElapsedSeconds += dt * animSpeedScale;
+            }
+            // 1b. Stickman Fall animation override when C++ emits SimAnimId.Fall with no active one-shot hold
+            else if (latestAnim == SimAnimId.Fall &&
                 !IsOneShotAction(activeAcceptedAction) &&
                 visualHoldTicks <= 0 &&
                 spriteRenderer != null &&
@@ -1059,7 +1321,7 @@ namespace Presentation.Character
                 {
                     spriteRenderer.sprite = fallSprite;
                 }
-                fallElapsedSeconds += dt;
+                fallElapsedSeconds += dt * animSpeedScale;
             }
 
             // 2. Boom Jump court shockwave ellipses expansion & fade

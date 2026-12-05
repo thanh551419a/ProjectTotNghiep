@@ -18,11 +18,13 @@ public static class P03AnimationCameraAcceptanceTests
     private const string RunClipPath = "Assets/Animation/Sprites/KnightRun.anim";
     private const string JumpClipPath = "Assets/Animation/Sprites/KnightJump.anim";
     private const string BumpClipPath = "Assets/Animation/Sprites/KnightBump.anim";
+    private const string SlideClipPath = "Assets/Animation/Sprites/KnightSlide.anim";
     private const string ServeClipPath = "Assets/Animation/Sprites/KnightServe.anim";
     private const string SpikeClipPath = "Assets/Animation/Sprites/KnightSpike.anim";
     private const string SpikeLightClipPath = "Assets/Animation/Sprites/KnightSpikeLight.anim";
     private const string SpikeMediumClipPath = "Assets/Animation/Sprites/KnightSpikeMedium.anim";
     private const string SpikeStrongClipPath = "Assets/Animation/Sprites/KnightSpikeStrong.anim";
+    private const int SlideStateValue = 55;
     private const int ServeStateValue = 90;
 
     [MenuItem("Spike/Run P03 Animation and Camera Acceptance Tests")]
@@ -54,8 +56,30 @@ public static class P03AnimationCameraAcceptanceTests
         Check("accepted native SpikeStrong maps distinctly", Map(map, SimActionState.SpikeStrong, true) == CharacterState.SpikeStrong, ref pass, ref fail);
         Check("legacy generic Spike mapping remains", Map(map, SimActionState.Spike, true) == CharacterState.Spike, ref pass, ref fail);
         Check("Bump mapping remains", Map(map, SimActionState.Bump, true) == CharacterState.Bump, ref pass, ref fail);
+        MethodInfo mapAnim = typeof(SimulationDataTable).GetMethod(
+            "MapAnimToCharacterState", BindingFlags.NonPublic | BindingFlags.Static);
+        Check("Slide action and SimAnimId.Slide map distinctly to CharacterState.Slide (55)",
+            (int)CharacterState.Slide == SlideStateValue &&
+            Map(map, SimActionState.Slide, true) == CharacterState.Slide &&
+            mapAnim != null &&
+            (CharacterState)mapAnim.Invoke(null, new object[] { SimAnimId.Slide }) == CharacterState.Slide,
+            ref pass, ref fail);
         Check("rejected/None grounded action does not map to Spike", Map(map, SimActionState.None, true) == CharacterState.Idle, ref pass, ref fail);
         Check("airborne None state remains Jump", Map(map, SimActionState.None, false) == CharacterState.Jump, ref pass, ref fail);
+
+        const BindingFlags binderFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        MethodInfo mapOneShot = typeof(CharacterAnimationBinder).GetMethod("MapAnimIdToOneShotState", binderFlags);
+        MethodInfo isOneShot = typeof(CharacterAnimationBinder).GetMethod("IsOneShotAction", binderFlags);
+        MethodInfo getShortHash = typeof(CharacterAnimationBinder).GetMethod("GetActionShortNameHash", binderFlags);
+        FieldInfo slideShortHashField = typeof(CharacterAnimationBinder).GetField("SlideShortHash", binderFlags);
+        bool binderSlideMapped = mapOneShot != null && isOneShot != null && getShortHash != null && slideShortHashField != null &&
+                                 (int)SimAnimId.Slide == SlideStateValue &&
+                                 (CharacterState)mapOneShot.Invoke(null, new object[] { SimAnimId.Slide }) == CharacterState.Slide &&
+                                 (bool)isOneShot.Invoke(null, new object[] { CharacterState.Slide }) &&
+                                 (int)getShortHash.Invoke(null, new object[] { CharacterState.Slide }) == (int)slideShortHashField.GetValue(null) &&
+                                 (int)slideShortHashField.GetValue(null) == Animator.StringToHash("KnightSlide");
+        Check("CharacterAnimationBinder maps SimAnimId.Slide (55) -> CharacterState.Slide (55) -> SlideShortHash (KnightSlide)",
+            binderSlideMapped, ref pass, ref fail);
     }
 
     private static CharacterState Map(MethodInfo map, SimActionState action, bool grounded)
@@ -70,6 +94,7 @@ public static class P03AnimationCameraAcceptanceTests
         var runClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(RunClipPath);
         var jumpClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(JumpClipPath);
         var bumpClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(BumpClipPath);
+        var slideClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SlideClipPath);
         var serveClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(ServeClipPath);
         var spikeClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SpikeClipPath);
         var spikeLightClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SpikeLightClipPath);
@@ -81,6 +106,7 @@ public static class P03AnimationCameraAcceptanceTests
         CheckClipSprites("KnightRun", runClip, 20, ref pass, ref fail);
         CheckClipSprites("KnightJump", jumpClip, 13, ref pass, ref fail);
         CheckClipSprites("KnightBump", bumpClip, 20, ref pass, ref fail);
+        CheckClipSprites("KnightSlide", slideClip, 18, ref pass, ref fail);
         CheckClipSprites("KnightServe", serveClip, 6, ref pass, ref fail);
         CheckClipSprites("KnightSpike", spikeClip, 20, ref pass, ref fail);
         CheckClipSprites("KnightSpikeLight", spikeLightClip, 20, ref pass, ref fail);
@@ -89,14 +115,17 @@ public static class P03AnimationCameraAcceptanceTests
         Sprite[] fallFrames = Resources.LoadAll<Sprite>("Stickman/Fall");
         Check($"Stickman/Fall sprite sheet resources load (frames={(fallFrames != null ? fallFrames.Length : 0)})",
             fallFrames != null && fallFrames.Length > 0, ref pass, ref fail);
+        Sprite[] slideFrames = Resources.LoadAll<Sprite>("Stickman/Slide");
+        Check($"Stickman/Slide sprite sheet resources load (frames={(slideFrames != null ? slideFrames.Length : 0)} >= 18)",
+            slideFrames != null && slideFrames.Length >= 18, ref pass, ref fail);
 
         AnimationClip[] allDedicatedClips =
         {
-            idleClip, runClip, jumpClip, bumpClip, serveClip,
+            idleClip, runClip, jumpClip, bumpClip, slideClip, serveClip,
             spikeClip, spikeLightClip, spikeMediumClip, spikeStrongClip
         };
-        bool allDistinct = allDedicatedClips.All(c => c != null) && allDedicatedClips.Distinct().Count() == 9;
-        Check("all 9 Stickman action clips exist as distinct AnimationClip assets", allDistinct, ref pass, ref fail);
+        bool allDistinct = allDedicatedClips.All(c => c != null) && allDedicatedClips.Distinct().Count() == 10;
+        Check("all 10 Stickman action clips (including KnightSlide) exist as distinct AnimationClip assets", allDistinct, ref pass, ref fail);
         if (controller == null || !allDistinct) return;
 
         AnimatorStateMachine root = controller.layers[0].stateMachine;
@@ -105,6 +134,7 @@ public static class P03AnimationCameraAcceptanceTests
         AnimatorState grounded = FindState(groundMachine, "OnTheGround") ?? FindStateInHierarchy(root, "OnTheGround");
         AnimatorState airborne = FindState(airMachine, "InAir") ?? FindStateInHierarchy(root, "InAir");
         AnimatorState bump = FindState(groundMachine, "KnightBump") ?? FindStateInHierarchy(root, "KnightBump");
+        AnimatorState slide = FindStateInHierarchy(root, "KnightSlide");
         AnimatorState serve = FindStateInHierarchy(root, "KnightServe");
         AnimatorState knightSpike = FindStateInHierarchy(root, "KnightSpike");
 
@@ -129,6 +159,11 @@ public static class P03AnimationCameraAcceptanceTests
             directGroundToInAirOnAirborneBool && noLegacyUnmutedKnightJumpRoute, ref pass, ref fail);
         Check("KnightBump state binds KnightBump clip",
             MotionReferencesClip(bump.motion, bumpClip), ref pass, ref fail);
+        Check("KnightSlide state exists and binds KnightSlide clip",
+            slide != null && slide.motion == slideClip, ref pass, ref fail);
+        Check("KnightSlide state has State == 55 entry transition and recovery exits",
+            slide != null && HasTransitionToStateWithValue(root, slide, SlideStateValue) &&
+            slide.transitions != null && slide.transitions.Length >= 2, ref pass, ref fail);
         Check("KnightServe state exists and binds KnightServe clip",
             serve != null && serve.motion == serveClip, ref pass, ref fail);
         Check("KnightServe state has State == 90 transition",
@@ -214,15 +249,80 @@ public static class P03AnimationCameraAcceptanceTests
         }
         try
         {
+            if (courtRenderer != null)
+            {
+                if (Application.isPlaying)
+                {
+                    if (!createdTempCourt) courtRenderer.EnsureArenaBackgroundOverscan();
+                }
+                else if (courtRenderer.transform.Find("Generated/ArenaBackground") == null)
+                {
+                    courtRenderer.Build();
+                }
+            }
+            Transform generatedRoot = courtRenderer.transform.Find("Generated");
             Transform bgTr = courtRenderer.transform.Find("Generated/ArenaBackground");
+            Transform backdropTr = courtRenderer.transform.Find("Generated/Backdrop");
             SpriteRenderer bgSr = bgTr != null ? bgTr.GetComponent<SpriteRenderer>() : null;
+            SpriteRenderer backdropSr = backdropTr != null ? backdropTr.GetComponent<SpriteRenderer>() : null;
             Vector3 bgSize = (bgSr != null && bgSr.sprite != null) ? bgSr.bounds.size : Vector3.zero;
-            bool bgAndLinesOk = bgSr != null && bgSr.sprite != null &&
-                                Mathf.Abs(bgSize.x - 34.0f) <= 0.1f &&
-                                Mathf.Abs(bgSize.y - 17.0f) <= 0.1f &&
+            Rect bgWorldBounds = CourtLineRenderer.ArenaBackgroundWorldBounds;
+            Shader urp2dUnlitShader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+            string bgShaderName = (bgSr != null && bgSr.sharedMaterial != null && bgSr.sharedMaterial.shader != null)
+                ? bgSr.sharedMaterial.shader.name : "null";
+            string backdropShaderName = (backdropSr != null && backdropSr.sharedMaterial != null && backdropSr.sharedMaterial.shader != null)
+                ? backdropSr.sharedMaterial.shader.name : "null";
+            bool spriteMaterialShaderOk = bgSr != null && bgSr.sharedMaterial != null && bgSr.sharedMaterial.shader != null &&
+                                          backdropSr != null && backdropSr.sharedMaterial != null && backdropSr.sharedMaterial.shader != null &&
+                                          (urp2dUnlitShader == null ||
+                                           (bgShaderName == "Universal Render Pipeline/2D/Sprite-Unlit-Default" &&
+                                            backdropShaderName == "Universal Render Pipeline/2D/Sprite-Unlit-Default" &&
+                                            bgShaderName != "Sprites/Default" &&
+                                            backdropShaderName != "Sprites/Default"));
+            bool bgAndLinesOk = generatedRoot != null && bgTr != null && backdropTr != null &&
+                                bgSr != null && bgSr.sprite != null &&
+                                spriteMaterialShaderOk &&
+                                bgTr.parent == generatedRoot &&
+                                bgTr.gameObject.activeInHierarchy &&
+                                Mathf.Abs(CourtLineRenderer.BackgroundTargetWidthWorld - 48.0f) < 0.001f &&
+                                Mathf.Abs(CourtLineRenderer.BackgroundTargetHeightWorld - 24.0f) < 0.001f &&
+                                Mathf.Abs(bgSize.x - 48.0f) <= 0.1f &&
+                                Mathf.Abs(bgSize.y - 24.0f) <= 0.1f &&
+                                Mathf.Abs(bgWorldBounds.xMin - (-24.0f)) <= 0.1f &&
+                                Mathf.Abs(bgWorldBounds.xMax - 24.0f) <= 0.1f &&
+                                Mathf.Abs(bgWorldBounds.yMin - (-7.30f)) <= 0.1f &&
+                                Mathf.Abs(bgWorldBounds.yMax - 16.70f) <= 0.1f &&
                                 courtRenderer.LineRendererCount == 10;
-            Check($"CourtLineRenderer creates ArenaBackground (34.0m x 17.0m, actual={bgSize.x:F2}m x {bgSize.y:F2}m) and preserves LineRendererCount == 10 (actual={courtRenderer.LineRendererCount})",
+            Check($"CourtLineRenderer creates overscanned ArenaBackground (48.0m x 24.0m, bounds=[{bgWorldBounds.xMin:F2},{bgWorldBounds.xMax:F2}]x[{bgWorldBounds.yMin:F2},{bgWorldBounds.yMax:F2}], actual={bgSize.x:F2}m x {bgSize.y:F2}m), binds URP 2D Sprite-Unlit-Default material on ArenaBackground & Backdrop (bgShader={bgShaderName}, backdropShader={backdropShaderName}), and preserves LineRendererCount == 10 (actual={courtRenderer.LineRendererCount})",
                 bgAndLinesOk, ref pass, ref fail);
+
+            // Frame-1 Play-Mode disappearing ArenaBackground regression: back-to-back Build() calls must leave a live active
+            // "Generated/ArenaBackground" parented under "Generated" (never attached to a detached/condemned "_DestroyedGeneratedChild").
+            var doubleBuildGo = new GameObject("P03_DoubleBuildCourtProbe") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var doubleBuildCourt = doubleBuildGo.AddComponent<CourtLineRenderer>();
+                doubleBuildCourt.Build();
+                doubleBuildCourt.Build();
+                Transform dblGenRoot = doubleBuildCourt.transform.Find("Generated");
+                Transform dblBgTr = doubleBuildCourt.transform.Find("Generated/ArenaBackground");
+                SpriteRenderer dblBgSr = dblBgTr != null ? dblBgTr.GetComponent<SpriteRenderer>() : null;
+                bool doubleBuildAliveOk = dblGenRoot != null &&
+                                          dblBgTr != null &&
+                                          dblBgSr != null &&
+                                          dblBgSr.sprite != null &&
+                                          dblBgTr.parent == dblGenRoot &&
+                                          dblBgTr.gameObject.activeInHierarchy &&
+                                          !dblBgTr.name.Contains("_DestroyedGeneratedChild") &&
+                                          !dblGenRoot.name.Contains("_DestroyedGeneratedChild") &&
+                                          doubleBuildCourt.LineRendererCount == 10;
+                Check("CourtLineRenderer back-to-back Build() x2 preserves live active Generated/ArenaBackground without attaching to condemned _DestroyedGeneratedChild",
+                    doubleBuildAliveOk, ref pass, ref fail);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(doubleBuildGo);
+            }
         }
         finally
         {
@@ -396,6 +496,7 @@ public static class P03AnimationCameraAcceptanceTests
                 zoomedDuring04s && returnedAfter04s, ref pass, ref fail);
 
             CheckSlowMoFreezeAndSmoothReattachContracts(ref pass, ref fail);
+            CheckArenaClearColorRotatedFrustumAndLandingSideContracts(follow, camera, ref pass, ref fail);
         }
 
         if (Application.isPlaying)
@@ -1071,6 +1172,215 @@ public static class P03AnimationCameraAcceptanceTests
         }
     }
 
+    private static void CheckArenaClearColorRotatedFrustumAndLandingSideContracts(
+        CameraFollow sceneFollow, Camera sceneCamera, ref int pass, ref int fail)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        SimulationDataTable prevTableInstance = SimulationDataTable.Instance;
+        MethodInfo setTableInstanceMethod = typeof(SimulationDataTable).GetMethod("SetInstance", flags);
+        FieldInfo boundTableField = typeof(CameraFollow).GetField("boundTable", flags);
+        FieldInfo bgColorField = typeof(CameraFollow).GetField("backgroundColor", flags);
+        MethodInfo subscribeMethod = typeof(CameraFollow).GetMethod("SubscribeToTable", flags);
+        MethodInfo upgradeBlueMethod = typeof(CameraFollow).GetMethod("UpgradeLegacyBlueBackgroundColorIfNeeded", flags);
+
+        NativeSimData baseSnap = default;
+        bool nativeSnapReady = false;
+        if (Application.isPlaying && SpikeSimulationManager.Instance != null && SpikeSimulationManager.Instance.LastNativeSnapshot.entityCount == 4)
+        {
+            baseSnap = SpikeSimulationManager.Instance.LastNativeSnapshot;
+            nativeSnapReady = true;
+        }
+        else if (!Application.isPlaying)
+        {
+            bool tempInit = false;
+            try
+            {
+                string mappingPath = System.IO.Path.Combine(Application.streamingAssetsPath, ButtonMappingConfig.FileName);
+                tempInit = SpikeNativeBridge.Sim_Initialize(mappingPath);
+                if (tempInit)
+                {
+                    SpikeNativeBridge.Sim_Reset();
+                    baseSnap = SpikeNativeBridge.Get_data(NativeSimInput.Empty);
+                    nativeSnapReady = baseSnap.status >= 0 && baseSnap.entityCount == 4;
+                }
+            }
+            finally
+            {
+                if (tempInit) SpikeNativeBridge.Sim_Shutdown();
+            }
+        }
+
+        if (!nativeSnapReady)
+        {
+            Check("Arena overscan/tilt/landing probe acquired valid baseline NativeSimData snapshot", false, ref pass, ref fail);
+            return;
+        }
+
+        CourtLineRenderer[] existingCourts = UnityEngine.Object.FindObjectsByType<CourtLineRenderer>(FindObjectsInactive.Include);
+        CourtLineRenderer activeCourt = Application.isPlaying
+            ? existingCourts.FirstOrDefault(c => c != null && c.gameObject.scene.IsValid())
+            : null;
+        GameObject tempCourtGo = null;
+        GameObject tempTableGo = new GameObject("P03_OverscanTiltTempTable") { hideFlags = HideFlags.HideAndDontSave };
+        GameObject probeCamGo = new GameObject("P03_OverscanTiltTempCamera") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            if (activeCourt == null)
+            {
+                tempCourtGo = new GameObject("P03_OverscanTiltTempCourt") { hideFlags = HideFlags.HideAndDontSave };
+                activeCourt = tempCourtGo.AddComponent<CourtLineRenderer>();
+                activeCourt.Build();
+            }
+            else
+            {
+                activeCourt.EnsureArenaBackgroundOverscan();
+            }
+
+            SimulationDataTable tempTable = tempTableGo.AddComponent<SimulationDataTable>();
+            tempTable.ResetTable();
+
+            probeCamGo.transform.position = new Vector3(0f, 0f, -10f);
+            Camera probeCam = probeCamGo.AddComponent<Camera>();
+            probeCam.orthographic = true;
+            probeCam.aspect = 16f / 9f;
+            probeCam.enabled = false;
+            Color legacySkyBlue = new Color(0.192f, 0.302f, 0.475f, 0f);
+            probeCam.backgroundColor = legacySkyBlue;
+
+            CameraFollow probeFollow = probeCamGo.AddComponent<CameraFollow>();
+            bgColorField?.SetValue(probeFollow, legacySkyBlue);
+            upgradeBlueMethod?.Invoke(probeFollow, null);
+            boundTableField?.SetValue(probeFollow, tempTable);
+            subscribeMethod?.Invoke(probeFollow, new object[] { tempTable });
+
+            NativeSimData snap = baseSnap;
+            snap.tick = 100;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            ConfigureSlowMoProbeBall(ref snap, -1, 14f, 1370f, Simulation.CourtGeometry.FloorY + 140f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.ApplyFramingNow();
+
+            // (a) Non-blue camera clear color check (b <= r + 0.02f) on both scene camera and upgraded legacy-blue probe camera
+            Color sceneClear = sceneCamera != null ? sceneCamera.backgroundColor : probeCam.backgroundColor;
+            Color probeClear = probeCam.backgroundColor;
+            bool nonBlueClearOk = sceneClear.b <= sceneClear.r + 0.02f &&
+                                  probeClear.b <= probeClear.r + 0.02f;
+            Check($"CameraFollow enforces dark neutral non-blue arena clear color (sceneRGB=({sceneClear.r:F3},{sceneClear.g:F3},{sceneClear.b:F3}), upgradedProbeRGB=({probeClear.r:F3},{probeClear.g:F3},{probeClear.b:F3}), b <= r + 0.02)",
+                nonBlueClearOk, ref pass, ref fail);
+
+            // (b) Rotated frustum World AABB strictly inside CurrentArenaBackgroundBounds (48m x 24m, <= 1e-3f tolerance)
+            //     across -20, -13.5, +13.5, +20 deg Z-rotations and horizontal pan positions
+            float[] tiltAnglesDeg = { -20f, -13.5f, 13.5f, 20f };
+            float[] panSimXs = { 180f, 650f, 1370f, 2090f, 2560f };
+            bool allRotatedFrustumsInside = true;
+            float worstOverflowMeters = 0f;
+            Rect observedBgBounds = default;
+            for (int aIdx = 0; aIdx < tiltAnglesDeg.Length; aIdx++)
+            {
+                float angleDeg = tiltAnglesDeg[aIdx];
+                for (int xIdx = 0; xIdx < panSimXs.Length; xIdx++)
+                {
+                    snap.tick += 1;
+                    ConfigureSlowMoProbeBall(ref snap, -1, 16f, panSimXs[xIdx], Simulation.CourtGeometry.FloorY + 140f);
+                    tempTable.UpdateFromNativeSnapshot(snap);
+                    probeCamGo.transform.rotation = Quaternion.Euler(0f, 0f, angleDeg);
+                    probeFollow.ApplyFramingNow();
+
+                    Rect bg = probeFollow.CurrentArenaBackgroundBounds;
+                    observedBgBounds = bg;
+                    Rect rotAabb = probeFollow.LastRotatedFrustumWorldAABB;
+
+                    float rad = probeCamGo.transform.eulerAngles.z * Mathf.Deg2Rad;
+                    float cosZ = Mathf.Abs(Mathf.Cos(rad));
+                    float sinZ = Mathf.Abs(Mathf.Sin(rad));
+                    float halfH = probeCam.orthographicSize;
+                    float halfW = halfH * probeCam.aspect;
+                    float geomRotHalfW = halfW * cosZ + halfH * sinZ;
+                    float geomRotHalfH = halfW * sinZ + halfH * cosZ;
+                    Vector3 camPos = probeCamGo.transform.position;
+
+                    float overLeft = Mathf.Max(0f, bg.xMin - rotAabb.xMin, bg.xMin - (camPos.x - geomRotHalfW));
+                    float overRight = Mathf.Max(0f, rotAabb.xMax - bg.xMax, (camPos.x + geomRotHalfW) - bg.xMax);
+                    float overBottom = Mathf.Max(0f, bg.yMin - rotAabb.yMin, bg.yMin - (camPos.y - geomRotHalfH));
+                    float overTop = Mathf.Max(0f, rotAabb.yMax - bg.yMax, (camPos.y + geomRotHalfH) - bg.yMax);
+                    float stepOverflow = Mathf.Max(Mathf.Max(overLeft, overRight), Mathf.Max(overBottom, overTop));
+                    worstOverflowMeters = Mathf.Max(worstOverflowMeters, stepOverflow);
+
+                    bool bounds48x24 = Mathf.Abs(bg.width - 48.0f) <= 0.1f && Mathf.Abs(bg.height - 24.0f) <= 0.1f;
+                    bool validAabb = rotAabb.width > 1.0f && rotAabb.height > 1.0f && stepOverflow <= 1e-3f;
+                    allRotatedFrustumsInside &= bounds48x24 && validAabb;
+                }
+            }
+            probeCamGo.transform.rotation = Quaternion.identity;
+            probeFollow.ApplyFramingNow();
+            Check($"LastRotatedFrustumWorldAABB stays strictly inside CurrentArenaBackgroundBounds ({observedBgBounds.width:F1}m x {observedBgBounds.height:F1}m) across [-20, -13.5, +13.5, +20] deg Z-tilts and pan positions (maxOverflow={worstOverflowMeters:F6}m <= 1e-3m)",
+                allRotatedFrustumsInside, ref pass, ref fail);
+
+            // (c) LastImpactLandingSideSign: +1 on right-court floor impact (worldX >= 0) vs -1 on left-court floor impact (worldX < 0),
+            //     without flipping when post-bounce stateFrame == 0 resets ball onto the opposite server side
+            snap.tick += 1;
+            snap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
+            snap.entity0.actionState.remainTime = 0.40f;
+            ConfigureSlowMoProbeBall(ref snap, -1, 28f, 1820f, Simulation.CourtGeometry.FloorY + 120f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+
+            snap.tick += 1;
+            snap.entity0.actionState.status = (int)SimActionState.None;
+            snap.entity0.actionState.remainTime = 0f;
+            ConfigureSlowMoProbeBall(ref snap, 95, 28f, 1980f, Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+            int rightLandingSign = probeFollow.LastImpactLandingSideSign;
+
+            // Post-bounce reset to left server side (posX = 508 -> worldX < 0) with score increment: sign must stay +1
+            snap.tick += 1;
+            snap.matchState.leftScore += 1;
+            ConfigureSlowMoProbeBall(ref snap, 0, 0f, 508f, Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+            int postRightResetSign = probeFollow.LastImpactLandingSideSign;
+
+            // Left-court rally & floor impact (posX = 760 -> worldX < 0): sign must become -1
+            snap.tick += 1;
+            snap.entity1.actionState.status = (int)SimActionState.SpikeStrong;
+            snap.entity1.actionState.remainTime = 0.40f;
+            ConfigureSlowMoProbeBall(ref snap, -1, -28f, 920f, Simulation.CourtGeometry.FloorY + 120f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+
+            snap.tick += 1;
+            snap.entity1.actionState.status = (int)SimActionState.None;
+            snap.entity1.actionState.remainTime = 0f;
+            ConfigureSlowMoProbeBall(ref snap, 95, -28f, 760f, Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+            int leftLandingSign = probeFollow.LastImpactLandingSideSign;
+
+            // Post-bounce reset to right server side (posX = 2232 -> worldX > 0) with score increment: sign must stay -1
+            snap.tick += 1;
+            snap.matchState.rightScore += 1;
+            ConfigureSlowMoProbeBall(ref snap, 0, 0f, 2232f, Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateSlowMoCameraStep(1f / 60f);
+            int postLeftResetSign = probeFollow.LastImpactLandingSideSign;
+
+            Check($"LastImpactLandingSideSign records +1 on right-court floor impact and -1 on left-court floor impact without flipping on post-bounce stateFrame==0 reset (right={rightLandingSign}->reset={postRightResetSign}, left={leftLandingSign}->reset={postLeftResetSign})",
+                rightLandingSign == 1 && postRightResetSign == 1 && leftLandingSign == -1 && postLeftResetSign == -1,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            if (probeCamGo != null) UnityEngine.Object.DestroyImmediate(probeCamGo);
+            if (tempTableGo != null) UnityEngine.Object.DestroyImmediate(tempTableGo);
+            if (tempCourtGo != null) UnityEngine.Object.DestroyImmediate(tempCourtGo);
+            if (setTableInstanceMethod != null)
+            {
+                setTableInstanceMethod.Invoke(null, new object[] { prevTableInstance });
+            }
+        }
+    }
+
     private static void ConfigureSlowMoProbeBall(ref NativeSimData snap, int stateFrame, float speed, float posX, float posY)
     {
         if (snap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
@@ -1546,6 +1856,7 @@ public static class P03AnimationCameraAcceptanceTests
         {
             Animator.StringToHash("KnightServe"),
             Animator.StringToHash("KnightBump"),
+            Animator.StringToHash("KnightSlide"),
             Animator.StringToHash("KnightSpike"),
             Animator.StringToHash("SpikeLight"),
             Animator.StringToHash("SpikeMedium"),
@@ -1584,28 +1895,29 @@ public static class P03AnimationCameraAcceptanceTests
                 UpdatePresentation(binders, animators);
 
                 int boundParam = playerAnimator.GetInteger("State");
-                bool enteredActionState = boundParam == 40 || boundParam == 50 || boundParam == 60 ||
+                bool enteredActionState = boundParam == 40 || boundParam == 50 || boundParam == 55 || boundParam == 60 ||
                                           boundParam == 70 || boundParam == 80 || boundParam == 90;
                 bool playingActionClip = actionAnimatorHashes.Any(h => AnimatorHasState(animators, 0, h));
                 Check($"playAnim gate: whiffed {whiffLabels[i]} intent (finalIntent={whiffIntents[i]}, status=0) stays out of action states (State={boundParam})",
                     !enteredActionState && !playingActionClip, ref pass, ref fail);
             }
 
-            // 2. Authoritative C++ actionState.status rising edges (4, 5, 2, 7, 8, 9) with valid remainTime
-            //    DO enter (90, 50, 40, 60, 70, 80) and play (KnightServe, KnightBump, KnightSpike, SpikeLight, SpikeMedium, SpikeStrong).
+            // 2. Authoritative C++ actionState.status rising edges (4, 5, 3, 2, 7, 8, 9) with valid remainTime
+            //    DO enter (90, 50, 55, 40, 60, 70, 80) and play (KnightServe, KnightBump, KnightSlide, KnightSpike, SpikeLight, SpikeMedium, SpikeStrong).
             int[] acceptedNativeStatuses =
             {
                 (int)SimActionState.Serve,       // 4
                 (int)SimActionState.Bump,        // 5
+                (int)SimActionState.Slide,       // 3
                 (int)SimActionState.Spike,       // 2
                 (int)SimActionState.SpikeLight,  // 7
                 (int)SimActionState.SpikeMedium, // 8
                 (int)SimActionState.SpikeStrong  // 9
             };
-            int[] expectedBinderStates = { 90, 50, 40, 60, 70, 80 };
+            int[] expectedBinderStates = { 90, 50, 55, 40, 60, 70, 80 };
             string[] expectedAnimatorNames =
             {
-                "KnightServe", "KnightBump", "KnightSpike",
+                "KnightServe", "KnightBump", "KnightSlide", "KnightSpike",
                 "SpikeLight", "SpikeMedium", "SpikeStrong"
             };
 

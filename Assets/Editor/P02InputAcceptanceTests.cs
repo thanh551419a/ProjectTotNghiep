@@ -422,6 +422,36 @@ public static class P02InputAcceptanceTests
             Check("Always-on HorizontalSlider movement submits LeftId (1) on -0.6f, RightId (2) on +0.6f, and 0 on neutral",
                 sliderAdapterOk, ref pass, ref fail);
 
+            bool slideUiAndCooldownOk = false;
+            if (handleUiInput != null && table != null)
+            {
+                handleUiInput.Invoke(adapter, new object[] { SpikeInputAdapter.UiSlide, true });
+                var slideTick1 = adapter.BuildInput();
+                bool traceSlideOk = adapter.LastTraceCount == 1 &&
+                                    adapter.GetLastTraceItem(0).buttonName == "Slide" &&
+                                    adapter.GetLastTraceItem(0).nativeButtonId == SpikeInputAdapter.NativeSlideButtonId &&
+                                    adapter.GetLastTraceItem(0).uiButtonId == SpikeInputAdapter.UiSlide &&
+                                    adapter.GetLastTraceItem(0).eventKind == SpikeInputAdapter.InputEventKind.Pressed;
+                var slideTick2 = adapter.BuildInput();
+                handleUiInput.Invoke(adapter, new object[] { SpikeInputAdapter.UiSlide, false });
+
+                SpikeNativeBridge.Sim_Reset();
+                table.ResetTable();
+                Step(map, table);
+                var slideNativeSnap = Step(map, table, SpikeInputAdapter.NativeSlideButtonId);
+                bool cooldownActive = adapter.TryGetButtonCooldown(SpikeInputAdapter.UiSlide, out float slideRemainSec, out float slideNormFill) &&
+                                      slideRemainSec > 0.5f && slideRemainSec <= 0.8f && slideNormFill > 0.8f &&
+                                      slideNativeSnap.entity0.actionState.status == (int)SimActionState.Slide;
+
+                slideUiAndCooldownOk = slideTick1.buttonCount == 1 &&
+                                       slideTick1.btn0 == SpikeInputAdapter.NativeSlideButtonId &&
+                                       slideTick2.buttonCount == 0 &&
+                                       traceSlideOk &&
+                                       cooldownActive;
+            }
+            Check("UiSlide (9) one-shot pulse emits NativeSlideButtonId (10) with [INPUT_TRACE] uiButtonId=9 and binds 750ms SimActionState.Slide cooldown",
+                slideUiAndCooldownOk, ref pass, ref fail);
+
             bool ramStatsOk = false;
             if (table != null)
             {
@@ -556,7 +586,7 @@ public static class P02InputAcceptanceTests
         Canvas.ForceUpdateCanvases();
         var buttons = UnityEngine.Object.FindObjectsByType<UIButtonInputTest>(FindObjectsInactive.Include);
         RectTransform primary = null;
-        RectTransform receive = null, dedicatedSpike = null, serve = null;
+        RectTransform receive = null, dedicatedSpike = null, serve = null, slide = null;
         var secondaries = new List<RectTransform>();
         bool noLegacyMoveButtons = true;
         foreach (var button in buttons)
@@ -568,19 +598,20 @@ public static class P02InputAcceptanceTests
             }
             var rt = button.GetComponent<RectTransform>();
             if (button.ButtonId == SpikeInputAdapter.UiJump) primary = rt;
-            else if (button.ButtonId >= SpikeInputAdapter.UiBump && button.ButtonId <= SpikeInputAdapter.UiDedicatedSpike)
+            else if (button.ButtonId >= SpikeInputAdapter.UiBump && button.ButtonId <= SpikeInputAdapter.UiSlide)
             {
                 secondaries.Add(rt);
                 if (button.ButtonId == SpikeInputAdapter.UiBump) receive = rt;
                 else if (button.ButtonId == SpikeInputAdapter.UiDedicatedSpike) dedicatedSpike = rt;
                 else if (button.ButtonId == SpikeInputAdapter.UiServe) serve = rt;
+                else if (button.ButtonId == SpikeInputAdapter.UiSlide) slide = rt;
             }
         }
-        bool ratio = noLegacyMoveButtons && primary != null && secondaries.Count == 6 && primary.rect.width > 0f;
+        bool ratio = noLegacyMoveButtons && primary != null && secondaries.Count == 7 && primary.rect.width > 0f;
         if (ratio)
             foreach (var sec in secondaries)
                 ratio &= sec != null && Mathf.Abs(sec.rect.width / primary.rect.width - 0.70f) < 0.001f;
-        Check("all 6 secondary action button diameters are exactly 0.70 of primary Jump/Spike button and legacy Left/Right buttons are absent", ratio, ref pass, ref fail);
+        Check("all 7 secondary action button diameters (including SLIDE) are exactly 0.70 of primary Jump/Spike button and legacy Left/Right buttons are absent", ratio, ref pass, ref fail);
         if (ActionButtonLayoutController.Instance != null && ActionButtonLayoutController.HasSavedCustomLayout)
         {
             ActionButtonLayoutController.Instance.ResetAllButtons();
@@ -592,12 +623,14 @@ public static class P02InputAcceptanceTests
         Vector2 recvSp = receive != null ? RectTransformUtility.WorldToScreenPoint(uiCam, receive.position) : Vector2.zero;
         Vector2 spikeSp = dedicatedSpike != null ? RectTransformUtility.WorldToScreenPoint(uiCam, dedicatedSpike.position) : Vector2.zero;
         Vector2 serveSp = serve != null ? RectTransformUtility.WorldToScreenPoint(uiCam, serve.position) : Vector2.zero;
+        Vector2 slideSp = slide != null ? RectTransformUtility.WorldToScreenPoint(uiCam, slide.position) : Vector2.zero;
         Vector2 primSp = primary != null ? RectTransformUtility.WorldToScreenPoint(uiCam, primary.position) : Vector2.zero;
-        bool arcOrder = receive != null && dedicatedSpike != null && serve != null && primary != null &&
+        bool arcOrder = receive != null && dedicatedSpike != null && serve != null && slide != null && primary != null &&
+                        slideSp.x < recvSp.x &&
                         recvSp.y < spikeSp.y &&
                         spikeSp.y < serveSp.y &&
                         primSp.x > Screen.width * 0.5f;
-        Check("right-side Arena of Valor cluster orders Receive (bottom) < Spike (middle) < Serve (top)", arcOrder, ref pass, ref fail);
+        Check("right-side Arena of Valor cluster orders Slide (outer-left baseline) < Receive (bottom) < Spike (middle) < Serve (top)", arcOrder, ref pass, ref fail);
     }
 
     private static void TestBootstrap(ButtonMappingConfig map, ref int pass, ref int fail, ref int blocked)
@@ -611,19 +644,19 @@ public static class P02InputAcceptanceTests
         Scene scene = SceneManager.GetActiveScene();
         bool first = P02ActionButtonBootstrap.EnsureButtons(scene, out string error1);
         bool second = P02ActionButtonBootstrap.EnsureButtons(scene, out string error2);
-        var counts9 = new int[9];
+        var counts10 = new int[ActionButtonLayoutController.ButtonCount];
         var labelsOk = true;
         var pressViewsOk = true;
         Canvas canvas = null;
-        UIButtonInputTest btn4 = null, btn5 = null, btn6 = null, btn7 = null, btn8 = null;
+        UIButtonInputTest btn4 = null, btn5 = null, btn6 = null, btn7 = null, btn8 = null, btn9 = null;
         foreach (var root in scene.GetRootGameObjects())
         {
             foreach (var button in root.GetComponentsInChildren<UIButtonInputTest>(true))
             {
                 if (canvas == null) canvas = button.GetComponentInParent<Canvas>();
-                if (button.ButtonId >= 0 && button.ButtonId < counts9.Length)
+                if (button.ButtonId >= 0 && button.ButtonId < counts10.Length)
                 {
-                    counts9[button.ButtonId]++;
+                    counts10[button.ButtonId]++;
                     if (button.ButtonId >= SpikeInputAdapter.UiBump)
                     {
                         pressViewsOk &= button.GetComponent<ActionButtonPressView>() != null;
@@ -635,20 +668,21 @@ public static class P02InputAcceptanceTests
                     else if (button.ButtonId == 6) btn6 = button;
                     else if (button.ButtonId == 7) btn7 = button;
                     else if (button.ButtonId == SpikeInputAdapter.UiDedicatedSpike) btn8 = button;
+                    else if (button.ButtonId == SpikeInputAdapter.UiSlide) btn9 = button;
                 }
             }
         }
-        bool noMoveButtons = counts9[0] == 0 && counts9[1] == 0;
-        bool uniqueActionButtons = noMoveButtons;
-        for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiDedicatedSpike; id++)
-            uniqueActionButtons &= counts9[id] == 1;
-        Check("active-scene bootstrap is idempotent, removes Left/Right buttons (0..1), and retains all labeled action buttons (2..8)",
+        bool noMoveButtons = counts10[0] == 0 && counts10[1] == 0;
+        bool uniqueActionButtons = noMoveButtons && btn9 != null && !btn9.AllowHold;
+        for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiSlide; id++)
+            uniqueActionButtons &= counts10[id] == 1;
+        Check("active-scene bootstrap is idempotent, removes Left/Right buttons (0..1), and retains all labeled action buttons (2..9 with Action_9 AllowHold=false)",
             first && second && uniqueActionButtons && labelsOk, ref pass, ref fail, error1 ?? error2 ?? "");
 
         int canvasButtonCount = canvas != null ? canvas.GetComponentsInChildren<UIButtonInputTest>(true).Length : -1;
         var layoutController = canvas != null ? canvas.GetComponentInChildren<ActionButtonLayoutController>(true) : null;
-        Check("all 7 gameplay action controls (2..8) have ActionButtonPressView and canvas has exactly 7 UIButtonInputTest",
-            uniqueActionButtons && pressViewsOk && canvasButtonCount == 7 && layoutController != null,
+        Check("all 8 gameplay action controls (2..9) have ActionButtonPressView and canvas has exactly 8 UIButtonInputTest",
+            uniqueActionButtons && pressViewsOk && canvasButtonCount == 8 && layoutController != null,
             ref pass, ref fail, $"canvasButtonCount={canvasButtonCount},pressViewsOk={pressViewsOk},layoutController={layoutController != null}");
 
         if (btn4 != null && btn5 != null && btn6 != null && btn7 != null)

@@ -126,6 +126,13 @@ namespace Spike.UI.Meta
         private bool lastSfxMuted;
         private bool isSyncingPauseSliders;
         private string activeCompletedStageId;
+        private bool teamHeadersInitialized;
+        private bool lastMetaMatchActive;
+        private string lastRawPlayerName;
+        private string lastRawOpponentName;
+        private int lastPointBannerScorer = int.MinValue;
+        private bool lastPointBannerMetaActive;
+        private string lastPointBannerRawName;
 
         public Button GuideBtn => guideBtn;
         public Button BgmQuickBtn => bgmQuickBtn;
@@ -261,6 +268,8 @@ namespace Spike.UI.Meta
         private void OnEnable()
         {
             Instance = this;
+            teamHeadersInitialized = false;
+            lastPointBannerScorer = int.MinValue;
             TryBindSimulationTable();
             RefreshTeamHeaders();
             SyncUtilityAndPauseVisuals(force: true);
@@ -360,15 +369,33 @@ namespace Spike.UI.Meta
 
         public void RefreshTeamHeaders()
         {
-            if (SpikeMetaSession.IsMetaMatchActive)
+            bool isMeta = SpikeMetaSession.IsMetaMatchActive;
+            string rawPlayer = isMeta ? SpikeMetaSession.PlayerName : null;
+            string rawOpponent = isMeta ? SpikeMetaSession.OpponentName : null;
+
+            if (teamHeadersInitialized &&
+                isMeta == lastMetaMatchActive &&
+                string.Equals(rawPlayer, lastRawPlayerName, StringComparison.Ordinal) &&
+                string.Equals(rawOpponent, lastRawOpponentName, StringComparison.Ordinal))
             {
-                if (leftTeamLabel != null) leftTeamLabel.text = ShortName(SpikeMetaSession.PlayerName, "YOU");
-                if (rightTeamLabel != null) rightTeamLabel.text = ShortName(SpikeMetaSession.OpponentName, "RIVAL");
+                return;
             }
-            else
+
+            teamHeadersInitialized = true;
+            lastMetaMatchActive = isMeta;
+            lastRawPlayerName = rawPlayer;
+            lastRawOpponentName = rawOpponent;
+
+            string leftDisplay = isMeta ? ShortName(rawPlayer, "YOU") : "YOU";
+            string rightDisplay = isMeta ? ShortName(rawOpponent, "RIVAL") : "CPU";
+
+            if (leftTeamLabel != null && !string.Equals(leftTeamLabel.text, leftDisplay, StringComparison.Ordinal))
             {
-                if (leftTeamLabel != null) leftTeamLabel.text = "YOU";
-                if (rightTeamLabel != null) rightTeamLabel.text = "CPU";
+                leftTeamLabel.text = leftDisplay;
+            }
+            if (rightTeamLabel != null && !string.Equals(rightTeamLabel.text, rightDisplay, StringComparison.Ordinal))
+            {
+                rightTeamLabel.text = rightDisplay;
             }
         }
 
@@ -392,21 +419,37 @@ namespace Spike.UI.Meta
             {
                 if (lastLeftScore >= 0 && match.leftScore > lastLeftScore) lastScorerTeam = 0;
                 lastLeftScore = match.leftScore;
-                if (leftScoreText != null) leftScoreText.text = match.leftScore.ToString();
+                if (leftScoreText != null)
+                {
+                    string nextLeft = match.leftScore.ToString();
+                    if (!string.Equals(leftScoreText.text, nextLeft, StringComparison.Ordinal))
+                    {
+                        leftScoreText.text = nextLeft;
+                    }
+                }
             }
 
             if (match.rightScore != lastRightScore)
             {
                 if (lastRightScore >= 0 && match.rightScore > lastRightScore) lastScorerTeam = 1;
                 lastRightScore = match.rightScore;
-                if (rightScoreText != null) rightScoreText.text = match.rightScore.ToString();
+                if (rightScoreText != null)
+                {
+                    string nextRight = match.rightScore.ToString();
+                    if (!string.Equals(rightScoreText.text, nextRight, StringComparison.Ordinal))
+                    {
+                        rightScoreText.text = nextRight;
+                    }
+                }
             }
 
             if (match.servingTeam != lastServingTeam)
             {
                 lastServingTeam = match.servingTeam;
-                if (leftServeBadge != null) leftServeBadge.SetActive(match.servingTeam == 0);
-                if (rightServeBadge != null) rightServeBadge.SetActive(match.servingTeam == 1);
+                bool leftServing = match.servingTeam == 0;
+                bool rightServing = match.servingTeam == 1;
+                if (leftServeBadge != null && leftServeBadge.activeSelf != leftServing) leftServeBadge.SetActive(leftServing);
+                if (rightServeBadge != null && rightServeBadge.activeSelf != rightServing) rightServeBadge.SetActive(rightServing);
             }
 
             bool statusChanged = match.touchCount != lastTouchCount ||
@@ -449,18 +492,41 @@ namespace Spike.UI.Meta
             bool showPointBanner = ballState > 0 && !match.finished && lastScorerTeam >= 0 && !UIButtonInputTest.IsLayoutEditMode;
             if (pointBannerRoot != null)
             {
-                pointBannerRoot.SetActive(showPointBanner);
+                if (pointBannerRoot.activeSelf != showPointBanner)
+                {
+                    pointBannerRoot.SetActive(showPointBanner);
+                }
                 if (showPointBanner && pointBannerText != null)
                 {
-                    pointBannerText.text = lastScorerTeam == 0
-                        ? $"<color=#67B7E8>{ShortName(SpikeMetaSession.IsMetaMatchActive ? SpikeMetaSession.PlayerName : "PLAYER", "YOU")} SCORES!</color>"
-                        : $"<color=#E45858>{ShortName(SpikeMetaSession.IsMetaMatchActive ? SpikeMetaSession.OpponentName : "OPPONENT", "CPU")} SCORES!</color>";
+                    bool isMeta = SpikeMetaSession.IsMetaMatchActive;
+                    string rawScorerName = lastScorerTeam == 0
+                        ? (isMeta ? SpikeMetaSession.PlayerName : "PLAYER")
+                        : (isMeta ? SpikeMetaSession.OpponentName : "OPPONENT");
+                    if (lastPointBannerScorer != lastScorerTeam ||
+                        lastPointBannerMetaActive != isMeta ||
+                        !string.Equals(rawScorerName, lastPointBannerRawName, StringComparison.Ordinal))
+                    {
+                        lastPointBannerScorer = lastScorerTeam;
+                        lastPointBannerMetaActive = isMeta;
+                        lastPointBannerRawName = rawScorerName;
+                        pointBannerText.text = lastScorerTeam == 0
+                            ? $"<color=#67B7E8>{ShortName(rawScorerName, "YOU")} SCORES!</color>"
+                            : $"<color=#E45858>{ShortName(rawScorerName, "CPU")} SCORES!</color>";
+                    }
+                }
+                else if (!showPointBanner)
+                {
+                    lastPointBannerScorer = int.MinValue;
                 }
             }
 
             if (exhibitionReplayBtn != null)
             {
-                exhibitionReplayBtn.gameObject.SetActive(match.finished && !SpikeMetaSession.IsMetaMatchActive);
+                bool showReplay = match.finished && !SpikeMetaSession.IsMetaMatchActive;
+                if (exhibitionReplayBtn.gameObject.activeSelf != showReplay)
+                {
+                    exhibitionReplayBtn.gameObject.SetActive(showReplay);
+                }
             }
         }
 

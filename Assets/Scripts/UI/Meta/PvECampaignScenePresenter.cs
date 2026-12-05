@@ -23,10 +23,12 @@ namespace Spike.UI.Meta
         public NightTicketButtonFX buttonFx;
         public Text stageNumberText;
         public Text titleText;
+        public Image statusTagBadgeBg;
         public Text statusTagText;
         public SerializedStarRow starRow;
         public GameObject lockIconObj;
         public GameObject diamondBonusTagObj;
+        public GameObject clearedCheckObj;
     }
 
     [DisallowMultipleComponent]
@@ -208,59 +210,86 @@ namespace Spike.UI.Meta
 
                 if (tile.arenaPhotoImage != null)
                 {
-                    tile.arenaPhotoImage.sprite = SpikeMetaVisualFactory.GetArenaSprite(stg.environment);
-                    tile.arenaPhotoImage.color = unlocked
-                        ? new Color(0.86f, 0.88f, 0.94f, 0.72f)
-                        : new Color(0.14f, 0.16f, 0.20f, 0.45f);
+                    tile.arenaPhotoImage.gameObject.SetActive(false);
                 }
                 if (tile.bossPreviewImage != null)
                 {
-                    tile.bossPreviewImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(stg.opponentSpritePose);
-                    tile.bossPreviewImage.color = unlocked
-                        ? Color.white
-                        : new Color(0.03f, 0.04f, 0.06f, 0.92f);
+                    tile.bossPreviewImage.gameObject.SetActive(false);
                 }
 
                 if (tile.background != null)
                 {
-                    tile.background.color = isSel
-                        ? new Color(0.16f, 0.13f, 0.07f, 0.94f)
-                        : (unlocked ? SpikeMetaVisualFactory.PanelCharcoalDeep : new Color(0.04f, 0.05f, 0.07f, 0.90f));
+                    tile.background.type = Image.Type.Sliced;
+                    if (isSel)
+                    {
+                        tile.background.sprite = SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite();
+                        tile.background.color = Color.white;
+                        tile.background.pixelsPerUnitMultiplier = 1.45f;
+                    }
+                    else if (unlocked)
+                    {
+                        tile.background.sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                        tile.background.color = Color.white;
+                        tile.background.pixelsPerUnitMultiplier = 1.45f;
+                    }
+                    else
+                    {
+                        tile.background.sprite = SpikeMetaVisualFactory.GetFiniHudHousingSprite();
+                        tile.background.color = new Color(0.72f, 0.74f, 0.78f, 0.96f);
+                        tile.background.pixelsPerUnitMultiplier = 1.35f;
+                    }
                 }
                 if (tile.border != null)
                 {
-                    tile.border.color = isSel
-                        ? SpikeMetaVisualFactory.Gold
-                        : (unlocked ? SpikeMetaVisualFactory.HairlineStrong : SpikeMetaVisualFactory.HairlineSoft);
+                    tile.border.color = new Color(1f, 1f, 1f, 0f);
                 }
 
                 if (tile.stageNumberText != null)
                 {
                     tile.stageNumberText.text = $"{stg.stageNumber:00}";
-                    tile.stageNumberText.color = isSel ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextPrimary;
+                    tile.stageNumberText.color = isSel
+                        ? SpikeMetaVisualFactory.Gold
+                        : (unlocked ? SpikeMetaVisualFactory.TextPrimary : new Color32(102, 109, 122, 255));
                 }
                 if (tile.titleText != null)
                 {
                     tile.titleText.text = unlocked ? stg.opponentName : "???";
-                    tile.titleText.color = unlocked ? SpikeMetaVisualFactory.TextPrimary : SpikeMetaVisualFactory.TextMuted;
+                    tile.titleText.alignment = unlocked ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                    tile.titleText.color = unlocked ? SpikeMetaVisualFactory.TextPrimary : new Color32(128, 136, 148, 255);
+                }
+
+                Color stgRarCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, stg.opponentRarity);
+                if (tile.statusTagBadgeBg != null)
+                {
+                    tile.statusTagBadgeBg.gameObject.SetActive(unlocked);
+                    if (unlocked)
+                    {
+                        tile.statusTagBadgeBg.color = stgRarCol;
+                    }
                 }
                 if (tile.statusTagText != null)
                 {
-                    tile.statusTagText.text = unlocked ? stg.DisplayOpponentClassCode : "???";
-                    tile.statusTagText.color = unlocked ? SpikeMetaVisualFactory.Cyan : SpikeMetaVisualFactory.TextMuted;
+                    tile.statusTagText.gameObject.SetActive(unlocked);
+                    if (unlocked)
+                    {
+                        string rarCode = string.IsNullOrWhiteSpace(stg.opponentRarity) ? "D" : stg.opponentRarity.Trim().ToUpperInvariant();
+                        tile.statusTagText.text = $"{rarCode} · {stg.DisplayOpponentClassCode}";
+                        tile.statusTagText.color = new Color32(18, 20, 24, 255);
+                    }
                 }
+
                 tile.starRow.SetStars(unlocked ? stars : 0);
                 if (tile.lockIconObj != null) tile.lockIconObj.SetActive(!unlocked);
-                if (tile.diamondBonusTagObj != null)
-                {
-                    bool firstDiamondAvail = unlocked && (prog == null || !prog.threeStarDiamondClaimed);
-                    tile.diamondBonusTagObj.SetActive(firstDiamondAvail);
-                }
+
+                bool claimed3 = prog != null && prog.threeStarDiamondClaimed;
+                bool firstDiamondAvail = unlocked && !claimed3;
+                if (tile.diamondBonusTagObj != null) tile.diamondBonusTagObj.SetActive(firstDiamondAvail);
+                if (tile.clearedCheckObj != null) tile.clearedCheckObj.SetActive(unlocked && claimed3);
             }
 
             if (progressSummaryText != null)
             {
-                progressSummaryText.text = $"STAGE <color=#F6F3EC>{unlockedCount}/{stages.Count}</color>   ·   <color=#F0B64C>{totalStars}/{stages.Count * 3} ★</color>";
+                progressSummaryText.text = $"STAGE <color=#FCFAF5>{unlockedCount}/{stages.Count}</color>   ·   <color=#E5A93C>{totalStars}/{stages.Count * 3} ★</color>";
             }
 
             StageProgressData selProg = svc.GetStageProgress(selectedStage.id);
@@ -268,7 +297,8 @@ namespace Spike.UI.Meta
 
             if (arenaBackdropImage != null)
             {
-                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite(selUnlocked ? selectedStage.environment : "Gym");
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniPvEBackdropSprite();
+                arenaBackdropImage.color = Color.white;
             }
 
             BindRightDossier(svc, selectedStage, selProg, selUnlocked);
@@ -278,7 +308,7 @@ namespace Spike.UI.Meta
         {
             if (!unlocked)
             {
-                if (dossierStageCodeText != null) dossierStageCodeText.text = $"STAGE {stg.stageNumber:00}";
+                if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>STAGE</size>\n{stg.stageNumber:00}";
                 if (dossierTitleText != null) dossierTitleText.text = "???";
                 if (dossierEnvText != null) dossierEnvText.text = "LOCKED";
                 if (difficultyValueText != null)
@@ -292,11 +322,11 @@ namespace Spike.UI.Meta
                     difficultyBarFill.color = SpikeMetaVisualFactory.TextMuted;
                 }
 
-                if (oppSquareBorder != null) oppSquareBorder.color = SpikeMetaVisualFactory.HairlineSoft;
+                if (oppSquareBorder != null) oppSquareBorder.color = new Color(1f, 1f, 1f, 0f);
                 if (oppAvatarImage != null)
                 {
-                    oppAvatarImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite("opponent");
-                    oppAvatarImage.color = new Color(0.03f, 0.04f, 0.06f, 0.96f);
+                    oppAvatarImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
+                    oppAvatarImage.color = new Color(0.05f, 0.06f, 0.08f, 0.96f);
                 }
                 oppRarityBadge.Bind(svc.BaseData, "?");
                 if (oppPositionText != null) oppPositionText.text = "???";
@@ -305,12 +335,16 @@ namespace Spike.UI.Meta
                 oppSymbolicPoolRing.BindSymbolicRatio(0f, SpikeMetaVisualFactory.TextMuted, mysteryLocked: true);
                 SetBtPips(0, SpikeMetaVisualFactory.TextMuted);
 
-                if (reward1StarText != null) reward1StarText.text = "1★  ·  ???";
-                if (reward2StarText != null) reward2StarText.text = "2★  ·  ???";
-                if (reward3StarText != null) reward3StarText.text = "3★  ·  ???";
+                if (reward1StarText != null) reward1StarText.text = "1★\n<color=#8C939E>???</color>";
+                if (reward2StarText != null) reward2StarText.text = "2★\n<color=#8C939E>???</color>";
+                if (reward3StarText != null) reward3StarText.text = "3★\n<color=#8C939E>???</color>";
 
                 if (startStageBtn != null) startStageBtn.interactable = false;
-                if (startStageBg != null) startStageBg.color = SpikeMetaVisualFactory.DisabledSurface;
+                if (startStageBg != null)
+                {
+                    startStageBg.sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    startStageBg.color = new Color(0.62f, 0.64f, 0.68f, 0.90f);
+                }
                 if (startStageLabel != null)
                 {
                     startStageLabel.text = "LOCKED";
@@ -319,8 +353,8 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            if (dossierStageCodeText != null) dossierStageCodeText.text = $"STAGE {stg.stageNumber:00}";
-            if (dossierTitleText != null) dossierTitleText.text = stg.title;
+            if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>STAGE</size>\n{stg.stageNumber:00}";
+            if (dossierTitleText != null) dossierTitleText.text = stg.title.ToUpperInvariant();
             if (dossierEnvText != null) dossierEnvText.text = stg.environment.ToUpperInvariant();
 
             ResolveDifficultyVisual(stg.difficulty, stg.stageNumber, out float diffRatio, out Color diffCol);
@@ -336,40 +370,48 @@ namespace Spike.UI.Meta
             }
 
             Color tierCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, stg.opponentRarity);
-            if (oppSquareBorder != null) oppSquareBorder.color = new Color(tierCol.r, tierCol.g, tierCol.b, 0.72f);
+            if (oppSquareBorder != null) oppSquareBorder.color = new Color(1f, 1f, 1f, 0f);
             if (oppAvatarImage != null)
             {
-                oppAvatarImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(stg.opponentSpritePose);
+                oppAvatarImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
                 oppAvatarImage.color = Color.white;
             }
             oppRarityBadge.Bind(svc.BaseData, stg.opponentRarity);
             int heightCm = 176 + ((stg.stageNumber * 3 + stg.opponentJerseyNumber) % 21);
-            if (oppPositionText != null) oppPositionText.text = $"{stg.DisplayOpponentClassCode}  ·  #{stg.opponentJerseyNumber:00}";
+            if (oppPositionText != null)
+            {
+                oppPositionText.text = $"{stg.DisplayOpponentClassCode}  ·  #{stg.opponentJerseyNumber:00}";
+                oppPositionText.color = new Color32(224, 108, 92, 255);
+            }
             if (oppNameText != null) oppNameText.text = stg.opponentName;
             if (oppHeightText != null) oppHeightText.text = $"{heightCm} CM";
 
             float avgStat = (stg.opponentAttack + stg.opponentDefense + stg.opponentSpeed + stg.opponentJump) * 0.25f;
             float symbolicUpgradeRatio = Mathf.Clamp01((avgStat - 65f) / 125f);
             int symbolicBt = Mathf.Clamp((stg.stageNumber - 1) * 5 / 7, 0, 5);
-            oppSymbolicPoolRing.BindSymbolicRatio(Mathf.Max(0.14f, symbolicUpgradeRatio), tierCol, mysteryLocked: false);
-            SetBtPips(symbolicBt, tierCol);
+            oppSymbolicPoolRing.BindSymbolicRatio(Mathf.Max(0.18f, symbolicUpgradeRatio), SpikeMetaVisualFactory.Gold, mysteryLocked: false);
+            SetBtPips(symbolicBt, SpikeMetaVisualFactory.Gold);
 
             bool claimed3 = prog != null && prog.threeStarDiamondClaimed;
-            if (reward1StarText != null) reward1StarText.text = $"1★  <color=#F0B64C>+{stg.goldReward}G</color>";
-            if (reward2StarText != null) reward2StarText.text = $"2★  <color=#63D297>+{stg.upgradeExpReward} EXP</color>";
+            if (reward1StarText != null) reward1StarText.text = $"<color=#E5A93C>1★</color>\n+{stg.goldReward}G";
+            if (reward2StarText != null) reward2StarText.text = $"<color=#E5A93C>2★</color>\n+{stg.upgradeExpReward} EXP";
             if (reward3StarText != null)
             {
                 reward3StarText.text = claimed3
-                    ? "3★  <color=#8A919B>✓</color>"
-                    : $"3★  <color=#67B7E8>+{stg.firstThreeStarDiamonds} ◆</color>";
+                    ? "<color=#8A919B>3★\n✓</color>"
+                    : $"<color=#E5A93C>3★</color>\n+{stg.firstThreeStarDiamonds} ◆";
             }
 
             if (startStageBtn != null) startStageBtn.interactable = true;
-            if (startStageBg != null) startStageBg.color = SpikeMetaVisualFactory.Gold;
+            if (startStageBg != null)
+            {
+                startStageBg.sprite = SpikeMetaVisualFactory.GetFiniAmberButtonSprite();
+                startStageBg.color = Color.white;
+            }
             if (startStageLabel != null)
             {
                 startStageLabel.text = "▶  PLAY";
-                startStageLabel.color = SpikeMetaVisualFactory.TicketInk;
+                startStageLabel.color = new Color32(24, 18, 10, 255);
             }
         }
 
@@ -391,12 +433,12 @@ namespace Spike.UI.Meta
             if (d.Contains("easy") || stageNum <= 2)
             {
                 ratio = 0.30f;
-                color = SpikeMetaVisualFactory.Emerald;
+                color = new Color32(106, 166, 136, 255); // Mineral Patina-Jade
             }
             else if (d.Contains("medium") || d.Contains("normal") || stageNum <= 4)
             {
                 ratio = 0.58f;
-                color = SpikeMetaVisualFactory.Cyan;
+                color = new Color32(126, 155, 181, 255); // Brushed Slate-Steel
             }
             else if (d.Contains("hard") && stageNum <= 6)
             {
@@ -406,7 +448,7 @@ namespace Spike.UI.Meta
             else
             {
                 ratio = 1.00f;
-                color = SpikeMetaVisualFactory.Crimson;
+                color = SpikeMetaVisualFactory.CinnabarRival;
             }
         }
 

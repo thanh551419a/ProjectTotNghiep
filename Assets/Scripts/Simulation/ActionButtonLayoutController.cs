@@ -14,22 +14,23 @@ namespace Simulation
         JumpButton = 3,
         DedicatedSpikeButton = 4,
         CustomUiToggleButton = 5,
-        RamStatsToggleButton = 6
+        RamStatsToggleButton = 6,
+        SlideButton = 7
     }
 
     /// <summary>
     /// Manages in-game HUD button customization (position drag, scale slider/buttons, reset, and PlayerPrefs persistence).
     /// Toolbar and toggle buttons intentionally use LayoutToolbarButton instead of UIButtonInputTest so
-    /// gameplay UIButtonInputTest queries always return strictly the 7 gameplay action buttons (2..8).
-    /// Movement is strictly driven by the bottom-left MovementHorizontalSlider (virtual ID 9).
+    /// gameplay UIButtonInputTest queries always return strictly the 8 gameplay action buttons (2..9).
+    /// Movement is strictly driven by the bottom-left MovementHorizontalSlider (virtual ID 10).
     /// Docked in dedicated non-overlapping screen regions (Top-Left toggle pills + below-scoreboard floating dock).
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ActionButtonLayoutController : MonoBehaviour
     {
         public const int FirstGameplayButtonId = SpikeInputAdapter.UiBump;
-        public const int ButtonCount = 9;
-        public const int MovementSliderControlId = ButtonCount; // Virtual ID 9 for MovementHorizontalSlider in Edit HUD mode
+        public const int ButtonCount = 10;
+        public const int MovementSliderControlId = ButtonCount; // Virtual ID 10 for MovementHorizontalSlider in Edit HUD mode
         public const int EditableControlCount = ButtonCount + 1;
         public const string ToggleButtonName = "LayoutEditToggleButton";
         public const string MovementSliderName = "MovementHorizontalSlider";
@@ -67,6 +68,7 @@ namespace Simulation
             "SPIKE MEDIUM",
             "SPIKE STRONG",
             "SPIKE",
+            "SLIDE",
             "MOVEMENT SLIDER"
         };
 
@@ -156,6 +158,7 @@ namespace Simulation
         public RectTransform ServeButtonRect => buttonRects[SpikeInputAdapter.UiServe];
         public RectTransform JumpButtonRect => buttonRects[SpikeInputAdapter.UiJump];
         public RectTransform DedicatedSpikeButtonRect => buttonRects[SpikeInputAdapter.UiDedicatedSpike];
+        public RectTransform SlideButtonRect => buttonRects[SpikeInputAdapter.UiSlide];
         public RectTransform RamStatsToggleButtonRect => ramStatsToggleButtonRect;
         public RectTransform RamStatsPanelRect => ramStatsPanelRect;
         public bool IsRamStatsEditorOpen => ramStatsEditorOpen;
@@ -172,6 +175,7 @@ namespace Simulation
                 case TutorialSpotlightTarget.BumpButton: return buttonRects[SpikeInputAdapter.UiBump];
                 case TutorialSpotlightTarget.JumpButton: return buttonRects[SpikeInputAdapter.UiJump];
                 case TutorialSpotlightTarget.DedicatedSpikeButton: return buttonRects[SpikeInputAdapter.UiDedicatedSpike];
+                case TutorialSpotlightTarget.SlideButton: return buttonRects[SpikeInputAdapter.UiSlide];
                 case TutorialSpotlightTarget.CustomUiToggleButton: return toggleButtonRect;
                 case TutorialSpotlightTarget.RamStatsToggleButton: return ramStatsToggleButtonRect;
                 default: return null;
@@ -200,7 +204,7 @@ namespace Simulation
         }
 
         /// <summary>
-        /// Computes the IMGUI top-left-origin screen Rect for any editable control ID (2..8 buttons, 9 = MovementSlider).
+        /// Computes the IMGUI top-left-origin screen Rect for any editable control ID (2..9 buttons, 10 = MovementSlider).
         /// </summary>
         public bool TryGetControlScreenRect(int controlId, out Rect guiScreenRect)
         {

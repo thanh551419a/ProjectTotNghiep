@@ -24,6 +24,7 @@ namespace Spike.UI.Meta
 
         [Header("Left Identity & Equip")]
         [SerializeField] private SerializedRarityBadge bioRarityBadge;
+        [SerializeField] private SerializedCircularPoolRing bioPoolRing;
         [SerializeField] private Text bioNameText;
         [SerializeField] private Text bioRoleHeightText;
         [SerializeField] private Text bioOvrBadgeText;
@@ -31,6 +32,7 @@ namespace Spike.UI.Meta
         [SerializeField] private Image equipBtnBg;
         [SerializeField] private Image equipBtnBorder;
         [SerializeField] private Text equipBtnLabel;
+        [SerializeField] private Image stoneCrystalIcon;
 
         [Header("Right Stat Pool & +10/-10 Steppers")]
         [SerializeField] private SerializedCircularPoolRing upgradePoolRing;
@@ -143,6 +145,12 @@ namespace Spike.UI.Meta
             btBonusCloseBtn = btMClose;
         }
 
+        public void AssignPoolRingAndStoneRefs(SerializedCircularPoolRing bioRing, Image crystalIcon)
+        {
+            bioPoolRing = bioRing;
+            stoneCrystalIcon = crystalIcon;
+        }
+
         private void OnEnable()
         {
             subscribedService = SpikeMetaDataService.Instance;
@@ -193,7 +201,8 @@ namespace Spike.UI.Meta
 
             if (arenaBackdropImage != null)
             {
-                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Gym");
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniUpgradeBackdropSprite();
+                arenaBackdropImage.color = Color.white;
             }
 
             RebuildOwnedNavigationList(svc);
@@ -204,7 +213,8 @@ namespace Spike.UI.Meta
             OwnedCharacterData owned = svc.GetOwnedCharacter(selectedBase.id);
             bool isOwned = owned != null;
             bool isEquipped = string.Equals(svc.PlayerData.equippedCharacterId, selectedBase.id, StringComparison.Ordinal);
-            Color tierColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, selectedBase.rarity);
+            Color poolRarityColor = SpikeMetaVisualFactory.ResolveAthletePoolRarityColor(selectedBase.rarity);
+            Color stoneMineralColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, selectedBase.rarity);
 
             // 1. Left Character Showcase
             stageRig.Bind(selectedBase.spritePose, $"#{selectedBase.jerseyNumber:00}", warmLighting: isOwned, mirrorX: false);
@@ -213,42 +223,42 @@ namespace Spike.UI.Meta
                 stageRig.characterImage.color = isOwned ? Color.white : new Color(0.28f, 0.30f, 0.36f, 0.88f);
             }
 
-            bioRarityBadge.Bind(svc.BaseData, selectedBase.rarity);
+            int maxPool = svc.GetMaxUpgradePointPool(selectedBase);
+            int pointCap = svc.GetPerStatPointCap(selectedBase);
+            int spentPts = owned != null ? owned.SpentUpgradePoints : 0;
+
+            bioPoolRing.BindPool(spentPts, maxPool, poolRarityColor, 0);
             int lv = owned != null ? owned.level : 1;
-            int ovr = owned != null ? owned.Overall : selectedBase.BaseOverall;
             if (bioNameText != null) bioNameText.text = selectedBase.name;
             if (bioRoleHeightText != null)
             {
-                bioRoleHeightText.text = $"{selectedBase.DisplayClassCode}  ·  #{selectedBase.jerseyNumber:00}  ·  {selectedBase.HeightCm} CM  ·  LV.{lv:00}";
+                bioRoleHeightText.text = $"{selectedBase.DisplayClassCode}  ·  #{selectedBase.jerseyNumber:00}  ·  {selectedBase.HeightCm} CM";
             }
             if (bioOvrBadgeText != null)
             {
-                bioOvrBadgeText.text = $"OVR {ovr}";
-                bioOvrBadgeText.color = tierColor;
+                bioOvrBadgeText.text = string.Empty;
             }
 
             if (equipBtn != null) equipBtn.interactable = isOwned && !isEquipped;
             if (equipBtnBg != null)
             {
-                equipBtnBg.color = isEquipped
-                    ? new Color(0.10f, 0.24f, 0.16f, 0.94f)
-                    : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                equipBtnBg.sprite = isEquipped
+                    ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                equipBtnBg.type = Image.Type.Sliced;
+                equipBtnBg.color = Color.white;
             }
             if (equipBtnBorder != null)
             {
-                equipBtnBorder.color = isEquipped ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Gold;
+                equipBtnBorder.color = new Color(1f, 1f, 1f, 0f);
             }
             if (equipBtnLabel != null)
             {
                 equipBtnLabel.text = !isOwned ? "LOCKED" : (isEquipped ? "★  ACTIVE ON COURT" : "EQUIP TO COURT");
-                equipBtnLabel.color = isEquipped ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Gold;
+                equipBtnLabel.color = isEquipped ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextPrimary;
             }
 
             // 2. Right Stat Pool & +10/-10 Steppers
-            int maxPool = svc.GetMaxUpgradePointPool(selectedBase);
-            int pointCap = svc.GetPerStatPointCap(selectedBase);
-            int spentPts = owned != null ? owned.SpentUpgradePoints : 0;
-
             UpgradePreviewResult preview = svc.PreviewUpgrade(
                 selectedBase.id,
                 pendingSteps[0],
@@ -257,12 +267,13 @@ namespace Spike.UI.Meta
                 pendingSteps[3]);
 
             int pendingPts = preview.pointsSpentInPreview;
-            upgradePoolRing.BindPool(spentPts, maxPool, tierColor, pendingPts);
+            upgradePoolRing.BindPool(spentPts, maxPool, poolRarityColor, pendingPts);
 
-            int remPts = Mathf.Max(0, maxPool - spentPts - pendingPts);
             if (poolRemainingText != null)
             {
-                poolRemainingText.text = $"POOL  <color=#F6F3EC>{remPts}</color> / {maxPool}";
+                poolRemainingText.text = pendingPts > 0
+                    ? $"POOL  <color=#F2B84B>{spentPts} (+{pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>"
+                    : $"POOL  <color=#FCFAF5>{spentPts}</color> <color=#9BA3B0>/ {maxPool}</color>";
             }
 
             svc.GetEffectiveStatCaps(selectedBase.id, out int capAtk, out int capDef, out int capSpd, out int capJmp);
@@ -292,17 +303,17 @@ namespace Spike.UI.Meta
                 }
                 else if (pendingPts > 0)
                 {
-                    upgradeCostPreviewText.text = $"<color=#F0B64C>{preview.goldCost:N0}G</color> + <color=#63D297>{preview.upgradeExpCost:N0} EXP</color>";
+                    upgradeCostPreviewText.text = $"<color=#F2B84B>+{pendingPts}</color>  ·  <color=#E5A93C>{preview.goldCost:N0}G</color> + <color=#9BA3B0>{preview.upgradeExpCost:N0} EXP</color>";
                 }
                 else if (preview.isPoolExhausted)
                 {
-                    upgradeCostPreviewText.text = "<color=#F0B64C>MAX POOL</color>";
+                    upgradeCostPreviewText.text = "<color=#F2B84B>MAX POOL REACHED</color>";
                 }
                 else
                 {
                     UpgradeCostConfig costCfg = svc.BaseData.upgradeCostConfig ?? new UpgradeCostConfig();
                     costCfg.ComputeSingleStepCost(curStats[0], lv, out int nextG, out int nextE);
-                    upgradeCostPreviewText.text = $"+10  ·  <color=#F0B64C>{nextG}G</color> + <color=#63D297>{nextE} EXP</color>";
+                    upgradeCostPreviewText.text = $"+10  ·  <color=#E5A93C>{nextG}G</color> + <color=#9BA3B0>{nextE} EXP</color>";
                 }
             }
 
@@ -310,16 +321,20 @@ namespace Spike.UI.Meta
             if (commitUpgradeBtn != null) commitUpgradeBtn.interactable = isOwned && pendingPts > 0;
             if (commitUpgradeBtnBg != null)
             {
+                commitUpgradeBtnBg.sprite = canCommit
+                    ? SpikeMetaVisualFactory.GetFiniAmberButtonSprite()
+                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                commitUpgradeBtnBg.type = Image.Type.Sliced;
                 commitUpgradeBtnBg.color = canCommit
-                    ? SpikeMetaVisualFactory.Gold
-                    : (pendingPts > 0 ? SpikeMetaVisualFactory.CrimsonDisabledSurface : SpikeMetaVisualFactory.DisabledSurface);
+                    ? Color.white
+                    : (pendingPts > 0 ? new Color(0.75f, 0.42f, 0.42f, 0.92f) : new Color(0.68f, 0.70f, 0.75f, 0.72f));
             }
             if (commitUpgradeBtnLabel != null)
             {
                 commitUpgradeBtnLabel.text = pendingPts > 0
                     ? (canCommit ? $"UPGRADE (+{pendingPts})" : "NEED GOLD / EXP")
                     : (preview.isPoolExhausted ? "POOL MAXED" : "UPGRADE");
-                commitUpgradeBtnLabel.color = canCommit ? SpikeMetaVisualFactory.TicketInk : SpikeMetaVisualFactory.TextSecondary;
+                commitUpgradeBtnLabel.color = canCommit ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.TextSecondary;
             }
 
             // 3. Bottom Breakthrough Strip
@@ -328,20 +343,24 @@ namespace Spike.UI.Meta
             int curBt = owned != null ? owned.breakthroughTier : 0;
             int maxBt = svc.BaseData.matchRules != null ? svc.BaseData.matchRules.maxBreakthroughTier : 5;
 
+            if (stoneCrystalIcon != null)
+            {
+                stoneCrystalIcon.color = stoneMineralColor;
+            }
             if (stoneCountPillText != null)
             {
-                stoneCountPillText.text = $"{matKey}  <color=#67B7E8>×{matCount}</color> ›";
+                stoneCountPillText.text = $"{selectedBase.DisplayClassCode} · {selectedBase.rarity}  <color=#F2B84B>×{matCount}</color> <color=#9BA3B0>/ 1 ›</color>";
             }
             if (btTierText != null)
             {
-                btTierText.text = $"BT +{curBt}/{maxBt}";
+                btTierText.text = $"BT <color=#F2B84B>+{curBt}</color> / {maxBt}";
             }
             if (btPips != null)
             {
                 for (int p = 0; p < btPips.Length; p++)
                 {
                     if (btPips[p] == null) continue;
-                    btPips[p].color = p < curBt ? tierColor : new Color(1f, 1f, 1f, 0.14f);
+                    btPips[p].color = p < curBt ? SpikeMetaVisualFactory.Gold : new Color(1f, 1f, 1f, 0.14f);
                 }
             }
 
@@ -349,14 +368,18 @@ namespace Spike.UI.Meta
             if (breakthroughBtn != null) breakthroughBtn.interactable = isOwned && curBt < maxBt;
             if (breakthroughBtnBg != null)
             {
-                breakthroughBtnBg.color = canBt ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.PanelCharcoal;
+                breakthroughBtnBg.sprite = canBt
+                    ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                breakthroughBtnBg.type = Image.Type.Sliced;
+                breakthroughBtnBg.color = Color.white;
             }
             if (breakthroughBtnLabel != null)
             {
                 breakthroughBtnLabel.text = curBt >= maxBt
                     ? "MAX +5"
                     : (canBt ? $"BREAKTHROUGH +{curBt + 1}" : "GET STONE ›");
-                breakthroughBtnLabel.color = canBt ? SpikeMetaVisualFactory.TicketInk : SpikeMetaVisualFactory.Cyan;
+                breakthroughBtnLabel.color = canBt ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
             }
         }
 
@@ -468,8 +491,8 @@ namespace Spike.UI.Meta
                 if (btBonusStatsText != null)
                 {
                     btBonusStatsText.text =
-                        $"ATK <color=#63D297>+{btRes.addedAttack}</color>   ·   DEF <color=#63D297>+{btRes.addedDefense}</color>\n" +
-                        $"SPD <color=#63D297>+{btRes.addedSpeed}</color>   ·   JMP <color=#63D297>+{btRes.addedJump}</color>";
+                        $"ATK <color=#F2B84B>+{btRes.addedAttack}</color>   ·   DEF <color=#F2B84B>+{btRes.addedDefense}</color>\n" +
+                        $"SPD <color=#F2B84B>+{btRes.addedSpeed}</color>   ·   JMP <color=#F2B84B>+{btRes.addedJump}</color>";
                 }
                 btBonusModalRoot.SetAsLastSibling();
                 btBonusModalRoot.gameObject.SetActive(true);

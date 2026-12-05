@@ -147,7 +147,8 @@ namespace Spike.UI.Meta
 
             if (arenaBackdropImage != null)
             {
-                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Gym");
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniNightSpotlightArenaSprite();
+                arenaBackdropImage.color = Color.white;
             }
 
             // 1. Bind Featured S-Rank Poster (Top-Left)
@@ -156,7 +157,8 @@ namespace Spike.UI.Meta
             {
                 if (featuredPosterPoseImg != null)
                 {
-                    featuredPosterPoseImg.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(featuredAce.spritePose);
+                    featuredPosterPoseImg.sprite = SpikeMetaVisualFactory.GetFiniFeaturedBustSprite();
+                    featuredPosterPoseImg.color = Color.white;
                 }
                 if (featuredPosterRarityBadge.background != null)
                 {
@@ -172,15 +174,37 @@ namespace Spike.UI.Meta
                 }
             }
 
-            // 2. Bind Center Equipped Athlete + Floating Identity Pill
+            // 2. Bind Center Equipped Athlete under Tokusatsu Cool Silver-White Spotlight + Identity Plaque
             OwnedCharacterData eqOwned = svc.GetEquippedOwnedCharacter();
             CharacterBaseData eqBase = svc.GetEquippedBaseCharacter();
-            int jersey = eqBase != null ? eqBase.jerseyNumber : 7;
-            string rawPose = eqBase != null ? eqBase.spritePose : "serve";
-            string homePose = string.IsNullOrWhiteSpace(rawPose) || string.Equals(rawPose, "idle", StringComparison.OrdinalIgnoreCase)
-                ? "serve"
-                : rawPose;
-            stageRig.Bind(homePose, $"{jersey:00}", warmLighting: true, mirrorX: false);
+            if (stageRig.characterImage != null)
+            {
+                stageRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite();
+                stageRig.characterImage.color = Color.white;
+                stageRig.characterImage.rectTransform.localScale = Vector3.one;
+            }
+            if (stageRig.watermarkText != null)
+            {
+                stageRig.watermarkText.text = string.Empty;
+                stageRig.watermarkText.gameObject.SetActive(false);
+            }
+            if (stageRig.floorTapeLine != null)
+            {
+                stageRig.floorTapeLine.gameObject.SetActive(false);
+            }
+            if (stageRig.groundShadow != null)
+            {
+                // fini_hero_spotlight already carries its exact grounded shadow ellipse inside the floor light pool
+                stageRig.groundShadow.gameObject.SetActive(false);
+            }
+            if (stageRig.radialHalo != null)
+            {
+                stageRig.radialHalo.color = new Color(0.95f, 0.82f, 0.56f, 0.15f);
+            }
+            if (stageRig.skylightBeam != null)
+            {
+                stageRig.skylightBeam.gameObject.SetActive(false);
+            }
 
             if (eqBase != null && eqOwned != null)
             {
@@ -202,7 +226,7 @@ namespace Spike.UI.Meta
                 }
                 if (equippedMetaSubText != null)
                 {
-                    equippedMetaSubText.text = $"{eqBase.DisplayClassCode}  ·  #{eqBase.jerseyNumber:00}  ·  LV.{eqOwned.level:00}  ·  <color=#F0B64C>OVR {eqOwned.Overall}</color>";
+                    equippedMetaSubText.text = $"{eqBase.DisplayClassCode}  ·  #{eqBase.jerseyNumber:00}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
                 }
                 if (equippedStatsText != null)
                 {
@@ -210,7 +234,7 @@ namespace Spike.UI.Meta
                 }
             }
 
-            // 3. Bind Bottom-Right Stage Chip & PvP Stake Badge
+            // 3. Bind Bottom-Right Stage Chip & PvP Stake Badge (Zero banned electric cyan!)
             StageBaseData highestStage = FindHighestUnlockedStage(svc);
             if (highestStage != null)
             {
@@ -223,10 +247,19 @@ namespace Spike.UI.Meta
                 playPvEStageStars.SetStars(stars);
             }
 
-            MatchRulesConfig rules = svc.BaseData.matchRules ?? new MatchRulesConfig();
             if (playPvPStakeBadgeText != null)
             {
-                playPvPStakeBadgeText.text = $"{rules.pvpMinStake}–{rules.pvpMaxStake} <color=#9BD4F5>◆</color>";
+                playPvPStakeBadgeText.text = string.Empty;
+                playPvPStakeBadgeText.gameObject.SetActive(false);
+            }
+            if (playPvETicketBtn != null)
+            {
+                Transform playLblTf = playPvETicketBtn.transform.Find("PlayLabel");
+                if (playLblTf != null)
+                {
+                    Text playLblTxt = playLblTf.GetComponent<Text>();
+                    if (playLblTxt != null) playLblTxt.text = "PvE";
+                }
             }
         }
 

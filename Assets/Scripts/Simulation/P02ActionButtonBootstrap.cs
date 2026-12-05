@@ -41,7 +41,10 @@ namespace Simulation
         private const int JumpStyle = 2;
         private const int SpikeStyle = 3;
         private const int SelectorStyle = 4;
-        private static readonly Sprite[] DiscSprites = new Sprite[5];
+        private const int SlideStyle = 5;
+        public const float SlideOrbitMultiplier = 2.64f;
+        private static readonly Sprite[] DiscSprites = new Sprite[6];
+        private static Sprite cachedVolleySlideSprite;
         private static readonly Color32 DiscInnerFill = new Color32(24, 28, 35, 236);
         private static readonly Color32 DiscOuterFill = new Color32(12, 14, 18, 244);
         private static readonly Color32 SpikeInnerFill = new Color32(46, 34, 14, 244);
@@ -57,7 +60,8 @@ namespace Simulation
             new Color32(103, 183, 232, 255),  // Serve: Sky #67B7E8
             new Color32(198, 203, 210, 255),  // Jump: Crisp Silver Ivory #C6CBD2
             new Color32(240, 182, 76, 255),   // DedicatedSpike: Restrained Gold #F0B64C
-            new Color32(218, 158, 56, 255)    // Spike Fan Selector: Warm Amber #DA9E38
+            new Color32(218, 158, 56, 255),   // Spike Fan Selector: Warm Amber #DA9E38
+            new Color32(244, 114, 82, 255)    // Slide: Defensive Coral-Orange #F47252
         };
         public const string MainMenuSceneName = "MainMenu";
         public const string GameplaySceneName = "New Scene";
@@ -224,14 +228,17 @@ namespace Simulation
                 root.SetParent(canvas.transform, false);
                 root.anchorMin = root.anchorMax = Vector2.zero;
                 root.pivot = Vector2.zero;
-                CreateButton(root, canvas.gameObject.layer, 4, "Jump", PrimaryDiameterPixels, scale);
-                CreateButton(root, canvas.gameObject.layer, 5, "Spike Light", SecondaryDiameterPixels, scale);
-                CreateButton(root, canvas.gameObject.layer, 6, "Spike Medium", SecondaryDiameterPixels, scale);
-                CreateButton(root, canvas.gameObject.layer, 7, "Spike Strong", SecondaryDiameterPixels, scale);
-                CreateButton(root, canvas.gameObject.layer, SpikeInputAdapter.UiDedicatedSpike, "Spike Medium", SecondaryDiameterPixels, scale);
             }
+            var existingButtons = canvas.GetComponentsInChildren<UIButtonInputTest>(true);
+            EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiJump, "Jump", PrimaryDiameterPixels, scale, allowHold: true);
+            EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiSpikeLight, "Spike Light", SecondaryDiameterPixels, scale, allowHold: true);
+            EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiSpikeMedium, "Spike Medium", SecondaryDiameterPixels, scale, allowHold: true);
+            EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiSpikeStrong, "Spike Strong", SecondaryDiameterPixels, scale, allowHold: true);
+            EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiDedicatedSpike, "Spike Medium", SecondaryDiameterPixels, scale, allowHold: true);
+            EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiSlide, "SLIDE", SecondaryDiameterPixels, scale, allowHold: false);
+
             var buttons = canvas.GetComponentsInChildren<UIButtonInputTest>(true);
-            for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiDedicatedSpike; id++)
+            for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiSlide; id++)
                 if (Count(buttons, id) != 1) return Fail("Expected exactly one touch control ID " + id, out error);
 
             Rect effectiveSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
@@ -251,18 +258,20 @@ namespace Simulation
             float primaryY = bottom + rightBottom + 0.5f * primaryDiameter;
             float orbit = 0.5f * (primaryDiameter + secondaryDiameter) + 1.35f * gap;
             float diag = 0.72f * orbit;
-            Position(buttons, 4, canvas, primaryX, primaryY, primaryDiameter);
-            // Arena of Valor 3-satellite arc: Receive (bottom), Spike (middle), Serve (top)
-            Position(buttons, 2, canvas, primaryX - orbit, primaryY, secondaryDiameter);
+            Position(buttons, SpikeInputAdapter.UiJump, canvas, primaryX, primaryY, primaryDiameter, allowHold: true);
+            // Arena of Valor satellite cluster + outer ground-defense Slide at (primaryX - 2.64*orbit, primaryY)
+            // On 1920x1080: SLIDE=(1194.52,146.00) -> +28.75px clear of LIGHT(1375.30,216.24), +194.78px clear of BUMP(1554.50,146.00), +723.92px clear of MovementSlider.
+            Position(buttons, SpikeInputAdapter.UiBump, canvas, primaryX - orbit, primaryY, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiSlide, canvas, primaryX - SlideOrbitMultiplier * orbit, primaryY, secondaryDiameter, allowHold: false);
             Position(buttons, SpikeInputAdapter.UiDedicatedSpike, canvas,
-                primaryX - diag, primaryY + diag, secondaryDiameter);
-            Position(buttons, 3, canvas, primaryX, primaryY + orbit, secondaryDiameter);
+                primaryX - diag, primaryY + diag, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiServe, canvas, primaryX, primaryY + orbit, secondaryDiameter, allowHold: true);
             // Hold-to-select 3 Spike strengths fan around DedicatedSpike
-            Position(buttons, 5, canvas, primaryX - orbit - secondaryDiameter - gap, primaryY + 0.32f * orbit, secondaryDiameter);
-            Position(buttons, 6, canvas, primaryX - orbit - secondaryDiameter - gap, primaryY + 1.15f * orbit, secondaryDiameter);
-            Position(buttons, 7, canvas, primaryX - 0.85f * orbit, primaryY + 1.80f * orbit, secondaryDiameter);
+            Position(buttons, SpikeInputAdapter.UiSpikeLight, canvas, primaryX - orbit - secondaryDiameter - gap, primaryY + 0.32f * orbit, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiSpikeMedium, canvas, primaryX - orbit - secondaryDiameter - gap, primaryY + 1.15f * orbit, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiSpikeStrong, canvas, primaryX - 0.85f * orbit, primaryY + 1.80f * orbit, secondaryDiameter, allowHold: true);
 
-            for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiDedicatedSpike; id++)
+            for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiSlide; id++)
                 StyleButton(Find(buttons, id), id);
 
             var layoutController = root.GetComponent<ActionButtonLayoutController>();
@@ -291,7 +300,7 @@ namespace Simulation
                    row.yMax <= safeArea.yMax && row.yMax <= height * LegacyBottomBandFraction;
         }
 
-        private static void Position(UIButtonInputTest[] buttons, int id, Canvas canvas, float x, float y, float diameter)
+        private static void Position(UIButtonInputTest[] buttons, int id, Canvas canvas, float x, float y, float diameter, bool allowHold = true)
         {
             var rect = (RectTransform)Find(buttons, id).transform;
             var canvasRect = (RectTransform)canvas.transform;
@@ -303,17 +312,36 @@ namespace Simulation
             rect.sizeDelta = Vector2.one * (diameter / Mathf.Max(0.01f, canvas.scaleFactor));
             var element = rect.GetComponent<LayoutElement>();
             if (element != null) element.minWidth = element.preferredWidth = element.minHeight = element.preferredHeight = diameter / Mathf.Max(0.01f, canvas.scaleFactor);
-            Find(buttons, id).Configure(id, true);
+            Find(buttons, id).Configure(id, allowHold);
         }
 
-        private static void CreateButton(Transform root, int layer, int id, string label, float diameter, float scale)
+        private static void EnsureButtonIfMissing(
+            UIButtonInputTest[] existingButtons,
+            Transform root,
+            int layer,
+            int id,
+            string label,
+            float diameter,
+            float scale,
+            bool allowHold)
+        {
+            UIButtonInputTest found = Find(existingButtons, id);
+            if (found != null)
+            {
+                found.Configure(id, allowHold);
+                return;
+            }
+            CreateButton(root, layer, id, label, diameter, scale, allowHold);
+        }
+
+        private static void CreateButton(Transform root, int layer, int id, string label, float diameter, float scale, bool allowHold = true)
         {
             var obj = new GameObject(id == SpikeInputAdapter.UiDedicatedSpike ? DedicatedSpikeName : "Action_" + id,
                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline), typeof(UIButtonInputTest));
             obj.layer = layer;
             obj.transform.SetParent(root, false);
             ((RectTransform)obj.transform).sizeDelta = Vector2.one * diameter / scale;
-            obj.GetComponent<UIButtonInputTest>().Configure(id, true);
+            obj.GetComponent<UIButtonInputTest>().Configure(id, allowHold);
             var image = obj.GetComponent<Image>();
             image.color = Color.white;
             image.raycastTarget = true;
@@ -357,6 +385,8 @@ namespace Simulation
                 return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleyBump);
             if (id == SpikeInputAdapter.UiServe)
                 return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleySet);
+            if (id == SpikeInputAdapter.UiSlide)
+                return CreateVolleySlideSprite();
             if (id == SpikeInputAdapter.UiJump)
                 return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(primaryIsSpike
                     ? Spike.UI.Meta.MetaIconKind.VolleySpike
@@ -368,6 +398,7 @@ namespace Simulation
         {
             if (id == SpikeInputAdapter.UiBump) return new Color32(130, 232, 178, 255);
             if (id == SpikeInputAdapter.UiServe) return new Color32(142, 212, 250, 255);
+            if (id == SpikeInputAdapter.UiSlide) return new Color32(255, 164, 138, 255);
             if (id == SpikeInputAdapter.UiJump)
                 return primaryIsSpike ? new Color32(252, 206, 108, 255) : new Color32(236, 240, 246, 255);
             return new Color32(252, 206, 108, 255);
@@ -379,7 +410,108 @@ namespace Simulation
             if (id == SpikeInputAdapter.UiServe) return ServeStyle;
             if (id == SpikeInputAdapter.UiJump) return JumpStyle;
             if (id == SpikeInputAdapter.UiDedicatedSpike) return SpikeStyle;
+            if (id == SpikeInputAdapter.UiSlide) return SlideStyle;
             return SelectorStyle;
+        }
+
+        internal static Sprite CreateVolleySlideSprite(int resolution = 128)
+        {
+            if (cachedVolleySlideSprite != null) return cachedVolleySlideSprite;
+            var tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
+            {
+                name = "VolleySlideIcon",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[resolution * resolution];
+            float scale = resolution / 128f;
+
+            static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
+            {
+                Vector2 ab = b - a;
+                float lenSq = ab.sqrMagnitude;
+                if (lenSq <= 1e-6f) return Vector2.Distance(p, a);
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+                return Vector2.Distance(p, a + ab * t);
+            }
+
+            Vector2 ballCenter = new Vector2(103f, 68f) * scale;
+            float ballRadius = 11.2f * scale;
+            Vector2 seamCenter = new Vector2(111.5f, 72.5f) * scale;
+            float seamRadius = 11.0f * scale;
+            float seamHalfWidth = 1.35f * scale;
+
+            Vector2 headCenter = new Vector2(75f, 52.5f) * scale;
+            float headRadius = 9.2f * scale;
+            Vector2 torsoA = new Vector2(37f, 38.5f) * scale;
+            Vector2 torsoB = new Vector2(64f, 47.0f) * scale;
+            float torsoR = 6.6f * scale;
+
+            Vector2 armA = new Vector2(63f, 45.0f) * scale;
+            Vector2 armMid = new Vector2(83f, 35.5f) * scale;
+            Vector2 armTip = new Vector2(104f, 37.5f) * scale;
+            float armR = 4.3f * scale;
+
+            Vector2 legTopA = new Vector2(37f, 39.5f) * scale;
+            Vector2 legTopB = new Vector2(15f, 47.0f) * scale;
+            float legTopR = 4.5f * scale;
+
+            Vector2 legLowA = new Vector2(38f, 36.0f) * scale;
+            Vector2 legLowB = new Vector2(19f, 27.5f) * scale;
+            float legLowR = 4.1f * scale;
+
+            Vector2 streakTopA = new Vector2(10f, 60f) * scale;
+            Vector2 streakTopB = new Vector2(32f, 60f) * scale;
+            Vector2 floorLineA = new Vector2(10f, 18f) * scale;
+            Vector2 floorLineB = new Vector2(92f, 18f) * scale;
+            float lineR = 2.1f * scale;
+            float aa = 0.9f * scale;
+
+            for (int y = 0; y < resolution; y++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+
+                    float dPlayer = headRadius - Vector2.Distance(p, headCenter);
+                    dPlayer = Mathf.Max(dPlayer, torsoR - DistToSegment(p, torsoA, torsoB));
+                    dPlayer = Mathf.Max(dPlayer, armR - DistToSegment(p, armA, armMid));
+                    dPlayer = Mathf.Max(dPlayer, armR - DistToSegment(p, armMid, armTip));
+                    dPlayer = Mathf.Max(dPlayer, legTopR - DistToSegment(p, legTopA, legTopB));
+                    dPlayer = Mathf.Max(dPlayer, legLowR - DistToSegment(p, legLowA, legLowB));
+                    float playerAlpha = Mathf.Clamp01((dPlayer + aa) / (2f * aa));
+
+                    float dBall = ballRadius - Vector2.Distance(p, ballCenter);
+                    float ballAlpha = Mathf.Clamp01((dBall + aa) / (2f * aa));
+                    if (ballAlpha > 0f)
+                    {
+                        float dSeam = Mathf.Abs(Vector2.Distance(p, seamCenter) - seamRadius) - seamHalfWidth;
+                        float seamKeep = Mathf.Clamp01((dSeam + aa * 0.7f) / (1.4f * aa));
+                        ballAlpha *= Mathf.Lerp(0.18f, 1f, seamKeep);
+                    }
+
+                    float dStreak1 = lineR - DistToSegment(p, streakTopA, streakTopB);
+                    float streak1Alpha = Mathf.Clamp01((dStreak1 + aa) / (2f * aa)) * 0.78f;
+
+                    float dFloor = lineR - DistToSegment(p, floorLineA, floorLineB);
+                    float floorAlpha = Mathf.Clamp01((dFloor + aa) / (2f * aa)) * 0.62f;
+
+                    float alpha = Mathf.Max(Mathf.Max(playerAlpha, ballAlpha), Mathf.Max(streak1Alpha, floorAlpha));
+                    pixels[y * resolution + x] = alpha <= 0.004f
+                        ? new Color32(0, 0, 0, 0)
+                        : new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            cachedVolleySlideSprite = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, resolution, resolution),
+                new Vector2(0.5f, 0.5f),
+                resolution);
+            cachedVolleySlideSprite.name = tex.name;
+            return cachedVolleySlideSprite;
         }
 
         internal static Text FindMainLabel(UIButtonInputTest button)
@@ -475,6 +607,7 @@ namespace Simulation
             else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "MED";
             else if (id == SpikeInputAdapter.UiSpikeStrong) label.text = "STRONG";
             else if (id == SpikeInputAdapter.UiDedicatedSpike) label.text = "SPIKE M";
+            else if (id == SpikeInputAdapter.UiSlide) label.text = "SLIDE";
         }
 
         internal static void BuildOrCacheCooldownWidgets(UIButtonInputTest button, int id, out Image overlayImage, out Text timerText)
@@ -637,7 +770,7 @@ namespace Simulation
     /// <summary>Reacts to committed native state, cooldowns, and selector events; never polls in Update or writes gameplay Transforms.</summary>
     public sealed class SpikeActionHudState : MonoBehaviour
     {
-        private const int TrackedButtonCount = 7;
+        private const int TrackedButtonCount = 8;
         private const int MaxCachedTenths = 99;
         private const float CooldownVisibleThresholdSec = 0.01f;
         private static readonly int[] TrackedButtonIds =
@@ -648,7 +781,8 @@ namespace Simulation
             SpikeInputAdapter.UiDedicatedSpike,
             SpikeInputAdapter.UiSpikeLight,
             SpikeInputAdapter.UiSpikeMedium,
-            SpikeInputAdapter.UiSpikeStrong
+            SpikeInputAdapter.UiSpikeStrong,
+            SpikeInputAdapter.UiSlide
         };
         private static readonly Color StandardReadyColor = Color.white;
         private static readonly Color HoveredOptionColor = Color.white;

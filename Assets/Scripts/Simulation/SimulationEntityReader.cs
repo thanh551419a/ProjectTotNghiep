@@ -115,6 +115,12 @@ namespace Simulation
 
         private SimulationDataTable boundTable;
         private ulong lastConsumedTick = ulong.MaxValue;
+        private ulong lastAppliedSnapshotTick = ulong.MaxValue;
+        private Sprite lastAppliedCharacterSprite;
+        private bool lastAppliedCharacterFlipX;
+        private Sprite lastCheckedBallSprite;
+        private bool lastCheckedBallSpriteValid;
+        private Vector2 lastAppliedNetSize = new Vector2(-1f, -1f);
         private LineRenderer debugRectLineRenderer;
         private readonly Vector3[] debugRectCorners = new Vector3[DebugRectCornerCount];
 
@@ -157,12 +163,21 @@ namespace Simulation
             }
         }
 
-        private void OnEnable() => Bind();
+        private void OnEnable()
+        {
+            lastConsumedTick = ulong.MaxValue;
+            lastAppliedSnapshotTick = ulong.MaxValue;
+            lastAppliedCharacterSprite = null;
+            lastAppliedNetSize = new Vector2(-1f, -1f);
+            Bind();
+        }
 
         private void OnDisable()
         {
             if (boundTable != null) boundTable.OnSnapshotCommitted -= OnSnapshotCommitted;
             boundTable = null;
+            lastAppliedSnapshotTick = ulong.MaxValue;
+            lastAppliedCharacterSprite = null;
             if (debugRectLineRenderer != null)
             {
                 debugRectLineRenderer.enabled = false;
@@ -175,6 +190,10 @@ namespace Simulation
             if (table == boundTable) return;
             if (boundTable != null) boundTable.OnSnapshotCommitted -= OnSnapshotCommitted;
             boundTable = table;
+            lastConsumedTick = ulong.MaxValue;
+            lastAppliedSnapshotTick = ulong.MaxValue;
+            lastAppliedCharacterSprite = null;
+            lastAppliedNetSize = new Vector2(-1f, -1f);
             if (boundTable != null) boundTable.OnSnapshotCommitted += OnSnapshotCommitted;
         }
 
@@ -183,9 +202,28 @@ namespace Simulation
         private void LateUpdate()
         {
             Bind();
-            // Re-apply after CharacterDirectionConsumer and Animator updated spriteRenderer this frame (same table record).
             var table = SimulationDataTable.Instance;
-            if (table != null && table.IsInitialized) ConsumeTableState(table.CurrentTick);
+            if (table == null || !table.IsInitialized)
+            {
+                lastAppliedSnapshotTick = ulong.MaxValue;
+                return;
+            }
+
+            ulong currentTick = table.CurrentTick;
+            if (Application.isPlaying && currentTick == lastAppliedSnapshotTick)
+            {
+                // Skip duplicate LateUpdate work when OnSnapshotCommitted already applied this tick
+                // (unless Animator/Consumer changed a character's sprite or flipX between Update and LateUpdate).
+                bool characterVisualUnchanged = !IsCharacter ||
+                    (ReferenceEquals(spriteRenderer != null ? spriteRenderer.sprite : null, lastAppliedCharacterSprite) &&
+                     (spriteRenderer != null && spriteRenderer.flipX) == lastAppliedCharacterFlipX);
+                if (characterVisualUnchanged)
+                {
+                    return;
+                }
+            }
+
+            ConsumeTableState(currentTick);
         }
 
         /// <summary>Reads the committed table record for this entity and applies it to the visual.</summary>
@@ -198,6 +236,7 @@ namespace Simulation
 
             bool firstForTick = tick != lastConsumedTick;
             lastConsumedTick = tick;
+            lastAppliedSnapshotTick = tick;
             LastRecord = record;
             LastAnchorWorld = AnchorWorld(record);
 
@@ -247,6 +286,8 @@ namespace Simulation
             LastAnchorWorld = new Vector3(rectCenterX, rectMinY, worldZ);
 
             Sprite currentSprite = spriteRenderer != null ? spriteRenderer.sprite : null;
+            lastAppliedCharacterSprite = currentSprite;
+            lastAppliedCharacterFlipX = spriteRenderer != null && spriteRenderer.flipX;
             float ppu = (currentSprite != null && currentSprite.pixelsPerUnit > 0f)
                 ? currentSprite.pixelsPerUnit
                 : DefaultPixelsPerUnit;
@@ -561,12 +602,19 @@ namespace Simulation
         private void ApplyBall(SimulationEntityRecord r)
         {
             if (spriteRenderer == null) { transform.position = LastAnchorWorld; return; }
-            if (spriteRenderer.sprite == null || spriteRenderer.sprite.name != BallFeedbackPresenter.IronSphereSpriteName)
+            Sprite currentSprite = spriteRenderer.sprite;
+            if (currentSprite == null || !ReferenceEquals(currentSprite, lastCheckedBallSprite) || !lastCheckedBallSpriteValid)
             {
-                BallFeedbackPresenter.ApplyMedievalIronSphere(spriteRenderer);
+                if (currentSprite == null || currentSprite.name != BallFeedbackPresenter.IronSphereSpriteName)
+                {
+                    BallFeedbackPresenter.ApplyMedievalIronSphere(spriteRenderer);
+                    currentSprite = spriteRenderer.sprite;
+                }
+                lastCheckedBallSprite = currentSprite;
+                lastCheckedBallSpriteValid = currentSprite != null && currentSprite.name == BallFeedbackPresenter.IronSphereSpriteName;
             }
-            if (spriteRenderer.sprite == null) { transform.position = LastAnchorWorld; return; }
-            Bounds b = spriteRenderer.sprite.bounds;
+            if (currentSprite == null) { transform.position = LastAnchorWorld; return; }
+            Bounds b = currentSprite.bounds;
             float s = b.size.y > 0f ? ToWorldLength(r.sizeY) / b.size.y : 1f;
             transform.localScale = new Vector3(s, s, 1f);
             LastAppliedScale = s;
@@ -588,7 +636,15 @@ namespace Simulation
             transform.localScale = Vector3.one;
             transform.position = LastAnchorWorld;
             LastAppliedScale = 1f;
-            if (netView != null) netView.SetSize(ToWorldLength(r.sizeX), ToWorldLength(r.sizeY));
+            if (netView != null)
+            {
+                Vector2 targetNetSize = new Vector2(ToWorldLength(r.sizeX), ToWorldLength(r.sizeY));
+                if (targetNetSize != lastAppliedNetSize)
+                {
+                    lastAppliedNetSize = targetNetSize;
+                    netView.SetSize(targetNetSize.x, targetNetSize.y);
+                }
+            }
         }
 #endif
 

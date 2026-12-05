@@ -21,6 +21,8 @@ namespace Spike.UI.Meta
         public Image border;
         public Image poseThumb;
         public SerializedRarityBadge rarityBadge;
+        public SerializedCircularPoolRing poolRing;
+        public Text positionTagText;
         public Image rightPillBg;
         public Image rightPillBorder;
         public Text rightPillText;
@@ -32,8 +34,8 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class PlayerManagementScenePresenter : MonoBehaviour
     {
-        public const int ColumnsPerRow = 4;
-        public const float CardRowPitch = 304f;
+        public const int ColumnsPerRow = 5;
+        public const float CardRowPitch = 342f;
 
         [Header("Scene & Header")]
         [SerializeField] private SpikeSceneRouter router;
@@ -93,13 +95,15 @@ namespace Spike.UI.Meta
 
             if (arenaBackdropImage != null)
             {
-                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Gym");
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniPlayersBackdropSprite();
+                arenaBackdropImage.color = Color.white;
             }
 
             string equippedId = svc.PlayerData.equippedCharacterId;
             displayedOwnedList.Clear();
 
             List<CharacterBaseData> catalog = svc.BaseData.characters;
+            int totalCatalogCount = catalog != null ? catalog.Count : 18;
             if (catalog != null)
             {
                 for (int i = 0; i < catalog.Count; i++)
@@ -112,7 +116,7 @@ namespace Spike.UI.Meta
                 }
             }
 
-            // Sort: Active starter first, then descending rarity, then descending OVR
+            // Sort: Active starter first, then descending rarity, then descending max pool / OVR
             displayedOwnedList.Sort((a, b) =>
             {
                 bool aEq = string.Equals(a.id, equippedId, StringComparison.Ordinal);
@@ -129,7 +133,7 @@ namespace Spike.UI.Meta
 
             if (ownedCountBadgeText != null)
             {
-                ownedCountBadgeText.text = $"{displayedOwnedList.Count} OWNED";
+                ownedCountBadgeText.text = $"<color=#FCFAF5>{displayedOwnedList.Count}</color> <color=#9BA3B0>/ {totalCatalogCount} OWNED</color>";
             }
 
             int rowCount = Mathf.Max(1, Mathf.CeilToInt(displayedOwnedList.Count / (float)ColumnsPerRow));
@@ -153,71 +157,43 @@ namespace Spike.UI.Meta
                 CharacterBaseData cb = displayedOwnedList[i];
                 OwnedCharacterData owned = svc.GetOwnedCharacter(cb.id);
                 bool isEq = string.Equals(cb.id, equippedId, StringComparison.Ordinal);
-                Color tierColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, cb.rarity);
+                Color poolRarityColor = SpikeMetaVisualFactory.ResolveAthletePoolRarityColor(cb.rarity);
 
                 if (card.background != null)
                 {
-                    card.background.color = isEq
-                        ? new Color(0.17f, 0.14f, 0.07f, 0.95f)
-                        : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                    card.background.sprite = isEq
+                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                        : SpikeMetaVisualFactory.GetFiniAbsCardSprite();
+                    card.background.type = Image.Type.Sliced;
+                    card.background.color = Color.white;
                 }
                 if (card.border != null)
                 {
-                    card.border.color = isEq ? SpikeMetaVisualFactory.Gold : new Color(tierColor.r, tierColor.g, tierColor.b, 0.65f);
+                    card.border.color = new Color(1f, 1f, 1f, 0f);
                 }
                 if (card.poseThumb != null)
                 {
-                    card.poseThumb.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(cb.spritePose);
+                    card.poseThumb.sprite = SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite(isEq ? "spike" : cb.spritePose);
                     card.poseThumb.color = Color.white;
                 }
 
-                card.rarityBadge.Bind(svc.BaseData, cb.rarity);
+                int maxPool = svc.GetMaxUpgradePointPool(cb);
+                int spentPts = owned != null ? owned.SpentUpgradePoints : 0;
+                card.poolRing.BindPool(spentPts, maxPool, poolRarityColor, 0);
 
-                // Top-Right Pill: ★ ACTIVE | BT +n | WS/MB/Se
-                int bt = owned != null ? owned.breakthroughTier : 0;
-                if (isEq)
+                if (card.positionTagText != null)
                 {
-                    if (card.rightPillBg != null) card.rightPillBg.color = new Color(0.28f, 0.21f, 0.08f, 0.94f);
-                    if (card.rightPillBorder != null) card.rightPillBorder.color = SpikeMetaVisualFactory.Gold;
-                    if (card.rightPillText != null)
-                    {
-                        card.rightPillText.text = "★ ACTIVE";
-                        card.rightPillText.color = SpikeMetaVisualFactory.Gold;
-                    }
-                }
-                else if (bt > 0)
-                {
-                    if (card.rightPillBg != null) card.rightPillBg.color = new Color(0.08f, 0.24f, 0.16f, 0.94f);
-                    if (card.rightPillBorder != null) card.rightPillBorder.color = SpikeMetaVisualFactory.Emerald;
-                    if (card.rightPillText != null)
-                    {
-                        card.rightPillText.text = $"BT +{bt}";
-                        card.rightPillText.color = SpikeMetaVisualFactory.Emerald;
-                    }
-                }
-                else
-                {
-                    if (card.rightPillBg != null) card.rightPillBg.color = new Color(1f, 1f, 1f, 0.07f);
-                    if (card.rightPillBorder != null) card.rightPillBorder.color = SpikeMetaVisualFactory.HairlineStrong;
-                    if (card.rightPillText != null)
-                    {
-                        card.rightPillText.text = cb.DisplayClassCode;
-                        card.rightPillText.color = SpikeMetaVisualFactory.TextSecondary;
-                    }
+                    card.positionTagText.text = isEq ? $"★ {cb.DisplayClassCode}" : cb.DisplayClassCode;
+                    bool isD = !string.IsNullOrEmpty(cb.rarity) && cb.rarity.StartsWith("D", StringComparison.OrdinalIgnoreCase);
+                    card.positionTagText.color = isEq
+                        ? SpikeMetaVisualFactory.Gold
+                        : (isD ? new Color32(156, 163, 174, 255) : SpikeMetaVisualFactory.TextPrimary);
                 }
 
-                if (card.nameText != null) card.nameText.text = cb.name;
-                int lv = owned != null ? owned.level : 1;
-                int ovr = owned != null ? owned.Overall : cb.BaseOverall;
-                if (card.subTagText != null)
+                if (card.nameText != null)
                 {
-                    card.subTagText.text = $"{cb.DisplayClassCode} · LV.{lv}";
-                    card.subTagText.color = SpikeMetaVisualFactory.TextSecondary;
-                }
-                if (card.ovrText != null)
-                {
-                    card.ovrText.text = $"OVR {ovr}";
-                    card.ovrText.color = tierColor;
+                    card.nameText.text = cb.name;
+                    card.nameText.color = isEq ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
                 }
             }
         }

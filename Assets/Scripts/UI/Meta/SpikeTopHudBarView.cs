@@ -200,7 +200,18 @@ namespace Spike.UI.Meta
         {
             if (icon != null)
             {
-                icon.color = active ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
+                bool isTactileIcon = icon.sprite != null &&
+                                     (icon.sprite.name.IndexOf("fini_icon_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      (icon.sprite.texture != null &&
+                                       icon.sprite.texture.name.IndexOf("fini_icon_", StringComparison.OrdinalIgnoreCase) >= 0));
+                if (isTactileIcon)
+                {
+                    icon.color = active ? Color.white : new Color(0.72f, 0.75f, 0.80f, 0.86f);
+                }
+                else
+                {
+                    icon.color = active ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
+                }
             }
             if (activeBar != null)
             {

@@ -15,6 +15,9 @@ namespace Spike.UI.Meta
         private const float PressScale = 0.974f;
         private const float ScaleLerpSpeed = 16f;
         private const float RippleDuration = 0.34f;
+        private const float RestEpsilon = 0.0005f;
+        private const float AlphaWriteEpsilon = 0.0035f;
+        private const float SizeWriteEpsilon = 0.05f;
 
         [SerializeField] private RectTransform targetRect;
         [SerializeField] private Selectable selectable;
@@ -39,6 +42,14 @@ namespace Spike.UI.Meta
         private float currentScale = 1f;
         private float hoverBlend;
         private float foilPhase;
+
+        private float lastAppliedScale = 1f;
+        private float lastTopHighlightAlpha = -1f;
+        private float lastReticleAlpha = -1f;
+        private float lastAuraAlpha = -1f;
+        private Vector2 lastLeftRailSize = new Vector2(-1f, -1f);
+        private float lastLeftRailAlpha = -1f;
+        private float lastStampHoverBlend = -1f;
 
         private void Awake()
         {
@@ -323,10 +334,14 @@ namespace Spike.UI.Meta
             isHovered = false;
             isPressed = false;
             currentScale = 1f;
+            lastAppliedScale = 1f;
             hoverBlend = 0f;
             rippleElapsed = -1f;
             foilPhase = 0f;
-            if (targetRect != null) targetRect.localScale = Vector3.one;
+            if (targetRect != null && (targetRect.localScale - Vector3.one).sqrMagnitude > RestEpsilon * RestEpsilon)
+            {
+                targetRect.localScale = Vector3.one;
+            }
             if (rippleImage != null) rippleImage.gameObject.SetActive(false);
             if (foilSweepImg != null) foilSweepImg.gameObject.SetActive(false);
         }
@@ -339,15 +354,33 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            bool continuous = effectKind == NightButtonEffectKind.AuraPulse || isSelected;
+            bool continuous = effectKind == NightButtonEffectKind.AuraPulse ||
+                              (isSelected && effectKind == NightButtonEffectKind.CornerReticle);
+            float targetScale = !IsInteractable() ? 1f : (isPressed ? PressScale : (isHovered ? HoverScale : 1f));
+            float targetHover = (isHovered || isSelected) ? 1f : 0f;
             bool transientActive = isHovered || isPressed || rippleElapsed >= 0f || foilPhase > 0f ||
-                                   Mathf.Abs(currentScale - 1f) > 0.001f || hoverBlend > 0.001f;
+                                   Mathf.Abs(currentScale - targetScale) > RestEpsilon ||
+                                   Mathf.Abs(hoverBlend - targetHover) > RestEpsilon;
             enabled = continuous || transientActive;
         }
 
         private void UpdateDecoratorsImmediate()
         {
+            lastTopHighlightAlpha = -1f;
+            lastReticleAlpha = -1f;
+            lastAuraAlpha = -1f;
+            lastLeftRailSize = new Vector2(-1f, -1f);
+            lastLeftRailAlpha = -1f;
+            lastStampHoverBlend = -1f;
+
             float activeAmt = (isHovered || isSelected) ? 1f : 0f;
+            if (topHighlight != null)
+            {
+                float baseA = effectKind == NightButtonEffectKind.TicketStamp ? 0.45f : 0.12f;
+                float topA = Mathf.Lerp(baseA, baseA + 0.22f, activeAmt);
+                topHighlight.color = new Color(1f, 1f, 1f, topA);
+                lastTopHighlightAlpha = topA;
+            }
             if (effectKind == NightButtonEffectKind.CornerReticle && reticleCorners[0] != null)
             {
                 float alpha = isSelected ? 0.96f : Mathf.Lerp(0.38f, 0.95f, activeAmt);
@@ -356,12 +389,23 @@ namespace Spike.UI.Meta
                 {
                     if (reticleImages[i] != null) reticleImages[i].color = c;
                 }
+                lastReticleAlpha = alpha;
             }
             if (effectKind == NightButtonEffectKind.AccentSlide && leftRailImg != null && targetRect != null)
             {
                 float h = Mathf.Max(18f, targetRect.rect.height * Mathf.Lerp(0.28f, 0.76f, activeAmt));
-                leftRailImg.rectTransform.sizeDelta = new Vector2(isSelected ? 4f : 3f, h);
-                leftRailImg.color = new Color(accentColor.r, accentColor.g, accentColor.b, Mathf.Lerp(0.45f, 1f, activeAmt));
+                Vector2 nextSize = new Vector2(isSelected ? 4f : 3f, h);
+                float nextAlpha = Mathf.Lerp(0.45f, 1f, activeAmt);
+                leftRailImg.rectTransform.sizeDelta = nextSize;
+                leftRailImg.color = new Color(accentColor.r, accentColor.g, accentColor.b, nextAlpha);
+                lastLeftRailSize = nextSize;
+                lastLeftRailAlpha = nextAlpha;
+            }
+            if (effectKind == NightButtonEffectKind.TicketStamp && stampBadgeRect != null)
+            {
+                stampBadgeRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -6f, activeAmt));
+                stampBadgeRect.localScale = Vector3.one * (1f + activeAmt * 0.05f);
+                lastStampHoverBlend = activeAmt;
             }
         }
 
@@ -376,15 +420,32 @@ namespace Spike.UI.Meta
             float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
             float targetScale = !IsInteractable() ? 1f : (isPressed ? PressScale : (isHovered ? HoverScale : 1f));
             currentScale = Mathf.Lerp(currentScale, targetScale, 1f - Mathf.Exp(-ScaleLerpSpeed * dt));
-            targetRect.localScale = new Vector3(currentScale, currentScale, 1f);
+            if (Mathf.Abs(currentScale - targetScale) <= RestEpsilon)
+            {
+                currentScale = targetScale;
+            }
+            if (Mathf.Abs(currentScale - lastAppliedScale) > RestEpsilon)
+            {
+                targetRect.localScale = new Vector3(currentScale, currentScale, 1f);
+                lastAppliedScale = currentScale;
+            }
 
             float targetHover = (isHovered || isSelected) ? 1f : 0f;
             hoverBlend = Mathf.MoveTowards(hoverBlend, targetHover, dt * 7.5f);
+            if (Mathf.Abs(hoverBlend - targetHover) <= RestEpsilon)
+            {
+                hoverBlend = targetHover;
+            }
 
             if (topHighlight != null)
             {
                 float baseA = effectKind == NightButtonEffectKind.TicketStamp ? 0.45f : 0.12f;
-                topHighlight.color = new Color(1f, 1f, 1f, Mathf.Lerp(baseA, baseA + 0.22f, hoverBlend));
+                float nextTopAlpha = Mathf.Lerp(baseA, baseA + 0.22f, hoverBlend);
+                if (Mathf.Abs(nextTopAlpha - lastTopHighlightAlpha) > AlphaWriteEpsilon)
+                {
+                    topHighlight.color = new Color(1f, 1f, 1f, nextTopAlpha);
+                    lastTopHighlightAlpha = nextTopAlpha;
+                }
             }
 
             if (effectKind == NightButtonEffectKind.FoilWave && foilSweepImg != null)
@@ -406,28 +467,50 @@ namespace Spike.UI.Meta
             {
                 float pulse = isSelected ? 0.08f * Mathf.Sin(Time.unscaledTime * 2.6f) : 0f;
                 float a = Mathf.Clamp01(Mathf.Lerp(0.38f, 0.96f, hoverBlend) + pulse);
-                Color c = new Color(accentColor.r, accentColor.g, accentColor.b, a);
-                for (int i = 0; i < reticleImages.Length; i++)
+                if (Mathf.Abs(a - lastReticleAlpha) > AlphaWriteEpsilon)
                 {
-                    if (reticleImages[i] != null) reticleImages[i].color = c;
+                    Color c = new Color(accentColor.r, accentColor.g, accentColor.b, a);
+                    for (int i = 0; i < reticleImages.Length; i++)
+                    {
+                        if (reticleImages[i] != null) reticleImages[i].color = c;
+                    }
+                    lastReticleAlpha = a;
                 }
             }
             else if (effectKind == NightButtonEffectKind.AuraPulse && auraBarImg != null)
             {
                 float breath = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.6f);
-                float a = Mathf.Lerp(0.24f, 0.68f, breath) + hoverBlend * 0.22f;
-                auraBarImg.color = new Color(accentColor.r, accentColor.g, accentColor.b, Mathf.Clamp01(a));
+                float a = Mathf.Clamp01(Mathf.Lerp(0.24f, 0.68f, breath) + hoverBlend * 0.22f);
+                if (Mathf.Abs(a - lastAuraAlpha) > AlphaWriteEpsilon)
+                {
+                    auraBarImg.color = new Color(accentColor.r, accentColor.g, accentColor.b, a);
+                    lastAuraAlpha = a;
+                }
             }
             else if (effectKind == NightButtonEffectKind.AccentSlide && leftRailImg != null)
             {
                 float h = Mathf.Max(16f, targetRect.rect.height * Mathf.Lerp(0.28f, 0.78f, hoverBlend));
-                leftRailImg.rectTransform.sizeDelta = new Vector2(hoverBlend > 0.5f ? 3.5f : 2.5f, h);
-                leftRailImg.color = new Color(accentColor.r, accentColor.g, accentColor.b, Mathf.Lerp(0.45f, 1f, hoverBlend));
+                Vector2 nextRailSize = new Vector2(hoverBlend > 0.5f ? 3.5f : 2.5f, h);
+                if ((nextRailSize - lastLeftRailSize).sqrMagnitude > SizeWriteEpsilon * SizeWriteEpsilon)
+                {
+                    leftRailImg.rectTransform.sizeDelta = nextRailSize;
+                    lastLeftRailSize = nextRailSize;
+                }
+                float nextRailAlpha = Mathf.Lerp(0.45f, 1f, hoverBlend);
+                if (Mathf.Abs(nextRailAlpha - lastLeftRailAlpha) > AlphaWriteEpsilon)
+                {
+                    leftRailImg.color = new Color(accentColor.r, accentColor.g, accentColor.b, nextRailAlpha);
+                    lastLeftRailAlpha = nextRailAlpha;
+                }
             }
             else if (effectKind == NightButtonEffectKind.TicketStamp && stampBadgeRect != null)
             {
-                stampBadgeRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -6f, hoverBlend));
-                stampBadgeRect.localScale = Vector3.one * (1f + hoverBlend * 0.05f);
+                if (Mathf.Abs(hoverBlend - lastStampHoverBlend) > RestEpsilon)
+                {
+                    stampBadgeRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -6f, hoverBlend));
+                    stampBadgeRect.localScale = Vector3.one * (1f + hoverBlend * 0.05f);
+                    lastStampHoverBlend = hoverBlend;
+                }
             }
 
             if (rippleElapsed >= 0f && rippleImage != null)

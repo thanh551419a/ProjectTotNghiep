@@ -27,17 +27,25 @@ namespace Spike.UI.Meta
             if (leftValText != null)
             {
                 leftValText.text = p1Val.ToString();
-                leftValText.color = p1Val >= p2Val ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
+                leftValText.color = p1Val >= p2Val ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextPrimary;
             }
             if (rightValText != null)
             {
                 rightValText.text = p2Val.ToString();
-                rightValText.color = p2Val > p1Val ? SpikeMetaVisualFactory.Cyan : SpikeMetaVisualFactory.TextSecondary;
+                rightValText.color = p2Val > p1Val ? new Color32(226, 98, 82, 255) : SpikeMetaVisualFactory.TextPrimary;
             }
             float sum = Mathf.Max(1f, p1Val + p2Val);
-            float p1Ratio = Mathf.Clamp(p1Val / sum, 0.14f, 0.86f);
-            if (leftFill != null) leftFill.rectTransform.anchorMax = new Vector2(p1Ratio, 1f);
-            if (rightFill != null) rightFill.rectTransform.anchorMin = new Vector2(p1Ratio, 0f);
+            float p1Ratio = Mathf.Clamp(p1Val / sum, 0.16f, 0.84f);
+            if (leftFill != null)
+            {
+                leftFill.color = SpikeMetaVisualFactory.Gold;
+                leftFill.rectTransform.anchorMax = new Vector2(p1Ratio, 1f);
+            }
+            if (rightFill != null)
+            {
+                rightFill.color = SpikeMetaVisualFactory.CinnabarRival;
+                rightFill.rectTransform.anchorMin = new Vector2(p1Ratio, 0f);
+            }
         }
     }
 
@@ -192,15 +200,27 @@ namespace Spike.UI.Meta
 
             if (arenaBackdropImage != null)
             {
-                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetArenaSprite("Stadium");
+                arenaBackdropImage.sprite = SpikeMetaVisualFactory.GetFiniPvPDuelBackdropSprite();
+                arenaBackdropImage.color = Color.white;
             }
 
             if (p1Base != null && p1Owned != null)
             {
-                leftPlayerRig.Bind(p1Base.spritePose, $"#{p1Base.jerseyNumber:00}", warmLighting: true, mirrorX: false);
+                if (leftPlayerRig.characterImage != null)
+                {
+                    leftPlayerRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite();
+                    leftPlayerRig.characterImage.color = Color.white;
+                    leftPlayerRig.characterImage.rectTransform.localScale = Vector3.one;
+                }
+                if (leftPlayerRig.watermarkText != null) leftPlayerRig.watermarkText.gameObject.SetActive(false);
+                if (leftPlayerRig.skylightBeam != null) leftPlayerRig.skylightBeam.gameObject.SetActive(false);
+                if (leftPlayerRig.floorTapeLine != null) leftPlayerRig.floorTapeLine.gameObject.SetActive(false);
+                if (leftPlayerRig.groundShadow != null) leftPlayerRig.groundShadow.gameObject.SetActive(false);
+                if (leftPlayerRig.radialHalo != null) leftPlayerRig.radialHalo.color = new Color(0.95f, 0.78f, 0.42f, 0.14f);
+
                 p1RarityBadge.Bind(svc.BaseData, p1Base.rarity);
                 if (p1NameText != null) p1NameText.text = $"{p1Base.name.ToUpperInvariant()} #{p1Base.jerseyNumber:00}";
-                if (p1MetaText != null) p1MetaText.text = $"{p1Base.DisplayClassCode}  ·  LV.{p1Owned.level:00}  ·  <color=#F0B64C>OVR {p1Owned.Overall}</color>";
+                if (p1MetaText != null) p1MetaText.text = $"{p1Base.DisplayClassCode}  ·  LV.{p1Owned.level:00}  ·  <color=#E5A93C>OVR {p1Owned.Overall}</color>";
             }
 
             CharacterSimStats rStats = rival != null
@@ -209,10 +229,21 @@ namespace Spike.UI.Meta
 
             if (rival != null)
             {
-                rightRivalRig.Bind(rival.spritePose, $"#{rival.jerseyNumber:00}", warmLighting: false, mirrorX: true);
+                if (rightRivalRig.characterImage != null)
+                {
+                    rightRivalRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
+                    rightRivalRig.characterImage.color = Color.white;
+                    rightRivalRig.characterImage.rectTransform.localScale = Vector3.one;
+                }
+                if (rightRivalRig.watermarkText != null) rightRivalRig.watermarkText.gameObject.SetActive(false);
+                if (rightRivalRig.skylightBeam != null) rightRivalRig.skylightBeam.gameObject.SetActive(false);
+                if (rightRivalRig.floorTapeLine != null) rightRivalRig.floorTapeLine.gameObject.SetActive(false);
+                if (rightRivalRig.groundShadow != null) rightRivalRig.groundShadow.gameObject.SetActive(false);
+                if (rightRivalRig.radialHalo != null) rightRivalRig.radialHalo.color = new Color(0.86f, 0.34f, 0.28f, 0.16f);
+
                 p2RarityBadge.Bind(svc.BaseData, rival.rarity);
                 if (p2NameText != null) p2NameText.text = $"{rival.name.ToUpperInvariant()} #{rival.jerseyNumber:00}";
-                if (p2MetaText != null) p2MetaText.text = $"{rival.DisplayClassCode}  ·  <color=#67B7E8>OVR {rStats.Overall}</color>";
+                if (p2MetaText != null) p2MetaText.text = $"<color=#DE5A48>{rival.DisplayClassCode}  ·  OVR {rStats.Overall}</color>";
                 if (rivalIndexLabel != null) rivalIndexLabel.text = "VS";
             }
 
@@ -232,11 +263,16 @@ namespace Spike.UI.Meta
                 bool active = chip.stakeAmount == selectedStake;
                 if (chip.background != null)
                 {
-                    chip.background.color = active ? new Color(0.24f, 0.18f, 0.08f, 0.96f) : SpikeMetaVisualFactory.PanelCharcoalDeep;
+                    chip.background.type = Image.Type.Sliced;
+                    chip.background.sprite = active
+                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                        : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    chip.background.color = Color.white;
+                    chip.background.pixelsPerUnitMultiplier = active ? 1.75f : 1.55f;
                 }
                 if (chip.border != null)
                 {
-                    chip.border.color = active ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.HairlineStrong;
+                    chip.border.color = new Color(1f, 1f, 1f, 0f);
                 }
                 if (chip.label != null)
                 {
@@ -248,20 +284,26 @@ namespace Spike.UI.Meta
             bool canAfford = diamonds >= selectedStake;
 
             if (currentStakeText != null) currentStakeText.text = $"{selectedStake} ◆";
-            if (winnerPotText != null) winnerPotText.text = $"POT <color=#F0B64C>{selectedStake * 2} ◆</color>";
+            if (winnerPotText != null) winnerPotText.text = $"POT <color=#E5A93C>{selectedStake * 2} ◆</color>";
             if (balanceStatusText != null)
             {
                 balanceStatusText.text = canAfford
-                    ? $"2X REWARD"
-                    : $"<color=#E45858>NEED {selectedStake} ◆</color>";
+                    ? "2X REWARD"
+                    : $"<color=#DE5A48>NEED {selectedStake} ◆</color>";
             }
 
             if (enterArenaBtn != null) enterArenaBtn.interactable = !isRollingDice;
-            if (enterArenaBg != null) enterArenaBg.color = canAfford ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.CrimsonDisabledSurface;
+            if (enterArenaBg != null)
+            {
+                enterArenaBg.sprite = canAfford
+                    ? SpikeMetaVisualFactory.GetFiniAmberButtonSprite()
+                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                enterArenaBg.color = canAfford ? Color.white : new Color(0.82f, 0.36f, 0.32f, 0.92f);
+            }
             if (enterArenaLabel != null)
             {
                 enterArenaLabel.text = canAfford ? $"▶  PLAY ({selectedStake} ◆)" : $"NEED {selectedStake} ◆";
-                enterArenaLabel.color = canAfford ? SpikeMetaVisualFactory.TicketInk : Color.white;
+                enterArenaLabel.color = canAfford ? new Color32(24, 18, 10, 255) : Color.white;
             }
         }
 

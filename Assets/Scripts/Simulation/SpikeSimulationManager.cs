@@ -30,6 +30,7 @@ namespace Simulation
     [RequireComponent(typeof(SpikeInputAdapter))]
     public class SpikeSimulationManager : MonoBehaviour
     {
+        public const int TargetFrameRate60 = 60;
         public const float TickSeconds = 1f / 60f;
         private const float HudTopReserve = 0.10f;
         private const float HudWidth = 360f, HudHeight = 82f;
@@ -187,7 +188,14 @@ namespace Simulation
         private const float DefaultAttackServeBaseA = -13.0f;
         private const float DefaultAttackServeMaxA = -9.5f;
         private const float DefaultAttackServeBaseC = 425.0f;
-        private const float DefaultAttackServeMaxC = 595.0f;
+        private const float DefaultAttackServeMaxC = 736.4667f;
+        private const float LegacyAttackServeMaxC = 595.0f;
+        private const float LegacyCppAttackServeMaxC = 609.0f;
+        private const float UnscaledAttackServeMaxC1x = 972.2f;
+        private const float TargetAttackServeBallTopMeters = 9.20f;
+        private const float AttackServeBallHeightSimPx = 28.8f;
+        private const float AttackServeFloorSimY = 265.0f;
+        private const float AttackServePixelsPerMeter = 80.0f;
         private const float DefaultAttackServeTotalStep = 60.0f;
         private const float DefaultAttackServeTossV0 = 56.0f;
 
@@ -348,23 +356,71 @@ namespace Simulation
         public int TickMismatchCount => tickMismatchCount;
         public SimComparisonResult LastCrossCheck => null;
 
+        private static readonly UnityEngine.Events.UnityAction<UnityEngine.SceneManagement.Scene, UnityEngine.SceneManagement.LoadSceneMode>
+            CachedSceneLoadedFpsHandler = OnAnySceneLoadedEnforceFps;
+        private static readonly Action<bool> CachedFocusChangedFpsHandler = OnAppFocusChangedEnforceFps;
+
+        public static void EnforceGlobal60FpsPolicy()
+        {
+            Application.runInBackground = true;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = TargetFrameRate60;
+            Time.fixedDeltaTime = TickSeconds;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
+        }
+
+        private static void RegisterGlobal60FpsHooks()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= CachedSceneLoadedFpsHandler;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += CachedSceneLoadedFpsHandler;
+            Application.focusChanged -= CachedFocusChangedFpsHandler;
+            Application.focusChanged += CachedFocusChangedFpsHandler;
+        }
+
+        private static void OnAnySceneLoadedEnforceFps(
+            UnityEngine.SceneManagement.Scene scene,
+            UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            _ = scene;
+            _ = mode;
+            EnforceGlobal60FpsPolicy();
+        }
+
+        private static void OnAppFocusChangedEnforceFps(bool hasFocus)
+        {
+            _ = hasFocus;
+            EnforceGlobal60FpsPolicy();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             Instance = null; // domain reload is disabled in this project (EnterPlayModeOptions)
             hasSessionAttackServeConfig = false;
             sessionAttackServeConfig = NativeAttackServeConfig.Default;
-            Application.runInBackground = true;
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;
-            Time.fixedDeltaTime = TickSeconds;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= CachedSceneLoadedFpsHandler;
+            Application.focusChanged -= CachedFocusChangedFpsHandler;
+            EnforceGlobal60FpsPolicy();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void EnforceGlobal60FpsBeforeSceneLoad()
+        {
+            RegisterGlobal60FpsHooks();
+            EnforceGlobal60FpsPolicy();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnforceGlobal60FpsAfterSceneLoad()
+        {
+            RegisterGlobal60FpsHooks();
+            EnforceGlobal60FpsPolicy();
         }
 
         private void Awake()
         {
-            Application.runInBackground = true;
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;
+            useGUILayout = false;
+            EnforceGlobal60FpsPolicy();
             if (Instance != null && Instance != this)
             {
                 // Debug.LogError("[SpikeSimulationManager] A second manager was found; it is disabled so only one native runtime exists.", this);
@@ -988,6 +1044,7 @@ namespace Simulation
                 if (resetResult == 1)
                 {
                     ApplyMatchStatsToNative();
+                    SyncDefaultAttackServeMaxCWithCurrentReality();
                     dataTable.ResetTable();
                     hudSnapshotReady = false;
                     consecutiveRejects = 0;
@@ -1072,6 +1129,7 @@ namespace Simulation
             SpikeNativeBridge.Sim_Reset();
             ApplyMatchStatsToNative();
             ApplyPersistentAudioSettings();
+            SyncDefaultAttackServeMaxCWithCurrentReality();
             PushInspectorAttackServeConfigToCppRamIfChanged();
             dataTable.ResetTable();
             hudSnapshotReady = false;
@@ -1209,13 +1267,62 @@ namespace Simulation
             attackServeConfigInitializedFromCpp = true;
         }
 
+        private static float ComputeTargetRawAttackServeMaxC()
+        {
+            float reality = Mathf.Max(0.1f, SpikeNativeBridge.GetMultiplierReality());
+            float trajMult = Mathf.Max(0.1f, 1.0f + 0.5f * (reality - 1.0f));
+            return AttackServeFloorSimY + (((TargetAttackServeBallTopMeters * AttackServePixelsPerMeter) - AttackServeBallHeightSimPx) / trajMult);
+        }
+
+        private static bool IsDefaultOrLegacyAttackServeMaxC(float val)
+        {
+            return Mathf.Abs(val - LegacyAttackServeMaxC) < 0.1f ||
+                   Mathf.Abs(val - LegacyCppAttackServeMaxC) < 0.5f ||
+                   Mathf.Abs(val - DefaultAttackServeMaxC) < 0.5f ||
+                   Mathf.Abs(val - UnscaledAttackServeMaxC1x) < 0.5f;
+        }
+
+        private void SyncDefaultAttackServeMaxCWithCurrentReality()
+        {
+            float targetRawMaxC = ComputeTargetRawAttackServeMaxC();
+            if (IsDefaultOrLegacyAttackServeMaxC(attackServeMaxC) &&
+                Mathf.Abs(attackServeMaxC - targetRawMaxC) > 0.001f)
+            {
+                attackServeMaxC = targetRawMaxC;
+            }
+
+            if (SpikeNativeBridge.TryReadAttackServeConfigFromRam(out NativeAttackServeConfig ramCfg) &&
+                IsDefaultOrLegacyAttackServeMaxC(ramCfg.maxC) &&
+                Mathf.Abs(ramCfg.maxC - targetRawMaxC) > 0.001f)
+            {
+                ramCfg.maxC = targetRawMaxC;
+                SpikeNativeBridge.TryWriteAttackServeConfigToRam(in ramCfg);
+                IntPtr ptr = SpikeNativeBridge.GetAttackServeConfigRamPtr();
+                ApplyAttackServeConfigToInspectorFields(in ramCfg, ptr);
+                sessionAttackServeConfig = ramCfg;
+                hasSessionAttackServeConfig = true;
+                attackServeConfigInitializedFromCpp = true;
+            }
+        }
+
         private void InitializeAndSyncAttackServeConfigWithCppRam()
         {
             IntPtr ptr = SpikeNativeBridge.GetAttackServeConfigRamPtr();
             CacheAttackServeRamPointerHex(ptr);
+            float targetRawMaxC = ComputeTargetRawAttackServeMaxC();
+
+            if (IsDefaultOrLegacyAttackServeMaxC(attackServeMaxC))
+            {
+                attackServeMaxC = targetRawMaxC;
+            }
 
             if (SpikeNativeBridge.TryReadAttackServeConfigFromRam(out NativeAttackServeConfig cppCfg))
             {
+                if (IsDefaultOrLegacyAttackServeMaxC(cppCfg.maxC))
+                {
+                    cppCfg.maxC = targetRawMaxC;
+                    SpikeNativeBridge.TryWriteAttackServeConfigToRam(in cppCfg);
+                }
                 ApplyAttackServeConfigToInspectorFields(in cppCfg, ptr);
                 sessionAttackServeConfig = cppCfg;
                 hasSessionAttackServeConfig = true;
@@ -1224,6 +1331,11 @@ namespace Simulation
             }
 
             NativeAttackServeConfig inspectorCfg = GetInspectorAttackServeConfig();
+            if (IsDefaultOrLegacyAttackServeMaxC(inspectorCfg.maxC))
+            {
+                inspectorCfg.maxC = targetRawMaxC;
+            }
+            SpikeNativeBridge.TryWriteAttackServeConfigToRam(in inspectorCfg);
             ApplyAttackServeConfigToInspectorFields(in inspectorCfg, ptr);
             sessionAttackServeConfig = inspectorCfg;
             hasSessionAttackServeConfig = true;
@@ -1317,6 +1429,10 @@ namespace Simulation
         private Texture2D panelTex, errorTex, accentTex, playerTex, opponentTex, startBtnTex, lobbyBackdropTex, utilityBtnTex;
         private Texture2D tutorialDimTex, tutorialCardTex, tutorialGlowTex, tutorialDividerTex, tutorialDotInactiveTex, tutorialSkipBtnTex;
         private Camera mainCamCached;
+        private Rect cachedSafeArea;
+        private int cachedSafeScreenW = -1;
+        private int cachedSafeScreenH = -1;
+        private ScreenOrientation cachedSafeOrientation = (ScreenOrientation)(-1);
         private float hudStyleScale = -1f;
         private float pauseModalStyleScale = -1f;
         private float tutorialStyleScale = -1f;
@@ -1333,9 +1449,7 @@ namespace Simulation
 
         private void OnEnable()
         {
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;
-            Time.fixedDeltaTime = TickSeconds;
+            EnforceGlobal60FpsPolicy();
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigRamChanged;
             SpikeNativeBridge.OnAttackServeConfigRamChanged += HandleExternalAttackServeConfigRamChanged;
 #if UNITY_EDITOR
@@ -1594,10 +1708,25 @@ namespace Simulation
             hudSnapshotReady = true;
         }
 
+        private Rect GetCachedSafeArea()
+        {
+            int sw = Screen.width;
+            int sh = Screen.height;
+            ScreenOrientation ori = Screen.orientation;
+            if (sw != cachedSafeScreenW || sh != cachedSafeScreenH || ori != cachedSafeOrientation)
+            {
+                cachedSafeScreenW = sw;
+                cachedSafeScreenH = sh;
+                cachedSafeOrientation = ori;
+                cachedSafeArea = Screen.safeArea;
+            }
+            return cachedSafeArea;
+        }
+
         private void OnGUI()
         {
             if (!showHud || Instance != this) return;
-            Rect safe = Screen.safeArea;
+            Rect safe = GetCachedSafeArea();
             float safeTop = Screen.height - safe.yMax;
             float margin = Mathf.Min(HudMarginMax, Screen.height * HudMarginHeightFraction);
             float availableHeight = Mathf.Max(0f, Screen.height * HudTopReserve - safeTop - margin);
@@ -1704,6 +1833,7 @@ namespace Simulation
 
         private void RecordUpperLayerInputTrace(ulong currentTick)
         {
+#if UNITY_EDITOR
             if (!logInputTraceToConsole || inputAdapter == null) return;
             int totalTraceCount = inputAdapter.LastTraceCount;
             if (totalTraceCount <= 0) return;
@@ -1742,6 +1872,9 @@ namespace Simulation
             {
                 Debug.Log(inputTraceLogSb.ToString());
             }
+#else
+            _ = currentTick;
+#endif
         }
 
         private static string FormatInputSourceLabel(SpikeInputSource source)

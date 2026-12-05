@@ -296,25 +296,90 @@ public static class P04BallFeedbackAcceptanceTests
         Check($"BallFeedbackPresenter active-rally trail constants prevent high-FPS (>60 FPS) runaway and clamp active trail time (MaxActiveRallyTrailTime={maxRallyTime:F2}s, MaxSlowMoTrailLifetimeExtension={maxSlowMoExt:F2}s, SimPauseDetectionThresholdSeconds={pauseThreshold:F3}s)",
             constantsBounded, ref pass, ref fail);
 
+        var didRedirectMethod = typeof(BallFeedbackPresenter).GetMethod("DidNonTouchMidAirTrajectoryRedirect", flags);
+        SimulationEntityRecord prevAirBall = new SimulationEntityRecord
+        {
+            entityId = SimulationDataTable.ENTITY_BALL,
+            hasPosition = true,
+            hasBallTrajectory = true,
+            hasBallGameplayState = true,
+            stateFrame = -1,
+            trajectoryType = 1,
+            ballSpeed = 16.8f,
+            trajA = -0.00045f,
+            trajB = -520f,
+            trajC = 485f,
+            posX = 980f,
+            posY = 450f
+        };
+        SimulationEntityRecord decreaseCAirBall = prevAirBall;
+        decreaseCAirBall.trajC = 470f;
+        decreaseCAirBall.trajB = -505f;
+        decreaseCAirBall.posX = 996.8f;
+        decreaseCAirBall.posY = 442f;
+        SimulationEntityRecord netReboundBall = decreaseCAirBall;
+        netReboundBall.ballSpeed = -8.4f;
+        bool redirectCheckOk = didRedirectMethod != null &&
+                               !(bool)didRedirectMethod.Invoke(null, new object[] { prevAirBall, decreaseCAirBall, 16.8f, 16.8f }) &&
+                               (bool)didRedirectMethod.Invoke(null, new object[] { prevAirBall, netReboundBall, 16.8f, 16.8f });
+        Check("DidNonTouchMidAirTrajectoryRedirect ignores airborne C++ decreaseC parabola updates while still detecting real non-touch speed-sign reversals",
+            redirectCheckOk, ref pass, ref fail);
+
+        bool twoTickConstantsOk =
+            Mathf.Abs(BallFeedbackPresenter.SimPxPerTickToKmh - 2.70f) < 0.0001f &&
+            Mathf.Abs(BallFeedbackPresenter.TwoTickAverageToKmh - 1.35f) < 0.0001f;
+        Check($"Authoritative 2-tick parabolic speed constants match 60Hz / 80px-per-m physics (SimPxPerTickToKmh={BallFeedbackPresenter.SimPxPerTickToKmh:F2}, TwoTickAverageToKmh={BallFeedbackPresenter.TwoTickAverageToKmh:F2})",
+            twoTickConstantsOk, ref pass, ref fail);
+
         // Unit regression simulation on an isolated non-scene presenter when in EditMode (zero side effects on live PlayMode Instance)
         if (!Application.isPlaying)
         {
             var instanceProp = typeof(BallFeedbackPresenter).GetProperty("Instance", flags);
             object prevInstance = instanceProp != null ? instanceProp.GetValue(null) : null;
             GameObject tempGo = new GameObject("P04_EditModeTrailBoundsProbe") { hideFlags = HideFlags.HideAndDontSave };
+            GameObject tempCourtGo = new GameObject("P04_EditModeArenaBackgroundProbe") { hideFlags = HideFlags.HideAndDontSave };
+            GameObject tempCamGo = new GameObject("P04_EditModeTiltCamProbe") { hideFlags = HideFlags.HideAndDontSave };
             try
             {
+                CourtLineRenderer tempCourt = tempCourtGo.AddComponent<CourtLineRenderer>();
+                tempCourt.Build();
+
+                tempCamGo.transform.position = new Vector3(0f, 0f, -10f);
+                Camera tempCam = tempCamGo.AddComponent<Camera>();
+                tempCam.orthographic = true;
+                tempCam.aspect = 16f / 9f;
+                tempCam.enabled = false;
+                Presentation.CameraSystem.CameraFollow tempFollow = tempCamGo.AddComponent<Presentation.CameraSystem.CameraFollow>();
+
                 SimulationEntityReader reader = tempGo.AddComponent<SimulationEntityReader>();
                 var entityIdField = typeof(SimulationEntityReader).GetField("entityId", flags);
                 entityIdField?.SetValue(reader, SimulationDataTable.ENTITY_BALL);
 
                 TrailRenderer tempTrail = tempGo.AddComponent<TrailRenderer>();
+                tempTrail.minVertexDistance = 0.01f;
                 BallFeedbackPresenter probe = tempGo.AddComponent<BallFeedbackPresenter>();
                 typeof(BallFeedbackPresenter).GetField("trail", flags)?.SetValue(probe, tempTrail);
 
+                // Seed pure Gradient fields (no Renderer.material instantiation in EditMode)
+                typeof(BallFeedbackPresenter).GetField("defaultTrailGradient", flags)?.SetValue(
+                    probe, typeof(BallFeedbackPresenter).GetMethod("CreateTrailGradient", flags)?.Invoke(null, null));
+                typeof(BallFeedbackPresenter).GetField("highSpeedServeTrailGradient", flags)?.SetValue(
+                    probe, typeof(BallFeedbackPresenter).GetMethod("CreateHighSpeedServeTrailGradient", flags)?.Invoke(null, null));
+                typeof(BallFeedbackPresenter).GetField("spikeLightTrailGradient", flags)?.SetValue(
+                    probe, typeof(BallFeedbackPresenter).GetMethod("CreateSpikeLightTrailGradient", flags)?.Invoke(null, null));
+                typeof(BallFeedbackPresenter).GetField("spikeMediumTrailGradient", flags)?.SetValue(
+                    probe, typeof(BallFeedbackPresenter).GetMethod("CreateSpikeMediumTrailGradient", flags)?.Invoke(null, null));
+                typeof(BallFeedbackPresenter).GetField("spikeStrongTrailGradient", flags)?.SetValue(
+                    probe, typeof(BallFeedbackPresenter).GetMethod("CreateSpikeStrongTrailGradient", flags)?.Invoke(null, null));
+
                 SimulationDataTable table = SimulationDataTable.GetOrCreateInstance();
                 typeof(BallFeedbackPresenter).GetField("boundTable", flags)?.SetValue(probe, table);
+                typeof(Presentation.CameraSystem.CameraFollow).GetField("boundTable", flags)?.SetValue(tempFollow, table);
                 var onCommit = typeof(BallFeedbackPresenter).GetMethod("OnSnapshotCommitted", flags);
+                var activeSpikeTierField = typeof(BallFeedbackPresenter).GetField("activeSpikeTier", flags);
+                var spikeAcceptedField = typeof(BallFeedbackPresenter).GetField("spikeAcceptedThisTick", flags);
+                var pendingClearField = typeof(BallFeedbackPresenter).GetField("pendingTrailClearAfterMove", flags);
+                var applyCamTiltMethod = typeof(BallFeedbackPresenter).GetMethod("ApplyCameraTiltAndClamp", flags);
 
                 string mappingPath = System.IO.Path.Combine(Application.streamingAssetsPath, ButtonMappingConfig.FileName);
                 SpikeNativeBridge.Sim_Initialize(mappingPath);
@@ -365,14 +430,239 @@ public static class P04BallFeedbackAcceptanceTests
 
                 Check($"EditMode unit regression: 40 slow-mo frozen ticks cap trail.time at {cappedTrailTime:F2}s <= MaxActiveRallyTrailTime ({maxRallyTime:F2}s) and mid-rally Bump/Set resets extension ({postMidRallyTouchExt:F3}s, trail.time={postMidRallyTrailTime:F2}s)",
                     unitSimulationBounded, ref pass, ref fail);
+
+                // (a) & (b): Mid-air non-teleported spikeAcceptedThisTick does NOT wipe active trail state,
+                //            and continuous airborne decreaseC ticks (acceptedTouchEntity < 0, stateFrame == -1) preserve activeSpikeTier > 0 without mid-flight trail reset.
+                snap.tick += 1;
+                snap.entity0.isGrounded = 0;
+                snap.entity0.airborneState = (short)SimAirborneState.JumpUp;
+                snap.entity0.actionState.status = (int)SimActionState.None;
+                snap.entity0.actionState.remainTime = 0f;
+                snap.entity0.position.position.x = 955f;
+                snap.entity0.position.position.y = CourtGeometry.FloorY + 185f;
+                SetBallParabolaOnNativeSnapshot(ref snap, -1, 5.2f, -0.00035f, -460f, 470f, 960f, CourtGeometry.FloorY + 190f);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+
+                int clearsBeforeMidAirSpike = probe.TrailClearCount;
+                snap.tick += 1;
+                snap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
+                snap.entity0.actionState.remainTime = 0.85f;
+                snap.rallyState.lastTouch = 0u;
+                SetBallParabolaOnNativeSnapshot(ref snap, -1, 16.8f, -0.00045f, -520f, 485f, 982f, CourtGeometry.FloorY + 194f);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+
+                int tierOnSpikeContact = activeSpikeTierField != null ? (int)activeSpikeTierField.GetValue(probe) : -1;
+                bool spikeAcceptedFlag = spikeAcceptedField != null && (bool)spikeAcceptedField.GetValue(probe);
+                bool pendingClearOnSpike = pendingClearField != null && (bool)pendingClearField.GetValue(probe);
+                bool midAirSpikeKeptTrail = spikeAcceptedFlag &&
+                                            !pendingClearOnSpike &&
+                                            probe.TrailClearCount == clearsBeforeMidAirSpike &&
+                                            tempTrail.emitting &&
+                                            tempTrail.widthMultiplier > 0f &&
+                                            tierOnSpikeContact == 3 &&
+                                            probe.IsSpikeFlightActive;
+
+                bool decreaseCPreservedAllTicks = midAirSpikeKeptTrail;
+                for (int dcStep = 1; dcStep <= 10; dcStep++)
+                {
+                    snap.tick += 1;
+                    snap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
+                    snap.entity0.actionState.remainTime = Mathf.Max(0.05f, 0.85f - dcStep * 0.02f);
+                    float nextC = 485f - dcStep * 14f;
+                    float nextB = -520f + dcStep * 12f;
+                    float nextX = 982f + dcStep * 22f;
+                    float nextY = CourtGeometry.FloorY + 194f - dcStep * 8f;
+                    SetBallParabolaOnNativeSnapshot(ref snap, -1, 16.8f, -0.00045f, nextB, nextC, nextX, nextY);
+                    table.UpdateFromNativeSnapshot(snap);
+                    onCommit?.Invoke(probe, new object[] { snap.tick });
+
+                    int curTier = activeSpikeTierField != null ? (int)activeSpikeTierField.GetValue(probe) : -1;
+                    decreaseCPreservedAllTicks &= curTier == 3 &&
+                                                  probe.IsSpikeFlightActive &&
+                                                  probe.TrailClearCount == clearsBeforeMidAirSpike &&
+                                                  tempTrail.emitting &&
+                                                  tempTrail.widthMultiplier > 0f;
+                }
+                Check($"Mid-air non-teleported spikeAcceptedThisTick preserves active trail without Clear(), and 10 continuous decreaseC ticks keep activeSpikeTier={tierOnSpikeContact} > 0 without mid-flight trail reset",
+                    midAirSpikeKeptTrail && decreaseCPreservedAllTicks, ref pass, ref fail);
+
+                // (c): Landing-side directional ground-impact tilt sign (> 0f right court posX >= 1370, < 0f left court posX < 1370),
+                //      calibrated GroundTiltBaseSpeedInKmh == 40.0f (54 km/h -> 13.5 deg, 78.004 km/h -> 19.501 deg), MaxGroundTiltAngleDegrees == 20.0f,
+                //      FlightSonicRingMinSpeedKmh == 45.0f, and rotated camera frustum inside 48m x 24m ArenaBackground.
+                bool tiltCurveOk = Mathf.Abs(probe.GroundTiltBaseSpeedInKmh - 40.0f) < 0.01f &&
+                                   Mathf.Abs(probe.MaxGroundTiltAngleDegrees - 20.0f) < 0.01f &&
+                                   Mathf.Abs(probe.FlightSonicRingMinSpeedKmh - 45.0f) < 0.01f &&
+                                   Mathf.Abs(probe.ComputeGroundTiltAngleDegrees(54.0f) - 13.5f) < 0.01f &&
+                                   Mathf.Abs(probe.ComputeGroundTiltAngleDegrees(78.004f) - 19.501f) < 0.02f;
+
+                // Right-court landing (posX = 1980 >= 1370 => CurrentJumpSpikeGroundTiltAngleDeg > 0f)
+                snap.tick += 1;
+                snap.entity0.actionState.status = (int)SimActionState.None;
+                snap.entity0.actionState.remainTime = 0f;
+                SetBallParabolaOnNativeSnapshot(ref snap, -1, 13.5f, -0.00045f, -520f, 440f, 1940f, CourtGeometry.FloorY + 60f);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+
+                snap.tick += 1;
+                SetBallParabolaOnNativeSnapshot(ref snap, 95, 13.5f, -0.00045f, -520f, 440f, 1980f, CourtGeometry.FloorY);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+                float rightCourtTiltDeg = probe.CurrentJumpSpikeGroundTiltAngleDeg;
+                tempFollow.ApplyFramingNow();
+                applyCamTiltMethod?.Invoke(probe, new object[] { tempCam, rightCourtTiltDeg });
+                bool rightFrustumInside = IsCameraRotatedFrustumInsideBounds(tempCam, CourtLineRenderer.ArenaBackgroundWorldBounds, 1e-3f);
+
+                // Left-court landing (posX = 760 < 1370 => CurrentJumpSpikeGroundTiltAngleDeg < 0f)
+                snap.tick += 1;
+                SetBallParabolaOnNativeSnapshot(ref snap, -1, -13.5f, -0.00045f, -520f, 440f, 800f, CourtGeometry.FloorY + 60f);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+
+                snap.tick += 1;
+                SetBallParabolaOnNativeSnapshot(ref snap, 95, -13.5f, -0.00045f, -520f, 440f, 760f, CourtGeometry.FloorY);
+                table.UpdateFromNativeSnapshot(snap);
+                onCommit?.Invoke(probe, new object[] { snap.tick });
+                float leftCourtTiltDeg = probe.CurrentJumpSpikeGroundTiltAngleDeg;
+                tempFollow.ApplyFramingNow();
+                applyCamTiltMethod?.Invoke(probe, new object[] { tempCam, leftCourtTiltDeg });
+                bool leftFrustumInside = IsCameraRotatedFrustumInsideBounds(tempCam, CourtLineRenderer.ArenaBackgroundWorldBounds, 1e-3f);
+
+                Check($"Directional ground-impact tilt dips landing side (right posX=1980 => {rightCourtTiltDeg:+0.00;-0.00} deg > 0, left posX=760 => {leftCourtTiltDeg:+0.00;-0.00} deg < 0, MaxGroundTilt={probe.MaxGroundTiltAngleDegrees:F1} deg) while keeping rotated frustum inside 48m x 24m ArenaBackground",
+                    tiltCurveOk && rightCourtTiltDeg > 0f && leftCourtTiltDeg < 0f && rightFrustumInside && leftFrustumInside,
+                    ref pass, ref fail);
+
+                // (d): Authoritative 2-tick forward parabolic Pythagorean km/h contract in EditMode probe (19.2 px/tick -> ~55.1..55.4 km/h, 38.4 px/tick -> >100 km/h, LastSpikeImpactKmh == RoundToInt)
+                SimulationEntityRecord synth192 = new SimulationEntityRecord
+                {
+                    entityId = SimulationDataTable.ENTITY_BALL,
+                    hasPosition = true,
+                    hasBallTrajectory = true,
+                    hasBallGameplayState = true,
+                    stateFrame = -1,
+                    trajectoryType = 1,
+                    ballSpeed = 19.2f,
+                    trajA = -0.00045f,
+                    trajB = -520f,
+                    trajC = CourtGeometry.FloorY + 180f,
+                    posX = 920f,
+                    posY = CourtGeometry.FloorY + 48f
+                };
+                SimulationEntityRecord synth384 = synth192;
+                synth384.ballSpeed = 38.4f;
+                float editKmh192 = probe.ComputeStrikeDisplayedSpeedKmh(synth192, isSpikeAction: false, out _, out _, out _, out _);
+                float editExp192 = ComputeExpectedTwoTickPythagoreanKmh(synth192, 0f, isSpikeAction: false);
+                float editKmh384 = probe.ComputeStrikeDisplayedSpeedKmh(synth384, isSpikeAction: false, out _, out _, out _, out _);
+                float editExp384 = ComputeExpectedTwoTickPythagoreanKmh(synth384, 0f, isSpikeAction: false);
+                bool editPythagoreanOk =
+                    editKmh192 > 19.2f * BallFeedbackPresenter.SimPxPerTickToKmh + 0.5f &&
+                    Mathf.Abs(editKmh192 - editExp192) < 0.02f &&
+                    editKmh192 >= 55.0f && editKmh192 <= 55.6f &&
+                    editKmh384 > 38.4f * BallFeedbackPresenter.SimPxPerTickToKmh + 0.5f &&
+                    editKmh384 > 100f &&
+                    Mathf.Abs(editKmh384 - editExp384) < 0.02f &&
+                    probe.LastSpikeImpactKmh == Mathf.RoundToInt(probe.LastGroundTiltImpactSpeedKmh);
+                Check($"EditMode 2-tick parabolic Pythagorean km/h matches 1.35*(d1+d2) (19.2px/tick => {editKmh192:F2} km/h == {editExp192:F2}, 38.4px/tick => {editKmh384:F2} km/h > 100, LastSpikeImpactKmh={probe.LastSpikeImpactKmh})",
+                    editPythagoreanOk, ref pass, ref fail);
+
+                SpikeNativeBridge.Sim_Shutdown();
+                table.ResetTable();
             }
             finally
             {
                 if (instanceProp?.GetSetMethod(true) != null)
                     instanceProp.GetSetMethod(true).Invoke(null, new object[] { prevInstance });
+                UnityEngine.Object.DestroyImmediate(tempCamGo);
+                UnityEngine.Object.DestroyImmediate(tempCourtGo);
                 UnityEngine.Object.DestroyImmediate(tempGo);
             }
         }
+    }
+
+    private static void SetBallParabolaOnNativeSnapshot(
+        ref NativeSimData snap, int stateFrame, float speed, float trajA, float trajB, float trajC, float posX, float posY)
+    {
+        if (snap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            snap.entity2.ballGameplayState.stateFrame = stateFrame;
+            snap.entity2.ballTrajectory.type = 1;
+            snap.entity2.ballTrajectory.speed = speed;
+            snap.entity2.ballTrajectory.a = trajA;
+            snap.entity2.ballTrajectory.b = trajB;
+            snap.entity2.ballTrajectory.c = trajC;
+            snap.entity2.position.position.x = posX;
+            snap.entity2.position.position.y = posY;
+        }
+        if (snap.entity3.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            snap.entity3.ballGameplayState.stateFrame = stateFrame;
+            snap.entity3.ballTrajectory.type = 1;
+            snap.entity3.ballTrajectory.speed = speed;
+            snap.entity3.ballTrajectory.a = trajA;
+            snap.entity3.ballTrajectory.b = trajB;
+            snap.entity3.ballTrajectory.c = trajC;
+            snap.entity3.position.position.x = posX;
+            snap.entity3.position.position.y = posY;
+        }
+    }
+
+    private static float ComputeExpectedTwoTickPythagoreanKmh(
+        SimulationEntityRecord ball, float spikeContactHeight, bool isSpikeAction)
+    {
+        float stepX = ball.ballSpeed;
+        float absStepX = Mathf.Abs(stepX);
+        if (absStepX <= 0.0001f) return 0f;
+        if (!ball.hasBallTrajectory || ball.trajectoryType != 1 || Mathf.Abs(ball.trajA) <= 1e-7f)
+        {
+            return absStepX * BallFeedbackPresenter.SimPxPerTickToKmh;
+        }
+
+        float a = ball.trajA;
+        float b = ball.trajB;
+        float c = ball.trajC;
+        float x0 = ball.posX;
+        if (isSpikeAction && spikeContactHeight > 0f)
+        {
+            float prevX = x0 - stepX;
+            float prevY = a * (prevX + b) * (prevX + b) + c;
+            float currY = a * (x0 + b) * (x0 + b) + c;
+            if (Mathf.Abs(prevY - spikeContactHeight) + 0.5f < Mathf.Abs(currY - spikeContactHeight))
+            {
+                x0 = prevX;
+            }
+        }
+
+        float y0 = a * (x0 + b) * (x0 + b) + c;
+        float x1 = x0 + stepX;
+        float y1 = a * (x1 + b) * (x1 + b) + c;
+        float x2 = x1 + stepX;
+        float y2 = a * (x2 + b) * (x2 + b) + c;
+
+        float realityScale = Mathf.Max(0.1f, SpikeNativeBridge.GetMultiplierReality());
+        float trajScale = Mathf.Max(0.1f, 1f + 0.5f * (realityScale - 1f));
+        float dy1 = (y1 - y0) / trajScale;
+        float dy2 = (y2 - y1) / trajScale;
+        float d1 = Mathf.Sqrt(stepX * stepX + dy1 * dy1);
+        float d2 = Mathf.Sqrt(stepX * stepX + dy2 * dy2);
+        return (d1 + d2) * BallFeedbackPresenter.TwoTickAverageToKmh;
+    }
+
+    private static bool IsCameraRotatedFrustumInsideBounds(Camera cam, Rect bgBounds, float tolerance)
+    {
+        if (cam == null) return false;
+        float rad = cam.transform.eulerAngles.z * Mathf.Deg2Rad;
+        float cosZ = Mathf.Abs(Mathf.Cos(rad));
+        float sinZ = Mathf.Abs(Mathf.Sin(rad));
+        float halfH = cam.orthographicSize;
+        float halfW = halfH * cam.aspect;
+        float rotHalfW = halfW * cosZ + halfH * sinZ;
+        float rotHalfH = halfW * sinZ + halfH * cosZ;
+        Vector3 pos = cam.transform.position;
+        return (pos.x - rotHalfW) >= bgBounds.xMin - tolerance &&
+               (pos.x + rotHalfW) <= bgBounds.xMax + tolerance &&
+               (pos.y - rotHalfH) >= bgBounds.yMin - tolerance &&
+               (pos.y + rotHalfH) <= bgBounds.yMax + tolerance;
     }
 
     private static void SetBallOnNativeSnapshot(ref NativeSimData snap, int stateFrame, float speed, float trajC, float posX, float posY)
@@ -416,10 +706,11 @@ public static class P04BallFeedbackAcceptanceTests
         Check("ball presentation owns exactly one feedback presenter", presenter != null && ballReader.GetComponents<BallFeedbackPresenter>().Length == 1, ref pass, ref fail);
         if (presenter == null) return;
         Check("ball feedback includes a reusable TrailRenderer", presenter.Trail != null && !presenter.Trail.autodestruct, ref pass, ref fail);
-        Check("ball TrailRenderer uses rectangular-corner ribbon geometry (numCapVertices == 0, numCornerVertices == 0, constant 1.0 rectangular widthCurve instead of meteor cone)",
+        Check("ball TrailRenderer uses rectangular-corner ribbon geometry (numCapVertices == 0, numCornerVertices == 0, minVertexDistance == 0.01f, constant 1.0 rectangular widthCurve instead of meteor cone)",
             presenter.Trail != null &&
             presenter.Trail.numCapVertices == 0 &&
             presenter.Trail.numCornerVertices == 0 &&
+            Mathf.Abs(presenter.Trail.minVertexDistance - 0.01f) < 0.001f &&
             presenter.Trail.widthCurve != null &&
             Mathf.Abs(presenter.Trail.widthCurve.Evaluate(0f) - 1f) < 0.001f &&
             Mathf.Abs(presenter.Trail.widthCurve.Evaluate(1f) - 1f) < 0.001f, ref pass, ref fail);
@@ -719,13 +1010,19 @@ public static class P04BallFeedbackAcceptanceTests
                 Check("ground impact activates P04_GroundExplosionBurst explosion VFX and increments GroundExplosionBurstCount",
                     IsVfxObjectActive(impactVfxRoot, "P04_GroundExplosionBurst") &&
                     presenter.GroundExplosionBurstCount == preLandingExplosions + 1, ref pass, ref fail);
-                float expectedServeLandingTiltDeg = presenter.ComputeGroundTiltAngleDegrees(presenter.LastGroundTiltImpactSpeedKmh);
-                Check($"100% of ball ground impacts spawn 1 single boom ring (ActiveGroundSonicWaveCount == 1) and rotate camera view by dynamic 10 * (speedKmh / 100) deg (speedKmh={presenter.LastGroundTiltImpactSpeedKmh:F2}, actual={Mathf.Abs(presenter.LastJumpSpikeGroundTiltAngleDeg):F2}, expected={expectedServeLandingTiltDeg:F2})",
+                float rawServeLandingTiltDeg = presenter.ComputeGroundTiltAngleDegrees(presenter.LastGroundTiltImpactSpeedKmh);
+                float expectedServeLandingTiltDeg = Mathf.Min(presenter.MaxGroundTiltAngleDegrees, rawServeLandingTiltDeg);
+                bool serveLandingOnRightCourt = expectedContact.x >= CourtGeometry.ToWorldX(CourtGeometry.NetX);
+                bool serveLandingSignMatchesCourt = serveLandingOnRightCourt
+                    ? presenter.CurrentJumpSpikeGroundTiltAngleDeg > 0f && presenter.LastJumpSpikeGroundTiltAngleDeg > 0f
+                    : presenter.CurrentJumpSpikeGroundTiltAngleDeg < 0f && presenter.LastJumpSpikeGroundTiltAngleDeg < 0f;
+                Check($"100% of ball ground impacts spawn 1 single boom ring (ActiveGroundSonicWaveCount == 1) and rotate camera view with landing-side sign (rightCourt={serveLandingOnRightCourt}, speedKmh={presenter.LastGroundTiltImpactSpeedKmh:F2}, signed={presenter.LastJumpSpikeGroundTiltAngleDeg:+0.00;-0.00}, expectedMag={expectedServeLandingTiltDeg:F2})",
                     presenter.ActiveGroundSonicWaveCount == 1 &&
                     presenter.JumpSpikeGroundTiltCount >= preLandingImpacts + 1 &&
                     expectedServeLandingTiltDeg > 0.1f &&
+                    serveLandingSignMatchesCourt &&
                     Mathf.Abs(Mathf.Abs(presenter.LastJumpSpikeGroundTiltAngleDeg) - expectedServeLandingTiltDeg) < 0.01f &&
-                    Mathf.Abs(expectedServeLandingTiltDeg - (10.0f * (presenter.LastGroundTiltImpactSpeedKmh / 100.0f))) < 0.01f, ref pass, ref fail);
+                    Mathf.Abs(rawServeLandingTiltDeg - (presenter.GroundTiltBaseAngleDegrees * (presenter.LastGroundTiltImpactSpeedKmh / presenter.GroundTiltBaseSpeedInKmh))) < 0.01f, ref pass, ref fail);
                 Check("ball trail remains active (emitting=true, width>0) when ball enters post-death terminal bounce (stateFrame > 0)",
                     presenter.Trail != null && presenter.Trail.emitting &&
                     presenter.Trail.time > 0f && presenter.Trail.widthMultiplier > 0f, ref pass, ref fail);
@@ -1041,17 +1338,28 @@ public static class P04BallFeedbackAcceptanceTests
                 fixedHalfSecondHighSpeedTrail, ref pass, ref fail);
             Debug.Log($"[P04_TRAIL_SPEED_TRACE] syncedServe={serveTrailWidth:F4} light={acceptedTrailWidths[0]:F4} medium={acceptedTrailWidths[1]:F4} strong={acceptedTrailWidths[2]:F4}");
 
-            // Verify C++ Sim speed recording (LastSpikeImpactSimSpeed == 19.2f), minimalist 2-value "height\nspeed" popup on eventSpike, and P04_PointScoreBurstRing (PointScoredBurstCount > 0 when matchState.leftScore increments).
+            // Verify C++ Sim speed recording (LastSpikeImpactSimSpeed == 19.2f), mid-air non-teleported spikeAcceptedThisTick keeping trail active,
+            // continuous decreaseC mid-air ticks preserving activeSpikeTier > 0, minimalist 2-value "height\nspeed" popup on eventSpike,
+            // and P04_PointScoreBurstRing + directional landing-side camera tilt inside ArenaBackground.
             Transform overlayRoot = presenter.ImpactParticles != null ? presenter.ImpactParticles.transform : null;
             int burstsBeforeScore = presenter.PointScoredBurstCount;
             int tiltsBeforeImpact = presenter.JumpSpikeGroundTiltCount;
             var scoreSnap = manager.LastNativeSnapshot;
             scoreSnap.tick += 1;
+            scoreSnap.entity0.actionState.status = (int)SimActionState.None;
+            scoreSnap.entity0.actionState.remainTime = 0f;
+            SetBallParabolaOnNativeSnapshot(ref scoreSnap, -1, 5.6f, -0.00038f, -470f, CourtGeometry.FloorY + 170f, 896f, CourtGeometry.FloorY + 46f);
+            table.UpdateFromNativeSnapshot(scoreSnap);
+            int clearsBeforeMidAirSpikePlay = presenter.TrailClearCount;
+
+            scoreSnap.tick += 1;
             scoreSnap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
             scoreSnap.entity0.actionState.remainTime = 0.95f;
+            scoreSnap.rallyState.lastTouch = 0u;
             if (scoreSnap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
             {
                 scoreSnap.entity2.ballGameplayState.stateFrame = -1;
+                scoreSnap.entity2.ballTrajectory.type = 1;
                 scoreSnap.entity2.ballTrajectory.speed = 19.2f;
                 scoreSnap.entity2.ballTrajectory.a = -0.00045f;
                 scoreSnap.entity2.ballTrajectory.b = -520f;
@@ -1062,6 +1370,7 @@ public static class P04BallFeedbackAcceptanceTests
             if (scoreSnap.entity3.entityId == SimulationDataTable.ENTITY_BALL)
             {
                 scoreSnap.entity3.ballGameplayState.stateFrame = -1;
+                scoreSnap.entity3.ballTrajectory.type = 1;
                 scoreSnap.entity3.ballTrajectory.speed = 19.2f;
                 scoreSnap.entity3.ballTrajectory.a = -0.00045f;
                 scoreSnap.entity3.ballTrajectory.b = -520f;
@@ -1070,13 +1379,57 @@ public static class P04BallFeedbackAcceptanceTests
                 scoreSnap.entity3.position.position.y = CourtGeometry.FloorY + 48f;
             }
             table.UpdateFromNativeSnapshot(scoreSnap);
+            SimulationEntityRecord acceptedSpikeBall192 = table.GetEntity(SimulationDataTable.ENTITY_BALL);
+            float acceptedSpikeContactHeight = table.SpikeContactHeight;
+            float expectedPythagorean192Kmh = ComputeExpectedTwoTickPythagoreanKmh(
+                acceptedSpikeBall192, acceptedSpikeContactHeight, isSpikeAction: true);
+            float pureHorizontal192Kmh = Mathf.Abs(acceptedSpikeBall192.ballSpeed) * BallFeedbackPresenter.SimPxPerTickToKmh;
+
+            SimulationEntityRecord highPowerBall384 = acceptedSpikeBall192;
+            highPowerBall384.ballSpeed = 38.4f;
+            float actualPythagorean384Kmh = presenter.ComputeStrikeDisplayedSpeedKmh(highPowerBall384);
+            float expectedPythagorean384Kmh = ComputeExpectedTwoTickPythagoreanKmh(
+                highPowerBall384, acceptedSpikeContactHeight, isSpikeAction: true);
+            float pureHorizontal384Kmh = 38.4f * BallFeedbackPresenter.SimPxPerTickToKmh;
+
+            var activeSpikeTierFieldPlay = typeof(BallFeedbackPresenter).GetField(
+                "activeSpikeTier",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            bool midAirPlaySpikeKeptTrail = presenter.TrailClearCount == clearsBeforeMidAirSpikePlay &&
+                                            presenter.Trail != null && presenter.Trail.emitting &&
+                                            presenter.IsSpikeFlightActive &&
+                                            activeSpikeTierFieldPlay != null && (int)activeSpikeTierFieldPlay.GetValue(presenter) == 3;
+            bool decreaseCPlayPreservedTier = midAirPlaySpikeKeptTrail;
+            for (int dcTick = 1; dcTick <= 3; dcTick++)
+            {
+                scoreSnap.tick += 1;
+                scoreSnap.entity0.actionState.status = (int)SimActionState.SpikeStrong;
+                scoreSnap.entity0.actionState.remainTime = 0.95f - dcTick * 0.03f;
+                SetBallParabolaOnNativeSnapshot(
+                    ref scoreSnap, -1, 19.2f, -0.00045f,
+                    -520f + dcTick * 12f,
+                    CourtGeometry.FloorY + 180f - dcTick * 14f,
+                    920f + dcTick * 20f,
+                    CourtGeometry.FloorY + 48f - dcTick * 6f);
+                table.UpdateFromNativeSnapshot(scoreSnap);
+                decreaseCPlayPreservedTier &= presenter.IsSpikeFlightActive &&
+                                              presenter.TrailClearCount == clearsBeforeMidAirSpikePlay &&
+                                              activeSpikeTierFieldPlay != null && (int)activeSpikeTierFieldPlay.GetValue(presenter) == 3;
+            }
+            Check("PlayMode mid-air spikeAcceptedThisTick does not clear trail and continuous decreaseC ticks preserve activeSpikeTier > 0",
+                midAirPlaySpikeKeptTrail && decreaseCPlayPreservedTier, ref pass, ref fail);
 
             bool decoupledQuantitiesOk =
                 presenter.LastSpikeHorizontalV0Speed > 0f &&
                 presenter.LastSpikeFullPathSpeedSim > presenter.LastSpikeHorizontalV0Speed &&
-                presenter.LastSpikeDisplayedPathSpeedKmh >= 60f &&
-                presenter.LastSpikeDisplayedPathSpeedKmh <= 260f;
-            Check($"BallFeedbackPresenter decouples Quantity 1 horizontal v0 (LastSpikeHorizontalV0Speed={presenter.LastSpikeHorizontalV0Speed:F2}) from Quantity 2 full 2D trajectory path speed (LastSpikeFullPathSpeedSim={presenter.LastSpikeFullPathSpeedSim:F2}, LastSpikeDisplayedPathSpeedKmh={presenter.LastSpikeDisplayedPathSpeedKmh:F2} km/h)",
+                presenter.LastSpikeDisplayedPathSpeedKmh > pureHorizontal192Kmh &&
+                Mathf.Abs(presenter.LastSpikeDisplayedPathSpeedKmh - expectedPythagorean192Kmh) < 0.02f &&
+                presenter.LastSpikeDisplayedPathSpeedKmh >= 55.0f &&
+                presenter.LastSpikeDisplayedPathSpeedKmh <= 55.6f &&
+                actualPythagorean384Kmh > pureHorizontal384Kmh &&
+                actualPythagorean384Kmh > 100f &&
+                Mathf.Abs(actualPythagorean384Kmh - expectedPythagorean384Kmh) < 0.02f;
+            Check($"BallFeedbackPresenter computes 2-tick forward parabolic Pythagorean km/h == 1.35*(d1+d2) > |speed|*2.7 (19.2px/tick: actual={presenter.LastSpikeDisplayedPathSpeedKmh:F2} == expected={expectedPythagorean192Kmh:F2} > horiz={pureHorizontal192Kmh:F2}; 38.4px/tick: actual={actualPythagorean384Kmh:F2} == expected={expectedPythagorean384Kmh:F2} > 100 km/h)",
                 decoupledQuantitiesOk, ref pass, ref fail);
 
             var popupScaleFieldPlay = typeof(BallFeedbackPresenter).GetField(
@@ -1176,7 +1529,20 @@ public static class P04BallFeedbackAcceptanceTests
                 Camera.main != null &&
                 Mathf.Abs(Mathf.DeltaAngle(0f, Camera.main.transform.localEulerAngles.z) - presenter.LastJumpSpikeGroundTiltAngleDeg) < 0.05f &&
                 Quaternion.Angle(presenter.transform.localRotation, Quaternion.identity) < 0.01f;
-            float expectedSpikeLandingTiltDeg = presenter.ComputeGroundTiltAngleDegrees(presenter.LastGroundTiltImpactSpeedKmh);
+            float rawSpikeLandingTiltDeg = presenter.ComputeGroundTiltAngleDegrees(presenter.LastGroundTiltImpactSpeedKmh);
+            float expectedSpikeLandingTiltDeg = Mathf.Min(presenter.MaxGroundTiltAngleDegrees, rawSpikeLandingTiltDeg);
+            Rect playBgBounds = CourtLineRenderer.DefaultArenaBackgroundWorldBounds;
+            CourtLineRenderer[] playCourts = UnityEngine.Object.FindObjectsByType<CourtLineRenderer>(FindObjectsInactive.Include);
+            foreach (CourtLineRenderer c in playCourts)
+            {
+                if (c != null && c.gameObject.scene.IsValid())
+                {
+                    c.EnsureArenaBackgroundOverscan();
+                    playBgBounds = CourtLineRenderer.ArenaBackgroundWorldBounds;
+                    break;
+                }
+            }
+            bool leftLandingFrustumInside = Camera.main != null && IsCameraRotatedFrustumInsideBounds(Camera.main, playBgBounds, 1e-3f);
             bool singleBoomRingAndTiltActive =
                 presenter.ActiveGroundSonicWaveCount == 1 &&
                 IsVfxObjectActive(overlayRoot, "P04_GroundSonicWave_0") &&
@@ -1187,19 +1553,44 @@ public static class P04BallFeedbackAcceptanceTests
                 Mathf.Abs(presenter.LastGroundSonicWaveTargetMaxRadius - presenter.JumpSpikeGroundSonicWaveMaxRadius) < 0.001f &&
                 presenter.JumpSpikeGroundTiltCount == tiltsBeforeImpact + 1 &&
                 expectedSpikeLandingTiltDeg > 0.1f &&
+                presenter.CurrentJumpSpikeGroundTiltAngleDeg < 0f &&
+                presenter.LastJumpSpikeGroundTiltAngleDeg < 0f &&
                 Mathf.Abs(Mathf.Abs(presenter.LastJumpSpikeGroundTiltAngleDeg) - expectedSpikeLandingTiltDeg) < 0.01f &&
-                Mathf.Abs(expectedSpikeLandingTiltDeg - (10.0f * (presenter.LastGroundTiltImpactSpeedKmh / 100.0f))) < 0.01f &&
+                Mathf.Abs(presenter.GroundTiltBaseSpeedInKmh - 40.0f) < 0.01f &&
+                Mathf.Abs(presenter.FlightSonicRingMinSpeedKmh - 45.0f) < 0.01f &&
+                Mathf.Abs(rawSpikeLandingTiltDeg - (presenter.GroundTiltBaseAngleDegrees * (presenter.LastGroundTiltImpactSpeedKmh / presenter.GroundTiltBaseSpeedInKmh))) < 0.01f &&
+                leftLandingFrustumInside &&
                 cameraViewTiltedCoherently;
-            Check($"Floor impact activates 1 single Boom Ring (ActiveGroundSonicWaveCount={presenter.ActiveGroundSonicWaveCount}, targetMaxRadius={presenter.LastGroundSonicWaveTargetMaxRadius:F2}m == 3.45m matching Qo0kCZF0NWA) and applies unified dynamic 10 * (speedKmh / 100) deg camera-view tilt while keeping world objects at identity rotation (speedKmh={presenter.LastGroundTiltImpactSpeedKmh:F2}, LastJumpSpikeGroundTiltAngleDeg={presenter.LastJumpSpikeGroundTiltAngleDeg:F2})",
+            Check($"Left-court floor impact (posX=1140 < 1370) activates 1 Boom Ring (targetMaxRadius={presenter.LastGroundSonicWaveTargetMaxRadius:F2}m == 3.45m), tilts camera < 0 deg ({presenter.LastJumpSpikeGroundTiltAngleDeg:F2} deg), and keeps rotated frustum inside ArenaBackground",
                 singleBoomRingAndTiltActive, ref pass, ref fail);
 
+            int expectedImpactPythagoreanKmh = Mathf.RoundToInt(expectedPythagorean192Kmh);
             bool simSpeedRecorded = Mathf.Abs(presenter.LastSpikeImpactSimSpeed - 19.2f) < 0.01f &&
-                                    presenter.LastSpikeImpactKmh == 192;
+                                    presenter.LastSpikeImpactKmh == expectedImpactPythagoreanKmh &&
+                                    presenter.LastSpikeImpactKmh == Mathf.RoundToInt(presenter.LastGroundTiltImpactSpeedKmh);
             bool scoreRingActive = IsVfxObjectActive(overlayRoot, "P04_PointScoreBurstRing") &&
                                    presenter.PointScoredBurstCount > burstsBeforeScore &&
                                    presenter.PointScoredBurstCount > 0;
-            Check($"Floor impact records C++ Sim speed directly (LastSpikeImpactSimSpeed={presenter.LastSpikeImpactSimSpeed:F2}, LastSpikeImpactKmh={presenter.LastSpikeImpactKmh}) and score increment activates P04_PointScoreBurstRing (PointScoredBurstCount={presenter.PointScoredBurstCount})",
+            Check($"Floor impact records C++ Sim speed (LastSpikeImpactSimSpeed={presenter.LastSpikeImpactSimSpeed:F2}) and Pythagorean km/h (LastSpikeImpactKmh={presenter.LastSpikeImpactKmh} == RoundToInt({expectedPythagorean192Kmh:F2})), and score increment activates P04_PointScoreBurstRing (PointScoredBurstCount={presenter.PointScoredBurstCount})",
                 simSpeedRecorded && scoreRingActive, ref pass, ref fail);
+
+            // Verify right-court floor impact (posX = 1980 >= 1370) produces positive tilt (> 0f, right side dips down) with rotated frustum inside ArenaBackground
+            scoreSnap.tick += 1;
+            scoreSnap.entity0.actionState.status = (int)SimActionState.None;
+            scoreSnap.entity0.actionState.remainTime = 0f;
+            SetBallParabolaOnNativeSnapshot(ref scoreSnap, -1, 13.5f, -0.00045f, -520f, CourtGeometry.FloorY + 150f, 1920f, CourtGeometry.FloorY + 65f);
+            table.UpdateFromNativeSnapshot(scoreSnap);
+
+            scoreSnap.tick += 1;
+            SetBallParabolaOnNativeSnapshot(ref scoreSnap, 50, 13.5f, -0.00045f, -520f, CourtGeometry.FloorY + 150f, 1980f, CourtGeometry.FloorY);
+            table.UpdateFromNativeSnapshot(scoreSnap);
+            bool rightCourtPlayTiltOk = presenter.CurrentJumpSpikeGroundTiltAngleDeg > 0f &&
+                                        presenter.LastJumpSpikeGroundTiltAngleDeg > 0f &&
+                                        Camera.main != null &&
+                                        Mathf.Abs(Mathf.DeltaAngle(0f, Camera.main.transform.localEulerAngles.z) - presenter.LastJumpSpikeGroundTiltAngleDeg) < 0.05f &&
+                                        IsCameraRotatedFrustumInsideBounds(Camera.main, playBgBounds, 1e-3f);
+            Check($"Right-court floor impact (posX=1980 >= 1370) tilts camera > 0 deg ({presenter.LastJumpSpikeGroundTiltAngleDeg:+0.00;-0.00} deg) while keeping rotated frustum inside ArenaBackground",
+                rightCourtPlayTiltOk, ref pass, ref fail);
 
             int bumpSoundsBefore = presenter.BumpSoundCountFor(SimulationDataTable.ENTITY_PLAYER);
             manager.ResetMatch();

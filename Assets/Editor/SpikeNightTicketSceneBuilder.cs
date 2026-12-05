@@ -130,7 +130,7 @@ public static partial class SpikeNightTicketSceneBuilder
         // 4. Root Night Ticket Canvas (1920x1080 height-locked = exact 1.5x of 1280x720 web v0.2.0)
         Canvas canvas = SpikeMetaVisualFactory.CreateMetaCanvas("SpikeNightTicketCanvas", null, sortingOrder: 100);
         RectTransform fullBleed = SpikeMetaVisualFactory.CreateStretchRect("FullBleedLayer", canvas.transform);
-        Image arenaBg = BuildFullBleedBackdrop(fullBleed, vividOpenCourt);
+        Image arenaBg = BuildFullBleedBackdrop(fullBleed, vividOpenCourt, isHomeScene);
 
         RectTransform safeLayer = SpikeMetaVisualFactory.CreateStretchRect("SafeContentLayer", canvas.transform);
         var safeFitter = safeLayer.gameObject.AddComponent<MetaSafeAreaFitter>();
@@ -176,10 +176,20 @@ public static partial class SpikeNightTicketSceneBuilder
         };
     }
 
-    private static Image BuildFullBleedBackdrop(Transform fullBleed, bool vividOpenCourt)
+    private static Image BuildFullBleedBackdrop(Transform fullBleed, bool vividOpenCourt, bool useFiniNightSpotlight = false)
     {
-        var baseDark = SpikeMetaVisualFactory.CreateImage("ObsidianBase", fullBleed, SpikeMetaVisualFactory.GetWhiteSprite(), new Color32(12, 15, 22, 255));
+        var baseDark = SpikeMetaVisualFactory.CreateImage("ObsidianBase", fullBleed, SpikeMetaVisualFactory.GetWhiteSprite(), new Color32(10, 14, 22, 255));
         SpikeMetaVisualFactory.StretchFull(baseDark.rectTransform);
+
+        if (useFiniNightSpotlight)
+        {
+            var nightArena = SpikeMetaVisualFactory.CreateImage("ArenaBackdrop", fullBleed, SpikeMetaVisualFactory.GetFiniNightSpotlightArenaSprite(), Color.white);
+            SpikeMetaVisualFactory.StretchFull(nightArena.rectTransform);
+
+            var homeVignette = SpikeMetaVisualFactory.CreateImage("EdgeVignette", fullBleed, SpikeMetaVisualFactory.GetEdgeVignetteSprite(), new Color(1f, 1f, 1f, 0.24f));
+            SpikeMetaVisualFactory.StretchFull(homeVignette.rectTransform);
+            return nightArena;
+        }
 
         // Vivid unblurred arena photograph (zero PowerVR GPU blur, bright hardwood & stadium floodlights)
         Color photoTint = vividOpenCourt
@@ -238,7 +248,7 @@ public static partial class SpikeNightTicketSceneBuilder
         for (int i = 0; i < 3; i++)
         {
             float x = -totalW * 0.5f + starSize * 0.5f + i * (starSize + gap);
-            var img = SpikeMetaVisualFactory.CreateIcon($"Star_{i}", root, MetaIconKind.StarEmpty, SpikeMetaVisualFactory.TextMuted, new Vector2(starSize, starSize));
+            var img = SpikeMetaVisualFactory.CreateFiniTactileIcon($"Star_{i}", root, MetaIconKind.StarEmpty, new Vector2(starSize, starSize), new Color(0.85f, 0.88f, 0.92f, 0.72f));
             img.rectTransform.anchoredPosition = new Vector2(x, 0f);
             arr[i] = img;
         }
@@ -271,40 +281,40 @@ public static partial class SpikeNightTicketSceneBuilder
         root.offsetMin = new Vector2(0f, topY - height);
         root.offsetMax = new Vector2(0f, topY);
 
-        float rightReserve = includeSteppers ? 168f : 0f;
+        float rightReserve = includeSteppers ? 164f : 0f;
 
-        var nameTxt = SpikeMetaVisualFactory.CreateText("Name", root, label, 28, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperLeft, exactSize: true);
-        nameTxt.rectTransform.anchorMin = new Vector2(0f, 0.42f);
-        nameTxt.rectTransform.anchorMax = new Vector2(0.38f, 1f);
+        var nameTxt = SpikeMetaVisualFactory.CreateText("Name", root, label, 28, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.UpperLeft, exactSize: true);
+        nameTxt.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+        nameTxt.rectTransform.anchorMax = new Vector2(0.32f, 1f);
         nameTxt.rectTransform.offsetMin = Vector2.zero;
         nameTxt.rectTransform.offsetMax = Vector2.zero;
 
-        var valTxt = SpikeMetaVisualFactory.CreateText("Value", root, "120 / 150", 28, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.UpperRight, exactSize: true);
-        valTxt.rectTransform.anchorMin = new Vector2(0.35f, 0.42f);
+        var valTxt = SpikeMetaVisualFactory.CreateText("Value", root, "120 / 200", 26, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.UpperRight, exactSize: true);
+        valTxt.rectTransform.anchorMin = new Vector2(0.30f, 0.44f);
         valTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
         valTxt.rectTransform.offsetMin = Vector2.zero;
         valTxt.rectTransform.offsetMax = new Vector2(-rightReserve, 0f);
 
-        var track = SpikeMetaVisualFactory.CreateFramedPanel("Track", root, new Color(1f, 1f, 1f, 0.10f), new Color(1f, 1f, 1f, 0.16f), out _, false, false);
+        var track = SpikeMetaVisualFactory.CreateFramedPanel("Track", root, new Color(0.05f, 0.06f, 0.08f, 0.94f), new Color(1f, 1f, 1f, 0.14f), out _, false, false);
         track.rectTransform.anchorMin = new Vector2(0f, 0f);
         track.rectTransform.anchorMax = new Vector2(1f, 0f);
         track.rectTransform.pivot = new Vector2(0.5f, 0f);
         track.rectTransform.offsetMin = new Vector2(0f, 4f);
-        track.rectTransform.offsetMax = new Vector2(-rightReserve, 20f);
+        track.rectTransform.offsetMax = new Vector2(-rightReserve, 24f);
 
-        var lockedFill = SpikeMetaVisualFactory.CreateImage("LockedCeilingZone", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(0.03f, 0.04f, 0.05f, 0.65f));
+        var lockedFill = SpikeMetaVisualFactory.CreateImage("LockedCeilingZone", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(0.02f, 0.03f, 0.04f, 0.72f));
         lockedFill.rectTransform.anchorMin = new Vector2(1f, 0f);
         lockedFill.rectTransform.anchorMax = Vector2.one;
         lockedFill.rectTransform.offsetMin = Vector2.zero;
         lockedFill.rectTransform.offsetMax = Vector2.zero;
 
-        var pendingFill = SpikeMetaVisualFactory.CreateImage("PendingFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.Gold);
+        var pendingFill = SpikeMetaVisualFactory.CreateImage("PendingFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color32(229, 169, 60, 255));
         pendingFill.rectTransform.anchorMin = Vector2.zero;
         pendingFill.rectTransform.anchorMax = new Vector2(0f, 1f);
         pendingFill.rectTransform.offsetMin = Vector2.zero;
         pendingFill.rectTransform.offsetMax = Vector2.zero;
 
-        var curFill = SpikeMetaVisualFactory.CreateImage("CurrentFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.StatBarGray);
+        var curFill = SpikeMetaVisualFactory.CreateImage("CurrentFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color32(188, 195, 206, 255));
         curFill.rectTransform.anchorMin = Vector2.zero;
         curFill.rectTransform.anchorMax = new Vector2(0.6f, 1f);
         curFill.rectTransform.offsetMin = Vector2.zero;
@@ -313,34 +323,32 @@ public static partial class SpikeNightTicketSceneBuilder
         var capTick = SpikeMetaVisualFactory.CreateImage("CapMarker", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(0.95f, 0.94f, 0.90f, 0.72f));
         capTick.rectTransform.anchorMin = new Vector2(0.75f, 0.5f);
         capTick.rectTransform.anchorMax = new Vector2(0.75f, 0.5f);
-        capTick.rectTransform.sizeDelta = new Vector2(3.5f, 18f);
+        capTick.rectTransform.sizeDelta = new Vector2(3.5f, 22f);
 
         Button minusBtn = null;
         Button plusBtn = null;
         if (includeSteppers)
         {
-            minusBtn = SpikeMetaVisualFactory.CreateStyledButton(
-                "Minus10Btn", root, "−",
-                SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.HairlineStrong, SpikeMetaVisualFactory.TextPrimary, 30,
-                out var mBg, out _, out var mLbl);
-            mLbl.fontSize = 32;
+            minusBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+                "Minus10Btn", root, SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+                Color.white, "−", SpikeMetaVisualFactory.TextPrimary, 32, 1.85f,
+                out var mBg, out _);
             mBg.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             mBg.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             mBg.rectTransform.pivot = new Vector2(1f, 0.5f);
-            mBg.rectTransform.anchoredPosition = new Vector2(-82f, 0f);
-            mBg.rectTransform.sizeDelta = new Vector2(74f, 54f);
+            mBg.rectTransform.anchoredPosition = new Vector2(-78f, 0f);
+            mBg.rectTransform.sizeDelta = new Vector2(70f, 56f);
             NightTicketButtonFX.Attach(minusBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.TextSecondary);
 
-            plusBtn = SpikeMetaVisualFactory.CreateStyledButton(
-                "Plus10Btn", root, "+",
-                SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.Gold, SpikeMetaVisualFactory.Gold, 30,
-                out var pBg, out _, out var pLbl);
-            pLbl.fontSize = 32;
+            plusBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+                "Plus10Btn", root, SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+                Color.white, "+", SpikeMetaVisualFactory.TextPrimary, 32, 1.85f,
+                out var pBg, out _);
             pBg.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             pBg.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             pBg.rectTransform.pivot = new Vector2(1f, 0.5f);
             pBg.rectTransform.anchoredPosition = Vector2.zero;
-            pBg.rectTransform.sizeDelta = new Vector2(74f, 54f);
+            pBg.rectTransform.sizeDelta = new Vector2(70f, 56f);
             NightTicketButtonFX.Attach(plusBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
         }
 
@@ -373,213 +381,238 @@ public static partial class SpikeNightTicketSceneBuilder
         UnityEventTools.AddIntPersistentListener(btn.onClick, action, argument);
     }
 
+    private static SerializedRarityBadge BuildFiniWovenRarityBadge(Transform parent, string name, Vector2 size, int fontSize = 36)
+    {
+        var bg = SpikeMetaVisualFactory.CreateFiniSlicedImage(name, parent, SpikeMetaVisualFactory.GetFiniGoldPatchSprite(), Color.white, ppuMultiplier: 1.9f, raycastTarget: false);
+        bg.rectTransform.sizeDelta = size;
+        var border = SpikeMetaVisualFactory.CreateImage("Border", bg.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0f), false);
+        SpikeMetaVisualFactory.StretchFull(border.rectTransform);
+        var lbl = SpikeMetaVisualFactory.CreateText("RarityText", bg.transform, "S", fontSize, FontStyle.Bold, new Color32(26, 20, 10, 255), TextAnchor.MiddleCenter, exactSize: true);
+        SpikeMetaVisualFactory.StretchFull(lbl.rectTransform, 4f);
+        return new SerializedRarityBadge
+        {
+            background = bg,
+            border = border,
+            label = lbl
+        };
+    }
+
     // =========================================================================
-    // 1. BUILD MAIN MENU SCENE — v0.2.0 OPEN COURT HUB (Assets/Scenes/MainMenu.unity)
+    // 1. BUILD MAIN MENU SCENE — FINI 4-RULE TACTILE ABS & TOKUSATSU SPOTLIGHT
+    //    (Assets/Scenes/MainMenu.unity)
     // =========================================================================
     private static void BuildMainMenuScene(GameObject topHudPrefab, GameObject sharedModalsPrefab)
     {
         MetaSceneScaffold sc = CreateMetaSceneScaffold("HOME", isHomeScene: true, vividOpenCourt: true, topHudPrefab, sharedModalsPrefab);
         var presenter = sc.bodyLayer.gameObject.AddComponent<MainMenuScenePresenter>();
 
-        // 1) Center Open-Court Full-Body Equipped Athlete (zero dark enclosing box!)
+        // 1) Center Full-Body Sculpted Matte Stickman Athlete over Blurred Obsidian Backdrop + Warm Halo
         SerializedCharacterStageRig rig = BuildStageRig(
             sc.fullBleed, "HeroCharacterStageRig",
-            new Vector2(0.47f, 0.08f), Vector2.zero, new Vector2(640f, 880f),
-            warmLighting: true, watermarkFontSize: 220);
+            new Vector2(0.50f, 0.125f), Vector2.zero, new Vector2(520f, 760f),
+            warmLighting: true, watermarkFontSize: 180);
+        if (rig.characterImage != null)
+        {
+            rig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite();
+            rig.characterImage.color = Color.white;
+            rig.characterImage.rectTransform.sizeDelta = new Vector2(440f, 730f);
+            rig.characterImage.rectTransform.anchoredPosition = new Vector2(0f, 0f);
+        }
+        if (rig.watermarkText != null) rig.watermarkText.gameObject.SetActive(false);
+        if (rig.floorTapeLine != null) rig.floorTapeLine.gameObject.SetActive(false);
+        if (rig.groundShadow != null) rig.groundShadow.gameObject.SetActive(false);
+        if (rig.skylightBeam != null) rig.skylightBeam.gameObject.SetActive(false);
+        if (rig.radialHalo != null)
+        {
+            rig.radialHalo.color = new Color(0.95f, 0.82f, 0.56f, 0.15f);
+            rig.radialHalo.rectTransform.anchoredPosition = new Vector2(0f, 88f);
+        }
 
-        // 2) Top-Left Floating Featured S-Rank Poster (348x220 -> opens Scouting)
-        var posterBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_FeaturedScoutPoster", sc.bodyLayer, string.Empty,
-            new Color(0.065f, 0.075f, 0.098f, 0.90f),
-            SpikeMetaVisualFactory.Gold,
-            SpikeMetaVisualFactory.TextPrimary, 26,
-            out var posterBg, out _, out _);
+        // 2) Top-Left Matte Black ABS Featured S-Rank Card (424x168 -> opens Scouting, zero eyebrow clutter)
+        var posterBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_FeaturedScoutPoster", sc.bodyLayer,
+            SpikeMetaVisualFactory.GetFiniAbsCardSprite(),
+            Color.white, string.Empty, SpikeMetaVisualFactory.TextPrimary, 26, 1.45f,
+            out var posterBg, out _);
         posterBg.rectTransform.anchorMin = new Vector2(0f, 1f);
         posterBg.rectTransform.anchorMax = new Vector2(0f, 1f);
         posterBg.rectTransform.pivot = new Vector2(0f, 1f);
-        posterBg.rectTransform.anchoredPosition = new Vector2(0f, -14f);
-        posterBg.rectTransform.sizeDelta = new Vector2(360f, 224f);
+        posterBg.rectTransform.anchoredPosition = new Vector2(0f, -12f);
+        posterBg.rectTransform.sizeDelta = new Vector2(424f, 168f);
         posterBg.gameObject.AddComponent<RectMask2D>();
-        NightTicketButtonFX.Attach(posterBtn, NightButtonEffectKind.FoilWave, SpikeMetaVisualFactory.Gold);
+        NightTicketButtonFX.Attach(posterBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
 
-        var posterGlow = SpikeMetaVisualFactory.CreateImage("PosterHalo", posterBg.transform, SpikeMetaVisualFactory.GetRadialHaloSprite(), new Color(0.95f, 0.74f, 0.30f, 0.42f));
-        posterGlow.rectTransform.anchorMin = new Vector2(0.75f, 0.50f);
-        posterGlow.rectTransform.anchorMax = new Vector2(0.75f, 0.50f);
-        posterGlow.rectTransform.sizeDelta = new Vector2(230f, 230f);
+        var posterGlow = SpikeMetaVisualFactory.CreateImage("PosterHalo", posterBg.transform, SpikeMetaVisualFactory.GetRadialHaloSprite(), new Color(0.95f, 0.80f, 0.50f, 0.26f));
+        posterGlow.rectTransform.anchorMin = new Vector2(0.80f, 0.48f);
+        posterGlow.rectTransform.anchorMax = new Vector2(0.80f, 0.48f);
+        posterGlow.rectTransform.sizeDelta = new Vector2(180f, 180f);
 
-        var posterPose = SpikeMetaVisualFactory.CreateImage("PosterPose", posterBg.transform, SpikeMetaVisualFactory.GetCharacterPoseSprite("spike"), Color.white);
+        var posterPose = SpikeMetaVisualFactory.CreateImage("PosterPose", posterBg.transform, SpikeMetaVisualFactory.GetFiniFeaturedBustSprite(), Color.white);
         posterPose.preserveAspect = true;
-        posterPose.rectTransform.anchorMin = new Vector2(0.52f, 0.04f);
-        posterPose.rectTransform.anchorMax = new Vector2(0.98f, 0.96f);
+        posterPose.rectTransform.anchorMin = new Vector2(0.61f, 0.04f);
+        posterPose.rectTransform.anchorMax = new Vector2(0.97f, 0.95f);
         posterPose.rectTransform.offsetMin = Vector2.zero;
         posterPose.rectTransform.offsetMax = Vector2.zero;
 
-        var posterRar = BuildRarityBadge(posterBg.transform, "PosterRarity", new Vector2(58f, 46f), 26);
-        posterRar.background.rectTransform.anchorMin = new Vector2(0f, 1f);
-        posterRar.background.rectTransform.anchorMax = new Vector2(0f, 1f);
-        posterRar.background.rectTransform.pivot = new Vector2(0f, 1f);
-        posterRar.background.rectTransform.anchoredPosition = new Vector2(16f, -16f);
+        var posterRar = BuildFiniWovenRarityBadge(posterBg.transform, "PosterRarity", new Vector2(68f, 118f), 40);
+        posterRar.background.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        posterRar.background.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        posterRar.background.rectTransform.pivot = new Vector2(0f, 0.5f);
+        posterRar.background.rectTransform.anchoredPosition = new Vector2(18f, 0f);
 
-        var posterTag = SpikeMetaVisualFactory.CreateText("FeaturedTag", posterBg.transform, "FEATURED", 22, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleLeft, exactSize: true);
-        posterTag.rectTransform.anchorMin = new Vector2(0f, 1f);
-        posterTag.rectTransform.anchorMax = new Vector2(0.62f, 1f);
-        posterTag.rectTransform.offsetMin = new Vector2(84f, -56f);
-        posterTag.rectTransform.offsetMax = new Vector2(0f, -18f);
+        var posterName = SpikeMetaVisualFactory.CreateText("PosterName", posterBg.transform, "K. SHINJI", 30, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, exactSize: true);
+        posterName.resizeTextForBestFit = true;
+        posterName.resizeTextMinSize = 20;
+        posterName.resizeTextMaxSize = 30;
+        posterName.rectTransform.anchorMin = new Vector2(0f, 0.48f);
+        posterName.rectTransform.anchorMax = new Vector2(0.63f, 0.88f);
+        posterName.rectTransform.offsetMin = new Vector2(100f, 2f);
+        posterName.rectTransform.offsetMax = new Vector2(-4f, 0f);
 
-        var posterName = SpikeMetaVisualFactory.CreateText("PosterName", posterBg.transform, "RYUJI ACE", 32, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleLeft, exactSize: true);
-        posterName.rectTransform.anchorMin = new Vector2(0f, 0.34f);
-        posterName.rectTransform.anchorMax = new Vector2(0.68f, 0.66f);
-        posterName.rectTransform.offsetMin = new Vector2(18f, 0f);
-        posterName.rectTransform.offsetMax = Vector2.zero;
+        var posterSub = SpikeMetaVisualFactory.CreateText("PosterSub", posterBg.transform, "MB  ·  SCOUT ›", 24, FontStyle.Bold, new Color32(229, 169, 60, 255), TextAnchor.UpperLeft, exactSize: true);
+        posterSub.rectTransform.anchorMin = new Vector2(0f, 0.12f);
+        posterSub.rectTransform.anchorMax = new Vector2(0.63f, 0.48f);
+        posterSub.rectTransform.offsetMin = new Vector2(100f, 0f);
+        posterSub.rectTransform.offsetMax = new Vector2(-4f, -2f);
 
-        var posterSub = SpikeMetaVisualFactory.CreateText("PosterSub", posterBg.transform, "WS  ·  SCOUT ›", 25, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleLeft, exactSize: true);
-        posterSub.rectTransform.anchorMin = new Vector2(0f, 0.08f);
-        posterSub.rectTransform.anchorMax = new Vector2(0.68f, 0.34f);
-        posterSub.rectTransform.offsetMin = new Vector2(18f, 0f);
-        posterSub.rectTransform.offsetMax = Vector2.zero;
-
-        // 3) Bottom-Left/Center Compact Hero Identity Pill (opens PlayerManagement)
-        var manageBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_EquippedHeroPill", sc.bodyLayer, string.Empty,
-            new Color(0.060f, 0.070f, 0.092f, 0.92f),
-            new Color(1f, 1f, 1f, 0.24f),
-            SpikeMetaVisualFactory.TextPrimary, 28,
-            out var eqBg, out _, out _);
+        // 3) Bottom-Left Wide Matte ABS Equipped Hero Plaque (572x128 -> zero OVR 192> overlap, matte brass +5 patch)
+        var manageBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_EquippedHeroPill", sc.bodyLayer,
+            SpikeMetaVisualFactory.GetFiniAbsCardSprite(),
+            Color.white, string.Empty, SpikeMetaVisualFactory.TextPrimary, 28, 1.45f,
+            out var eqBg, out _);
         eqBg.rectTransform.anchorMin = new Vector2(0f, 0f);
         eqBg.rectTransform.anchorMax = new Vector2(0f, 0f);
         eqBg.rectTransform.pivot = new Vector2(0f, 0f);
         eqBg.rectTransform.anchoredPosition = new Vector2(0f, 12f);
-        eqBg.rectTransform.sizeDelta = new Vector2(496f, 122f);
-        NightTicketButtonFX.Attach(manageBtn, NightButtonEffectKind.AuraPulse, SpikeMetaVisualFactory.Gold);
+        eqBg.rectTransform.sizeDelta = new Vector2(572f, 128f);
+        NightTicketButtonFX.Attach(manageBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
 
-        var eqRar = BuildRarityBadge(eqBg.transform, "EquippedRarity", new Vector2(68f, 58f), 30);
+        var eqRar = BuildFiniWovenRarityBadge(eqBg.transform, "EquippedRarity", new Vector2(68f, 92f), 38);
         eqRar.background.rectTransform.anchorMin = new Vector2(0f, 0.5f);
         eqRar.background.rectTransform.anchorMax = new Vector2(0f, 0.5f);
         eqRar.background.rectTransform.pivot = new Vector2(0f, 0.5f);
         eqRar.background.rectTransform.anchoredPosition = new Vector2(18f, 0f);
 
-        var eqName = SpikeMetaVisualFactory.CreateText("AthleteName", eqBg.transform, "K. TANAKA", 36, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, exactSize: true);
+        var eqName = SpikeMetaVisualFactory.CreateText("AthleteName", eqBg.transform, "RYUJI ACE", 34, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, exactSize: true);
+        eqName.resizeTextForBestFit = true;
+        eqName.resizeTextMinSize = 22;
+        eqName.resizeTextMaxSize = 34;
         eqName.rectTransform.anchorMin = new Vector2(0f, 0.50f);
-        eqName.rectTransform.anchorMax = new Vector2(1f, 0.94f);
+        eqName.rectTransform.anchorMax = new Vector2(1f, 0.90f);
         eqName.rectTransform.offsetMin = new Vector2(102f, 0f);
-        eqName.rectTransform.offsetMax = new Vector2(-92f, 0f);
+        eqName.rectTransform.offsetMax = new Vector2(-128f, 0f);
 
-        var btBadge = SpikeMetaVisualFactory.CreateFramedPanel("BtBadge", eqBg.transform, new Color(0.08f, 0.24f, 0.16f, 0.94f), SpikeMetaVisualFactory.Emerald, out _, pill: true, raycastTarget: false);
+        var btBadge = SpikeMetaVisualFactory.CreateFiniSlicedImage("BtBadge", eqBg.transform, SpikeMetaVisualFactory.GetFiniGoldPatchSprite(), new Color(0.95f, 0.84f, 0.56f, 1f), ppuMultiplier: 2.6f, raycastTarget: false);
         btBadge.rectTransform.anchorMin = new Vector2(1f, 1f);
         btBadge.rectTransform.anchorMax = new Vector2(1f, 1f);
         btBadge.rectTransform.pivot = new Vector2(1f, 1f);
-        btBadge.rectTransform.anchoredPosition = new Vector2(-46f, -14f);
-        btBadge.rectTransform.sizeDelta = new Vector2(64f, 36f);
-        var btTxt = SpikeMetaVisualFactory.CreateText("Txt", btBadge.transform, "+1", 22, FontStyle.Bold, SpikeMetaVisualFactory.Emerald, TextAnchor.MiddleCenter, exactSize: true);
-        SpikeMetaVisualFactory.StretchFull(btTxt.rectTransform);
+        btBadge.rectTransform.anchoredPosition = new Vector2(-54f, -18f);
+        btBadge.rectTransform.sizeDelta = new Vector2(68f, 38f);
+        var btTxt = SpikeMetaVisualFactory.CreateText("Txt", btBadge.transform, "+5", 23, FontStyle.Bold, new Color32(24, 18, 8, 255), TextAnchor.MiddleCenter, exactSize: true);
+        SpikeMetaVisualFactory.StretchFull(btTxt.rectTransform, 2f);
 
-        var eqSub = SpikeMetaVisualFactory.CreateText("SubMeta", eqBg.transform, "WS  ·  #07  ·  LV.01", 25, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperLeft, exactSize: true);
-        eqSub.rectTransform.anchorMin = new Vector2(0f, 0.10f);
+        var eqSub = SpikeMetaVisualFactory.CreateText("SubMeta", eqBg.transform, "WS  ·  #01  ·  LV.31  ·  <color=#E5A93C>OVR 192</color>", 25, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperLeft, exactSize: true);
+        eqSub.resizeTextForBestFit = true;
+        eqSub.resizeTextMinSize = 20;
+        eqSub.resizeTextMaxSize = 25;
+        eqSub.rectTransform.anchorMin = new Vector2(0f, 0.12f);
         eqSub.rectTransform.anchorMax = new Vector2(1f, 0.50f);
         eqSub.rectTransform.offsetMin = new Vector2(102f, 0f);
-        eqSub.rectTransform.offsetMax = new Vector2(-48f, 0f);
+        eqSub.rectTransform.offsetMax = new Vector2(-62f, -2f);
 
-        var eqChev = SpikeMetaVisualFactory.CreateText("Chevron", eqBg.transform, "›", 44, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleCenter, exactSize: true);
+        var eqChev = SpikeMetaVisualFactory.CreateText("Chevron", eqBg.transform, "›", 42, FontStyle.Bold, new Color32(229, 169, 60, 255), TextAnchor.MiddleCenter, exactSize: true);
         eqChev.rectTransform.anchorMin = new Vector2(1f, 0.5f);
         eqChev.rectTransform.anchorMax = new Vector2(1f, 0.5f);
         eqChev.rectTransform.pivot = new Vector2(1f, 0.5f);
-        eqChev.rectTransform.anchoredPosition = new Vector2(-14f, 0f);
-        eqChev.rectTransform.sizeDelta = new Vector2(32f, 56f);
+        eqChev.rectTransform.anchoredPosition = new Vector2(-18f, 0f);
+        eqChev.rectTransform.sizeDelta = new Vector2(30f, 52f);
 
-        // 4) Bottom-Right Compact Corner Play Cluster (PvP Card + Stage Chip + Gold Play CTA)
+        // 4) Bottom-Right Unified Matte ABS Control Console (576x224 housing Stage 08 + PvP Keycap + Amber PLAY)
         var cornerCluster = SpikeMetaVisualFactory.CreateAnchoredRect(
             "BottomRightPlayCluster", sc.bodyLayer,
             new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(0f, 12f), new Vector2(560f, 206f));
+            new Vector2(0f, 12f), new Vector2(576f, 224f));
 
-        // 4A) Compact PvP Card (196x138 on bottom-left of corner cluster)
-        var pvpBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_PlayPvPArena", cornerCluster, string.Empty,
-            new Color(0.085f, 0.102f, 0.135f, 0.95f),
-            SpikeMetaVisualFactory.Cyan,
-            SpikeMetaVisualFactory.TextPrimary, 32,
-            out var pvpBg, out _, out _);
-        pvpBg.rectTransform.anchorMin = new Vector2(0f, 0f);
-        pvpBg.rectTransform.anchorMax = new Vector2(0f, 0f);
-        pvpBg.rectTransform.pivot = new Vector2(0f, 0f);
-        pvpBg.rectTransform.anchoredPosition = Vector2.zero;
-        pvpBg.rectTransform.sizeDelta = new Vector2(198f, 138f);
-        NightTicketButtonFX.Attach(pvpBtn, NightButtonEffectKind.CornerReticle, SpikeMetaVisualFactory.Cyan);
+        var consoleHousing = SpikeMetaVisualFactory.CreateFiniSlicedImage(
+            "ConsoleHousingBase", cornerCluster,
+            SpikeMetaVisualFactory.GetFiniAbsCardSprite(),
+            Color.white, ppuMultiplier: 1.25f, raycastTarget: false);
+        SpikeMetaVisualFactory.StretchFull(consoleHousing.rectTransform);
 
-        var pvpIcon = SpikeMetaVisualFactory.CreateIcon("SwordsIcon", pvpBg.transform, MetaIconKind.Swords, SpikeMetaVisualFactory.Cyan, new Vector2(36f, 36f));
-        pvpIcon.rectTransform.anchorMin = new Vector2(0f, 1f);
-        pvpIcon.rectTransform.anchorMax = new Vector2(0f, 1f);
-        pvpIcon.rectTransform.pivot = new Vector2(0f, 1f);
-        pvpIcon.rectTransform.anchoredPosition = new Vector2(18f, -16f);
+        // 4A) Top Recessed LED Scoreboard Strip (Stage 08 + 3 Stars)
+        var stageChipBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_StageChip", cornerCluster,
+            SpikeMetaVisualFactory.GetFiniHudHousingSprite(),
+            Color.white, string.Empty, SpikeMetaVisualFactory.TextPrimary, 24, 1.45f,
+            out var stgChipBg, out _);
+        stgChipBg.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+        stgChipBg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+        stgChipBg.rectTransform.pivot = new Vector2(0.5f, 1f);
+        stgChipBg.rectTransform.anchoredPosition = new Vector2(0f, -15f);
+        stgChipBg.rectTransform.sizeDelta = new Vector2(536f, 58f);
 
-        var pvpTitle = SpikeMetaVisualFactory.CreateText("PvPTitle", pvpBg.transform, "PvP", 40, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleLeft, exactSize: true);
-        pvpTitle.rectTransform.anchorMin = new Vector2(0f, 0.36f);
-        pvpTitle.rectTransform.anchorMax = new Vector2(1f, 0.84f);
-        pvpTitle.rectTransform.offsetMin = new Vector2(64f, 0f);
-        pvpTitle.rectTransform.offsetMax = new Vector2(-14f, 0f);
-
-        var pvpSub = SpikeMetaVisualFactory.CreateText("PvPStake", pvpBg.transform, "3–10 ◆", 26, FontStyle.Bold, SpikeMetaVisualFactory.Cyan, TextAnchor.MiddleCenter, exactSize: true);
-        pvpSub.rectTransform.anchorMin = new Vector2(0f, 0.06f);
-        pvpSub.rectTransform.anchorMax = new Vector2(1f, 0.38f);
-        pvpSub.rectTransform.offsetMin = new Vector2(12f, 0f);
-        pvpSub.rectTransform.offsetMax = new Vector2(-12f, 0f);
-
-        // 4B) Compact Stage Chip above Play CTA (346x56)
-        var stageChipBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_StageChip", cornerCluster, string.Empty,
-            new Color(0.065f, 0.075f, 0.098f, 0.92f),
-            SpikeMetaVisualFactory.HairlineGoldSubtle,
-            SpikeMetaVisualFactory.TextPrimary, 24,
-            out var stgChipBg, out _, out _, pill: true);
-        stgChipBg.rectTransform.anchorMin = new Vector2(1f, 1f);
-        stgChipBg.rectTransform.anchorMax = new Vector2(1f, 1f);
-        stgChipBg.rectTransform.pivot = new Vector2(1f, 1f);
-        stgChipBg.rectTransform.anchoredPosition = Vector2.zero;
-        stgChipBg.rectTransform.sizeDelta = new Vector2(346f, 56f);
-
-        var stgChipTxt = SpikeMetaVisualFactory.CreateText("StageLabel", stgChipBg.transform, "STAGE 01", 26, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleLeft, exactSize: true);
+        var stgChipTxt = SpikeMetaVisualFactory.CreateText("StageLabel", stgChipBg.transform, "STAGE 08", 27, FontStyle.Bold, new Color32(238, 178, 68, 255), TextAnchor.MiddleLeft, exactSize: true);
         stgChipTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
-        stgChipTxt.rectTransform.anchorMax = new Vector2(0.58f, 1f);
-        stgChipTxt.rectTransform.offsetMin = new Vector2(22f, 0f);
+        stgChipTxt.rectTransform.anchorMax = new Vector2(0.62f, 1f);
+        stgChipTxt.rectTransform.offsetMin = new Vector2(24f, 0f);
         stgChipTxt.rectTransform.offsetMax = Vector2.zero;
 
-        SerializedStarRow stgStars = BuildStarRow(stgChipBg.transform, "StageStars", 26f, 6f);
+        SerializedStarRow stgStars = BuildStarRow(stgChipBg.transform, "StageStars", 26f, 8f);
         var stgStarsRt = stgStars.stars[0].transform.parent.GetComponent<RectTransform>();
         stgStarsRt.anchorMin = new Vector2(1f, 0.5f);
         stgStarsRt.anchorMax = new Vector2(1f, 0.5f);
         stgStarsRt.pivot = new Vector2(1f, 0.5f);
-        stgStarsRt.anchoredPosition = new Vector2(-20f, 0f);
+        stgStarsRt.anchoredPosition = new Vector2(-24f, 0f);
 
-        // 4C) Gold Primary Play CTA (346x138 = 230x92dp)
-        var pveBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_PlayPvETicket", cornerCluster, string.Empty,
-            SpikeMetaVisualFactory.Gold,
-            SpikeMetaVisualFactory.GoldBright,
-            SpikeMetaVisualFactory.TicketInk, 48,
-            out var pveBg, out _, out _);
+        // 4B) Left Brushed Dark Charcoal Mechanical PvP Keycap (Clean "PvP" only, zero subtext)
+        var pvpBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_PlayPvPArena", cornerCluster,
+            SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+            Color.white, string.Empty, SpikeMetaVisualFactory.TextPrimary, 32, 1.35f,
+            out var pvpBg, out _);
+        pvpBg.rectTransform.anchorMin = new Vector2(0f, 0f);
+        pvpBg.rectTransform.anchorMax = new Vector2(0f, 0f);
+        pvpBg.rectTransform.pivot = new Vector2(0f, 0f);
+        pvpBg.rectTransform.anchoredPosition = new Vector2(20f, 16f);
+        pvpBg.rectTransform.sizeDelta = new Vector2(200f, 126f);
+        NightTicketButtonFX.Attach(pvpBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.TextSecondary);
+
+        var pvpIcon = SpikeMetaVisualFactory.CreateFiniTactileIcon("SwordsIcon", pvpBg.transform, MetaIconKind.Swords, new Vector2(38f, 38f), Color.white);
+        pvpIcon.rectTransform.anchorMin = new Vector2(0f, 0.54f);
+        pvpIcon.rectTransform.anchorMax = new Vector2(0f, 0.54f);
+        pvpIcon.rectTransform.pivot = new Vector2(0f, 0.5f);
+        pvpIcon.rectTransform.anchoredPosition = new Vector2(30f, 2f);
+
+        var pvpTitle = SpikeMetaVisualFactory.CreateText("PvPTitle", pvpBg.transform, "PvP", 42, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleLeft, exactSize: true);
+        pvpTitle.rectTransform.anchorMin = new Vector2(0f, 0.14f);
+        pvpTitle.rectTransform.anchorMax = new Vector2(1f, 0.94f);
+        pvpTitle.rectTransform.offsetMin = new Vector2(78f, 2f);
+        pvpTitle.rectTransform.offsetMax = new Vector2(-16f, 0f);
+
+        // 4C) Right Coated Matte Amber-Gold 3D Mechanical PvE CTA (The single 10% warm focal point!)
+        var pveBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_PlayPvETicket", cornerCluster,
+            SpikeMetaVisualFactory.GetFiniAmberButtonSprite(),
+            Color.white, string.Empty, SpikeMetaVisualFactory.TicketInk, 48, 1.35f,
+            out var pveBg, out _);
         pveBg.rectTransform.anchorMin = new Vector2(1f, 0f);
         pveBg.rectTransform.anchorMax = new Vector2(1f, 0f);
         pveBg.rectTransform.pivot = new Vector2(1f, 0f);
-        pveBg.rectTransform.anchoredPosition = Vector2.zero;
-        pveBg.rectTransform.sizeDelta = new Vector2(346f, 138f);
-        NightTicketButtonFX.Attach(pveBtn, NightButtonEffectKind.FoilWave, SpikeMetaVisualFactory.Gold);
+        pveBg.rectTransform.anchoredPosition = new Vector2(-20f, 16f);
+        pveBg.rectTransform.sizeDelta = new Vector2(322f, 126f);
+        NightTicketButtonFX.Attach(pveBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
 
-        var playBottomLip = SpikeMetaVisualFactory.CreateImage("BottomLip", pveBg.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.GoldDeepLip);
-        playBottomLip.rectTransform.anchorMin = new Vector2(0f, 0f);
-        playBottomLip.rectTransform.anchorMax = new Vector2(1f, 0f);
-        playBottomLip.rectTransform.offsetMin = new Vector2(2f, 0f);
-        playBottomLip.rectTransform.offsetMax = new Vector2(-2f, 6f);
-
-        var playIcon = SpikeMetaVisualFactory.CreateIcon("PlayIcon", pveBg.transform, MetaIconKind.Play, SpikeMetaVisualFactory.TicketInk, new Vector2(44f, 44f));
-        playIcon.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-        playIcon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        var playIcon = SpikeMetaVisualFactory.CreateIcon("PlayIcon", pveBg.transform, MetaIconKind.Play, new Color32(24, 18, 10, 255), new Vector2(38f, 38f));
+        playIcon.rectTransform.anchorMin = new Vector2(0f, 0.54f);
+        playIcon.rectTransform.anchorMax = new Vector2(0f, 0.54f);
         playIcon.rectTransform.pivot = new Vector2(0f, 0.5f);
-        playIcon.rectTransform.anchoredPosition = new Vector2(54f, 2f);
+        playIcon.rectTransform.anchoredPosition = new Vector2(78f, 2f);
 
-        var playLbl = SpikeMetaVisualFactory.CreateText("PlayLabel", pveBg.transform, "PLAY", 54, FontStyle.Bold, SpikeMetaVisualFactory.TicketInk, TextAnchor.MiddleLeft, exactSize: true);
-        playLbl.rectTransform.anchorMin = new Vector2(0f, 0f);
-        playLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
-        playLbl.rectTransform.offsetMin = new Vector2(114f, 4f);
+        var playLbl = SpikeMetaVisualFactory.CreateText("PlayLabel", pveBg.transform, "PvE", 52, FontStyle.Bold, new Color32(24, 18, 10, 255), TextAnchor.MiddleLeft, exactSize: true);
+        playLbl.rectTransform.anchorMin = new Vector2(0f, 0.14f);
+        playLbl.rectTransform.anchorMax = new Vector2(1f, 0.96f);
+        playLbl.rectTransform.offsetMin = new Vector2(130f, 4f);
         playLbl.rectTransform.offsetMax = new Vector2(-20f, 0f);
 
         // Wire presenter refs (Shop/Roster/Vault point to TopHUD dock buttons which already carry persistent UnityEvents!)
@@ -592,7 +625,7 @@ public static partial class SpikeNightTicketSceneBuilder
             posterBtn, posterPose, posterRar, posterName, posterSub,
             eqRar, eqName, btBadge.gameObject, btTxt, eqSub, null, manageBtn,
             stageChipBtn, stgChipTxt, stgStars, pveBtn,
-            pvpBtn, pvpSub,
+            pvpBtn, null,
             shopDockBtn, null, playersDockBtn, null, bagDockBtn, null);
 
         BindClick(posterBtn, presenter.OnClickShopScouting, MetaUiSfxKind.Tap);
@@ -606,24 +639,42 @@ public static partial class SpikeNightTicketSceneBuilder
     }
 
     // =========================================================================
-    // 2. BUILD PvE CAMPAIGN SCENE — v0.2.0 PHOTO STAGE CARDS + RIVAL SHOWCASE
+    // 2. BUILD PvE CAMPAIGN SCENE — CLEAN JAPANESE SPORTS SCOREBOARD + 2D STICKMAN BOSS
     //    (Assets/Scenes/PvECampaign.unity)
     // =========================================================================
     private static void BuildPvECampaignScene(GameObject topHudPrefab, GameObject sharedModalsPrefab)
     {
         MetaSceneScaffold sc = CreateMetaSceneScaffold("CAMPAIGN", isHomeScene: false, vividOpenCourt: false, topHudPrefab, sharedModalsPrefab);
+        if (sc.arenaBackdrop != null)
+        {
+            sc.arenaBackdrop.sprite = SpikeMetaVisualFactory.GetFiniPvEBackdropSprite();
+            sc.arenaBackdrop.color = Color.white;
+        }
+        Transform scrimTf = sc.fullBleed.Find("AtmosphericScrim");
+        if (scrimTf != null) scrimTf.gameObject.SetActive(false);
+
         var presenter = sc.bodyLayer.gameObject.AddComponent<PvECampaignScenePresenter>();
 
-        // Left 4x2 Photo Stage Cards (0..61% width)
-        var gridContainer = SpikeMetaVisualFactory.CreateRect("StageGridPanel", sc.bodyLayer, new Vector2(0f, 0f), new Vector2(0.61f, 1f), new Vector2(0f, 8f), new Vector2(-10f, -6f));
+        // Left 4x2 Clean Tactical Sports Scoreboard Stage Cards (0..60.5% width — ZERO map photos, ZERO mini portraits)
+        var gridHousing = SpikeMetaVisualFactory.CreateFiniSlicedImage(
+            "StageGridPanel", sc.bodyLayer,
+            SpikeMetaVisualFactory.GetFiniAbsCardSprite(),
+            Color.white, ppuMultiplier: 1.35f, raycastTarget: false);
+        gridHousing.rectTransform.anchorMin = new Vector2(0f, 0f);
+        gridHousing.rectTransform.anchorMax = new Vector2(0.608f, 1f);
+        gridHousing.rectTransform.offsetMin = new Vector2(0f, 8f);
+        gridHousing.rectTransform.offsetMax = new Vector2(-8f, -6f);
 
-        var progHeader = SpikeMetaVisualFactory.CreateText("CampaignProgressHeader", gridContainer, "STAGE 1/8  ·  0/24 ★", 28, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.MiddleLeft, exactSize: true);
+        var progHeader = SpikeMetaVisualFactory.CreateText(
+            "CampaignProgressHeader", gridHousing.transform,
+            "STAGE 1/8   ·   0/24 ★", 30, FontStyle.Bold,
+            SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleLeft, exactSize: true);
         progHeader.rectTransform.anchorMin = new Vector2(0f, 1f);
         progHeader.rectTransform.anchorMax = new Vector2(1f, 1f);
-        progHeader.rectTransform.offsetMin = new Vector2(6f, -48f);
-        progHeader.rectTransform.offsetMax = new Vector2(-6f, -2f);
+        progHeader.rectTransform.offsetMin = new Vector2(26f, -68f);
+        progHeader.rectTransform.offsetMax = new Vector2(-26f, -14f);
 
-        var gridArea = SpikeMetaVisualFactory.CreateStretchRect("Grid4x2", gridContainer, 0f, 0f, 0f, 54f);
+        var gridArea = SpikeMetaVisualFactory.CreateStretchRect("Grid4x2", gridHousing.transform, 18f, 18f, 18f, 74f);
         var tiles = new CampaignStageTileRefs[8];
 
         for (int i = 0; i < 8; i++)
@@ -632,78 +683,77 @@ public static partial class SpikeNightTicketSceneBuilder
             int row = i / 4;
             float xMin = col * 0.25f;
             float xMax = (col + 1) * 0.25f;
-            float yMax = row == 0 ? 1f : 0.488f;
-            float yMin = row == 0 ? 0.512f : 0f;
+            float yMax = row == 0 ? 1f : 0.486f;
+            float yMin = row == 0 ? 0.514f : 0f;
 
-            var cell = SpikeMetaVisualFactory.CreateRect($"StageCell_{i + 1:00}", gridArea, new Vector2(xMin, yMin), new Vector2(xMax, yMax), new Vector2(6f, 6f), new Vector2(-6f, -6f));
-            var btn = SpikeMetaVisualFactory.CreateStyledButton(
-                $"Btn_Stage_{i + 1:00}", cell, string.Empty,
-                SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.HairlineStrong, SpikeMetaVisualFactory.TextPrimary, 24,
-                out var bg, out var border, out _);
+            var cell = SpikeMetaVisualFactory.CreateRect($"StageCell_{i + 1:00}", gridArea, new Vector2(xMin, yMin), new Vector2(xMax, yMax), new Vector2(7f, 7f), new Vector2(-7f, -7f));
+            var btn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+                $"Btn_Stage_{i + 1:00}", cell,
+                SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+                Color.white, string.Empty, SpikeMetaVisualFactory.TextPrimary, 24, 1.45f,
+                out var bg, out _);
             SpikeMetaVisualFactory.StretchFull(bg.rectTransform);
-            bg.gameObject.AddComponent<RectMask2D>();
-            var fx = NightTicketButtonFX.Attach(btn, NightButtonEffectKind.CornerReticle, SpikeMetaVisualFactory.Gold);
+            var border = SpikeMetaVisualFactory.CreateImage("Border", bg.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0f), false);
+            SpikeMetaVisualFactory.StretchFull(border.rectTransform);
+            var fx = NightTicketButtonFX.Attach(btn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
 
-            var arenaPhoto = SpikeMetaVisualFactory.CreateImage("ArenaPhoto", bg.transform, SpikeMetaVisualFactory.GetArenaSprite(i % 2 == 0 ? "Gym" : "Stadium"), new Color(0.85f, 0.88f, 0.94f, 0.65f));
-            SpikeMetaVisualFactory.StretchFull(arenaPhoto.rectTransform, 2f);
+            // Top-Left Stage Number (01..08)
+            var stgNum = SpikeMetaVisualFactory.CreateText("StageNum", bg.transform, $"{i + 1:00}", 36, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.UpperLeft, exactSize: true);
+            stgNum.rectTransform.anchorMin = new Vector2(0f, 0.72f);
+            stgNum.rectTransform.anchorMax = new Vector2(0.55f, 1f);
+            stgNum.rectTransform.offsetMin = new Vector2(18f, 0f);
+            stgNum.rectTransform.offsetMax = new Vector2(0f, -14f);
 
-            var bossPreview = SpikeMetaVisualFactory.CreateImage("BossPreview", bg.transform, SpikeMetaVisualFactory.GetCharacterPoseSprite("opponent"), Color.white);
-            bossPreview.preserveAspect = true;
-            bossPreview.rectTransform.anchorMin = new Vector2(0.18f, 0.18f);
-            bossPreview.rectTransform.anchorMax = new Vector2(0.86f, 0.90f);
-            bossPreview.rectTransform.offsetMin = Vector2.zero;
-            bossPreview.rectTransform.offsetMax = Vector2.zero;
-
-            var bottomShade = SpikeMetaVisualFactory.CreateImage("BottomShade", bg.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(0.03f, 0.04f, 0.06f, 0.88f));
-            bottomShade.rectTransform.anchorMin = new Vector2(0f, 0f);
-            bottomShade.rectTransform.anchorMax = new Vector2(1f, 0.36f);
-            bottomShade.rectTransform.offsetMin = Vector2.zero;
-            bottomShade.rectTransform.offsetMax = Vector2.zero;
-
-            var numChip = SpikeMetaVisualFactory.CreateFramedPanel("NumChip", bg.transform, new Color(0.05f, 0.06f, 0.08f, 0.90f), SpikeMetaVisualFactory.HairlineStrong, out _, false, false);
-            numChip.rectTransform.anchorMin = new Vector2(0f, 1f);
-            numChip.rectTransform.anchorMax = new Vector2(0f, 1f);
-            numChip.rectTransform.pivot = new Vector2(0f, 1f);
-            numChip.rectTransform.anchoredPosition = new Vector2(10f, -10f);
-            numChip.rectTransform.sizeDelta = new Vector2(58f, 44f);
-            var stgNum = SpikeMetaVisualFactory.CreateText("StageNum", numChip.transform, $"{i + 1:00}", 26, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleCenter, exactSize: true);
-            SpikeMetaVisualFactory.StretchFull(stgNum.rectTransform);
-
-            var lockIcon = SpikeMetaVisualFactory.CreateIcon("LockIcon", bg.transform, MetaIconKind.Lock, SpikeMetaVisualFactory.TextMuted, new Vector2(32f, 32f));
+            // Top-Right Indicators: LockIcon (locked) | +1 ◆ (unclaimed) | Check ✓ (claimed)
+            var lockIcon = SpikeMetaVisualFactory.CreateFiniTactileIcon("LockIcon", bg.transform, MetaIconKind.Lock, new Vector2(34f, 34f), Color.white);
             lockIcon.rectTransform.anchorMin = new Vector2(1f, 1f);
             lockIcon.rectTransform.anchorMax = new Vector2(1f, 1f);
             lockIcon.rectTransform.pivot = new Vector2(1f, 1f);
-            lockIcon.rectTransform.anchoredPosition = new Vector2(-12f, -12f);
+            lockIcon.rectTransform.anchoredPosition = new Vector2(-14f, -14f);
 
-            var gemBonus = SpikeMetaVisualFactory.CreateFramedPanel("First3StarTag", bg.transform, new Color(0.06f, 0.18f, 0.26f, 0.94f), SpikeMetaVisualFactory.Cyan, out _, pill: true, raycastTarget: false);
-            gemBonus.rectTransform.anchorMin = new Vector2(1f, 1f);
-            gemBonus.rectTransform.anchorMax = new Vector2(1f, 1f);
-            gemBonus.rectTransform.pivot = new Vector2(1f, 1f);
-            gemBonus.rectTransform.anchoredPosition = new Vector2(-10f, -10f);
-            gemBonus.rectTransform.sizeDelta = new Vector2(82f, 38f);
-            var gemTxt = SpikeMetaVisualFactory.CreateText("Txt", gemBonus.transform, "+1 ◆", 22, FontStyle.Bold, SpikeMetaVisualFactory.Cyan, TextAnchor.MiddleCenter, exactSize: true);
+            var gemBonus = SpikeMetaVisualFactory.CreateAnchoredRect("First3StarTag", bg.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -16f), new Vector2(78f, 34f));
+            var gemTxt = SpikeMetaVisualFactory.CreateText("Txt", gemBonus, "+1 ◆", 22, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleRight, exactSize: true);
             SpikeMetaVisualFactory.StretchFull(gemTxt.rectTransform);
 
-            var stars = BuildStarRow(bottomShade.transform, "Stars", 26f, 6f);
+            var checkIcon = SpikeMetaVisualFactory.CreateFiniTactileIcon("ClearedCheck", bg.transform, MetaIconKind.Check, new Vector2(28f, 28f), Color.white);
+            checkIcon.rectTransform.anchorMin = new Vector2(1f, 1f);
+            checkIcon.rectTransform.anchorMax = new Vector2(1f, 1f);
+            checkIcon.rectTransform.pivot = new Vector2(1f, 1f);
+            checkIcon.rectTransform.anchoredPosition = new Vector2(-16f, -18f);
+            checkIcon.gameObject.SetActive(false);
+
+            // Center Opponent Name / ???
+            var title = SpikeMetaVisualFactory.CreateText("StageTitle", bg.transform, "???", 25, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleLeft, wrap: true, exactSize: true);
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 19;
+            title.resizeTextMaxSize = 26;
+            title.lineSpacing = 1.05f;
+            title.rectTransform.anchorMin = new Vector2(0f, 0.42f);
+            title.rectTransform.anchorMax = new Vector2(1f, 0.74f);
+            title.rectTransform.offsetMin = new Vector2(18f, 0f);
+            title.rectTransform.offsetMax = new Vector2(-16f, 0f);
+
+            // Mineral Rank · Class Badge (e.g. D · MB, C · WS)
+            var classBadgeBg = SpikeMetaVisualFactory.CreateFiniSlicedImage(
+                "ClassTagBadge", bg.transform,
+                SpikeMetaVisualFactory.GetFiniMineralBadgeSprite(),
+                new Color32(125, 131, 140, 255), ppuMultiplier: 2.3f, raycastTarget: false);
+            classBadgeBg.rectTransform.anchorMin = new Vector2(0.5f, 0.28f);
+            classBadgeBg.rectTransform.anchorMax = new Vector2(0.5f, 0.28f);
+            classBadgeBg.rectTransform.sizeDelta = new Vector2(138f, 34f);
+            var statusTag = SpikeMetaVisualFactory.CreateText("ClassTag", classBadgeBg.transform, "D · MB", 20, FontStyle.Bold, new Color32(18, 20, 24, 255), TextAnchor.MiddleCenter, exactSize: true);
+            statusTag.resizeTextForBestFit = true;
+            statusTag.resizeTextMinSize = 16;
+            statusTag.resizeTextMaxSize = 20;
+            SpikeMetaVisualFactory.StretchFull(statusTag.rectTransform, 4f);
+
+            // Bottom 3 Tactile Stars
+            var stars = BuildStarRow(bg.transform, "Stars", 27f, 7f);
             var starsRt = stars.stars[0].transform.parent.GetComponent<RectTransform>();
-            starsRt.anchorMin = new Vector2(0f, 1f);
-            starsRt.anchorMax = new Vector2(0f, 1f);
-            starsRt.pivot = new Vector2(0f, 1f);
-            starsRt.anchoredPosition = new Vector2(12f, -8f);
-
-            var statusTag = SpikeMetaVisualFactory.CreateText("ClassTag", bottomShade.transform, "MB", 22, FontStyle.Bold, SpikeMetaVisualFactory.Cyan, TextAnchor.UpperRight, exactSize: true);
-            statusTag.rectTransform.anchorMin = new Vector2(0.55f, 0.50f);
-            statusTag.rectTransform.anchorMax = new Vector2(1f, 1f);
-            statusTag.rectTransform.offsetMin = Vector2.zero;
-            statusTag.rectTransform.offsetMax = new Vector2(-12f, -8f);
-
-            var title = SpikeMetaVisualFactory.CreateText("StageTitle", bottomShade.transform, "???", 24, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, exactSize: true);
-            title.rectTransform.anchorMin = new Vector2(0f, 0f);
-            title.rectTransform.anchorMax = new Vector2(1f, 0.52f);
-            title.rectTransform.offsetMin = new Vector2(12f, 8f);
-            title.rectTransform.offsetMax = new Vector2(-12f, 0f);
-
-            border.transform.SetAsLastSibling();
+            starsRt.anchorMin = new Vector2(0.5f, 0.11f);
+            starsRt.anchorMax = new Vector2(0.5f, 0.11f);
+            starsRt.pivot = new Vector2(0.5f, 0.5f);
+            starsRt.anchoredPosition = new Vector2(0f, 2f);
 
             BindClickInt(btn, presenter.OnSelectStageIndex, i);
             SpikeMetaAudioController.BindButtonSfx(btn, MetaUiSfxKind.Tap);
@@ -713,152 +763,182 @@ public static partial class SpikeNightTicketSceneBuilder
                 button = btn,
                 background = bg,
                 border = border,
-                arenaPhotoImage = arenaPhoto,
-                bossPreviewImage = bossPreview,
+                arenaPhotoImage = null,
+                bossPreviewImage = null,
                 buttonFx = fx,
                 stageNumberText = stgNum,
                 titleText = title,
+                statusTagBadgeBg = classBadgeBg,
                 statusTagText = statusTag,
                 starRow = stars,
                 lockIconObj = lockIcon.gameObject,
-                diamondBonusTagObj = gemBonus.gameObject
+                diamondBonusTagObj = gemBonus.gameObject,
+                clearedCheckObj = checkIcon.gameObject
             };
         }
 
-        // Right Rival Boss Showcase Panel (62%..100% width)
-        var dossier = SpikeMetaVisualFactory.CreateFramedPanel("RightStageDossier", sc.bodyLayer, SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.HairlineStrong, out _);
-        dossier.rectTransform.anchorMin = new Vector2(0.62f, 0f);
+        // Right Rival Boss Dossier Console (61.5%..100% width)
+        var dossier = SpikeMetaVisualFactory.CreateFiniSlicedImage(
+            "RightStageDossier", sc.bodyLayer,
+            SpikeMetaVisualFactory.GetFiniAbsCardSprite(),
+            Color.white, ppuMultiplier: 1.35f, raycastTarget: false);
+        dossier.rectTransform.anchorMin = new Vector2(0.616f, 0f);
         dossier.rectTransform.anchorMax = new Vector2(1f, 1f);
         dossier.rectTransform.offsetMin = new Vector2(6f, 8f);
         dossier.rectTransform.offsetMax = new Vector2(0f, -6f);
 
-        var stgCode = SpikeMetaVisualFactory.CreateText("StageCode", dossier.transform, "STAGE 01", 34, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleLeft, exactSize: true);
+        var stgCode = SpikeMetaVisualFactory.CreateText(
+            "StageCode", dossier.transform,
+            "<size=19>STAGE</size>\n01", 40, FontStyle.Bold,
+            SpikeMetaVisualFactory.Gold, TextAnchor.MiddleLeft, exactSize: true);
+        stgCode.lineSpacing = 0.88f;
         stgCode.rectTransform.anchorMin = new Vector2(0f, 1f);
-        stgCode.rectTransform.anchorMax = new Vector2(0.55f, 1f);
-        stgCode.rectTransform.offsetMin = new Vector2(24f, -62f);
+        stgCode.rectTransform.anchorMax = new Vector2(0.26f, 1f);
+        stgCode.rectTransform.offsetMin = new Vector2(24f, -96f);
         stgCode.rectTransform.offsetMax = new Vector2(0f, -14f);
 
-        // Circular (i) Opponent Details Button at Top-Right
-        var detailBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_OpponentDetails", dossier.transform, string.Empty,
-            SpikeMetaVisualFactory.PanelCharcoal, SpikeMetaVisualFactory.Gold, SpikeMetaVisualFactory.Gold, 24,
-            out var detBg, out _, out _, pill: true);
+        var stgTitle = SpikeMetaVisualFactory.CreateText("StageTitle", dossier.transform, "DISTRICT GYM", 26, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, exactSize: true);
+        stgTitle.resizeTextForBestFit = true;
+        stgTitle.resizeTextMinSize = 19;
+        stgTitle.resizeTextMaxSize = 26;
+        stgTitle.rectTransform.anchorMin = new Vector2(0.24f, 1f);
+        stgTitle.rectTransform.anchorMax = new Vector2(0.84f, 1f);
+        stgTitle.rectTransform.offsetMin = new Vector2(4f, -54f);
+        stgTitle.rectTransform.offsetMax = new Vector2(-6f, -16f);
+
+        var diffBadge = SpikeMetaVisualFactory.CreateFiniSlicedImage("DiffBadge", dossier.transform, SpikeMetaVisualFactory.GetFiniHudHousingSprite(), Color.white, ppuMultiplier: 2.2f, raycastTarget: false);
+        diffBadge.rectTransform.anchorMin = new Vector2(0.24f, 1f);
+        diffBadge.rectTransform.anchorMax = new Vector2(0.24f, 1f);
+        diffBadge.rectTransform.pivot = new Vector2(0f, 1f);
+        diffBadge.rectTransform.anchoredPosition = new Vector2(4f, -58f);
+        diffBadge.rectTransform.sizeDelta = new Vector2(126f, 34f);
+        var diffVal = SpikeMetaVisualFactory.CreateText("DiffVal", diffBadge.transform, "EASY", 20, FontStyle.Bold, new Color32(106, 166, 136, 255), TextAnchor.MiddleCenter, exactSize: true);
+        SpikeMetaVisualFactory.StretchFull(diffVal.rectTransform, 4f);
+
+        // Sleek Square [ i ] Opponent Details Keycap at Top-Right
+        var detailBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_OpponentDetails", dossier.transform,
+            SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+            Color.white, string.Empty, SpikeMetaVisualFactory.TextPrimary, 24, 1.85f,
+            out var detBg, out _);
         detBg.rectTransform.anchorMin = new Vector2(1f, 1f);
         detBg.rectTransform.anchorMax = new Vector2(1f, 1f);
         detBg.rectTransform.pivot = new Vector2(1f, 1f);
-        detBg.rectTransform.anchoredPosition = new Vector2(-20f, -14f);
-        detBg.rectTransform.sizeDelta = new Vector2(64f, 64f);
-        var infoIc = SpikeMetaVisualFactory.CreateIcon("InfoIcon", detBg.transform, MetaIconKind.Info, SpikeMetaVisualFactory.Gold, new Vector2(34f, 34f));
+        detBg.rectTransform.anchoredPosition = new Vector2(-22f, -18f);
+        detBg.rectTransform.sizeDelta = new Vector2(68f, 68f);
+        NightTicketButtonFX.Attach(detailBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
+        var infoIc = SpikeMetaVisualFactory.CreateFiniTactileIcon("InfoIcon", detBg.transform, MetaIconKind.Info, new Vector2(42f, 42f), Color.white);
         infoIc.rectTransform.anchoredPosition = Vector2.zero;
 
-        var diffVal = SpikeMetaVisualFactory.CreateText("DiffVal", dossier.transform, "EASY", 26, FontStyle.Bold, SpikeMetaVisualFactory.Emerald, TextAnchor.MiddleRight, exactSize: true);
-        diffVal.rectTransform.anchorMin = new Vector2(0.45f, 1f);
-        diffVal.rectTransform.anchorMax = new Vector2(1f, 1f);
-        diffVal.rectTransform.offsetMin = Vector2.zero;
-        diffVal.rectTransform.offsetMax = new Vector2(-98f, -18f);
-        diffVal.rectTransform.offsetMin = new Vector2(0f, -58f);
-
-        var stgTitle = SpikeMetaVisualFactory.CreateText("StageTitle", dossier.transform, "DISTRICT GYM", 26, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.MiddleLeft, exactSize: true);
-        stgTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
-        stgTitle.rectTransform.anchorMax = new Vector2(0.82f, 1f);
-        stgTitle.rectTransform.offsetMin = new Vector2(24f, -98f);
-        stgTitle.rectTransform.offsetMax = new Vector2(0f, -62f);
-
-        var diffTrack = SpikeMetaVisualFactory.CreateImage("DiffTrack", dossier.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0.12f));
+        var diffTrack = SpikeMetaVisualFactory.CreateImage("DiffTrack", dossier.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0.10f));
         diffTrack.rectTransform.anchorMin = new Vector2(0f, 1f);
         diffTrack.rectTransform.anchorMax = new Vector2(1f, 1f);
-        diffTrack.rectTransform.offsetMin = new Vector2(24f, -114f);
-        diffTrack.rectTransform.offsetMax = new Vector2(-24f, -104f);
-        var diffFill = SpikeMetaVisualFactory.CreateImage("DiffFill", diffTrack.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.Emerald);
+        diffTrack.rectTransform.offsetMin = new Vector2(24f, -110f);
+        diffTrack.rectTransform.offsetMax = new Vector2(-24f, -102f);
+        var diffFill = SpikeMetaVisualFactory.CreateImage("DiffFill", diffTrack.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color32(106, 166, 136, 255));
         diffFill.rectTransform.anchorMin = Vector2.zero;
         diffFill.rectTransform.anchorMax = new Vector2(0.3f, 1f);
         diffFill.rectTransform.offsetMin = Vector2.zero;
         diffFill.rectTransform.offsetMax = Vector2.zero;
 
-        // Visual Boss Card Section (with Symbolic Upgrade Ring — NO numbers inside)
-        var oppSection = SpikeMetaVisualFactory.CreateFramedPanel("OpponentShowcaseSection", dossier.transform, SpikeMetaVisualFactory.PanelCharcoal, SpikeMetaVisualFactory.HairlineStrong, out var oppSqBorder, false, false);
+        // Recessed Boss Showcase Window (with Cinnabar Spotlight + Smooth 2D Stickman Rival)
+        var oppSection = SpikeMetaVisualFactory.CreateFiniSlicedImage(
+            "OpponentShowcaseSection", dossier.transform,
+            SpikeMetaVisualFactory.GetFiniHudHousingSprite(),
+            Color.white, ppuMultiplier: 1.25f, raycastTarget: false);
         oppSection.rectTransform.anchorMin = new Vector2(0f, 0f);
         oppSection.rectTransform.anchorMax = new Vector2(1f, 1f);
-        oppSection.rectTransform.offsetMin = new Vector2(22f, 198f);
-        oppSection.rectTransform.offsetMax = new Vector2(-22f, -128f);
+        oppSection.rectTransform.offsetMin = new Vector2(22f, 208f);
+        oppSection.rectTransform.offsetMax = new Vector2(-22f, -120f);
+        oppSection.gameObject.AddComponent<RectMask2D>();
+        var oppSqBorder = SpikeMetaVisualFactory.CreateImage("Border", oppSection.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0f), false);
+        SpikeMetaVisualFactory.StretchFull(oppSqBorder.rectTransform);
 
-        var halo = SpikeMetaVisualFactory.CreateImage("Halo", oppSection.transform, SpikeMetaVisualFactory.GetRadialHaloSprite(), SpikeMetaVisualFactory.CoolChalkHalo);
-        halo.rectTransform.anchorMin = new Vector2(0.30f, 0.50f);
-        halo.rectTransform.anchorMax = new Vector2(0.30f, 0.50f);
-        halo.rectTransform.sizeDelta = new Vector2(280f, 280f);
+        var halo = SpikeMetaVisualFactory.CreateImage("CinnabarHalo", oppSection.transform, SpikeMetaVisualFactory.GetRadialHaloSprite(), new Color(0.84f, 0.31f, 0.25f, 0.34f));
+        halo.rectTransform.anchorMin = new Vector2(0.34f, 0.52f);
+        halo.rectTransform.anchorMax = new Vector2(0.34f, 0.52f);
+        halo.rectTransform.sizeDelta = new Vector2(320f, 320f);
 
-        var oppAvt = SpikeMetaVisualFactory.CreateImage("OppAvatar", oppSection.transform, SpikeMetaVisualFactory.GetCharacterPoseSprite("opponent"), Color.white);
+        var floorPool = SpikeMetaVisualFactory.CreateImage("CinnabarFloorPool", oppSection.transform, SpikeMetaVisualFactory.GetCircleFillSprite(), new Color(0.82f, 0.31f, 0.24f, 0.24f));
+        floorPool.rectTransform.anchorMin = new Vector2(0.34f, 0.11f);
+        floorPool.rectTransform.anchorMax = new Vector2(0.34f, 0.11f);
+        floorPool.rectTransform.sizeDelta = new Vector2(260f, 44f);
+
+        var oppAvt = SpikeMetaVisualFactory.CreateImage("OppAvatar", oppSection.transform, SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite(), Color.white);
         oppAvt.preserveAspect = true;
-        oppAvt.rectTransform.anchorMin = new Vector2(0.04f, 0.08f);
-        oppAvt.rectTransform.anchorMax = new Vector2(0.52f, 0.92f);
+        oppAvt.rectTransform.anchorMin = new Vector2(0.06f, 0.06f);
+        oppAvt.rectTransform.anchorMax = new Vector2(0.60f, 0.94f);
         oppAvt.rectTransform.offsetMin = Vector2.zero;
         oppAvt.rectTransform.offsetMax = Vector2.zero;
 
-        var oppRar = BuildRarityBadge(oppSection.transform, "OppRarity", new Vector2(60f, 48f), 26);
+        var oppRar = BuildFiniWovenRarityBadge(oppSection.transform, "OppRarity", new Vector2(64f, 52f), 28);
         oppRar.background.rectTransform.anchorMin = new Vector2(0f, 1f);
         oppRar.background.rectTransform.anchorMax = new Vector2(0f, 1f);
         oppRar.background.rectTransform.pivot = new Vector2(0f, 1f);
-        oppRar.background.rectTransform.anchoredPosition = new Vector2(16f, -16f);
+        oppRar.background.rectTransform.anchoredPosition = new Vector2(18f, -16f);
 
-        var symRing = BuildPoolRing(oppSection.transform, "SymbolicUpgradeRing", 72f, symbolicOnly: true);
+        var symRing = BuildPoolRing(oppSection.transform, "SymbolicUpgradeRing", 70f, symbolicOnly: true);
         symRing.root.anchorMin = new Vector2(1f, 1f);
         symRing.root.anchorMax = new Vector2(1f, 1f);
         symRing.root.pivot = new Vector2(1f, 1f);
-        symRing.root.anchoredPosition = new Vector2(-18f, -16f);
+        symRing.root.anchoredPosition = new Vector2(-20f, -18f);
 
-        var oppName = SpikeMetaVisualFactory.CreateText("OppName", oppSection.transform, "ROOKIE BLOCKER", 30, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, wrap: true, exactSize: true);
-        oppName.rectTransform.anchorMin = new Vector2(0.52f, 0.54f);
-        oppName.rectTransform.anchorMax = new Vector2(1f, 0.86f);
-        oppName.rectTransform.offsetMin = new Vector2(8f, 0f);
-        oppName.rectTransform.offsetMax = new Vector2(-98f, 0f);
+        var oppName = SpikeMetaVisualFactory.CreateText("OppName", oppSection.transform, "ROOKIE BLOCKER", 30, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerRight, wrap: true, exactSize: true);
+        oppName.resizeTextForBestFit = true;
+        oppName.resizeTextMinSize = 20;
+        oppName.resizeTextMaxSize = 30;
+        oppName.rectTransform.anchorMin = new Vector2(0.54f, 0.44f);
+        oppName.rectTransform.anchorMax = new Vector2(1f, 0.74f);
+        oppName.rectTransform.offsetMin = new Vector2(6f, 0f);
+        oppName.rectTransform.offsetMax = new Vector2(-22f, 0f);
 
-        var oppPos = SpikeMetaVisualFactory.CreateText("OppPos", oppSection.transform, "MB  ·  #19", 26, FontStyle.Bold, SpikeMetaVisualFactory.Cyan, TextAnchor.MiddleLeft, exactSize: true);
-        oppPos.rectTransform.anchorMin = new Vector2(0.52f, 0.36f);
-        oppPos.rectTransform.anchorMax = new Vector2(1f, 0.54f);
-        oppPos.rectTransform.offsetMin = new Vector2(8f, 0f);
-        oppPos.rectTransform.offsetMax = new Vector2(-18f, 0f);
+        var oppPos = SpikeMetaVisualFactory.CreateText("OppPos", oppSection.transform, "MB  ·  #19", 24, FontStyle.Bold, new Color32(224, 108, 92, 255), TextAnchor.MiddleRight, exactSize: true);
+        oppPos.rectTransform.anchorMin = new Vector2(0.54f, 0.30f);
+        oppPos.rectTransform.anchorMax = new Vector2(1f, 0.44f);
+        oppPos.rectTransform.offsetMin = new Vector2(6f, 0f);
+        oppPos.rectTransform.offsetMax = new Vector2(-22f, 0f);
 
-        var oppH = SpikeMetaVisualFactory.CreateText("OppHeight", oppSection.transform, "188 CM", 24, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.MiddleLeft, exactSize: true);
-        oppH.rectTransform.anchorMin = new Vector2(0.52f, 0.20f);
-        oppH.rectTransform.anchorMax = new Vector2(1f, 0.36f);
-        oppH.rectTransform.offsetMin = new Vector2(8f, 0f);
-        oppH.rectTransform.offsetMax = new Vector2(-18f, 0f);
+        var oppH = SpikeMetaVisualFactory.CreateText("OppHeight", oppSection.transform, "188 CM", 23, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.MiddleRight, exactSize: true);
+        oppH.rectTransform.anchorMin = new Vector2(0.54f, 0.17f);
+        oppH.rectTransform.anchorMax = new Vector2(1f, 0.30f);
+        oppH.rectTransform.offsetMin = new Vector2(6f, 0f);
+        oppH.rectTransform.offsetMax = new Vector2(-22f, 0f);
 
         var btPips = new Image[5];
         for (int p = 0; p < 5; p++)
         {
             var pip = SpikeMetaVisualFactory.CreateImage($"BtPip_{p}", oppSection.transform, SpikeMetaVisualFactory.GetCircleFillSprite(), SpikeMetaVisualFactory.Gold);
-            pip.rectTransform.anchorMin = new Vector2(0.52f, 0f);
-            pip.rectTransform.anchorMax = new Vector2(0.52f, 0f);
-            pip.rectTransform.pivot = new Vector2(0f, 0f);
-            pip.rectTransform.anchoredPosition = new Vector2(8f + p * 28f, 18f);
-            pip.rectTransform.sizeDelta = new Vector2(18f, 18f);
+            pip.rectTransform.anchorMin = new Vector2(1f, 0f);
+            pip.rectTransform.anchorMax = new Vector2(1f, 0f);
+            pip.rectTransform.pivot = new Vector2(1f, 0f);
+            pip.rectTransform.anchoredPosition = new Vector2(-22f - (4 - p) * 24f, 20f);
+            pip.rectTransform.sizeDelta = new Vector2(15f, 15f);
             btPips[p] = pip;
         }
 
-        // 3 Horizontal Star Reward Boxes
-        var rwdRow = SpikeMetaVisualFactory.CreateRect("RewardsStrip", dossier.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(22f, 112f), new Vector2(-22f, 184f));
-        Text rwd1 = BuildCompactRewardChip(rwdRow, "Reward1", 0f, 0.32f, "1★ +250G");
-        Text rwd2 = BuildCompactRewardChip(rwdRow, "Reward2", 0.34f, 0.66f, "2★ +120 EXP");
-        Text rwd3 = BuildCompactRewardChip(rwdRow, "Reward3", 0.68f, 1.00f, "3★ +1 ◆");
+        // 3 Recessed Star Reward Slots
+        var rwdRow = SpikeMetaVisualFactory.CreateRect("RewardsStrip", dossier.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(22f, 118f), new Vector2(-22f, 196f));
+        Text rwd1 = BuildCompactRewardChip(rwdRow, "Reward1", 0f, 0.32f, "<color=#E5A93C>1★</color>\n+250G");
+        Text rwd2 = BuildCompactRewardChip(rwdRow, "Reward2", 0.34f, 0.66f, "<color=#E5A93C>2★</color>\n+120 EXP");
+        Text rwd3 = BuildCompactRewardChip(rwdRow, "Reward3", 0.68f, 1.00f, "<color=#E5A93C>3★</color>\n+1 ◆");
 
-        // Compact Gold Play CTA (bottom-right)
-        var startBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_StartStage", dossier.transform, "▶  PLAY",
-            SpikeMetaVisualFactory.Gold, SpikeMetaVisualFactory.GoldBright, SpikeMetaVisualFactory.TicketInk, 34,
-            out var startBg, out _, out var startLbl);
-        startLbl.fontSize = 34;
+        // Single 10% Matte Amber-Gold 3D PLAY CTA
+        var startBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_StartStage", dossier.transform,
+            SpikeMetaVisualFactory.GetFiniAmberButtonSprite(),
+            Color.white, "▶  PLAY", new Color32(24, 18, 10, 255), 36, 1.35f,
+            out var startBg, out var startLbl);
         startBg.rectTransform.anchorMin = new Vector2(0f, 0f);
         startBg.rectTransform.anchorMax = new Vector2(1f, 0f);
         startBg.rectTransform.offsetMin = new Vector2(22f, 18f);
-        startBg.rectTransform.offsetMax = new Vector2(-22f, 98f);
-        NightTicketButtonFX.Attach(startBtn, NightButtonEffectKind.FoilWave, SpikeMetaVisualFactory.Gold);
+        startBg.rectTransform.offsetMax = new Vector2(-22f, 104f);
+        NightTicketButtonFX.Attach(startBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
 
-        // Opponent Details Modal (#modal-opp-details — spacious 4 stat bars, zero overlap)
+        // Opponent Details Modal (#modal-opp-details — Rivet-Free Matte Scoreboard Card)
         var modalRoot = SpikeMetaVisualFactory.CreateStretchRect("Modal_Campaign_OppDetails", sc.modalsLayer);
         var mDim = SpikeMetaVisualFactory.CreateImage("Dim", modalRoot, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(0.02f, 0.03f, 0.05f, 0.88f), true);
         SpikeMetaVisualFactory.StretchFull(mDim.rectTransform);
-        var mCard = SpikeMetaVisualFactory.CreateFramedPanel("OppDetailsCard", modalRoot, SpikeMetaVisualFactory.PanelModal96, SpikeMetaVisualFactory.Gold, out _);
+        var mCard = SpikeMetaVisualFactory.CreateFiniSlicedImage("OppDetailsCard", modalRoot, SpikeMetaVisualFactory.GetFiniAbsCardSprite(), Color.white, ppuMultiplier: 1.30f, raycastTarget: true);
         mCard.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
         mCard.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         mCard.rectTransform.sizeDelta = new Vector2(860f, 600f);
@@ -870,7 +950,7 @@ public static partial class SpikeNightTicketSceneBuilder
         mTitle.rectTransform.offsetMin = new Vector2(36f, -72f);
         mTitle.rectTransform.offsetMax = new Vector2(-104f, -18f);
 
-        var mCloseX = SpikeMetaVisualFactory.CreateStyledButton("CloseX", mCard.transform, "✕", SpikeMetaVisualFactory.PanelCharcoal, SpikeMetaVisualFactory.HairlineStrong, Color.white, 26, out var mCxBg, out _, out _, pill: true);
+        var mCloseX = SpikeMetaVisualFactory.CreateFiniTactileButton("CloseX", mCard.transform, SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(), Color.white, "✕", Color.white, 26, 1.85f, out var mCxBg, out _);
         mCxBg.rectTransform.anchorMin = new Vector2(1f, 1f);
         mCxBg.rectTransform.anchorMax = new Vector2(1f, 1f);
         mCxBg.rectTransform.pivot = new Vector2(1f, 1f);
@@ -896,12 +976,12 @@ public static partial class SpikeNightTicketSceneBuilder
         mMystery.rectTransform.offsetMax = new Vector2(-48f, 0f);
         mMystery.gameObject.SetActive(false);
 
-        var mCloseBtn = SpikeMetaVisualFactory.CreateStyledButton("Btn_CloseOppModal", mCard.transform, "CLOSE", SpikeMetaVisualFactory.Gold, SpikeMetaVisualFactory.GoldBright, SpikeMetaVisualFactory.TicketInk, 28, out var mcBg, out _, out _);
+        var mCloseBtn = SpikeMetaVisualFactory.CreateFiniTactileButton("Btn_CloseOppModal", mCard.transform, SpikeMetaVisualFactory.GetFiniAmberButtonSprite(), Color.white, "CLOSE", new Color32(24, 18, 10, 255), 28, 1.45f, out var mcBg, out _);
         mcBg.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         mcBg.rectTransform.anchorMax = new Vector2(0.5f, 0f);
         mcBg.rectTransform.pivot = new Vector2(0.5f, 0f);
         mcBg.rectTransform.anchoredPosition = new Vector2(0f, 24f);
-        mcBg.rectTransform.sizeDelta = new Vector2(280f, 68f);
+        mcBg.rectTransform.sizeDelta = new Vector2(280f, 70f);
 
         modalRoot.gameObject.SetActive(false);
 
@@ -923,139 +1003,178 @@ public static partial class SpikeNightTicketSceneBuilder
 
     private static Text BuildCompactRewardChip(Transform parent, string name, float x0, float x1, string defaultText)
     {
-        var box = SpikeMetaVisualFactory.CreateFramedPanel(name, parent, SpikeMetaVisualFactory.PanelCharcoal, SpikeMetaVisualFactory.HairlineSoft, out _, false, false);
+        var box = SpikeMetaVisualFactory.CreateFiniSlicedImage(name, parent, SpikeMetaVisualFactory.GetFiniHudHousingSprite(), Color.white, ppuMultiplier: 1.55f, raycastTarget: false);
         box.rectTransform.anchorMin = new Vector2(x0, 0f);
         box.rectTransform.anchorMax = new Vector2(x1, 1f);
         box.rectTransform.offsetMin = Vector2.zero;
         box.rectTransform.offsetMax = Vector2.zero;
-        var txt = SpikeMetaVisualFactory.CreateText("Val", box.transform, defaultText, 23, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleCenter, exactSize: true);
+        var txt = SpikeMetaVisualFactory.CreateText("Val", box.transform, defaultText, 21, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleCenter, exactSize: true);
+        txt.lineSpacing = 1.05f;
         SpikeMetaVisualFactory.StretchFull(txt.rectTransform, 6f);
         return txt;
     }
 
     // =========================================================================
-    // 3. BUILD PvP ARENA SCENE — v0.2.0 OPEN 1V1 + DICE ROLL (Assets/Scenes/PvPArena.unity)
+    // 3. BUILD PvP ARENA SCENE — CLEAN SPORTS SCOREBOARD 1V1 + AMBER VS CINNABAR
+    //    (Assets/Scenes/PvPArena.unity)
     // =========================================================================
     private static void BuildPvPArenaScene(GameObject topHudPrefab, GameObject sharedModalsPrefab)
     {
         MetaSceneScaffold sc = CreateMetaSceneScaffold("ARENA", isHomeScene: false, vividOpenCourt: true, topHudPrefab, sharedModalsPrefab);
+        if (sc.arenaBackdrop != null)
+        {
+            sc.arenaBackdrop.sprite = SpikeMetaVisualFactory.GetFiniPvPDuelBackdropSprite();
+            sc.arenaBackdrop.color = Color.white;
+        }
+        Transform scrimTf = sc.fullBleed.Find("AtmosphericScrim");
+        if (scrimTf != null) scrimTf.gameObject.SetActive(false);
+
         var presenter = sc.bodyLayer.gameObject.AddComponent<PvPArenaScenePresenter>();
 
-        // Territory washes + Open Court Dual Full-Body Rigs
-        var leftWash = SpikeMetaVisualFactory.CreateImage("LeftAmberWash", sc.fullBleed, SpikeMetaVisualFactory.GetTerritoryWashSprite(true), SpikeMetaVisualFactory.TerritoryAmberLeft);
-        SpikeMetaVisualFactory.StretchFull(leftWash.rectTransform);
-        var rightWash = SpikeMetaVisualFactory.CreateImage("RightCobaltWash", sc.fullBleed, SpikeMetaVisualFactory.GetTerritoryWashSprite(false), SpikeMetaVisualFactory.TerritoryCobaltRight);
-        SpikeMetaVisualFactory.StretchFull(rightWash.rectTransform);
+        // Open 1v1 Dual Full-Body 2D Stickman Rigs grounded directly inside the Amber & Cinnabar floor spotlight pools
+        SerializedCharacterStageRig lRig = BuildStageRig(sc.fullBleed, "LeftPlayerRig", new Vector2(0.19f, 0.145f), Vector2.zero, new Vector2(500f, 740f), true, 184);
+        if (lRig.characterImage != null)
+        {
+            lRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite();
+            lRig.characterImage.color = Color.white;
+            lRig.characterImage.rectTransform.sizeDelta = new Vector2(430f, 700f);
+            lRig.characterImage.rectTransform.anchoredPosition = Vector2.zero;
+        }
+        if (lRig.watermarkText != null) lRig.watermarkText.gameObject.SetActive(false);
+        if (lRig.skylightBeam != null) lRig.skylightBeam.gameObject.SetActive(false);
+        if (lRig.floorTapeLine != null) lRig.floorTapeLine.gameObject.SetActive(false);
+        if (lRig.groundShadow != null) lRig.groundShadow.gameObject.SetActive(false);
+        if (lRig.radialHalo != null) lRig.radialHalo.color = new Color(0.95f, 0.78f, 0.42f, 0.14f);
 
-        SerializedCharacterStageRig lRig = BuildStageRig(sc.fullBleed, "LeftPlayerRig", new Vector2(0.19f, 0.16f), Vector2.zero, new Vector2(560f, 760f), true, 184);
-        SerializedCharacterStageRig rRig = BuildStageRig(sc.fullBleed, "RightRivalRig", new Vector2(0.81f, 0.16f), Vector2.zero, new Vector2(560f, 760f), false, 184);
+        SerializedCharacterStageRig rRig = BuildStageRig(sc.fullBleed, "RightRivalRig", new Vector2(0.81f, 0.145f), Vector2.zero, new Vector2(500f, 720f), false, 184);
+        if (rRig.characterImage != null)
+        {
+            rRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
+            rRig.characterImage.color = Color.white;
+            rRig.characterImage.rectTransform.sizeDelta = new Vector2(440f, 660f);
+            rRig.characterImage.rectTransform.anchoredPosition = Vector2.zero;
+        }
+        if (rRig.watermarkText != null) rRig.watermarkText.gameObject.SetActive(false);
+        if (rRig.skylightBeam != null) rRig.skylightBeam.gameObject.SetActive(false);
+        if (rRig.floorTapeLine != null) rRig.floorTapeLine.gameObject.SetActive(false);
+        if (rRig.groundShadow != null) rRig.groundShadow.gameObject.SetActive(false);
+        if (rRig.radialHalo != null) rRig.radialHalo.color = new Color(0.86f, 0.34f, 0.28f, 0.16f);
 
-        // Left P1 Identity Plaque
-        var p1Card = SpikeMetaVisualFactory.CreateFramedPanel("P1IdentityCard", sc.bodyLayer, SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.HairlineGoldSubtle, out _, false, false);
+        // Left P1 Identity Plaque (Rivet-Free Matte Scoreboard ABS)
+        var p1Card = SpikeMetaVisualFactory.CreateFiniSlicedImage("P1IdentityCard", sc.bodyLayer, SpikeMetaVisualFactory.GetFiniAbsCardSprite(), Color.white, ppuMultiplier: 1.45f, raycastTarget: false);
         p1Card.rectTransform.anchorMin = new Vector2(0f, 1f);
         p1Card.rectTransform.anchorMax = new Vector2(0f, 1f);
         p1Card.rectTransform.pivot = new Vector2(0f, 1f);
         p1Card.rectTransform.anchoredPosition = new Vector2(0f, -10f);
-        p1Card.rectTransform.sizeDelta = new Vector2(460f, 114f);
+        p1Card.rectTransform.sizeDelta = new Vector2(472f, 114f);
 
-        var p1Rar = BuildRarityBadge(p1Card.transform, "P1Rarity", new Vector2(62f, 50f), 28);
+        var p1Rar = BuildFiniWovenRarityBadge(p1Card.transform, "P1Rarity", new Vector2(66f, 80f), 32);
         p1Rar.background.rectTransform.anchorMin = new Vector2(0f, 0.5f);
         p1Rar.background.rectTransform.anchorMax = new Vector2(0f, 0.5f);
         p1Rar.background.rectTransform.pivot = new Vector2(0f, 0.5f);
         p1Rar.background.rectTransform.anchoredPosition = new Vector2(18f, 0f);
 
         var p1Name = SpikeMetaVisualFactory.CreateText("P1Name", p1Card.transform, "K. TANAKA #07", 30, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerLeft, exactSize: true);
+        p1Name.resizeTextForBestFit = true;
+        p1Name.resizeTextMinSize = 20;
+        p1Name.resizeTextMaxSize = 30;
         p1Name.rectTransform.anchorMin = new Vector2(0f, 0.50f);
-        p1Name.rectTransform.anchorMax = new Vector2(1f, 0.94f);
-        p1Name.rectTransform.offsetMin = new Vector2(94f, 0f);
+        p1Name.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+        p1Name.rectTransform.offsetMin = new Vector2(100f, 0f);
         p1Name.rectTransform.offsetMax = new Vector2(-18f, 0f);
 
-        var p1Meta = SpikeMetaVisualFactory.CreateText("P1Meta", p1Card.transform, "WS  ·  LV.01  ·  OVR 128", 24, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperLeft, exactSize: true);
-        p1Meta.rectTransform.anchorMin = new Vector2(0f, 0.08f);
+        var p1Meta = SpikeMetaVisualFactory.CreateText("P1Meta", p1Card.transform, "WS  ·  LV.01  ·  <color=#E5A93C>OVR 128</color>", 23, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperLeft, exactSize: true);
+        p1Meta.rectTransform.anchorMin = new Vector2(0f, 0.10f);
         p1Meta.rectTransform.anchorMax = new Vector2(1f, 0.50f);
-        p1Meta.rectTransform.offsetMin = new Vector2(94f, 0f);
+        p1Meta.rectTransform.offsetMin = new Vector2(100f, 0f);
         p1Meta.rectTransform.offsetMax = new Vector2(-18f, 0f);
 
-        // Right P2 Rival Plaque + Circular Dice Roll Button (0px Layout Shift!)
-        var p2Card = SpikeMetaVisualFactory.CreateFramedPanel("P2RivalCard", sc.bodyLayer, SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.Cyan, out _, false, false);
+        // Right P2 Rival Plaque + 3D Charcoal Dice Reroll Keycap (Zero electric cyan!)
+        var p2Card = SpikeMetaVisualFactory.CreateFiniSlicedImage("P2RivalCard", sc.bodyLayer, SpikeMetaVisualFactory.GetFiniAbsCardSprite(), Color.white, ppuMultiplier: 1.45f, raycastTarget: false);
         p2Card.rectTransform.anchorMin = new Vector2(1f, 1f);
         p2Card.rectTransform.anchorMax = new Vector2(1f, 1f);
         p2Card.rectTransform.pivot = new Vector2(1f, 1f);
         p2Card.rectTransform.anchoredPosition = new Vector2(0f, -10f);
-        p2Card.rectTransform.sizeDelta = new Vector2(520f, 114f);
+        p2Card.rectTransform.sizeDelta = new Vector2(536f, 114f);
 
-        var diceBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_RollRivalDice", p2Card.transform, string.Empty,
-            new Color(0.10f, 0.20f, 0.28f, 0.96f), SpikeMetaVisualFactory.Cyan, Color.white, 24,
-            out var diceBg, out _, out _, pill: true);
+        var diceBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_RollRivalDice", p2Card.transform,
+            SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+            Color.white, string.Empty, Color.white, 24, 1.75f,
+            out var diceBg, out _);
         diceBg.rectTransform.anchorMin = new Vector2(0f, 0.5f);
         diceBg.rectTransform.anchorMax = new Vector2(0f, 0.5f);
         diceBg.rectTransform.pivot = new Vector2(0f, 0.5f);
         diceBg.rectTransform.anchoredPosition = new Vector2(16f, 0f);
-        diceBg.rectTransform.sizeDelta = new Vector2(80f, 80f);
-        NightTicketButtonFX.Attach(diceBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Cyan);
+        diceBg.rectTransform.sizeDelta = new Vector2(78f, 78f);
+        NightTicketButtonFX.Attach(diceBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.CinnabarRival);
 
-        var diceIc = SpikeMetaVisualFactory.CreateIcon("DiceIcon", diceBg.transform, MetaIconKind.Dice, SpikeMetaVisualFactory.Cyan, new Vector2(44f, 44f));
+        var diceIc = SpikeMetaVisualFactory.CreateFiniTactileIcon("DiceIcon", diceBg.transform, MetaIconKind.Dice, new Vector2(46f, 46f), Color.white);
         diceIc.rectTransform.anchoredPosition = Vector2.zero;
 
-        var p2Rar = BuildRarityBadge(p2Card.transform, "P2Rarity", new Vector2(62f, 50f), 28);
+        var p2Rar = BuildFiniWovenRarityBadge(p2Card.transform, "P2Rarity", new Vector2(66f, 80f), 32);
         p2Rar.background.rectTransform.anchorMin = new Vector2(1f, 0.5f);
         p2Rar.background.rectTransform.anchorMax = new Vector2(1f, 0.5f);
         p2Rar.background.rectTransform.pivot = new Vector2(1f, 0.5f);
         p2Rar.background.rectTransform.anchoredPosition = new Vector2(-18f, 0f);
 
         var p2Name = SpikeMetaVisualFactory.CreateText("P2Name", p2Card.transform, "RIVAL #01", 30, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.LowerRight, exactSize: true);
+        p2Name.resizeTextForBestFit = true;
+        p2Name.resizeTextMinSize = 20;
+        p2Name.resizeTextMaxSize = 30;
         p2Name.rectTransform.anchorMin = new Vector2(0f, 0.50f);
-        p2Name.rectTransform.anchorMax = new Vector2(1f, 0.94f);
-        p2Name.rectTransform.offsetMin = new Vector2(108f, 0f);
-        p2Name.rectTransform.offsetMax = new Vector2(-94f, 0f);
+        p2Name.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+        p2Name.rectTransform.offsetMin = new Vector2(106f, 0f);
+        p2Name.rectTransform.offsetMax = new Vector2(-100f, 0f);
 
-        var p2Meta = SpikeMetaVisualFactory.CreateText("P2Meta", p2Card.transform, "MB  ·  OVR 136", 24, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperRight, exactSize: true);
-        p2Meta.rectTransform.anchorMin = new Vector2(0f, 0.08f);
+        var p2Meta = SpikeMetaVisualFactory.CreateText("P2Meta", p2Card.transform, "<color=#DE5A48>MB  ·  OVR 136</color>", 23, FontStyle.Bold, new Color32(222, 90, 72, 255), TextAnchor.UpperRight, exactSize: true);
+        p2Meta.rectTransform.anchorMin = new Vector2(0f, 0.10f);
         p2Meta.rectTransform.anchorMax = new Vector2(1f, 0.50f);
-        p2Meta.rectTransform.offsetMin = new Vector2(108f, 0f);
-        p2Meta.rectTransform.offsetMax = new Vector2(-94f, 0f);
+        p2Meta.rectTransform.offsetMin = new Vector2(106f, 0f);
+        p2Meta.rectTransform.offsetMax = new Vector2(-100f, 0f);
 
-        // Center Compact VS 4-Stat Tug Overlay
-        var centerCard = SpikeMetaVisualFactory.CreateFramedPanel("CenterVsTugCard", sc.bodyLayer, new Color(0.055f, 0.065f, 0.085f, 0.90f), SpikeMetaVisualFactory.HairlineStrong, out _, false, false);
-        centerCard.rectTransform.anchorMin = new Vector2(0.5f, 0.53f);
-        centerCard.rectTransform.anchorMax = new Vector2(0.5f, 0.53f);
-        centerCard.rectTransform.sizeDelta = new Vector2(540f, 344f);
+        // Center Matte Black Scoreboard VS 4-Stat Tug Console
+        var centerCard = SpikeMetaVisualFactory.CreateFiniSlicedImage("CenterVsTugCard", sc.bodyLayer, SpikeMetaVisualFactory.GetFiniAbsCardSprite(), Color.white, ppuMultiplier: 1.35f, raycastTarget: false);
+        centerCard.rectTransform.anchorMin = new Vector2(0.5f, 0.52f);
+        centerCard.rectTransform.anchorMax = new Vector2(0.5f, 0.52f);
+        centerCard.rectTransform.sizeDelta = new Vector2(552f, 356f);
 
-        var vsBadge = SpikeMetaVisualFactory.CreateText("VsEmblem", centerCard.transform, "VS", 38, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleCenter, exactSize: true);
+        var vsBadge = SpikeMetaVisualFactory.CreateText("VsEmblem", centerCard.transform, "VS", 44, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleCenter, exactSize: true);
         vsBadge.rectTransform.anchorMin = new Vector2(0f, 1f);
         vsBadge.rectTransform.anchorMax = new Vector2(1f, 1f);
-        vsBadge.rectTransform.offsetMin = new Vector2(0f, -58f);
-        vsBadge.rectTransform.offsetMax = new Vector2(0f, -10f);
+        vsBadge.rectTransform.offsetMin = new Vector2(0f, -68f);
+        vsBadge.rectTransform.offsetMax = new Vector2(0f, -12f);
 
-        HeadToHeadBarRefs atkBar = BuildH2HBar(centerCard.transform, "ATK", -66f);
-        HeadToHeadBarRefs defBar = BuildH2HBar(centerCard.transform, "DEF", -134f);
-        HeadToHeadBarRefs spdBar = BuildH2HBar(centerCard.transform, "SPD", -202f);
-        HeadToHeadBarRefs jmpBar = BuildH2HBar(centerCard.transform, "JMP", -270f);
+        HeadToHeadBarRefs atkBar = BuildH2HBar(centerCard.transform, "ATK", -76f);
+        HeadToHeadBarRefs defBar = BuildH2HBar(centerCard.transform, "DEF", -142f);
+        HeadToHeadBarRefs spdBar = BuildH2HBar(centerCard.transform, "SPD", -208f);
+        HeadToHeadBarRefs jmpBar = BuildH2HBar(centerCard.transform, "JMP", -274f);
 
-        // Bottom Compact Stake & Play Strip (3 / 5 / 8 / 10 ◆ + POT + Compact Gold Play)
-        var desk = SpikeMetaVisualFactory.CreateFramedPanel("StakeStrip", sc.bodyLayer, SpikeMetaVisualFactory.PanelModal96, SpikeMetaVisualFactory.HairlineGoldSubtle, out _, false, false);
+        // Bottom Sleek Sports Betting Console (3 / 5 / 8 / 10 ◆ + POT + Matte Amber Play CTA)
+        var desk = SpikeMetaVisualFactory.CreateFiniSlicedImage("StakeStrip", sc.bodyLayer, SpikeMetaVisualFactory.GetFiniAbsCardSprite(), Color.white, ppuMultiplier: 1.35f, raycastTarget: false);
         desk.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         desk.rectTransform.anchorMax = new Vector2(0.5f, 0f);
         desk.rectTransform.pivot = new Vector2(0.5f, 0f);
         desk.rectTransform.anchoredPosition = new Vector2(0f, 12f);
-        desk.rectTransform.sizeDelta = new Vector2(1140f, 126f);
+        desk.rectTransform.sizeDelta = new Vector2(1156f, 124f);
 
         int[] presets = { 3, 5, 8, 10 };
         var chips = new WagerChipRefs[4];
         for (int i = 0; i < 4; i++)
         {
             int amt = presets[i];
-            var cBtn = SpikeMetaVisualFactory.CreateStyledButton(
-                $"Btn_Wager_{amt}", desk.transform, $"{amt} ◆",
-                SpikeMetaVisualFactory.PanelCharcoalDeep, SpikeMetaVisualFactory.HairlineStrong, SpikeMetaVisualFactory.TextPrimary, 30,
-                out var cBg, out var cBorder, out var cLbl);
-            cLbl.fontSize = 30;
+            var cBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+                $"Btn_Wager_{amt}", desk.transform,
+                SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
+                Color.white, $"{amt} ◆", SpikeMetaVisualFactory.TextPrimary, 30, 1.55f,
+                out var cBg, out var cLbl);
+            var cBorder = SpikeMetaVisualFactory.CreateImage("Border", cBg.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0f), false);
+            SpikeMetaVisualFactory.StretchFull(cBorder.rectTransform);
             cBg.rectTransform.anchorMin = new Vector2(0f, 0.5f);
             cBg.rectTransform.anchorMax = new Vector2(0f, 0.5f);
             cBg.rectTransform.pivot = new Vector2(0f, 0.5f);
-            cBg.rectTransform.anchoredPosition = new Vector2(22f + i * 138f, 0f);
-            cBg.rectTransform.sizeDelta = new Vector2(126f, 88f);
+            cBg.rectTransform.anchoredPosition = new Vector2(22f + i * 140f, 0f);
+            cBg.rectTransform.sizeDelta = new Vector2(128f, 88f);
             NightTicketButtonFX.Attach(cBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
             BindClickInt(cBtn, presenter.OnSelectStakeAmount, amt);
             SpikeMetaAudioController.BindButtonSfx(cBtn, MetaUiSfxKind.Tap);
@@ -1063,28 +1182,28 @@ public static partial class SpikeNightTicketSceneBuilder
         }
 
         var potTxt = SpikeMetaVisualFactory.CreateText("PotText", desk.transform, "POT 6 ◆", 30, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.LowerCenter, exactSize: true);
-        potTxt.rectTransform.anchorMin = new Vector2(0f, 0.48f);
+        potTxt.rectTransform.anchorMin = new Vector2(0f, 0.50f);
         potTxt.rectTransform.anchorMax = new Vector2(0f, 0.92f);
-        potTxt.rectTransform.offsetMin = new Vector2(586f, 0f);
-        potTxt.rectTransform.offsetMax = new Vector2(804f, 0f);
+        potTxt.rectTransform.offsetMin = new Vector2(588f, 0f);
+        potTxt.rectTransform.offsetMax = new Vector2(818f, 0f);
 
-        var balTxt = SpikeMetaVisualFactory.CreateText("SubHint", desk.transform, "2X REWARD", 22, FontStyle.Bold, SpikeMetaVisualFactory.Cyan, TextAnchor.UpperCenter, exactSize: true);
+        var balTxt = SpikeMetaVisualFactory.CreateText("SubHint", desk.transform, "2X REWARD", 22, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperCenter, exactSize: true);
         balTxt.rectTransform.anchorMin = new Vector2(0f, 0.12f);
-        balTxt.rectTransform.anchorMax = new Vector2(0f, 0.48f);
-        balTxt.rectTransform.offsetMin = new Vector2(586f, 0f);
-        balTxt.rectTransform.offsetMax = new Vector2(804f, 0f);
+        balTxt.rectTransform.anchorMax = new Vector2(0f, 0.50f);
+        balTxt.rectTransform.offsetMin = new Vector2(588f, 0f);
+        balTxt.rectTransform.offsetMax = new Vector2(818f, 0f);
 
-        var enterBtn = SpikeMetaVisualFactory.CreateStyledButton(
-            "Btn_EnterArena", desk.transform, "▶  PLAY (3 ◆)",
-            SpikeMetaVisualFactory.Gold, SpikeMetaVisualFactory.GoldBright, SpikeMetaVisualFactory.TicketInk, 32,
-            out var entBg, out _, out var entLbl);
-        entLbl.fontSize = 32;
+        var enterBtn = SpikeMetaVisualFactory.CreateFiniTactileButton(
+            "Btn_EnterArena", desk.transform,
+            SpikeMetaVisualFactory.GetFiniAmberButtonSprite(),
+            Color.white, "▶  PLAY (3 ◆)", new Color32(24, 18, 10, 255), 32, 1.35f,
+            out var entBg, out var entLbl);
         entBg.rectTransform.anchorMin = new Vector2(1f, 0.5f);
         entBg.rectTransform.anchorMax = new Vector2(1f, 0.5f);
         entBg.rectTransform.pivot = new Vector2(1f, 0.5f);
         entBg.rectTransform.anchoredPosition = new Vector2(-22f, 0f);
-        entBg.rectTransform.sizeDelta = new Vector2(300f, 92f);
-        NightTicketButtonFX.Attach(enterBtn, NightButtonEffectKind.FoilWave, SpikeMetaVisualFactory.Gold);
+        entBg.rectTransform.sizeDelta = new Vector2(308f, 92f);
+        NightTicketButtonFX.Attach(enterBtn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
 
         presenter.AssignEditorReferences(
             sc.router, sc.arenaBackdrop, lRig, rRig,
@@ -1102,42 +1221,51 @@ public static partial class SpikeNightTicketSceneBuilder
 
     private static HeadToHeadBarRefs BuildH2HBar(Transform parent, string statLabel, float topY)
     {
-        var row = SpikeMetaVisualFactory.CreateRect($"H2H_{statLabel}", parent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, topY - 58f), new Vector2(-24f, topY));
-        var lVal = SpikeMetaVisualFactory.CreateText("LeftVal", row, "130", 27, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.UpperLeft, exactSize: true);
-        lVal.rectTransform.anchorMin = new Vector2(0f, 0.38f);
-        lVal.rectTransform.anchorMax = new Vector2(0.35f, 1f);
-        lVal.rectTransform.offsetMin = Vector2.zero;
+        var row = SpikeMetaVisualFactory.CreateFiniSlicedImage($"H2H_{statLabel}", parent, SpikeMetaVisualFactory.GetFiniHudHousingSprite(), Color.white, ppuMultiplier: 1.85f, raycastTarget: false);
+        row.rectTransform.anchorMin = new Vector2(0f, 1f);
+        row.rectTransform.anchorMax = new Vector2(1f, 1f);
+        row.rectTransform.offsetMin = new Vector2(24f, topY - 56f);
+        row.rectTransform.offsetMax = new Vector2(-24f, topY);
+
+        var lVal = SpikeMetaVisualFactory.CreateText("LeftVal", row.transform, "130", 26, FontStyle.Bold, SpikeMetaVisualFactory.Gold, TextAnchor.MiddleLeft, exactSize: true);
+        lVal.rectTransform.anchorMin = new Vector2(0f, 0f);
+        lVal.rectTransform.anchorMax = new Vector2(0.18f, 1f);
+        lVal.rectTransform.offsetMin = new Vector2(16f, 0f);
         lVal.rectTransform.offsetMax = Vector2.zero;
 
-        var cLbl = SpikeMetaVisualFactory.CreateText("StatLbl", row, statLabel, 24, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.UpperCenter, exactSize: true);
-        cLbl.rectTransform.anchorMin = new Vector2(0.35f, 0.38f);
-        cLbl.rectTransform.anchorMax = new Vector2(0.65f, 1f);
-        cLbl.rectTransform.offsetMin = Vector2.zero;
-        cLbl.rectTransform.offsetMax = Vector2.zero;
-
-        var rVal = SpikeMetaVisualFactory.CreateText("RightVal", row, "135", 27, FontStyle.Bold, SpikeMetaVisualFactory.Cyan, TextAnchor.UpperRight, exactSize: true);
-        rVal.rectTransform.anchorMin = new Vector2(0.65f, 0.38f);
+        var rVal = SpikeMetaVisualFactory.CreateText("RightVal", row.transform, "135", 26, FontStyle.Bold, new Color32(226, 98, 82, 255), TextAnchor.MiddleRight, exactSize: true);
+        rVal.rectTransform.anchorMin = new Vector2(0.82f, 0f);
         rVal.rectTransform.anchorMax = new Vector2(1f, 1f);
         rVal.rectTransform.offsetMin = Vector2.zero;
-        rVal.rectTransform.offsetMax = Vector2.zero;
+        rVal.rectTransform.offsetMax = new Vector2(-16f, 0f);
 
-        var track = SpikeMetaVisualFactory.CreateImage("TugTrack", row, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(1f, 1f, 1f, 0.10f));
-        track.rectTransform.anchorMin = new Vector2(0f, 0f);
-        track.rectTransform.anchorMax = new Vector2(1f, 0f);
-        track.rectTransform.offsetMin = new Vector2(0f, 4f);
-        track.rectTransform.offsetMax = new Vector2(0f, 18f);
+        // Left Tug Track (0.18 .. 0.42) + Center Stat Plaque (0.42 .. 0.58) + Right Tug Track (0.58 .. 0.82) -> or unified track behind center label!
+        var track = SpikeMetaVisualFactory.CreateImage("TugTrack", row.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color(0.05f, 0.06f, 0.08f, 0.92f));
+        track.rectTransform.anchorMin = new Vector2(0.18f, 0.22f);
+        track.rectTransform.anchorMax = new Vector2(0.82f, 0.78f);
+        track.rectTransform.offsetMin = Vector2.zero;
+        track.rectTransform.offsetMax = Vector2.zero;
 
         var lFill = SpikeMetaVisualFactory.CreateImage("LeftFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.Gold);
         lFill.rectTransform.anchorMin = Vector2.zero;
         lFill.rectTransform.anchorMax = new Vector2(0.5f, 1f);
         lFill.rectTransform.offsetMin = Vector2.zero;
-        lFill.rectTransform.offsetMax = new Vector2(-1.5f, 0f);
+        lFill.rectTransform.offsetMax = new Vector2(-2f, 0f);
 
-        var rFill = SpikeMetaVisualFactory.CreateImage("RightFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.Cyan);
+        var rFill = SpikeMetaVisualFactory.CreateImage("RightFill", track.transform, SpikeMetaVisualFactory.GetWhiteSprite(), SpikeMetaVisualFactory.CinnabarRival);
         rFill.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         rFill.rectTransform.anchorMax = Vector2.one;
-        rFill.rectTransform.offsetMin = new Vector2(1.5f, 0f);
+        rFill.rectTransform.offsetMin = new Vector2(2f, 0f);
         rFill.rectTransform.offsetMax = Vector2.zero;
+
+        var centerBadge = SpikeMetaVisualFactory.CreateImage("CenterStatPlaque", row.transform, SpikeMetaVisualFactory.GetWhiteSprite(), new Color32(20, 23, 29, 248));
+        centerBadge.rectTransform.anchorMin = new Vector2(0.41f, 0.12f);
+        centerBadge.rectTransform.anchorMax = new Vector2(0.59f, 0.88f);
+        centerBadge.rectTransform.offsetMin = Vector2.zero;
+        centerBadge.rectTransform.offsetMax = Vector2.zero;
+
+        var cLbl = SpikeMetaVisualFactory.CreateText("StatLbl", centerBadge.transform, statLabel, 22, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleCenter, exactSize: true);
+        SpikeMetaVisualFactory.StretchFull(cLbl.rectTransform, 2f);
 
         return new HeadToHeadBarRefs
         {

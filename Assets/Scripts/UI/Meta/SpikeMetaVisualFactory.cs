@@ -104,8 +104,9 @@ namespace Spike.UI.Meta
         public static readonly Color Vermilion = new Color32(232, 168, 56, 255);             // #E8A838
         public static readonly Color VermilionHover = new Color32(245, 195, 96, 255);
         public static readonly Color Cyan = new Color32(103, 183, 232, 255);                 // #67B7E8 (B-Rank / Cool Accent)
-        public static readonly Color Emerald = new Color32(99, 210, 151, 255);               // #63D297 (A-Rank / Owned / Positive)
-        public static readonly Color Crimson = new Color32(228, 88, 88, 255);                // #E45858 (Defeat / Error)
+        public static readonly Color Emerald = new Color32(92, 150, 122, 255);                // #5C967A (Mineral Patina-Jade)
+        public static readonly Color Crimson = new Color32(206, 78, 62, 255);                 // #CE4E3E (Cinnabar-Vermilion)
+        public static readonly Color CinnabarRival = new Color32(206, 78, 62, 255);           // #CE4E3E (Rival / Boss Accent)
         public static readonly Color TextPrimary = new Color32(252, 250, 245, 255);          // #FCFAF5 (Crisp Warm Ivory)
         public static readonly Color TextSecondary = new Color32(220, 225, 232, 255);        // #DCE1E8 (Bright Readable Silver)
         public static readonly Color TextMuted = new Color32(190, 197, 208, 255);            // #BEC5D0 (High-Contrast Subtitle Gray)
@@ -117,11 +118,14 @@ namespace Spike.UI.Meta
         public static readonly Color TerritoryCobaltRight = new Color(0.24f, 0.62f, 0.78f, 0.15f);
 
         private static readonly Dictionary<string, Sprite> PoseSpriteCache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, Sprite> HeadPortraitSpriteCache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, Sprite> ArenaSpriteCache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<MetaIconKind, Sprite> IconSpriteCache = new Dictionary<MetaIconKind, Sprite>();
+        private static readonly Dictionary<MetaIconKind, Sprite> FiniTactileIconCache = new Dictionary<MetaIconKind, Sprite>();
         private static readonly List<UnityEngine.Object> GeneratedObjects = new List<UnityEngine.Object>();
 
         private static Font cachedUiFont;
+        private static Font cachedBoldUiFont;
         private static Sprite whiteQuadSprite;
         private static Sprite radialHaloSprite;
         private static Sprite skylightBeamSprite;
@@ -138,15 +142,38 @@ namespace Spike.UI.Meta
         private static Sprite diagonalSheenSprite;
         private static Sprite volleyballSprite;
         private static Sprite fallbackSilhouetteSprite;
+        private static Sprite finiNightSpotlightArenaSprite;
+        private static Sprite finiPvEBackdropSprite;
+        private static Sprite finiPvPDuelBackdropSprite;
+        private static Sprite finiScoutingBackdropSprite;
+        private static Sprite finiBagBackdropSprite;
+        private static Sprite finiPlayersBackdropSprite;
+        private static Sprite finiUpgradeBackdropSprite;
+        private static Sprite finiHeroSpotlightSprite;
+        private static Sprite finiFeaturedBustSprite;
+        private static Sprite finiRivalCinnabarSprite;
+        private static Sprite finiAbsCardSprite;
+        private static Sprite finiSelectedAmberCardSprite;
+        private static Sprite finiGoldPatchSprite;
+        private static Sprite finiMineralBadgeSprite;
+        private static Sprite finiMineralCrystalSprite;
+        private static Sprite finiOctagonSocketSprite;
+        private static Sprite finiOctagonSocketRimSprite;
+        private static Sprite finiAmberBtnSprite;
+        private static Sprite finiCharcoalBtnSprite;
+        private static Sprite finiHudHousingSprite;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticCaches()
         {
             DestroyGeneratedObjects();
             PoseSpriteCache.Clear();
+            HeadPortraitSpriteCache.Clear();
             ArenaSpriteCache.Clear();
             IconSpriteCache.Clear();
+            FiniTactileIconCache.Clear();
             cachedUiFont = null;
+            cachedBoldUiFont = null;
             whiteQuadSprite = null;
             radialHaloSprite = null;
             skylightBeamSprite = null;
@@ -163,6 +190,26 @@ namespace Spike.UI.Meta
             diagonalSheenSprite = null;
             volleyballSprite = null;
             fallbackSilhouetteSprite = null;
+            finiNightSpotlightArenaSprite = null;
+            finiPvEBackdropSprite = null;
+            finiPvPDuelBackdropSprite = null;
+            finiScoutingBackdropSprite = null;
+            finiBagBackdropSprite = null;
+            finiPlayersBackdropSprite = null;
+            finiUpgradeBackdropSprite = null;
+            finiHeroSpotlightSprite = null;
+            finiFeaturedBustSprite = null;
+            finiRivalCinnabarSprite = null;
+            finiAbsCardSprite = null;
+            finiSelectedAmberCardSprite = null;
+            finiGoldPatchSprite = null;
+            finiMineralBadgeSprite = null;
+            finiMineralCrystalSprite = null;
+            finiOctagonSocketSprite = null;
+            finiOctagonSocketRimSprite = null;
+            finiAmberBtnSprite = null;
+            finiCharcoalBtnSprite = null;
+            finiHudHousingSprite = null;
         }
 
         private static void DestroyGeneratedObjects()
@@ -190,12 +237,33 @@ namespace Spike.UI.Meta
         public static Font GetFont()
         {
             if (cachedUiFont != null) return cachedUiFont;
-            cachedUiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (!BypassPersistentSpriteLookup)
+            {
+                cachedUiFont = Resources.Load<Font>(PersistentSpritesResourcesFolder + "/fini_font_regular");
+            }
+            if (cachedUiFont == null)
+            {
+                cachedUiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
             if (cachedUiFont == null)
             {
                 cachedUiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
             }
             return cachedUiFont;
+        }
+
+        public static Font GetBoldFont()
+        {
+            if (cachedBoldUiFont != null) return cachedBoldUiFont;
+            if (!BypassPersistentSpriteLookup)
+            {
+                cachedBoldUiFont = Resources.Load<Font>(PersistentSpritesResourcesFolder + "/fini_font_semibold");
+            }
+            if (cachedBoldUiFont == null)
+            {
+                cachedBoldUiFont = GetFont();
+            }
+            return cachedBoldUiFont;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -319,7 +387,7 @@ namespace Spike.UI.Meta
         {
             switch (normalizedKey)
             {
-                case "spike": return "MetaUI/char_spike_strong";
+                case "spike": return "MetaUI/char_jump";
                 case "jump": return "MetaUI/char_jump";
                 case "serve": return "MetaUI/char_serve";
                 case "opponent": return "MetaUI/char_opponent";
@@ -584,6 +652,344 @@ namespace Spike.UI.Meta
             if (pillBorderSprite != null) return pillBorderSprite;
             pillBorderSprite = BuildNineSliceRoundedSprite(FrameTexSize, 56f, 2.4f, fillInterior: false, slice: 64);
             return pillBorderSprite;
+        }
+
+        // =====================================================================
+        // FINI YANG 4-RULE PHYSICAL ABS, WOVEN TWILL, SPOTLIGHT & TACTILE ICONS
+        // =====================================================================
+        private static Sprite LoadFiniResourceSprite(string assetName, Vector2 pivot, float ppu, Vector4 border)
+        {
+            string fullPath = PersistentSpritesResourcesFolder + "/" + assetName;
+            Sprite s = !BypassPersistentSpriteLookup ? Resources.Load<Sprite>(fullPath) : null;
+            if (s != null && (border == Vector4.zero || s.border != Vector4.zero))
+            {
+                return s;
+            }
+
+            Texture2D tex = Resources.Load<Texture2D>(fullPath);
+            if (tex != null)
+            {
+                Sprite created = TrackGenerated(Sprite.Create(
+                    tex,
+                    new Rect(0f, 0f, tex.width, tex.height),
+                    pivot,
+                    ppu,
+                    0u,
+                    SpriteMeshType.FullRect,
+                    border));
+                created.name = assetName;
+                return created;
+            }
+            return s;
+        }
+
+        public static Sprite GetFiniNightSpotlightArenaSprite()
+        {
+            if (finiNightSpotlightArenaSprite != null) return finiNightSpotlightArenaSprite;
+            finiNightSpotlightArenaSprite = LoadFiniResourceSprite("fini_arena_night_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiNightSpotlightArenaSprite == null)
+            {
+                finiNightSpotlightArenaSprite = GetArenaSprite("Gym");
+            }
+            return finiNightSpotlightArenaSprite;
+        }
+
+        public static Sprite GetFiniPvEBackdropSprite()
+        {
+            if (finiPvEBackdropSprite != null) return finiPvEBackdropSprite;
+            finiPvEBackdropSprite = LoadFiniResourceSprite("fini_arena_pve_obsidian", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiPvEBackdropSprite == null)
+            {
+                finiPvEBackdropSprite = GetFiniNightSpotlightArenaSprite();
+            }
+            return finiPvEBackdropSprite;
+        }
+
+        public static Sprite GetFiniPvPDuelBackdropSprite()
+        {
+            if (finiPvPDuelBackdropSprite != null) return finiPvPDuelBackdropSprite;
+            finiPvPDuelBackdropSprite = LoadFiniResourceSprite("fini_arena_pvp_duel", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiPvPDuelBackdropSprite == null)
+            {
+                finiPvPDuelBackdropSprite = GetFiniNightSpotlightArenaSprite();
+            }
+            return finiPvPDuelBackdropSprite;
+        }
+
+        public static Sprite GetFiniScoutingBackdropSprite()
+        {
+            if (finiScoutingBackdropSprite != null) return finiScoutingBackdropSprite;
+            finiScoutingBackdropSprite = LoadFiniResourceSprite("fini_arena_scouting_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiScoutingBackdropSprite == null)
+            {
+                finiScoutingBackdropSprite = GetFiniNightSpotlightArenaSprite();
+            }
+            return finiScoutingBackdropSprite;
+        }
+
+        public static Sprite GetFiniBagBackdropSprite()
+        {
+            if (finiBagBackdropSprite != null) return finiBagBackdropSprite;
+            finiBagBackdropSprite = LoadFiniResourceSprite("fini_arena_bag_obsidian", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiBagBackdropSprite == null)
+            {
+                finiBagBackdropSprite = GetFiniNightSpotlightArenaSprite();
+            }
+            return finiBagBackdropSprite;
+        }
+
+        public static Sprite GetFiniPlayersBackdropSprite()
+        {
+            if (finiPlayersBackdropSprite != null) return finiPlayersBackdropSprite;
+            finiPlayersBackdropSprite = LoadFiniResourceSprite("fini_arena_players_obsidian", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiPlayersBackdropSprite == null)
+            {
+                finiPlayersBackdropSprite = GetFiniBagBackdropSprite();
+            }
+            return finiPlayersBackdropSprite;
+        }
+
+        public static Sprite GetFiniUpgradeBackdropSprite()
+        {
+            if (finiUpgradeBackdropSprite != null) return finiUpgradeBackdropSprite;
+            finiUpgradeBackdropSprite = LoadFiniResourceSprite("fini_arena_upgrade_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            if (finiUpgradeBackdropSprite == null)
+            {
+                finiUpgradeBackdropSprite = GetFiniNightSpotlightArenaSprite();
+            }
+            return finiUpgradeBackdropSprite;
+        }
+
+        public static Sprite GetCharacterHeadPortraitSprite(string spritePose)
+        {
+            string key = NormalizePoseKey(spritePose);
+            if (HeadPortraitSpriteCache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Sprite head = LoadFiniResourceSprite("fini_head_" + key, new Vector2(0.5f, 0f), 200f, Vector4.zero);
+            if (head == null)
+            {
+                head = LoadFiniResourceSprite("fini_head_idle", new Vector2(0.5f, 0f), 200f, Vector4.zero);
+            }
+            if (head == null)
+            {
+                head = GetFiniFeaturedBustSprite();
+            }
+            HeadPortraitSpriteCache[key] = head;
+            return head;
+        }
+
+        public static Sprite GetFiniHeroSpotlightSprite()
+        {
+            if (finiHeroSpotlightSprite != null) return finiHeroSpotlightSprite;
+            finiHeroSpotlightSprite = LoadFiniResourceSprite("fini_hero_spotlight", new Vector2(0.5f, 0.02f), 100f, Vector4.zero);
+            if (finiHeroSpotlightSprite == null)
+            {
+                finiHeroSpotlightSprite = GetCharacterPoseSprite("serve");
+            }
+            return finiHeroSpotlightSprite;
+        }
+
+        public static Sprite GetFiniFeaturedBustSprite()
+        {
+            if (finiFeaturedBustSprite != null) return finiFeaturedBustSprite;
+            finiFeaturedBustSprite = LoadFiniResourceSprite("fini_featured_bust", new Vector2(0.5f, 0f), 100f, Vector4.zero);
+            if (finiFeaturedBustSprite == null)
+            {
+                finiFeaturedBustSprite = GetCharacterPoseSprite("spike");
+            }
+            return finiFeaturedBustSprite;
+        }
+
+        public static Sprite GetFiniRivalCinnabarSprite()
+        {
+            if (finiRivalCinnabarSprite != null) return finiRivalCinnabarSprite;
+            finiRivalCinnabarSprite = LoadFiniResourceSprite("fini_rival_cinnabar", new Vector2(0.5f, 0.02f), 100f, Vector4.zero);
+            if (finiRivalCinnabarSprite == null)
+            {
+                finiRivalCinnabarSprite = GetCharacterPoseSprite("opponent");
+            }
+            return finiRivalCinnabarSprite;
+        }
+
+        public static Sprite GetFiniAbsCardSprite()
+        {
+            if (finiAbsCardSprite != null) return finiAbsCardSprite;
+            finiAbsCardSprite = LoadFiniResourceSprite("fini_abs_card", new Vector2(0.5f, 0.5f), 200f, new Vector4(64f, 64f, 64f, 64f));
+            if (finiAbsCardSprite == null) finiAbsCardSprite = GetRoundedFillSprite();
+            return finiAbsCardSprite;
+        }
+
+        public static Sprite GetFiniSelectedAmberCardSprite()
+        {
+            if (finiSelectedAmberCardSprite != null) return finiSelectedAmberCardSprite;
+            finiSelectedAmberCardSprite = LoadFiniResourceSprite("fini_card_selected_amber", new Vector2(0.5f, 0.5f), 200f, new Vector4(48f, 48f, 48f, 48f));
+            if (finiSelectedAmberCardSprite == null) finiSelectedAmberCardSprite = GetFiniAbsCardSprite();
+            return finiSelectedAmberCardSprite;
+        }
+
+        public static Sprite GetFiniGoldPatchSprite()
+        {
+            if (finiGoldPatchSprite != null) return finiGoldPatchSprite;
+            finiGoldPatchSprite = LoadFiniResourceSprite("fini_gold_patch", new Vector2(0.5f, 0.5f), 200f, new Vector4(40f, 40f, 40f, 40f));
+            if (finiGoldPatchSprite == null) finiGoldPatchSprite = GetRoundedFillSprite();
+            return finiGoldPatchSprite;
+        }
+
+        public static Sprite GetFiniMineralBadgeSprite()
+        {
+            if (finiMineralBadgeSprite != null) return finiMineralBadgeSprite;
+            finiMineralBadgeSprite = LoadFiniResourceSprite("fini_mineral_badge", new Vector2(0.5f, 0.5f), 200f, new Vector4(28f, 28f, 28f, 28f));
+            if (finiMineralBadgeSprite == null) finiMineralBadgeSprite = GetFiniGoldPatchSprite();
+            return finiMineralBadgeSprite;
+        }
+
+        public static Sprite GetFiniMineralCrystalSprite()
+        {
+            if (finiMineralCrystalSprite != null) return finiMineralCrystalSprite;
+            finiMineralCrystalSprite = LoadFiniResourceSprite("fini_mineral_crystal", new Vector2(0.5f, 0.5f), 200f, Vector4.zero);
+            if (finiMineralCrystalSprite == null) finiMineralCrystalSprite = GetIconSprite(MetaIconKind.Diamond);
+            return finiMineralCrystalSprite;
+        }
+
+        public static Sprite GetFiniOctagonSocketSprite()
+        {
+            if (finiOctagonSocketSprite != null) return finiOctagonSocketSprite;
+            finiOctagonSocketSprite = LoadFiniResourceSprite("fini_octagon_socket", new Vector2(0.5f, 0.5f), 200f, Vector4.zero);
+            if (finiOctagonSocketSprite == null) finiOctagonSocketSprite = GetCircleFillSprite();
+            return finiOctagonSocketSprite;
+        }
+
+        public static Sprite GetFiniOctagonSocketRimSprite()
+        {
+            if (finiOctagonSocketRimSprite != null) return finiOctagonSocketRimSprite;
+            finiOctagonSocketRimSprite = LoadFiniResourceSprite("fini_octagon_socket_rim", new Vector2(0.5f, 0.5f), 200f, Vector4.zero);
+            if (finiOctagonSocketRimSprite == null) finiOctagonSocketRimSprite = GetRadialRingSprite();
+            return finiOctagonSocketRimSprite;
+        }
+
+        public static Sprite GetFiniAmberButtonSprite()
+        {
+            if (finiAmberBtnSprite != null) return finiAmberBtnSprite;
+            finiAmberBtnSprite = LoadFiniResourceSprite("fini_btn_amber", new Vector2(0.5f, 0.5f), 200f, new Vector4(42f, 46f, 42f, 34f));
+            if (finiAmberBtnSprite == null) finiAmberBtnSprite = GetRoundedFillSprite();
+            return finiAmberBtnSprite;
+        }
+
+        public static Sprite GetFiniCharcoalButtonSprite()
+        {
+            if (finiCharcoalBtnSprite != null) return finiCharcoalBtnSprite;
+            finiCharcoalBtnSprite = LoadFiniResourceSprite("fini_btn_charcoal", new Vector2(0.5f, 0.5f), 200f, new Vector4(40f, 46f, 40f, 34f));
+            if (finiCharcoalBtnSprite == null) finiCharcoalBtnSprite = GetRoundedFillSprite();
+            return finiCharcoalBtnSprite;
+        }
+
+        public static Sprite GetFiniHudHousingSprite()
+        {
+            if (finiHudHousingSprite != null) return finiHudHousingSprite;
+            finiHudHousingSprite = LoadFiniResourceSprite("fini_hud_housing", new Vector2(0.5f, 0.5f), 200f, new Vector4(36f, 36f, 36f, 36f));
+            if (finiHudHousingSprite == null) finiHudHousingSprite = GetRoundedFillSprite();
+            return finiHudHousingSprite;
+        }
+
+        public static Sprite GetFiniTactileIconSprite(MetaIconKind kind)
+        {
+            if (FiniTactileIconCache.TryGetValue(kind, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string assetName = null;
+            switch (kind)
+            {
+                case MetaIconKind.Home: assetName = "fini_icon_home"; break;
+                case MetaIconKind.ScoutCard: assetName = "fini_icon_scout"; break;
+                case MetaIconKind.Players: assetName = "fini_icon_players"; break;
+                case MetaIconKind.StoneCube:
+                case MetaIconKind.Shop: assetName = "fini_icon_bag"; break;
+                case MetaIconKind.Settings: assetName = "fini_icon_settings"; break;
+                case MetaIconKind.Swords: assetName = "fini_icon_swords"; break;
+                case MetaIconKind.Exp: assetName = "fini_icon_exp"; break;
+                case MetaIconKind.Gold: assetName = "fini_icon_gold"; break;
+                case MetaIconKind.Diamond: assetName = "fini_icon_diamond"; break;
+                case MetaIconKind.Lock: assetName = "fini_icon_lock"; break;
+                case MetaIconKind.Info: assetName = "fini_icon_info"; break;
+                case MetaIconKind.Dice: assetName = "fini_icon_dice"; break;
+                case MetaIconKind.StarFilled: assetName = "fini_icon_star_filled"; break;
+                case MetaIconKind.StarEmpty: assetName = "fini_icon_star_empty"; break;
+                case MetaIconKind.Back: assetName = "fini_icon_back"; break;
+                case MetaIconKind.Check: assetName = "fini_icon_check"; break;
+            }
+
+            Sprite loaded = !string.IsNullOrEmpty(assetName)
+                ? LoadFiniResourceSprite(assetName, new Vector2(0.5f, 0.5f), 200f, Vector4.zero)
+                : null;
+            if (loaded == null)
+            {
+                loaded = GetIconSprite(kind);
+            }
+
+            FiniTactileIconCache[kind] = loaded;
+            return loaded;
+        }
+
+        public static Image CreateFiniSlicedImage(
+            string name,
+            Transform parent,
+            Sprite nineSliceSprite,
+            Color tint,
+            float ppuMultiplier = 1.0f,
+            bool raycastTarget = false)
+        {
+            var img = CreateImage(name, parent, nineSliceSprite, tint, raycastTarget);
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = ppuMultiplier;
+            return img;
+        }
+
+        public static Button CreateFiniTactileButton(
+            string name,
+            Transform parent,
+            Sprite nineSliceSprite,
+            Color surfaceTint,
+            string label,
+            Color textColor,
+            int fontSize,
+            float ppuMultiplier,
+            out Image bgImage,
+            out Text labelText)
+        {
+            bgImage = CreateFiniSlicedImage(name, parent, nineSliceSprite, surfaceTint, ppuMultiplier, raycastTarget: true);
+            var btn = bgImage.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bgImage;
+
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.10f, 1.09f, 1.07f, 1f);
+            cb.pressedColor = new Color(0.84f, 0.84f, 0.86f, 1f);
+            cb.selectedColor = Color.white;
+            cb.disabledColor = new Color(0.52f, 0.52f, 0.55f, 0.68f);
+            cb.fadeDuration = 0.07f;
+            btn.colors = cb;
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            labelText = null;
+            if (!string.IsNullOrEmpty(label))
+            {
+                labelText = CreateText("Label", bgImage.transform, label, fontSize, FontStyle.Bold, textColor, TextAnchor.MiddleCenter, exactSize: true);
+                StretchFull(labelText.rectTransform, 8f);
+            }
+            return btn;
+        }
+
+        public static Image CreateFiniTactileIcon(string name, Transform parent, MetaIconKind kind, Vector2 size, Color tint)
+        {
+            var img = CreateImage(name, parent, GetFiniTactileIconSprite(kind), tint, false);
+            img.preserveAspect = true;
+            img.rectTransform.sizeDelta = size;
+            return img;
         }
 
         public static Sprite GetRadialRingSprite()
@@ -1157,7 +1563,7 @@ namespace Spike.UI.Meta
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
-            canvas.pixelPerfect = true;
+            canvas.pixelPerfect = false;
 
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -1253,7 +1659,9 @@ namespace Spike.UI.Meta
             var go = new GameObject(name, typeof(RectTransform), typeof(CrispUiText));
             go.transform.SetParent(parent, false);
             var txt = go.GetComponent<CrispUiText>();
-            txt.font = GetFont();
+            bool wantsBold = fontStyle == FontStyle.Bold || fontStyle == FontStyle.BoldAndItalic;
+            Font chosenFont = wantsBold ? GetBoldFont() : GetFont();
+            txt.font = chosenFont;
             txt.text = content ?? string.Empty;
             int resolvedFontSize = exactSize
                 ? Mathf.Max(20, fontSize)
@@ -1261,7 +1669,12 @@ namespace Spike.UI.Meta
                     ? Mathf.Max(MinimumReadableFontSize, Mathf.RoundToInt(fontSize * 1.36f))
                     : fontSize);
             txt.fontSize = resolvedFontSize;
-            txt.fontStyle = fontStyle;
+            bool isNativeBoldFace = chosenFont != null &&
+                                    (chosenFont.name.IndexOf("semibold", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                     chosenFont.name.IndexOf("bold", StringComparison.OrdinalIgnoreCase) >= 0);
+            txt.fontStyle = isNativeBoldFace
+                ? (fontStyle == FontStyle.BoldAndItalic ? FontStyle.Italic : FontStyle.Normal)
+                : fontStyle;
             txt.color = color;
             txt.alignment = alignment;
             txt.supportRichText = richText;
@@ -1269,11 +1682,11 @@ namespace Spike.UI.Meta
             txt.verticalOverflow = VerticalWrapMode.Overflow;
             txt.raycastTarget = false;
 
-            // Avoid sub-pixel Shadow vertex smearing on small/medium UI text; apply subtle clean depth only on large light headings.
-            if (resolvedFontSize >= 32 && color.a > 0.5f && (color.r + color.g + color.b) > 1.2f)
+            // Avoid sub-pixel Shadow vertex halos on regular/medium UI text; apply crisp drop shadow only on large display titles.
+            if (resolvedFontSize >= 38 && color.a > 0.5f && (color.r + color.g + color.b) > 1.2f)
             {
                 var shadow = go.AddComponent<Shadow>();
-                shadow.effectColor = new Color(0f, 0f, 0f, 0.52f);
+                shadow.effectColor = new Color(0f, 0f, 0f, 0.56f);
                 shadow.effectDistance = new Vector2(0f, -2f);
             }
             return txt;
@@ -1326,32 +1739,51 @@ namespace Spike.UI.Meta
             if (string.IsNullOrWhiteSpace(rarity)) return TextSecondary;
             string r = rarity.Trim().ToUpperInvariant();
 
-            // Night Ticket restrained game-tier palette (avoids neon magenta/purple overload)
+            // Fini Rule 1 Mineral & Metal Palette (Zero electric cyan, zero neon green/purple)
             if (r.StartsWith("S", StringComparison.Ordinal))
-                return Gold; // #F0B64C
+                return new Color32(229, 169, 60, 255);  // #E5A93C Woven Athletic Gold
             if (r.StartsWith("A+", StringComparison.Ordinal))
-                return new Color32(126, 226, 174, 255); // Bright Emerald
+                return new Color32(214, 114, 74, 255);  // #D6724A Bright Burnished Copper
             if (r.StartsWith("A-", StringComparison.Ordinal))
-                return new Color32(82, 190, 134, 255);  // Deep Emerald
+                return new Color32(182, 91, 58, 255);   // #B65B3A Deep Copper-Terracotta
             if (r.StartsWith("A", StringComparison.Ordinal))
-                return Emerald; // #63D297
+                return new Color32(201, 104, 66, 255);  // #C96842 Burnished Copper
             if (r.StartsWith("B+", StringComparison.Ordinal))
-                return new Color32(130, 199, 242, 255); // Bright Sky
+                return new Color32(126, 155, 181, 255); // #7E9BB5 Brushed Slate-Steel
             if (r.StartsWith("B-", StringComparison.Ordinal))
-                return new Color32(84, 162, 214, 255);  // Deep Sky
+                return new Color32(94, 122, 148, 255);  // #5E7A94 Deep Slate-Steel
             if (r.StartsWith("B", StringComparison.Ordinal))
-                return Cyan; // #67B7E8
+                return new Color32(110, 140, 166, 255); // #6E8CA6 Matte Slate-Steel
             if (r.StartsWith("C+", StringComparison.Ordinal))
-                return new Color32(186, 195, 205, 255); // Silver Ivory
+                return new Color32(106, 166, 136, 255); // #6AA688 Light Patina-Jade
             if (r.StartsWith("C-", StringComparison.Ordinal))
-                return new Color32(148, 157, 168, 255);
+                return new Color32(78, 130, 105, 255);  // #4E8269 Deep Patina-Jade
             if (r.StartsWith("C", StringComparison.Ordinal))
-                return new Color32(167, 176, 186, 255); // #A7B0BA
+                return new Color32(92, 150, 122, 255);  // #5C967A Mineral Patina-Jade
             if (r.StartsWith("D+", StringComparison.Ordinal))
-                return new Color32(146, 153, 162, 255);
+                return new Color32(142, 149, 159, 255); // #8E959F Light Cast-Iron
             if (r.StartsWith("D-", StringComparison.Ordinal))
-                return new Color32(118, 125, 135, 255);
-            return new Color32(134, 141, 151, 255);     // D-tier muted slate
+                return new Color32(108, 114, 123, 255); // #6C727B Raw Cast-Iron
+            return new Color32(125, 131, 140, 255);     // #7D838C Matte Cast-Iron Slate
+        }
+
+        /// <summary>
+        /// Approved Athlete Pool Rarity Color encoding (Circular Upgrade Pool Ring & Fraction Numerals):
+        /// S = Gold, A = Green, B = Blue, C = White, D = Grey.
+        /// </summary>
+        public static Color ResolveAthletePoolRarityColor(string rarity)
+        {
+            if (string.IsNullOrWhiteSpace(rarity)) return new Color32(246, 245, 240, 255);
+            string r = rarity.Trim().ToUpperInvariant();
+            if (r.StartsWith("S", StringComparison.Ordinal))
+                return new Color32(242, 184, 75, 255);  // #F2B84B Gold
+            if (r.StartsWith("A", StringComparison.Ordinal))
+                return new Color32(82, 201, 122, 255);  // #52C97A Green
+            if (r.StartsWith("B", StringComparison.Ordinal))
+                return new Color32(79, 163, 247, 255);  // #4FA3F7 Blue
+            if (r.StartsWith("C", StringComparison.Ordinal))
+                return new Color32(246, 245, 240, 255); // #F6F5F0 White
+            return new Color32(146, 153, 164, 255);     // #9299A4 Grey (D+/D/D-)
         }
     }
 

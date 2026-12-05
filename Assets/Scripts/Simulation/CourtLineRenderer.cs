@@ -33,31 +33,97 @@ namespace Simulation
         [SerializeField] private Color frontZoneColor = new Color(0.55f, 0.78f, 0.55f, 0.16f);
         [SerializeField] private Color freeZoneColor = new Color(0.14f, 0.27f, 0.38f, 0.0f);
         [SerializeField] private Color playAreaOutlineColor = new Color(0.55f, 0.80f, 1f, 0.0f);
-        [SerializeField] private Color skyTop = new Color(0.16f, 0.11f, 0.07f, 1f);
-        [SerializeField] private Color skyBottom = new Color(0.45f, 0.24f, 0.08f, 1f);
+        [SerializeField] private Color skyTop = new Color(0.09f, 0.08f, 0.07f, 1f);
+        [SerializeField] private Color skyBottom = new Color(0.22f, 0.14f, 0.08f, 1f);
 
         private const string BackgroundResourcePath = "Background/volleyball-full-court-no-lines-5440x2720";
         private const string BackgroundAssetPath = "Assets/Art/Background/volleyball-full-court-no-lines-5440x2720.png";
-        private const float BackgroundTargetWidthWorld = 34.0f;
-        private const float BackgroundTargetHeightWorld = 17.0f;
-        private const float BackgroundBottomWorldY = -3.80f;
+        public const float BackgroundTargetWidthWorld = 48.0f;
+        public const float BackgroundTargetHeightWorld = 24.0f;
+        public const float BackgroundBottomWorldY = -7.30f;
         private const float BackgroundPixelsPerUnit = 160f;
         private const float DefaultSidelineWidth = 0.15f;
         private const float DefaultFarSidelineWidth = 0.135f;
         private const float DefaultAttackLineWidth = 0.13f;
+        private const float MinVisibleColorAlpha = 0.001f;
 
         private static Sprite cachedArenaBackgroundSprite;
         private static Material cachedSpriteMaterial;
+        private static SpriteRenderer cachedArenaBackgroundRenderer;
+        private static Rect cachedArenaBackgroundWorldBounds = new Rect(
+            -BackgroundTargetWidthWorld * 0.5f,
+            BackgroundBottomWorldY,
+            BackgroundTargetWidthWorld,
+            BackgroundTargetHeightWorld);
+
+        public static Rect DefaultArenaBackgroundWorldBounds => new Rect(
+            -BackgroundTargetWidthWorld * 0.5f,
+            BackgroundBottomWorldY,
+            BackgroundTargetWidthWorld,
+            BackgroundTargetHeightWorld);
+
+        public static Rect ArenaBackgroundWorldBounds => cachedArenaBackgroundWorldBounds;
 
         public const int SortBackground = -300, SortFreeZone = -200, SortCourt = -190, SortFrontZone = -185, SortOutline = -150, SortLines = -100;
 
         private readonly List<Segment> segments = new List<Segment>();
         private Transform root;
+        private SpriteRenderer arenaBackgroundRenderer;
+        private SpriteRenderer backdropRenderer;
+        private bool isBuilt;
 
         public IReadOnlyList<Segment> Segments => segments;
         public int LineRendererCount { get; private set; }
 
-        private void Awake() => Build();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticBackgroundCache()
+        {
+            cachedArenaBackgroundRenderer = null;
+            cachedSpriteMaterial = null;
+            cachedArenaBackgroundSprite = null;
+            cachedArenaBackgroundWorldBounds = DefaultArenaBackgroundWorldBounds;
+        }
+
+#if UNITY_EDITOR
+        private void Reset()
+        {
+            if (arenaBackgroundSprite == null)
+            {
+                arenaBackgroundSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundAssetPath);
+            }
+        }
+
+        private void OnValidate()
+        {
+            if (arenaBackgroundSprite == null)
+            {
+                arenaBackgroundSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundAssetPath);
+            }
+        }
+#endif
+
+        private void Awake()
+        {
+            if (Application.isPlaying && isBuilt && root != null && arenaBackgroundRenderer != null)
+            {
+                EnsureArenaBackgroundOverscan();
+                return;
+            }
+            Build();
+        }
+
+        private void Start() => EnsureArenaBackgroundOverscan();
+
+        private void OnDestroy()
+        {
+            if (cachedArenaBackgroundRenderer == arenaBackgroundRenderer)
+            {
+                cachedArenaBackgroundRenderer = null;
+            }
+            arenaBackgroundRenderer = null;
+            backdropRenderer = null;
+            isBuilt = false;
+        }
 
         public void Build()
         {
@@ -67,6 +133,10 @@ namespace Simulation
                 root = existing != null ? existing : new GameObject("Generated").transform;
                 root.SetParent(transform, false);
             }
+            arenaBackgroundRenderer = null;
+            backdropRenderer = null;
+            isBuilt = false;
+            DetachAndDestroyChildrenSafe(root);
             LineGeometry.ClearChildren(root);
             segments.Clear();
             LineRendererCount = 0;
@@ -86,9 +156,13 @@ namespace Simulation
             float x3R = CourtGeometry.ToWorldX(CourtGeometry.Right3mX);
             float xNet = CourtGeometry.ToWorldX(CourtGeometry.NetX);
 
-            // Backdrop fallback + Full 5440x2720 Gymnasium Arena Background Sprite
-            BuildBackdrop(mat, new Rect(xRectL - 30f, -20f, (xRectR - xRectL) + 60f, yTop + 40f));
-            bool hasCustomBackground = BuildArenaBackgroundSprite(xRectL, xRectR);
+            // Backdrop fallback + Full 5440x2720 Gymnasium Arena Background Sprite (overscanned 48m x 24m at 2:1 aspect)
+            SpriteRenderer backdropSr = BuildBackdrop(mat, new Rect(xRectL - 40f, -30f, (xRectR - xRectL) + 80f, yTop + 60f));
+            bool hasCustomBackground = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: true);
+            if (backdropSr != null)
+            {
+                backdropSr.enabled = !hasCustomBackground;
+            }
             if (!hasCustomBackground)
             {
                 BuildArenaArchitecture(mat, xRectL, xRectR, xEndL, xEndR, xNet, yTop, d);
@@ -111,7 +185,11 @@ namespace Simulation
             float x3FarL = FarX(x3L, xNet, taper);
             float x3FarR = FarX(x3R, xNet, taper);
 
-            LineGeometry.Quad(root, "FreeZoneFloor", mat, activeFreeZoneColor, Rect.MinMaxRect(xRectL, -d, xRectR, d), SortFreeZone);
+            SpriteRenderer freeZoneSr = LineGeometry.Quad(root, "FreeZoneFloor", mat, activeFreeZoneColor, Rect.MinMaxRect(xRectL, -d, xRectR, d), SortFreeZone);
+            if (freeZoneSr != null && activeFreeZoneColor.a <= MinVisibleColorAlpha)
+            {
+                freeZoneSr.enabled = false;
+            }
             BuildTrapezoidFloorQuad("CourtFloor", mat, activeCourtColor, xEndNearL, xEndNearR, xEndFarL, xEndFarR, -d, d, SortCourt);
             BuildTrapezoidFloorQuad("FrontZoneFloor", mat, activeFrontColor, x3NearL, x3NearR, x3FarL, x3FarR, -d, d, SortFrontZone);
             BuildHardwoodFloorDetailing(mat, xEndL, xEndR, x3L, x3R, xNet, d, hasCustomBackground);
@@ -151,62 +229,256 @@ namespace Simulation
             AddTrapezoidCourtLine("CentreLine", activeLineColor, attackW, SortLines,
                 new Vector2(xNet, -d), new Vector2(xNet, d),
                 new Vector2(xNet, -d), new Vector2(xNet, d));
+
+            isBuilt = true;
+        }
+
+        private static void DetachAndDestroyChildrenSafe(Transform parent)
+        {
+            if (parent == null)
+            {
+                return;
+            }
+
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = parent.GetChild(i);
+                if (child == null)
+                {
+                    continue;
+                }
+
+                GameObject childGo = child.gameObject;
+                // Detach and deactivate synchronously before Destroy so Play-Mode deferred end-of-frame
+                // destruction can never leave a condemned child discoverable via parent.Find(...).
+                childGo.name = "_DestroyedGeneratedChild";
+                childGo.SetActive(false);
+                child.SetParent(null, false);
+                if (Application.isPlaying)
+                {
+                    Destroy(childGo);
+                }
+                else
+                {
+                    DestroyImmediate(childGo);
+                }
+            }
         }
 
         private static float NearX(float x, float xNet, float taper) => xNet + (x - xNet) * (1f + taper);
         private static float FarX(float x, float xNet, float taper) => xNet + (x - xNet) * (1f - taper);
 
-        private bool BuildArenaBackgroundSprite(float xRectL, float xRectR)
+        public static Rect EnsureSceneArenaBackgroundOverscan(ref CourtLineRenderer cachedRenderer, ref bool lookupAttempted)
         {
+            if (cachedRenderer == null && !lookupAttempted)
+            {
+                lookupAttempted = true;
+                cachedRenderer = FindAnyObjectByType<CourtLineRenderer>(FindObjectsInactive.Include);
+            }
+
+            if (cachedRenderer != null)
+            {
+                cachedRenderer.EnsureArenaBackgroundOverscan();
+            }
+
+            return cachedArenaBackgroundWorldBounds;
+        }
+
+        public void EnsureArenaBackgroundOverscan()
+        {
+            float xRectL = CourtGeometry.ToWorldX(CourtGeometry.RectX);
+            float xRectR = CourtGeometry.ToWorldX(CourtGeometry.RectX + CourtGeometry.RectWidth);
+
+            if (!Application.isPlaying)
+            {
+                UpdateCachedArenaBackgroundBounds(xRectL, xRectR);
+                if (root == null)
+                {
+                    root = transform.Find("Generated");
+                }
+                if (root != null)
+                {
+                    Material editMat = LineGeometry.ResolveMaterial(lineMaterial);
+                    bool hasEditBg = BuildArenaBackgroundSprite(editMat, xRectL, xRectR, forceCreateNew: false);
+                    SyncBackdropEnabledForCustomBackground(hasEditBg);
+                }
+                return;
+            }
+
+            if (!isBuilt || root == null)
+            {
+                Build();
+                return;
+            }
+
+            Material mat = LineGeometry.ResolveMaterial(lineMaterial);
+            bool hasRuntimeBg = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: false);
+            SyncBackdropEnabledForCustomBackground(hasRuntimeBg);
+        }
+
+        private void SyncBackdropEnabledForCustomBackground(bool hasCustomBackground)
+        {
+            if (backdropRenderer == null && root != null)
+            {
+                Transform backdropTr = root.Find("Backdrop");
+                if (backdropTr != null)
+                {
+                    backdropRenderer = backdropTr.GetComponent<SpriteRenderer>();
+                }
+            }
+            if (backdropRenderer != null)
+            {
+                backdropRenderer.enabled = !hasCustomBackground;
+            }
+        }
+
+        private static void UpdateCachedArenaBackgroundBounds(float xRectL, float xRectR)
+        {
+            float targetWidth = Mathf.Max(BackgroundTargetWidthWorld, xRectR - xRectL);
+            float targetHeight = BackgroundTargetHeightWorld;
+            float centerX = (xRectL + xRectR) * 0.5f;
+            float centerY = BackgroundBottomWorldY + targetHeight * 0.5f;
+            cachedArenaBackgroundWorldBounds = new Rect(
+                centerX - targetWidth * 0.5f,
+                centerY - targetHeight * 0.5f,
+                targetWidth,
+                targetHeight);
+        }
+
+        private static Material ResolveUnlitSpriteMaterial(Material resolvedLineMat)
+        {
+            if (cachedSpriteMaterial == null || cachedSpriteMaterial.shader == null)
+            {
+                // Active URP pipeline uses Renderer2D (Universal2D pass): prefer URP 2D Sprite-Unlit-Default first
+                // (never Built-in "Sprites/Default" first, which lacks Universal2D pass and renders 0 pixels in Renderer2D).
+                Shader urp2dUnlit = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                if (urp2dUnlit != null)
+                {
+                    cachedSpriteMaterial = new Material(urp2dUnlit)
+                    {
+                        name = "ArenaSpriteUnlit2DMaterial",
+                        color = Color.white,
+                        hideFlags = HideFlags.DontSave
+                    };
+                }
+                else if (resolvedLineMat != null && resolvedLineMat.shader != null)
+                {
+                    cachedSpriteMaterial = new Material(resolvedLineMat)
+                    {
+                        name = "ArenaSpriteLineCloneMaterial",
+                        hideFlags = HideFlags.DontSave
+                    };
+                    if (cachedSpriteMaterial.HasProperty("_Color"))
+                    {
+                        cachedSpriteMaterial.SetColor("_Color", Color.white);
+                    }
+                }
+            }
+            return cachedSpriteMaterial;
+        }
+
+        private bool BuildArenaBackgroundSprite(Material resolvedLineMat, float xRectL, float xRectR, bool forceCreateNew)
+        {
+            float targetWidth = Mathf.Max(BackgroundTargetWidthWorld, xRectR - xRectL);
+            float targetHeight = BackgroundTargetHeightWorld;
+            float centerX = (xRectL + xRectR) * 0.5f;
+            float centerY = BackgroundBottomWorldY + targetHeight * 0.5f;
+            cachedArenaBackgroundWorldBounds = new Rect(
+                centerX - targetWidth * 0.5f,
+                centerY - targetHeight * 0.5f,
+                targetWidth,
+                targetHeight);
+
             Sprite bgSprite = ResolveArenaBackgroundSprite();
+            if (bgSprite == null && arenaBackgroundRenderer != null && arenaBackgroundRenderer.sprite != null)
+            {
+                bgSprite = arenaBackgroundRenderer.sprite;
+            }
             if (bgSprite == null)
             {
                 return false;
             }
 
-            float targetWidth = Mathf.Max(BackgroundTargetWidthWorld, xRectR - xRectL);
-            float targetHeight = BackgroundTargetHeightWorld;
-            float centerX = (xRectL + xRectR) * 0.5f;
-            float centerY = BackgroundBottomWorldY + targetHeight * 0.5f;
+            GameObject go = null;
+            SpriteRenderer sr = null;
+            if (!forceCreateNew)
+            {
+                if (arenaBackgroundRenderer != null && arenaBackgroundRenderer.gameObject != null)
+                {
+                    sr = arenaBackgroundRenderer;
+                    go = sr.gameObject;
+                }
+                else if (root != null)
+                {
+                    Transform existingBg = root.Find("ArenaBackground");
+                    if (existingBg != null && existingBg.gameObject.activeSelf)
+                    {
+                        go = existingBg.gameObject;
+                        sr = go.GetComponent<SpriteRenderer>();
+                    }
+                }
+            }
 
-            var go = new GameObject("ArenaBackground");
-            go.transform.SetParent(root, false);
+            if (go == null)
+            {
+                go = new GameObject("ArenaBackground");
+                go.transform.SetParent(root, false);
+            }
+            else if (root != null && go.transform.parent != root)
+            {
+                go.transform.SetParent(root, false);
+            }
+
+            go.layer = gameObject.layer;
+            if (!go.activeSelf)
+            {
+                go.SetActive(true);
+            }
+
             go.transform.localPosition = new Vector3(centerX, centerY, 0f);
+            go.transform.localRotation = Quaternion.identity;
 
             Vector2 spriteSize = bgSprite.bounds.size;
             float scaleX = spriteSize.x > 0.001f ? targetWidth / spriteSize.x : 1f;
             float scaleY = spriteSize.y > 0.001f ? targetHeight / spriteSize.y : 1f;
             go.transform.localScale = new Vector3(scaleX, scaleY, 1f);
 
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = bgSprite;
-            sr.color = Color.white;
-            if (cachedSpriteMaterial == null)
+            if (sr == null)
             {
-                Shader spriteShader = Shader.Find("Sprites/Default");
-                if (spriteShader != null)
+                sr = go.GetComponent<SpriteRenderer>();
+                if (sr == null)
                 {
-                    cachedSpriteMaterial = new Material(spriteShader) { hideFlags = HideFlags.HideAndDontSave };
+                    sr = go.AddComponent<SpriteRenderer>();
                 }
             }
-            if (cachedSpriteMaterial != null)
+            sr.enabled = true;
+            sr.drawMode = SpriteDrawMode.Simple;
+            sr.maskInteraction = SpriteMaskInteraction.None;
+            sr.sprite = bgSprite;
+            sr.color = Color.white;
+            Material spriteMat = ResolveUnlitSpriteMaterial(resolvedLineMat);
+            if (spriteMat != null)
             {
-                sr.sharedMaterial = cachedSpriteMaterial;
+                sr.sharedMaterial = spriteMat;
             }
+            sr.sortingLayerID = 0;
             sr.sortingOrder = SortFreeZone - 10;
+            arenaBackgroundRenderer = sr;
+            cachedArenaBackgroundRenderer = sr;
             return true;
         }
 
         private Sprite ResolveArenaBackgroundSprite()
         {
-            if (arenaBackgroundSprite != null)
+            if (arenaBackgroundSprite != null && arenaBackgroundSprite.texture != null)
             {
                 return arenaBackgroundSprite;
             }
-            if (cachedArenaBackgroundSprite != null)
+            if (cachedArenaBackgroundSprite != null && cachedArenaBackgroundSprite.texture != null)
             {
                 return cachedArenaBackgroundSprite;
             }
+            cachedArenaBackgroundSprite = null;
 
             Sprite loadedSprite = Resources.Load<Sprite>(BackgroundResourcePath);
             if (loadedSprite != null)
@@ -233,14 +505,16 @@ namespace Simulation
 #endif
             if (loadedTex == null)
             {
-                string fullDiskPath = System.IO.Path.Combine(Application.dataPath, "Art/Background/volleyball-full-court-no-lines-5440x2720.png");
+                string streamingDiskPath = System.IO.Path.Combine(Application.streamingAssetsPath, "Background/volleyball-full-court-no-lines-5440x2720.png");
+                string dataDiskPath = System.IO.Path.Combine(Application.dataPath, "Art/Background/volleyball-full-court-no-lines-5440x2720.png");
+                string fullDiskPath = System.IO.File.Exists(streamingDiskPath) ? streamingDiskPath : dataDiskPath;
                 if (System.IO.File.Exists(fullDiskPath))
                 {
                     byte[] pngBytes = System.IO.File.ReadAllBytes(fullDiskPath);
                     var rawTex = new Texture2D(2, 2, TextureFormat.RGBA32, false)
                     {
                         name = "volleyball-full-court-no-lines-5440x2720",
-                        hideFlags = HideFlags.HideAndDontSave,
+                        hideFlags = HideFlags.DontUnloadUnusedAsset,
                         wrapMode = TextureWrapMode.Clamp,
                         filterMode = FilterMode.Bilinear
                     };
@@ -259,6 +533,7 @@ namespace Simulation
                     new Vector2(0.5f, 0.5f),
                     BackgroundPixelsPerUnit);
                 cachedArenaBackgroundSprite.name = "volleyball-full-court-no-lines-5440x2720_Sprite";
+                cachedArenaBackgroundSprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             }
 
             return cachedArenaBackgroundSprite;
@@ -282,6 +557,12 @@ namespace Simulation
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
             mr.sortingOrder = sortingOrder;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            if (color.a <= MinVisibleColorAlpha)
+            {
+                mr.enabled = false;
+            }
 
             var mesh = new Mesh { name = name + "_TrapezoidMesh", hideFlags = HideFlags.DontSave };
             mesh.vertices = new[]
@@ -486,7 +767,14 @@ namespace Simulation
         {
             var p3 = new[] { new Vector3(visualA.x, visualA.y, 0f), new Vector3(visualB.x, visualB.y, 0f) };
             var lr = LineGeometry.Line(root, name, LineGeometry.ResolveMaterial(lineMaterial), color, width, order, false, p3);
-            if (lr != null) lr.useWorldSpace = false;
+            if (lr != null)
+            {
+                lr.useWorldSpace = false;
+                if (color.a <= MinVisibleColorAlpha)
+                {
+                    lr.enabled = false;
+                }
+            }
             LineRendererCount++;
             segments.Add(new Segment { name = name, a = canonicalA, b = canonicalB });
         }
@@ -496,36 +784,57 @@ namespace Simulation
             var p3 = new Vector3[pts.Length];
             for (int i = 0; i < pts.Length; i++) p3[i] = pts[i];
             var lr = LineGeometry.Line(root, name, LineGeometry.ResolveMaterial(lineMaterial), color, width, order, loop, p3);
-            if (lr != null) lr.useWorldSpace = false;
+            if (lr != null)
+            {
+                lr.useWorldSpace = false;
+                if (color.a <= MinVisibleColorAlpha)
+                {
+                    lr.enabled = false;
+                }
+            }
             LineRendererCount++;
             for (int i = 0; i + 1 < pts.Length; i++) segments.Add(new Segment { name = name, a = pts[i], b = pts[i + 1] });
             if (loop && pts.Length > 2) segments.Add(new Segment { name = name, a = pts[pts.Length - 1], b = pts[0] });
         }
 
-        private void BuildBackdrop(Material mat, Rect area)
+        private SpriteRenderer BuildBackdrop(Material mat, Rect area)
         {
             const int h = 64;
-            Color horizonWarm = new Color(0.24f, 0.19f, 0.32f, 1f);
+            Color darkTop = skyTop.b > skyTop.r + 0.04f ? new Color(0.09f, 0.08f, 0.07f, 1f) : skyTop;
+            Color darkBottom = skyBottom.b > skyBottom.r + 0.04f ? new Color(0.22f, 0.14f, 0.08f, 1f) : skyBottom;
+            Color horizonWarm = new Color(0.16f, 0.12f, 0.10f, 1f);
             var tex = new Texture2D(1, h, TextureFormat.RGBA32, false) { name = "SkyGradient", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             for (int y = 0; y < h; y++)
             {
                 float t = y / (float)(h - 1);
                 Color c = t < 0.35f
-                    ? Color.Lerp(skyBottom, horizonWarm, Mathf.SmoothStep(0f, 1f, t / 0.35f))
-                    : Color.Lerp(horizonWarm, skyTop, Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.65f));
+                    ? Color.Lerp(darkBottom, horizonWarm, Mathf.SmoothStep(0f, 1f, t / 0.35f))
+                    : Color.Lerp(horizonWarm, darkTop, Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.65f));
                 tex.SetPixel(0, y, c);
             }
             tex.Apply();
             var sprite = Sprite.Create(tex, new Rect(0, 0, 1, h), new Vector2(0.5f, 0.5f), 1f);
             sprite.hideFlags = HideFlags.DontSave;
             var go = new GameObject("Backdrop");
+            go.layer = gameObject.layer;
             go.transform.SetParent(root, false);
             go.transform.localPosition = new Vector3(area.center.x, area.center.y, 0f);
+            go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = new Vector3(area.width, area.height / h, 1f);
             var sr = go.AddComponent<SpriteRenderer>();
+            sr.drawMode = SpriteDrawMode.Simple;
+            sr.maskInteraction = SpriteMaskInteraction.None;
             sr.sprite = sprite;
-            sr.sharedMaterial = mat;
+            sr.color = Color.white;
+            Material spriteMat = ResolveUnlitSpriteMaterial(mat);
+            if (spriteMat != null)
+            {
+                sr.sharedMaterial = spriteMat;
+            }
+            sr.sortingLayerID = 0;
             sr.sortingOrder = SortBackground;
+            backdropRenderer = sr;
+            return sr;
         }
     }
 }

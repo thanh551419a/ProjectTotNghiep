@@ -134,54 +134,69 @@ namespace Spike.UI.Meta
 
             if (!symbolicOnly)
             {
+                int mainMax = Mathf.Max(20, Mathf.RoundToInt(diameter * 0.29f));
                 MainValueText = SpikeMetaVisualFactory.CreateText(
                     "CenterVal",
                     Root,
-                    "+0",
-                    Mathf.Max(12, Mathf.RoundToInt(diameter * 0.24f)),
+                    "0",
+                    mainMax,
                     FontStyle.Bold,
                     SpikeMetaVisualFactory.TextPrimary,
-                    TextAnchor.MiddleCenter);
-                MainValueText.rectTransform.anchorMin = new Vector2(0f, 0.30f);
-                MainValueText.rectTransform.anchorMax = new Vector2(1f, 0.86f);
-                MainValueText.rectTransform.offsetMin = new Vector2(4f, 0f);
-                MainValueText.rectTransform.offsetMax = new Vector2(-4f, 0f);
+                    TextAnchor.LowerCenter,
+                    exactSize: true);
+                MainValueText.resizeTextForBestFit = true;
+                MainValueText.resizeTextMinSize = 15;
+                MainValueText.resizeTextMaxSize = mainMax;
+                MainValueText.rectTransform.anchorMin = new Vector2(0f, 0.43f);
+                MainValueText.rectTransform.anchorMax = new Vector2(1f, 0.88f);
+                MainValueText.rectTransform.offsetMin = new Vector2(6f, 0f);
+                MainValueText.rectTransform.offsetMax = new Vector2(-6f, 0f);
 
+                int subMax = Mathf.Max(14, Mathf.RoundToInt(diameter * 0.20f));
                 SubLabelText = SpikeMetaVisualFactory.CreateText(
                     "SubCap",
                     Root,
                     "/110",
-                    Mathf.Max(9, Mathf.RoundToInt(diameter * 0.15f)),
+                    Mathf.Max(20, subMax),
                     FontStyle.Bold,
                     SpikeMetaVisualFactory.TextMuted,
-                    TextAnchor.UpperCenter);
-                SubLabelText.rectTransform.anchorMin = new Vector2(0f, 0.10f);
-                SubLabelText.rectTransform.anchorMax = new Vector2(1f, 0.38f);
-                SubLabelText.rectTransform.offsetMin = new Vector2(4f, 0f);
-                SubLabelText.rectTransform.offsetMax = new Vector2(-4f, 0f);
+                    TextAnchor.UpperCenter,
+                    exactSize: true);
+                SubLabelText.resizeTextForBestFit = true;
+                SubLabelText.resizeTextMinSize = 12;
+                SubLabelText.resizeTextMaxSize = subMax;
+                SubLabelText.rectTransform.anchorMin = new Vector2(0f, 0.12f);
+                SubLabelText.rectTransform.anchorMax = new Vector2(1f, 0.45f);
+                SubLabelText.rectTransform.offsetMin = new Vector2(6f, 0f);
+                SubLabelText.rectTransform.offsetMax = new Vector2(-6f, 0f);
             }
         }
 
         public void BindPool(int spentPoints, int maxPoolPoints, Color tierColor, int pendingPoints = 0)
         {
-            int effectiveSpent = Mathf.Clamp(spentPoints + Mathf.Max(0, pendingPoints), 0, Mathf.Max(1, maxPoolPoints));
-            bool isMaxed = maxPoolPoints > 0 && effectiveSpent >= maxPoolPoints;
-            float ratio = maxPoolPoints > 0 ? Mathf.Clamp01(effectiveSpent / (float)maxPoolPoints) : 1f;
+            int cleanMax = Mathf.Max(0, maxPoolPoints);
+            int effectiveSpent = cleanMax > 0
+                ? Mathf.Clamp(spentPoints + Mathf.Max(0, pendingPoints), 0, cleanMax)
+                : 0;
+            float ratio = cleanMax > 0 ? Mathf.Clamp01(effectiveSpent / (float)cleanMax) : 0f;
 
-            Color activeColor = isMaxed ? SpikeMetaVisualFactory.Gold : tierColor;
-            FillRing.color = activeColor;
+            FillRing.color = tierColor;
             FillRing.fillAmount = ratio;
-            TrackRing.color = new Color(activeColor.r, activeColor.g, activeColor.b, 0.18f);
+            TrackRing.color = new Color(tierColor.r, tierColor.g, tierColor.b, 0.28f);
 
             if (MainValueText != null)
             {
-                MainValueText.text = isMaxed ? "MAX" : $"+{effectiveSpent}";
-                MainValueText.color = activeColor;
+                MainValueText.text = $"{effectiveSpent}";
+                MainValueText.color = tierColor;
             }
             if (SubLabelText != null)
             {
-                SubLabelText.text = isMaxed ? $"{maxPoolPoints}" : $"/{maxPoolPoints}";
-                SubLabelText.color = isMaxed ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
+                SubLabelText.text = $"/{cleanMax}";
+                SubLabelText.color = new Color(
+                    Mathf.Lerp(tierColor.r, 0.88f, 0.18f),
+                    Mathf.Lerp(tierColor.g, 0.90f, 0.18f),
+                    Mathf.Lerp(tierColor.b, 0.94f, 0.18f),
+                    0.86f);
             }
         }
 
