@@ -57,7 +57,7 @@ target_include_directories(SpikeCrossCore
 
 if (ANDROID)
     target_link_libraries(SpikeCrossCore PRIVATE log c++_static c++abi)
-    set(UNITY_PLUGINS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../Unity/TheSpike/My project/Assets/Plugins/Android/libs/${ANDROID_ABI}")
+    set(UNITY_PLUGINS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../presentation layer/TheSpike/My project/Assets/Plugins/Android/libs/${ANDROID_ABI}")
 else()
     # 2. Standalone C++ Regression & Verification Test (Desktop only)
     add_executable(SimulationNativeTest
@@ -105,14 +105,14 @@ else()
     target_compile_definitions(P02InputContractTest PRIVATE SIM_BUILD_DLL _CRT_SECURE_NO_WARNINGS)
 
     if (BUILD_TESTING)
-        set(P02_BUTTON_MAPPING_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Unity/TheSpike/My project/Assets/StreamingAssets/button_mapping.json")
+        set(P02_BUTTON_MAPPING_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../presentation layer/TheSpike/My project/Assets/StreamingAssets/button_mapping.json")
         add_test(NAME P02InputContractTest COMMAND P02InputContractTest)
         add_test(NAME P02GetDataInputTest COMMAND P02InputContractTest --get-data "${P02_BUTTON_MAPPING_PATH}")
         add_test(NAME P02ConfiguredSpikeAcceptance COMMAND P02InputContractTest --spikes "${P02_BUTTON_MAPPING_PATH}")
         set_tests_properties(P02ConfiguredSpikeAcceptance PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 
-    set(UNITY_PLUGINS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../Unity/TheSpike/My project/Assets/Plugins/x86_64")
+    set(UNITY_PLUGINS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../presentation layer/TheSpike/My project/Assets/Plugins/x86_64")
 endif()
 
 # 5. Post-build step: Deploy shared library to Unity Plugins

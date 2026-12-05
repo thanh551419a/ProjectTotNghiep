@@ -2548,7 +2548,7 @@ void TestSpikeCrossManualShoulderFanAndUnifiedConfigContract()
         CHECK(botBumpYAtNet > netTopY);
         CHECK(bState->landingX >= BigRect::LEFT_9M_LINE_X && bState->landingX < netX);
 
-        // 4c. Live Get_data rally: Player serves -> AI (OPPONENT_1) stays 100% grounded (zero Jump) and returns ball cleanly over net!
+        // 4c. Live Get_data rally: Player serves -> AI (OPPONENT_1) jump-intercepts and spikes ball cleanly over net into Left court!
         Sim_Shutdown();
         CHECK(Sim_Initialize(nullptr));
         SeedRuntimeTestStats();
@@ -2556,24 +2556,268 @@ void TestSpikeCrossManualShoulderFanAndUnifiedConfigContract()
         Sim_Reset();
         (void)Get_data(Input{});
         data snap = Get_data(InputWith({4})); // Serve
-        bool botReturnedIntoLeftCourt = false;
+        bool botJumped                = false;
+        bool botSpikedIntoLeftCourt   = false;
         for (int t = 0; t < 240; ++t)
         {
             snap = Get_data(Input{});
-            // HARD RULE: Bot stays 100% grounded on every tick!
-            CHECK(snap.entities[1].isGrounded != 0);
-            CHECK(snap.entities[1].jumpFrame.remainingFrames == 0);
-            CHECK(std::fabs(snap.entities[1].position.position.y - SystemConfig::MIN_Y) < 1e-3f);
+            if (snap.entities[1].isGrounded == 0)
+            {
+                botJumped = true;
+            }
+            const int32_t botStatus = snap.entities[1].actionState.status;
+            const bool isBotSpikeAction =
+                (botStatus == SIM_ACTION_SPIKE || botStatus == SIM_ACTION_SPIKE_LIGHT ||
+                 botStatus == SIM_ACTION_SPIKE_MEDIUM || botStatus == SIM_ACTION_SPIKE_STRONG);
             if (snap.rallyState.lastTouch == GameConfig::OPPONENT_1 &&
+                isBotSpikeAction &&
+                snap.entities[1].isGrounded == 0 &&
                 snap.entities[2].ballTrajectory.speed < 0.0f &&
                 snap.entities[2].ballGameplayState.landingX >= BigRect::LEFT_9M_LINE_X &&
                 snap.entities[2].ballGameplayState.landingX < netX)
             {
-                botReturnedIntoLeftCourt = true;
+                botSpikedIntoLeftCourt = true;
                 break;
             }
         }
-        CHECK(botReturnedIntoLeftCourt);
+        CHECK(botJumped);
+        CHECK(botSpikedIntoLeftCourt);
+        Sim_Shutdown();
+    }
+}
+
+void TestBotJumpSpikeInterceptAndRandomStrike()
+{
+    const float netX    = BigRect::NET_X;
+    const float netTopY = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+
+    // 1. Both 1.0x Headless C++ and 2.0x Unity MultiplierReality (with both atk=20,jmp=90 Unity stats and atk=180,jmp=100 C++ test stats):
+    //    Player Serve -> OPPONENT_1 walks to x_strike (+offset), jumps with accurate timing, and lands an airborne Spike* over the net!
+    struct BotProfileCase
+    {
+        float reality;
+        float botAtk;
+        float botJmp;
+    };
+    const std::array<BotProfileCase, 4> cases = {{
+        {1.0f,  20.0f,  90.0f},
+        {1.0f, 180.0f, 100.0f},
+        {2.0f,  20.0f,  90.0f},
+        {2.0f, 180.0f, 100.0f},
+    }};
+
+    for (const auto& tc : cases)
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        SeedRuntimeTestStats();
+        CHECK(Sim_SetCharacterStats(GameConfig::OPPONENT_1, tc.botAtk, 100.0f, 100.0f, tc.botJmp) == SIM_OK);
+        Sim_SetMultiplierReality(tc.reality);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        Sim_SeedRandom(12345u);
+        Sim_Reset();
+
+        (void)Get_data(Input{});
+        data snap = Get_data(InputWith({4})); // Player standing Serve
+        const float incomingLandingX = snap.entities[2].ballGameplayState.landingX;
+
+        bool sawBotJump             = false;
+        bool sawAirborneSpikeReturn = false;
+        float strikeBotX            = 0.0f;
+        float strikeBotY            = 0.0f;
+        for (int t = 0; t < 240; ++t)
+        {
+            snap = Get_data(Input{});
+            if (snap.entities[1].isGrounded == 0)
+            {
+                sawBotJump = true;
+            }
+            const int32_t botAct = snap.entities[1].actionState.status;
+            const bool isSpike =
+                (botAct == SIM_ACTION_SPIKE || botAct == SIM_ACTION_SPIKE_LIGHT ||
+                 botAct == SIM_ACTION_SPIKE_MEDIUM || botAct == SIM_ACTION_SPIKE_STRONG);
+            if (snap.rallyState.lastTouch == GameConfig::OPPONENT_1)
+            {
+                strikeBotX = snap.entities[1].position.position.x;
+                strikeBotY = snap.entities[1].position.position.y;
+                const auto& bTraj = snap.entities[2].ballTrajectory;
+                const float yAtNet = bTraj.a * (netX + bTraj.b) * (netX + bTraj.b) + bTraj.c;
+                sawAirborneSpikeReturn =
+                    isSpike &&
+                    snap.entities[1].isGrounded == 0 &&
+                    bTraj.speed < 0.0f &&
+                    yAtNet > netTopY &&
+                    snap.entities[2].ballGameplayState.landingX >= BigRect::LEFT_9M_LINE_X &&
+                    snap.entities[2].ballGameplayState.landingX < netX;
+                break;
+            }
+        }
+        CHECK(sawBotJump);
+        CHECK(sawAirborneSpikeReturn);
+        // Verify Bot moved forward toward x_strike (< incoming ground landingX), NOT camping at ground landingX!
+        CHECK(strikeBotX < incomingLandingX - 40.0f);
+        CHECK(strikeBotY > SystemConfig::MIN_Y + 80.0f);
+    }
+
+    // 2. Random Airborne Spike Variety ({Spike, SpikeLight, SpikeMedium, SpikeStrong}):
+    //    Send a high front-court arc onto Right 3m zone (x_strike ~ 1490) across 32 seeds at 2.0x reality;
+    //    verify Bot executes multiple distinct Spike* types and 32/32 succeed!
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        SeedRuntimeTestStats();
+        CHECK(Sim_SetCharacterStats(GameConfig::OPPONENT_1, 120.0f, 100.0f, 100.0f, 100.0f) == SIM_OK);
+        Sim_SetMultiplierReality(2.0f);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+
+        int spikeTypeCounts[4] = {0, 0, 0, 0}; // Spike, SpikeLight, SpikeMedium, SpikeStrong
+        int successCount       = 0;
+
+        for (uint32_t seed = 1u; seed <= 32u; ++seed)
+        {
+            Sim_SeedRandom(seed * 7919u);
+            Sim_Reset();
+            (void)Get_data(Input{});
+
+            auto& storage = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+            auto* bPos    = storage.GetBallPositionPool().get(GameConfig::BALL);
+            auto* bTraj   = storage.GetBallTrajectoryPool().get(GameConfig::BALL);
+            auto* bState  = storage.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+            auto* rState  = storage.GetRallyStatePool().get(DEFAULT_MATCH);
+            auto* oPos    = storage.GetCharacterPositionPool().get(GameConfig::OPPONENT_1);
+
+            // High incoming parabola from Left -> Right peaking at x=1280, c=860, descending through y~612 at x~1495 (front 3m zone)
+            oPos->position     = SimMath::Vec2(1620.0f, SystemConfig::MIN_Y);
+            bState->stateFrame = BallStateFrame::Alive;
+            rState->lastTouch  = GameConfig::PLAYER;
+            rState->touchCount = 1u;
+            bPos->position     = SimMath::Vec2(1050.0f, 580.0f);
+            bTraj->type        = TrajectoryType::Parabolic;
+            bTraj->a           = -0.0052f;
+            bTraj->b           = -1280.0f;
+            bTraj->c           = 860.0f;
+            bTraj->speed       = 14.0f;
+            UpdateLandingX(&storage);
+
+            for (int t = 0; t < 120; ++t)
+            {
+                data snap = Get_data(Input{});
+                if (snap.rallyState.lastTouch == GameConfig::OPPONENT_1)
+                {
+                    const int32_t act = snap.entities[1].actionState.status;
+                    if (act == SIM_ACTION_SPIKE)        ++spikeTypeCounts[0];
+                    if (act == SIM_ACTION_SPIKE_LIGHT)  ++spikeTypeCounts[1];
+                    if (act == SIM_ACTION_SPIKE_MEDIUM) ++spikeTypeCounts[2];
+                    if (act == SIM_ACTION_SPIKE_STRONG) ++spikeTypeCounts[3];
+
+                    const float landX = snap.entities[2].ballGameplayState.landingX;
+                    if (snap.entities[1].isGrounded == 0 &&
+                        snap.entities[2].ballTrajectory.speed < 0.0f &&
+                        landX >= BigRect::LEFT_9M_LINE_X && landX < netX)
+                    {
+                        ++successCount;
+                    }
+                    break;
+                }
+            }
+        }
+
+        int distinctSpikeTypesUsed = 0;
+        for (int c : spikeTypeCounts)
+        {
+            if (c > 0) ++distinctSpikeTypesUsed;
+        }
+        CHECK(successCount == 32);
+        CHECK(distinctSpikeTypesUsed >= 3); // Confirms random selection across valid airborne Spike* options!
+    }
+
+    // 3. Low/Fast Ball Grounded Bump Fallback + Out-of-Bounds Ignore:
+    //    3a. Low incoming ball (c = 502.0f <= targetStrikeY + 6.0f at 1.0x, yAtNet > 489.0f): Bot stays grounded and saves via Bump!
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        SeedRuntimeTestStats();
+        Sim_SetMultiplierReality(1.0f);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& storage = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        auto* bPos    = storage.GetBallPositionPool().get(GameConfig::BALL);
+        auto* bTraj   = storage.GetBallTrajectoryPool().get(GameConfig::BALL);
+        auto* bState  = storage.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+        auto* rState  = storage.GetRallyStatePool().get(DEFAULT_MATCH);
+        auto* oPos    = storage.GetCharacterPositionPool().get(GameConfig::OPPONENT_1);
+
+        // Low line-drive clearing net at y(1370)=498.4 > 489, apex c=502 (< targetStrikeY+6 = 511), landing at x~1857
+        oPos->position     = SimMath::Vec2(1770.0f, SystemConfig::MIN_Y);
+        bState->stateFrame = BallStateFrame::Alive;
+        rState->lastTouch  = GameConfig::PLAYER;
+        rState->touchCount = 1u;
+        bPos->position     = SimMath::Vec2(1310.0f, 502.0f);
+        bTraj->type        = TrajectoryType::Parabolic;
+        bTraj->a           = -0.0010f;
+        bTraj->b           = -1310.0f;
+        bTraj->c           = 502.0f;
+        bTraj->speed       = 16.0f;
+        UpdateLandingX(&storage);
+
+        bool stayedGrounded = true;
+        bool bumpedCleanly  = false;
+        for (int t = 0; t < 120; ++t)
+        {
+            data snap = Get_data(Input{});
+            if (snap.entities[1].isGrounded == 0)
+            {
+                stayedGrounded = false;
+            }
+            if (snap.rallyState.lastTouch == GameConfig::OPPONENT_1)
+            {
+                bumpedCleanly =
+                    (snap.entities[1].actionState.status == SIM_ACTION_BUMP) &&
+                    (snap.entities[2].ballTrajectory.speed < 0.0f) &&
+                    (snap.entities[2].ballGameplayState.landingX >= BigRect::LEFT_9M_LINE_X) &&
+                    (snap.entities[2].ballGameplayState.landingX < netX);
+                break;
+            }
+        }
+        CHECK(stayedGrounded);
+        CHECK(bumpedCleanly);
+
+        // 3b. Out-of-bounds incoming ball (landingX > RIGHT_9M_LINE_X): Bot lets it go out without jumping or touching!
+        Sim_Reset();
+        (void)Get_data(Input{});
+        oPos->position     = SimMath::Vec2(1900.0f, SystemConfig::MIN_Y);
+        bState->stateFrame = BallStateFrame::Alive;
+        rState->lastTouch  = GameConfig::PLAYER;
+        rState->touchCount = 1u;
+        bPos->position     = SimMath::Vec2(1200.0f, 650.0f);
+        bTraj->type        = TrajectoryType::Parabolic;
+        bTraj->a           = -0.0006f;
+        bTraj->b           = -1400.0f;
+        bTraj->c           = 700.0f;
+        bTraj->speed       = 18.0f;
+        UpdateLandingX(&storage);
+        CHECK(bState->landingX > BigRect::RIGHT_9M_LINE_X);
+
+        bool botNeverJumpedOrTouched = true;
+        for (int t = 0; t < 120; ++t)
+        {
+            data snap = Get_data(Input{});
+            if (snap.entities[1].isGrounded == 0 || snap.rallyState.lastTouch == GameConfig::OPPONENT_1)
+            {
+                botNeverJumpedOrTouched = false;
+                break;
+            }
+            if (snap.entities[2].ballGameplayState.stateFrame > 0)
+            {
+                CHECK(snap.matchState.rightScore == 1);
+                break;
+            }
+        }
+        CHECK(botNeverJumpedOrTouched);
+
+        Sim_SetMultiplierReality(1.0f);
         Sim_Shutdown();
     }
 }
@@ -2590,6 +2834,7 @@ int main(int argc, char** argv)
     TestSlideMechanic();
     TestCharacterStatsPoolAndTrajectoryAtkDecoupling();
     TestSpikeCrossManualShoulderFanAndUnifiedConfigContract();
+    TestBotJumpSpikeInterceptAndRandomStrike();
     CHECK(mapping.LoadFromString(kFormatB));
     if (argc >= 3 && std::string(argv[1]) == "--get-data")
         TestConfiguredGetDataJump(argv[2]);

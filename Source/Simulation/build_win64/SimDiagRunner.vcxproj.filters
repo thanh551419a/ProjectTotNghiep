@@ -1,0 +1,84 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\Tools\SimDiagRunner.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\SpikeNativeApi.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\SimulationApi.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\SimulationRuntime.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\SimSnapshotJson.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\SimDiagnostics.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\InputMapping.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\ComponentStorage.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\FramePreparationSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\PlayerInputSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\Player2InputSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\AIInputSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\UpdateCharacterActionStateSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\JumpStartSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\UpdateTrajectory.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\VelocityIntentSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\GameRuleEvaluationSystem.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\TrajectoryMath.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\TrajectoryUpdate.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\RallyStateUtils.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\UpdateTrajectoryFromIntent.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+    <Object Include="Y:\Learn\ProjectTotNghiep\core-os-lib\Source\Simulation\build_win64\SpikeSimObjects.dir\$(Configuration)\UpdateTrajectoryByCollision.obj">
+      <Filter>Object Libraries</Filter>
+    </Object>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Object Libraries">
+      <UniqueIdentifier>{4E80BED8-0D95-348A-8EE9-E4F34583613A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{8A533CA9-DBF6-359D-9C20-D9BA1B2456D3}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

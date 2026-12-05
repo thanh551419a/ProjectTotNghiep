@@ -29,7 +29,7 @@ internal static class Program
     {
         string repo = args.Length > 0 ? args[0] : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "..", ".."));
         string diagDir = Path.Combine(repo, "Diagnostics");
-        string mapping = Path.Combine(repo, "Unity", "TheSpike", "My project", "Assets", "StreamingAssets", "InputMapping.json");
+        string mapping = Path.Combine(repo, "presentation layer", "TheSpike", "My project", "Assets", "StreamingAssets", "InputMapping.json");
         Console.WriteLine($"repo={repo}");
 
         var results = new List<string>();
@@ -107,8 +107,8 @@ internal static class Program
             $"\"rc\":{rcAfter},\"required\":{reqAfter},\"lastError\":{J(err)}"));
 
         bool pass = Failures.Count == 0;
-        string json = "{\n  \"test\":\"U01_managed_decoder_contract\",\n  \"decoderSources\":\"Unity/TheSpike/My project/Assets/Scripts/Native/Snapshot/*.cs (linked, C# 9)\",\n" +
-                      $"  \"nativeLibrary\":\"MyGame/build_native/Release/SpikeCrossCore.dll\",\n  \"pass\":{B(pass)},\n  \"failures\":{JArr(Failures.Take(100))},\n  \"sections\":[\n    " +
+        string json = "{\n  \"test\":\"U01_managed_decoder_contract\",\n  \"decoderSources\":\"presentation layer/TheSpike/My project/Assets/Scripts/Native/Snapshot/*.cs (linked, C# 9)\",\n" +
+                      $"  \"nativeLibrary\":\"core-os-lib/build_native/Release/SpikeCrossCore.dll\",\n  \"pass\":{B(pass)},\n  \"failures\":{JArr(Failures.Take(100))},\n  \"sections\":[\n    " +
                       string.Join(",\n    ", results) + "\n  ]\n}\n";
         Directory.CreateDirectory(diagDir);
         File.WriteAllText(Path.Combine(diagDir, "U01_managed_decoder_contract.json"), json, new UTF8Encoding(false));

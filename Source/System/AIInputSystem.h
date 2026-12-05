@@ -32,7 +32,7 @@ private:
         GoingOutOfBounds        // case 3: landingX bên sân AI nhưng ra ngoài biên -> kệ, khỏi đuổi theo
     };
 
-    // Cấu hình 1 phương án tấn công (Light / Medium / Strong), khớp 1-1 với
+    // Cấu hình 1 phương án tấn công (Spike / SpikeLight / SpikeMedium / SpikeStrong), khớp 1-1 với
     // GetSpikeShotConfig & BuildSpikeTrajectory trong UpdateTrajectoryFromIntent.cpp.
     struct AttackOption
     {
@@ -65,10 +65,19 @@ private:
 
     // Dự đoán landingX nếu AI thực hiện phương án tấn công Spike* hoặc đỡ bóng qua lưới Bump,
     // dùng công thức y hệt UpdateTrajectoryFromIntent nhưng KHÔNG làm thay đổi state thật (chỉ mô phỏng).
+    float PredictAttackLandingXAt(const AttackOption& option,
+                                  const SimMath::Vec2& aiPosition,
+                                  const SimMath::Vec2& ballPosition) const;
     float PredictAttackLandingX(const AttackOption& option, PositionComponent* ballPos) const;
     float PredictBumpLandingX(PositionComponent* ballPos, bool& outInBumpReach) const;
+    bool HasAnyValidSpikeAt(const SimMath::Vec2& aiPosition, const SimMath::Vec2& ballPosition) const;
 
-    // Mỗi frame: xét các phương án đánh trả khi đứng đất (SpikeLight/Medium/Strong + Bump clear),
-    // ưu tiên phương án vừa trong tầm chạm bóng vừa qua lưới sạch rơi TRONG sân đối phương.
+    // Trên không (>= 80% độ cao nhảy): chọn ngẫu nhiên 1 trong 4 kiểu đập {Spike, SpikeLight, SpikeMedium, SpikeStrong}
+    // có quỹ đạo qua lưới sạch và rơi trong sân đối phương (dự phòng Bump nếu bóng đã tụt thấp xuống ngang ngực).
+    FinalIntent PickAirborneSpikeIntent(PositionComponent* ballPos,
+                                        const SimMath::Vec2& aiPosition,
+                                        const SimMath::Size& aiSize) const;
+
+    // Dưới đất (fallback khi bóng đi thấp/nhanh không kịp nhảy đón): đỡ trả bóng bằng Bump clear (hoặc Spike* hợp lệ).
     FinalIntent PickAttackIntent(PositionComponent* ballPos) const;
 };
