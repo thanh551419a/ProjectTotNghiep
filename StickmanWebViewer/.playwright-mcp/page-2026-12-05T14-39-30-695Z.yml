@@ -1,0 +1,232 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - heading "🏐 THE SPIKE CROSS — Interactive 2D Stickman Rig & Frame Editor" [level=1] [ref=e4]
+      - paragraph [ref=e5]: "Kéo trực tiếp các chấm khớp trên sân khấu: khớp con giữ nguyên hướng & góc xoay, vị trí tự động ăn theo khớp cha!"
+    - generic [ref=e6]:
+      - button "↩ Undo" [ref=e7] [cursor=pointer]
+      - button "↪ Redo" [ref=e8] [cursor=pointer]
+      - button "💾 Lưu Anim này ra PNG" [ref=e9] [cursor=pointer]
+      - button "📦 Xuất Tất Cả PNG (10)" [ref=e10] [cursor=pointer]
+      - generic [ref=e11]: ĐÃ ĐỒNG BỘ
+  - main [ref=e14]:
+    - generic [ref=e15]:
+      - generic [ref=e16]:
+        - generic [ref=e17]: Danh sách Animation
+        - button "+ Tạo Anim Mới" [ref=e18] [cursor=pointer]
+      - generic [ref=e19]:
+        - button "1. IDLE (Thủ thế) 20f" [ref=e20] [cursor=pointer]:
+          - generic [ref=e21]: 1. IDLE (Thủ thế)
+          - generic [ref=e22]: 20f
+        - button "2. MOVE (Chạy di chuyển) 20f" [ref=e23] [cursor=pointer]:
+          - generic [ref=e24]: 2. MOVE (Chạy di chuyển)
+          - generic [ref=e25]: 20f
+        - button "3. JUMP (Bật nhảy lấy đà) 13f" [ref=e26] [cursor=pointer]:
+          - generic [ref=e27]: 3. JUMP (Bật nhảy lấy đà)
+          - generic [ref=e28]: 13f
+        - button "4. FALL (Rơi & Tiếp đất) 13f" [ref=e29] [cursor=pointer]:
+          - generic [ref=e30]: 4. FALL (Rơi & Tiếp đất)
+          - generic [ref=e31]: 13f
+        - button "5. BUMP / RECEIVE (Đỡ bước 1) 20f" [ref=e32] [cursor=pointer]:
+          - generic [ref=e33]: 5. BUMP / RECEIVE (Đỡ bước 1)
+          - generic [ref=e34]: 20f
+        - button "6. SERVE (Phát bóng) 6f" [ref=e35] [cursor=pointer]:
+          - generic [ref=e36]: 6. SERVE (Phát bóng)
+          - generic [ref=e37]: 6f
+        - button "7. ATTACK (Spike thường) 20f" [ref=e38] [cursor=pointer]:
+          - generic [ref=e39]: 7. ATTACK (Spike thường)
+          - generic [ref=e40]: 20f
+        - button "8. SPIKE LIGHT (Đập nhẹ) 20f" [ref=e41] [cursor=pointer]:
+          - generic [ref=e42]: 8. SPIKE LIGHT (Đập nhẹ)
+          - generic [ref=e43]: 20f
+        - button "9. SPIKE MEDIUM (Đập vừa) 20f" [ref=e44] [cursor=pointer]:
+          - generic [ref=e45]: 9. SPIKE MEDIUM (Đập vừa)
+          - generic [ref=e46]: 20f
+        - button "10. SPIKE STRONG (Đập mạnh) 20f" [ref=e47] [cursor=pointer]:
+          - generic [ref=e48]: 10. SPIKE STRONG (Đập mạnh)
+          - generic [ref=e49]: 20f
+        - button "11. SLIDE (Tùy chỉnh) 15f" [ref=e50] [cursor=pointer]:
+          - generic [ref=e51]: 11. SLIDE (Tùy chỉnh)
+          - generic [ref=e52]: 15f
+      - button "⚡ So sánh 3 cấp Spike Light/Med/Strong" [ref=e53] [cursor=pointer]:
+        - generic [ref=e54]: ⚡ So sánh 3 cấp Spike
+        - generic [ref=e55]: Light/Med/Strong
+      - generic [ref=e56]:
+        - generic [ref=e57]: Hướng dẫn Kéo Khớp
+        - text: •
+        - generic [ref=e58]: Kéo chấm khớp bất kỳ
+        - text: ": Khớp cha xoay, khớp ngoài giữ nguyên hướng & góc xoay, vị trí tự đi theo khớp cha. •"
+        - generic [ref=e59]: Giữ Shift + Kéo
+        - text: ": Xoay cứng cả khớp ngoài theo khớp cha. •"
+        - generic [ref=e60]: Kéo thoi xanh lá (Hông)
+        - text: ": Di chuyển tự do toàn bộ cơ thể. •"
+        - generic [ref=e61]: Ctrl+S
+        - text: ": Lưu thẳng vào"
+        - code [ref=e62]: StickmanAssets_Preview/*.png
+        - text: .
+    - generic [ref=e63]:
+      - generic [ref=e64]:
+        - generic:
+          - generic: BUMP
+          - generic: Kéo chấm tròn trên người để sửa khớp
+          - generic: Frame 1 / 5
+        - generic:
+          - generic: 🟢 Hông (Vị trí X/Y) | 🟡 Lưng/Vai/Mắt | 🔵 Tay & Chân Phải | 🟣 Tay & Chân Trái
+          - generic: 256 × 256 px
+      - generic [ref=e66]:
+        - generic [ref=e67]:
+          - button "▶ Play (Space)" [ref=e68] [cursor=pointer]
+          - button "▶ Chạy 1 lần" [ref=e69] [cursor=pointer]
+          - button "◀" [ref=e70] [cursor=pointer]
+          - button "▶" [ref=e71] [cursor=pointer]
+          - 'button "🔁 Loop: BẬT" [ref=e72] [cursor=pointer]'
+        - generic [ref=e73]:
+          - 'button "🛠 Hiện Chấm Khớp: BẬT" [ref=e74] [cursor=pointer]'
+          - combobox "Lọc chấm khớp khi 2 tay/chân đè lên nhau" [ref=e75]:
+            - option "Hiện đủ Khớp 2 bên" [selected]
+            - option "Chỉ chấm Phải 🔵 + Thân"
+            - option "Chỉ chấm Trái 🟣 + Thân"
+      - generic [ref=e76]:
+        - generic [ref=e77]:
+          - generic [ref=e78]: "QUẢN LÝ FRAME:"
+          - button "➕ Thêm Frame" [ref=e79] [cursor=pointer]
+          - button "✨ Chèn Frame Nội suy (Tween)" [ref=e80] [cursor=pointer]
+          - button "📋 Copy Pose" [ref=e81] [cursor=pointer]
+          - button "📥 Paste Pose" [ref=e82] [cursor=pointer]
+        - generic [ref=e83]:
+          - button "⬅ Đẩy Trái" [ref=e84] [cursor=pointer]
+          - button "Đẩy Phải ➡" [ref=e85] [cursor=pointer]
+          - button "🗑 Xóa Frame" [ref=e86] [cursor=pointer]
+      - generic [ref=e87]:
+        - generic [ref=e88]:
+          - generic [ref=e89]: Dải Frame (Click vào Frame bất kỳ để dừng & sửa khớp trực tiếp)
+          - generic [ref=e90]: Serve.png — 6 frames (1536 × 256 px)
+        - generic [ref=e91]:
+          - generic [ref=e92] [cursor=pointer]: Frame 1
+          - generic [ref=e95] [cursor=pointer]: Frame 2
+          - generic [ref=e98] [cursor=pointer]: Frame 3
+          - generic [ref=e101] [cursor=pointer]: Frame 4
+          - generic [ref=e104] [cursor=pointer]: Frame 5
+          - generic [ref=e107] [cursor=pointer]: Frame 6
+    - generic [ref=e110]:
+      - generic [ref=e111]:
+        - generic [ref=e112]:
+          - generic [ref=e113]: 🛠 Thông số Khớp (Frame 6)
+          - generic [ref=e114]:
+            - button "⬇ Chạm sàn" [ref=e115] [cursor=pointer]
+            - button "⇄ Đảo T↔P" [ref=e116] [cursor=pointer]
+        - generic [ref=e117]:
+          - generic [ref=e118]:
+            - generic [ref=e119]: 🟢 Hông X (px)
+            - slider [ref=e120] [cursor=pointer]: "125"
+            - spinbutton [ref=e121]: "125"
+          - generic [ref=e122]:
+            - generic [ref=e123]: 🟢 Hông Y (px)
+            - slider [ref=e124] [cursor=pointer]: "168"
+            - spinbutton [ref=e125]: "167.9"
+          - generic [ref=e126]:
+            - generic [ref=e127]: 🟡 Lưng dưới (°)
+            - slider [ref=e128] [cursor=pointer]: "90"
+            - spinbutton [ref=e129]: "90.1"
+          - generic [ref=e130]:
+            - generic [ref=e131]: 🟡 Lưng trên (°)
+            - slider [ref=e132] [cursor=pointer]: "71"
+            - spinbutton [ref=e133]: "71.3"
+          - generic [ref=e134]:
+            - generic [ref=e135]: 🟡 Hướng mắt (°)
+            - slider [ref=e136] [cursor=pointer]: "28"
+            - spinbutton [ref=e137]: "28"
+          - generic [ref=e138]:
+            - generic [ref=e139]: 🔵 Bắp tay Phải (°)
+            - slider [ref=e140] [cursor=pointer]: "70"
+            - spinbutton [ref=e141]: "70.1"
+          - generic [ref=e142]:
+            - generic [ref=e143]: 🔵 Cẳng tay Phải (°)
+            - slider [ref=e144] [cursor=pointer]: "75"
+            - spinbutton [ref=e145]: "75"
+          - generic [ref=e146]:
+            - generic [ref=e147]: 🟣 Bắp tay Trái (°)
+            - slider [ref=e148] [cursor=pointer]: "-42"
+            - spinbutton [ref=e149]: "-41.6"
+          - generic [ref=e150]:
+            - generic [ref=e151]: 🟣 Cẳng tay Trái (°)
+            - slider [ref=e152] [cursor=pointer]: "16"
+            - spinbutton [ref=e153]: "15.6"
+          - generic [ref=e154]:
+            - generic [ref=e155]: 🔵 Đùi Phải (°)
+            - slider [ref=e156] [cursor=pointer]: "-60"
+            - spinbutton [ref=e157]: "-60"
+          - generic [ref=e158]:
+            - generic [ref=e159]: 🔵 Chân dưới Phải (°)
+            - slider [ref=e160] [cursor=pointer]: "-90"
+            - spinbutton [ref=e161]: "-90"
+          - generic [ref=e162]:
+            - generic [ref=e163]: 🟣 Đùi Trái (°)
+            - slider [ref=e164] [cursor=pointer]: "-102"
+            - spinbutton [ref=e165]: "-102"
+          - generic [ref=e166]:
+            - generic [ref=e167]: 🟣 Chân dưới Trái (°)
+            - slider [ref=e168] [cursor=pointer]: "-124"
+            - spinbutton [ref=e169]: "-124"
+        - generic [ref=e170]:
+          - generic [ref=e171]: "✨ Hiệu ứng VFX ở Frame này:"
+          - combobox [ref=e172]:
+            - option "0 — Không có VFX"
+            - option "1 — Sóng đệm Đỡ bóng (Bump Cyan)"
+            - option "10 — Vệt tung bóng (Serve Toss)"
+            - option "11 — Vệt chém Phát bóng (Serve Slash)" [selected]
+            - option "12 — Dư ảnh Phát bóng (Serve Fade)"
+            - option "2 — Tia sáng tụ lực (Attack Spark)"
+            - option "3 — Vệt vút trên đầu (Attack Smear)"
+            - option "4 — Lưỡi liềm Vàng (Attack Slash)"
+            - option "5 — Dư ảnh Vàng (Attack Fade)"
+            - option "22 — Vút đầu Nhẹ (Light Smear)"
+            - option "23 — Vệt chém Xanh (Light Slash)"
+            - option "24 — Dư ảnh Xanh (Light Fade)"
+            - option "31 — Tia nạp Cam (Medium Spark)"
+            - option "32 — Vút đầu Cam (Medium Smear)"
+            - option "33 — Lưỡi liềm Cam (Medium Slash)"
+            - option "34 — Dư ảnh Cam (Medium Fade)"
+            - option "41 — Sao Hào Quang Đỏ (Strong Star)"
+            - option "42 — Vút đầu Lửa Kép (Strong Smear)"
+            - option "43 — Đại Lưỡi Liềm Kép + Nổ (Strong)"
+            - option "44 — Dư ảnh Lửa Đỏ (Strong Fade)"
+      - generic [ref=e173]:
+        - generic [ref=e174]: ⏱ Thời gian chạy & Tốc độ Anim
+        - generic [ref=e175]:
+          - generic [ref=e176]: "Tổng thời gian 1 chu kỳ:"
+          - generic [ref=e177]: 0.50s (83 ms/f)
+        - slider [ref=e178] [cursor=pointer]: "0.5"
+        - generic [ref=e179]:
+          - generic [ref=e180]: "Tốc độ FPS:"
+          - generic [ref=e181]:
+            - spinbutton [ref=e182]: "12"
+            - text: FPS
+        - slider [ref=e183] [cursor=pointer]: "12"
+        - generic [ref=e184]:
+          - button "0.2x" [ref=e185] [cursor=pointer]
+          - button "0.5x" [ref=e186] [cursor=pointer]
+          - button "1.0x" [ref=e187] [cursor=pointer]
+          - button "1.5x" [ref=e188] [cursor=pointer]
+      - generic [ref=e189]:
+        - generic [ref=e190]: 👁 Hiển thị & Soi chuyển động
+        - generic [ref=e191] [cursor=pointer]:
+          - checkbox "Onion Skin (Hiện bóng mờ Frame trước)" [checked] [ref=e192]
+          - generic [ref=e193]: Onion Skin (Hiện bóng mờ Frame trước)
+        - generic [ref=e194] [cursor=pointer]:
+          - checkbox "Hiện mặt sân (Y=234) & khung 256×256" [checked] [ref=e195]
+          - generic [ref=e196]: Hiện mặt sân (Y=234) & khung 256×256
+        - generic [ref=e197] [cursor=pointer]:
+          - checkbox "Lật ngang nhân vật (Xem thử Team Phải)" [ref=e198]
+          - generic [ref=e199]: Lật ngang nhân vật (Xem thử Team Phải)
+        - generic [ref=e200]:
+          - generic [ref=e201]: "Độ phóng đại (Zoom):"
+          - generic [ref=e202]: 1.55x
+        - slider [ref=e203] [cursor=pointer]: "1.55"
+        - generic [ref=e204]:
+          - generic [ref=e205]: "Nền sân khấu:"
+          - combobox [ref=e206]:
+            - option "Sân bóng chuyền" [selected]
+            - option "Xám sáng (Preview)"
+            - option "Studio tối"
+            - option "Ô cờ trong suốt (Alpha)"

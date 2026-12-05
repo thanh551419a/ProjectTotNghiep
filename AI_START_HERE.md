@@ -13,7 +13,7 @@ Use **Mode A** when the Owner starts a new session and asks you to *read, unders
 1. **Read ONLY these 8 canonical Markdown files in ONE parallel batch:**
    - [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) — This index & operating mode router.
    - [AGENTS.md](file:///y:/Learn/ProjectTotNghiep/AGENTS.md) — Supreme governance, C++ Source-of-Truth lock, Owner workflow, and active tuning rules.
-   - [MyGame/README.md](file:///y:/Learn/ProjectTotNghiep/MyGame/README.md) — Foundational C++ simulation philosophy, chunk model, and prototype vs. bug rules.
+   - [core-os-lib/README.md](file:///y:/Learn/ProjectTotNghiep/core-os-lib/README.md) — Foundational C++ simulation philosophy, chunk model, and prototype vs. bug rules.
    - [AI_READ_SCOPE.md](file:///y:/Learn/ProjectTotNghiep/AI_READ_SCOPE.md) — **Complete `v2.3.0` Technical Blueprint** (C-ABI byte map, C++ file/system map, conscious Phase-1 tech debt, Unity ExecutionOrder & SoA table map, ignore list).
    - [SIMULATION_SYSTEM_FLOW.md](file:///y:/Learn/ProjectTotNghiep/SIMULATION_SYSTEM_FLOW.md) — Exact 16-step `SimulationRuntime::Update` tick pipeline, slow-mo gate, 2-phase Attack Serve, swept net collision, and 2-stage ground bounce.
    - [COMPONENT_STORAGE_DATA_MAP.md](file:///y:/Learn/ProjectTotNghiep/COMPONENT_STORAGE_DATA_MAP.md) — Field-by-field ECS `ComponentStorage` (9 pools), `IntentStorage` (3 pools), `1-to-1` archetype layout, and `20B` ABI union.
@@ -21,8 +21,8 @@ Use **Mode A** when the Owner starts a new session and asks you to *read, unders
    - [THE_SPIKE_DATA_FLOW.md](file:///y:/Learn/ProjectTotNghiep/THE_SPIKE_DATA_FLOW.md) — End-to-end `UI -> Get_data(36B) -> C++ ECS -> 4772B Snapshot -> Unity Micro-Consumers` flow.
    *(Optional: read [THE_SPIKE_NATIVE_API.md](file:///y:/Learn/ProjectTotNghiep/THE_SPIKE_NATIVE_API.md) only if working on API v2 JSON snapshots, `SimSchema.h`, or `UnityDecoderHarness`.)*
 2. **STRICT ZERO-CRAWL RULE DURING ONBOARDING:**
-   - **DO NOT** run `rg`, `grep`, `find`, or `Get-ChildItem` across `MyGame/Source/**` or `Unity/**`.
-   - **DO NOT** read `Library/`, `Temp/`, `MyGame/build*/`, `Env/`, `Backups/`, `Tài liệu/`, or the 80+ historical `report/report_*.md` files. Everything settled across those sessions is already distilled into the 8 files above.
+   - **DO NOT** run `rg`, `grep`, `find`, or `Get-ChildItem` across `core-os-lib/Source/**` or `presentation layer/**`.
+   - **DO NOT** read `Library/`, `Temp/`, `core-os-lib/build*/`, `Env/`, `Backups/`, `Tài liệu/`, or the 80+ historical `report/report_*.md` files. Everything settled across those sessions is already distilled into the 8 files above.
 
 ### Mode B — Multi-Agent Coding / QA Task Execution (`AGENTS.md` Department Protocol)
 Use **Mode B** when executing implementation, bug-fix, or QA tasks under the multi-agent department rules:
@@ -33,9 +33,9 @@ Use **Mode B** when executing implementation, bug-fix, or QA tasks under the mul
 
 ## 2. Executive Snapshot of the System (`v2.3.0`)
 
-- **Core Identity:** Engine-independent **C++20 ECS Volleyball Simulation Runtime** (`MyGame/Source/`) paired with a **Unity 6 (`6000.5.8f1` URP) Cross-Platform Presentation Client** (`Unity/TheSpike/My project/`).
+- **Core Identity:** Engine-independent **C++20 ECS Volleyball Simulation Runtime** (`core-os-lib/Source/`) paired with a **Unity 6 (`6000.5.8f1` URP) Cross-Platform Presentation Client** (`presentation layer/TheSpike/My project/`).
 - **Verified Throughput Benchmark:** Headless C++ core simulates **`10,000` concurrent matches for `5s` at `200+ ticks/s` (`> 2,000,000` simulation steps/sec) in `~400 MB RAM` and `~20% CPU`**.
-- **Cross-Platform Store Binaries:** Identical C++ simulation source (`SpikeSimObjects` in `MyGame/Source/Simulation/CMakeLists.txt`) compiles to `SpikeCrossCore.dll` (Windows `x86_64`) and `libSpikeCrossCore.so` (Android `arm64-v8a`, packaged inside `.apk` running at deterministic `60 FPS`), with a 3-level AI opponent model feeding `CharacterIntent` and Firebase telemetry boundaries.
+- **Cross-Platform Store Binaries:** Identical C++ simulation source (`SpikeSimObjects` in `core-os-lib/Source/Simulation/CMakeLists.txt`) compiles to `SpikeCrossCore.dll` (Windows `x86_64`) and `libSpikeCrossCore.so` (Android `arm64-v8a`, packaged inside `.apk` running at deterministic `60 FPS`), with a 3-level AI opponent model feeding `CharacterIntent` and Firebase telemetry boundaries.
 - **3-Person Fault-Tolerant Team Topology:**
   1. **Core / Client (Owner):** C++20 ECS Core + C-ABI + Unity 6 Client — **100% standalone shippable** offline/PvE game without waiting on external modules.
   2. **Server:** Authoritative frame-pipelined multiplayer wrapper (`Input -> Sim -> Snapshot`).
@@ -53,7 +53,7 @@ Use **Mode B** when executing implementation, bug-fix, or QA tasks under the mul
 | [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) | 1-turn onboarding index & Mode A / Mode B router | Onboarding AI (Mode A) |
 | [AGENTS.md](file:///y:/Learn/ProjectTotNghiep/AGENTS.md) | Department rules, C++ write-lock, Owner style & active tuning rules | All sessions |
 | [CODEX_START_HERE_EN.md](file:///y:/Learn/ProjectTotNghiep/CODEX_START_HERE_EN.md) | Compact Mode B orchestrator quick-start & spawn/wait gates | Main Orchestrator |
-| [MyGame/README.md](file:///y:/Learn/ProjectTotNghiep/MyGame/README.md) | Owner's handwritten C++ simulation design & chunk lifecycle philosophy | Onboarding AI (Do NOT edit) |
+| [core-os-lib/README.md](file:///y:/Learn/ProjectTotNghiep/core-os-lib/README.md) | Owner's handwritten C++ simulation design & chunk lifecycle philosophy | Onboarding AI (Do NOT edit) |
 | [AI_READ_SCOPE.md](file:///y:/Learn/ProjectTotNghiep/AI_READ_SCOPE.md) | Complete `v2.3.0` C-ABI byte map, C++ & Unity file maps, conscious tech debt | Onboarding AI / Targeted lookup |
 | [SIMULATION_SYSTEM_FLOW.md](file:///y:/Learn/ProjectTotNghiep/SIMULATION_SYSTEM_FLOW.md) | `Get_data` C-ABI lifecycle & 16-step `SimulationRuntime::Update` order | Onboarding AI / C++ trace |
 | [COMPONENT_STORAGE_DATA_MAP.md](file:///y:/Learn/ProjectTotNghiep/COMPONENT_STORAGE_DATA_MAP.md) | Exhaustive ECS pool & `IntentStorage` field inventory (`80 px = 1m`) | Onboarding AI / Data lookup |
@@ -68,7 +68,7 @@ Use **Mode B** when executing implementation, bug-fix, or QA tasks under the mul
 ## 4. Critical Rules Every New Session Must Respect First
 
 1. **Owner Workflow (Short-Prompt High-Precision Mode):** When the Owner says *"đề xuất cách làm trước"* or *"kiểm tra trước cho tôi"*, perform a **100% Read-Only Diagnosis** and present the exact math/code proposal before editing any file.
-2. **100% C++ Core Write-Lock:** `MyGame/Source/**` is write-locked unless the Owner explicitly grants an `ALLOW` token for that specific task.
+2. **100% C++ Core Write-Lock:** `core-os-lib/Source/**` is write-locked unless the Owner explicitly grants an `ALLOW` token for that specific task.
 3. **Never Misdiagnose Intentional Phase-1 Choices as Bugs:** `Bot.atk = 20` (slow float ball for immediate `Spike` testing), separate `ballPositionPool` (`1-to-1` character archetype alignment), `DEFAULT_MATCH = 0`, `TestTrajectory`, and pre-built 3v3 slots (`1, 2, 4, 5`) are **deliberate** — see `AI_READ_SCOPE.md §4` before flagging anything!
 4. **Zero-Screenshot `0 FAIL` QA & Game-Feel Handoff:** Never capture screenshots/videos from the running game; verify via compiler + log-only acceptance suites (`P02`, `P03`, `P04`, `UnityDecoderHarness`, `P02InputContractTest`) and emit the mandatory Owner Game-Feel prompt when `isGameFeel == true`.
 

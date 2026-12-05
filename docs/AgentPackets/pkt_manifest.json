@@ -7,7 +7,7 @@
       "parallelReadBatch": [
         "AI_START_HERE.md",
         "AGENTS.md",
-        "MyGame/README.md",
+        "core-os-lib/README.md",
         "AI_READ_SCOPE.md",
         "SIMULATION_SYSTEM_FLOW.md",
         "COMPONENT_STORAGE_DATA_MAP.md",
@@ -55,8 +55,8 @@
       "spikeContactHeightOffset": 674,
       "hotReloadMechanism": "SpikeNativeBridge Shadow-Copy LoadLibrary/GetProcAddress from Temp/SpikeNativeHotReload/SpikeCrossCore_hot_<ticks>_<seq>.dll + #if UNITY_5_3_OR_NEWER standalone UnityDecoderHarness guards"
     },
-    "cppConfigHeader": "MyGame/Source/Config/System/SystemConf.h",
-    "cppActiveTrajectoryUpdater": "MyGame/Source/System/Trajectory/TrajectoryUpdate.cpp",
+    "cppConfigHeader": "core-os-lib/Source/Config/System/SystemConf.h",
+    "cppActiveTrajectoryUpdater": "core-os-lib/Source/System/Trajectory/TrajectoryUpdate.cpp",
     "cppJumpCooldownAndAttackServe": {
       "JUMP_UP_TIME": 0.45,
       "MIN_SPIKE_HEIGHT_RATIO": 0.80,
@@ -66,28 +66,28 @@
     },
     "cppNetCollisionAndGroundBounce": {
       "netCollisionHandshake": "Single-Commit Apply ordering: AABBHelper::GetCollisionFace uses min penetration (overlapTop <= overlapSide) + ApplyBallTrajectory swept [enterX, exitX] vs [1337.2, 1374.0] clamping (±0.05px inside net AABB) eliminating upper-corner deadlocks",
-      "groundBounceFile": "MyGame/Source/Utils/ApplyIntentToComponent.h",
+      "groundBounceFile": "core-os-lib/Source/Utils/ApplyIntentToComponent.h",
       "BOUNCE_SPEED_THRESHOLD_K": 48.0,
       "BOUNCE_C_MULTIPLIER": 120.0,
       "DecreaseSpeedAfterBouncePercent": 45.0,
       "zeroLagReset": "At stateFrame == 0, zeroes speed and resets lastAct = None"
     },
     "cppSlowMotion": {
-      "file": "MyGame/Source/Simulation/SimulationRuntime.cpp",
-      "triggerFile": "MyGame/Source/System/Trajectory/TrajectoryUpdate.cpp",
+      "file": "core-os-lib/Source/Simulation/SimulationRuntime.cpp",
+      "triggerFile": "core-os-lib/Source/System/Trajectory/TrajectoryUpdate.cpp",
       "SLOW_MO_CHANCE_PERCENT": 100,
       "SLOW_MO_DURATION_MS": 500,
       "SLOW_MO_SPEED_DIVISOR": 6,
       "groundImpactClear": "TriggerSlowMotion(0) immediately on floor contact; SLOW_MO_SCORE_CHANCE_PERCENT = 0 (no second post-ground zoom)"
     },
     "unityTrailAttackServeAndGroundVfx": {
-      "file": "Unity/TheSpike/My project/Assets/Scripts/Feedback/BallFeedbackPresenter.cs",
+      "file": "presentation layer/TheSpike/My project/Assets/Scripts/Feedback/BallFeedbackPresenter.cs",
       "inspectorUnits": "Sim-unit Trail fields: trailBaseWidth=6.40 px, trailBaseSpeed=160.0 v0, trailSpeedMultiplier=1.0, minimumTrailSpeed=0.50; rectangular ribbon (numCap/Corner=0, PausedTrailLifetimeExtension=3600s)",
       "attackServePreview": "48 white-with-black-outline dots under 1:1 sibling P04_AttackServeTrajectoryRoot using 129-point 2D arc-length sampler + 2.4 dots/s apex scroll + live Inspector sync with Sim_GetAttackServeConfigPtr()",
       "groundImpactAndHud": "100% 3x 3-wave rippling sonic rings (0.66m..9.75m) + 15% (13.5 deg) Z-tilt (excluding ENTITY_BALL) + horizontal side-by-side Spike km/h & m contact-height HUD (0%->80%->100% rise/scale) + 8-channel polyphonic SFX (BoomJump 1.5s+0.5s cosine tail)"
     },
     "unityCameraControlsPauseAndInputTrace": {
-      "cameraFile": "Unity/TheSpike/My project/Assets/Scripts/Camera/CameraFollow.cs",
+      "cameraFile": "presentation layer/TheSpike/My project/Assets/Scripts/Camera/CameraFollow.cs",
       "cinemachineAndZoom": "com.unity.cinemachine@3.1.6 Dual-VCam (4.95m <-> 3.10m 0.40s slow-mo zoom, ended immediately on stateFrame > 0) + Ball.lastAct -20% Prep Zoom (3.96m on Reset/LaunchAttackServe/Bump/Set vs 4.95m on Serve/Spike*, preserved across stateFrame > 0 bounces) + High-Speed Spike Smoothing (0.16s hold + 0.32s S-curve)",
       "controlsAndTrace": "Immediate 60Hz start (showPreMatchStartScreen=false); 'Bump' button hold/release; 'Spike Medium' default DedicatedSpike hold-drag (>=0.22s/0.25s) mode switcher without firing on drag-release + direct Action_5..7 taps; 55%..260% movement slider in CUSTOM UI; zero-alloc InputTraceItem[10] + top-left INPUT TRACE HUD & [INPUT_TRACE] Console log (PRESSED vs coalesced HOLD)"
     }
@@ -97,35 +97,35 @@
       "docPath": "docs/AgentPackets/spike_presentation_a/AGENT_DOC.md",
       "scope": "Character Animation (SimAnimId-only blindness), Animator Controller, Arena Background, Court Lines, Net View, Cinemachine Dual-VCam + Ball.lastAct -20% Zoom + High-Speed Spike Smoothing, Two-Layer Pause Sync, Scoreboard & [INPUT_TRACE] HUD, and Action Button Visual/Cooldown Styling",
       "ownedFiles": [
-        "Unity/TheSpike/My project/Assets/Presentation/Character/CharacterAnimationBinder.cs",
-        "Unity/TheSpike/My project/Assets/Presentation/Character/CharacterAnimationController.cs",
-        "Unity/TheSpike/My project/Assets/Resources/Knight/KnightAnim.controller",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/CourtLineRenderer.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/NetView.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Camera/CameraFollow.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/SpikeSimulationManager.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/P02ActionButtonBootstrap.cs"
+        "presentation layer/TheSpike/My project/Assets/Presentation/Character/CharacterAnimationBinder.cs",
+        "presentation layer/TheSpike/My project/Assets/Presentation/Character/CharacterAnimationController.cs",
+        "presentation layer/TheSpike/My project/Assets/Resources/Knight/KnightAnim.controller",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/CourtLineRenderer.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/NetView.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Camera/CameraFollow.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/SpikeSimulationManager.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/P02ActionButtonBootstrap.cs"
       ]
     },
     "spike_presentation_b": {
       "docPath": "docs/AgentPackets/spike_presentation_b/AGENT_DOC.md",
       "scope": "Ball Iron Sphere Sprite, Sim-Unit Ribbon Trail VFX, 48-Dot Attack Serve Preview + Live C++ RAM Inspector Tuning, 3x 3-Wave Sonic Ground Impact VFX, 15% Screen/Object Tilt, Side-by-Side Spike km/h & m HUD, Ball Shadow, 8-Channel Polyphonic SFX & Arena BGM",
       "ownedFiles": [
-        "Unity/TheSpike/My project/Assets/Scripts/Feedback/BallFeedbackPresenter.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/BallShadowView.cs"
+        "presentation layer/TheSpike/My project/Assets/Scripts/Feedback/BallFeedbackPresenter.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/BallShadowView.cs"
       ]
     },
     "spike_contract_engineer": {
       "docPath": "docs/AgentPackets/spike_contract_engineer/AGENT_DOC.md",
       "scope": "C# P/Invoke ABI Bridge + Shadow-Copy DLL Hot-Reload + C++ RAM Config Pointer (SpikeNativeBridge), SimulationDataTable (20B Union, Ball.lastAct/Zoom, SlowMo, SpikeHeight), SimulationEntityReader (#if UNITY_5_3_OR_NEWER), SpikeInputAdapter (InputTraceItem, DedicatedSpike Switcher, Hold-Bump), & Action Button Layout/Input Contracts",
       "ownedFiles": [
-        "Unity/TheSpike/My project/Assets/Scripts/Native/SpikeNativeBridge.cs",
-        "Unity/TheSpike/My project/Assets/Table/SimulationDataTable.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/SimulationEntityReader.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/SpikeInputAdapter.cs",
-        "Unity/TheSpike/My project/Assets/GameInput/UIButtonTest.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/P02ActionButtonBootstrap.cs",
-        "Unity/TheSpike/My project/Assets/Scripts/Simulation/ActionButtonLayoutController.cs"
+        "presentation layer/TheSpike/My project/Assets/Scripts/Native/SpikeNativeBridge.cs",
+        "presentation layer/TheSpike/My project/Assets/Table/SimulationDataTable.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/SimulationEntityReader.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/SpikeInputAdapter.cs",
+        "presentation layer/TheSpike/My project/Assets/GameInput/UIButtonTest.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/P02ActionButtonBootstrap.cs",
+        "presentation layer/TheSpike/My project/Assets/Scripts/Simulation/ActionButtonLayoutController.cs"
       ]
     },
     "spike_unity_guardian": {
@@ -135,47 +135,47 @@
     },
     "spike_cpp_guardian": {
       "docPath": "docs/AgentPackets/spike_cpp_guardian/AGENT_DOC.md",
-      "scope": "Read-only C++ diagnosis, ABI layout verification (36B/156B/4772B + 20B union), Source-of-Truth write protection (MyGame/Source/**), 80% Jump Gate & Dynamic Cooldowns, 2-Phase Attack Serve + RAM Ptr, Swept Net Upper-Corner Handshake, 2-Stage Parabolic Bounce, 1/6 Slow-Mo, Rally Fail-Fast Rollback Rule, and Cross-Platform .dll/.so builds",
+      "scope": "Read-only C++ diagnosis, ABI layout verification (36B/156B/4772B + 20B union), Source-of-Truth write protection (core-os-lib/Source/**), 80% Jump Gate & Dynamic Cooldowns, 2-Phase Attack Serve + RAM Ptr, Swept Net Upper-Corner Handshake, 2-Stage Parabolic Bounce, 1/6 Slow-Mo, Rally Fail-Fast Rollback Rule, and Cross-Platform .dll/.so builds",
       "ownedFiles": [
-        "MyGame/Source/Config/System/SystemConf.h",
-        "MyGame/Source/Config/Match/MatchObjectConfig.h",
-        "MyGame/Source/Config/Match/TrajectoryConfig.h",
-        "MyGame/Source/Constants/BallGameplayConstants.h",
-        "MyGame/Source/ECSCore/ComponentStorage/ComponentStorage.h",
-        "MyGame/Source/ECSCore/ComponentStorage/ComponentStorage.cpp",
-        "MyGame/Source/ECSCore/States/ActionState.h",
-        "MyGame/Source/Gameplay/FinalIntent.h",
-        "MyGame/Source/System/Trajectory/TrajectoryUpdate.cpp",
-        "MyGame/Source/System/Trajectory/TrajectoryMath.cpp",
-        "MyGame/Source/System/Trajectory/RallyStateUtils.cpp",
-        "MyGame/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp",
-        "MyGame/Source/System/Trajectory/UpdateTrajectoryByCollision.cpp",
-        "MyGame/Source/Utils/AABB.h",
-        "MyGame/Source/Utils/ApplyIntentToComponent.h",
-        "MyGame/Source/System/FramePreparationSystem.cpp",
-        "MyGame/Source/System/JumpStartSystem.cpp",
-        "MyGame/Source/System/PlayerInputSystem.cpp",
-        "MyGame/Source/System/AIInputSystem.cpp",
-        "MyGame/Source/System/GameRuleEvaluationSystem.cpp",
-        "MyGame/Source/Simulation/SpikeNativeApi.h",
-        "MyGame/Source/Simulation/SpikeNativeApi.cpp",
-        "MyGame/Source/Simulation/SimulationApi.h",
-        "MyGame/Source/Simulation/SimulationApi.cpp",
-        "MyGame/Source/Simulation/SimulationRuntime.h",
-        "MyGame/Source/Simulation/SimulationRuntime.cpp",
-        "MyGame/Source/Simulation/P02InputContractTest.cpp",
-        "MyGame/Source/Simulation/SimulationArchTest.cpp"
+        "core-os-lib/Source/Config/System/SystemConf.h",
+        "core-os-lib/Source/Config/Match/MatchObjectConfig.h",
+        "core-os-lib/Source/Config/Match/TrajectoryConfig.h",
+        "core-os-lib/Source/Constants/BallGameplayConstants.h",
+        "core-os-lib/Source/ECSCore/ComponentStorage/ComponentStorage.h",
+        "core-os-lib/Source/ECSCore/ComponentStorage/ComponentStorage.cpp",
+        "core-os-lib/Source/ECSCore/States/ActionState.h",
+        "core-os-lib/Source/Gameplay/FinalIntent.h",
+        "core-os-lib/Source/System/Trajectory/TrajectoryUpdate.cpp",
+        "core-os-lib/Source/System/Trajectory/TrajectoryMath.cpp",
+        "core-os-lib/Source/System/Trajectory/RallyStateUtils.cpp",
+        "core-os-lib/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp",
+        "core-os-lib/Source/System/Trajectory/UpdateTrajectoryByCollision.cpp",
+        "core-os-lib/Source/Utils/AABB.h",
+        "core-os-lib/Source/Utils/ApplyIntentToComponent.h",
+        "core-os-lib/Source/System/FramePreparationSystem.cpp",
+        "core-os-lib/Source/System/JumpStartSystem.cpp",
+        "core-os-lib/Source/System/PlayerInputSystem.cpp",
+        "core-os-lib/Source/System/AIInputSystem.cpp",
+        "core-os-lib/Source/System/GameRuleEvaluationSystem.cpp",
+        "core-os-lib/Source/Simulation/SpikeNativeApi.h",
+        "core-os-lib/Source/Simulation/SpikeNativeApi.cpp",
+        "core-os-lib/Source/Simulation/SimulationApi.h",
+        "core-os-lib/Source/Simulation/SimulationApi.cpp",
+        "core-os-lib/Source/Simulation/SimulationRuntime.h",
+        "core-os-lib/Source/Simulation/SimulationRuntime.cpp",
+        "core-os-lib/Source/Simulation/P02InputContractTest.cpp",
+        "core-os-lib/Source/Simulation/SimulationArchTest.cpp"
       ]
     },
     "spike_qa_release": {
       "docPath": "docs/AgentPackets/spike_qa_release/AGENT_DOC.md",
       "scope": "Exclusive Editor mutex holder, compile check, Native Plugin NTFS + Shadow-Copy hot-swap sync, C++ & UnityDecoderHarness verification, and 100% Log-Only Acceptance Tests (0 FAIL gate across P02, P03, P04)",
       "ownedFiles": [
-        "Unity/TheSpike/My project/Assets/Editor/P02InputAcceptanceTests.cs",
-        "Unity/TheSpike/My project/Assets/Editor/P03AnimationCameraAcceptanceTests.cs",
-        "Unity/TheSpike/My project/Assets/Editor/P04BallFeedbackAcceptanceTests.cs",
-        "Unity/TheSpike/My project/Assets/Editor/SimulationDataTablePipelineTests.cs",
-        "Unity/TheSpike/My project/Packages/manifest.json"
+        "presentation layer/TheSpike/My project/Assets/Editor/P02InputAcceptanceTests.cs",
+        "presentation layer/TheSpike/My project/Assets/Editor/P03AnimationCameraAcceptanceTests.cs",
+        "presentation layer/TheSpike/My project/Assets/Editor/P04BallFeedbackAcceptanceTests.cs",
+        "presentation layer/TheSpike/My project/Assets/Editor/SimulationDataTablePipelineTests.cs",
+        "presentation layer/TheSpike/My project/Packages/manifest.json"
       ]
     }
   }

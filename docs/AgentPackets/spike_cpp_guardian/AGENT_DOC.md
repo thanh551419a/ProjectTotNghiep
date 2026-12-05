@@ -3,8 +3,8 @@
 
 ## 1. STRICT FOLDER & FILE READ-LOCK
 - **Documentation Lock:** Read ONLY this file (`docs/AgentPackets/spike_cpp_guardian/AGENT_DOC.md`) and assigned C++ files below. NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md`, other agent folders, or run `rg`/`grep`/`find`/`Get-ChildItem`/`git status`/`dumpbin`.
-- **100% Source-of-Truth Write-Lock:** NEVER modify `MyGame/Source/**` unless the Owner explicitly grants an `ALLOW` token for this exact task. When the Owner asks *"đề xuất cách làm trước"* / *"kiểm tra trước"*, perform a 100% Read-Only Diagnosis first.
-- **Allowed C++ Inspection / `ALLOW`-Scoped Files (`Y:\Learn\ProjectTotNghiep\MyGame\Source\...`):**
+- **100% Source-of-Truth Write-Lock:** NEVER modify `core-os-lib/Source/**` unless the Owner explicitly grants an `ALLOW` token for this exact task. When the Owner asks *"đề xuất cách làm trước"* / *"kiểm tra trước"*, perform a 100% Read-Only Diagnosis first.
+- **Allowed C++ Inspection / `ALLOW`-Scoped Files (`Y:\Learn\ProjectTotNghiep\core-os-lib\Source\...`):**
   - `Config/System/SystemConf.h`, `Config/Match/MatchObjectConfig.h`, `Config/Match/TrajectoryConfig.h`, `Constants/BallGameplayConstants.h`
   - `ECSCore/ComponentStorage/ComponentStorage.h/.cpp`, `ECSCore/States/ActionState.h`, `Gameplay/FinalIntent.h`
   - `System/PlayerInputSystem.cpp`, `AIInputSystem.cpp`, `FramePreparationSystem.cpp`, `JumpStartSystem.cpp`, `GameRuleEvaluationSystem.cpp`

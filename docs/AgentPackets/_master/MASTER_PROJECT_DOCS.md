@@ -14,7 +14,7 @@
 - **Authoritative Pipeline:**
   `UI/Keyboard Input -> SpikeInputAdapter (36B + InputTraceItem[10]) -> SpikeNativeBridge.Get_data(input) -> C++ Intent -> 16-Step C++ ECS Systems -> C++ Authoritative Components/State -> C-ABI Snapshot (NativeSimData 4772B) -> SimulationDataTable (OnSnapshotCommitted) -> Unity Micro-Consumers`
 - **Source of Truth Lock & Rollback Journal:**
-  - `MyGame/Source/` is 100% write-locked unless the Owner grants an explicit per-task `ALLOW` token.
+  - `core-os-lib/Source/` is 100% write-locked unless the Owner grants an explicit per-task `ALLOW` token.
   - Any temporary debug file I/O (e.g., rally-scoped `ballPos.csv`) must be logged in `report/TEMP_DEBUG_RESTORE_JOURNAL.md`, promoted to a permanent regression test in `P02InputContractTest.cpp`, and **100% reverted** from C++/DLL.
   - Intentional Phase-1 choices (`Bot.atk = 20` slow float trajectory for `Spike` testing, separate `ballPositionPool` for `1-to-1` character archetype alignment, `DEFAULT_MATCH = 0`, 3v3 slots `1,2,4,5`) must **never** be misdiagnosed as bugs.
 

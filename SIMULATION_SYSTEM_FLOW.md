@@ -1,7 +1,7 @@
 # SIMULATION_SYSTEM_FLOW — The Spike C++ Simulation (`v2.3.0`, Code-Grounded)
 
-**Version:** `2.3.0` | **Last Updated:** `2026-11-25` | **Source Root:** `MyGame/Source`
-**Companion Blueprints:** [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) | [MyGame/README.md](file:///y:/Learn/ProjectTotNghiep/MyGame/README.md) | [AI_READ_SCOPE.md](file:///y:/Learn/ProjectTotNghiep/AI_READ_SCOPE.md)
+**Version:** `2.3.0` | **Last Updated:** `2026-11-25` | **Source Root:** `core-os-lib/Source`
+**Companion Blueprints:** [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) | [core-os-lib/README.md](file:///y:/Learn/ProjectTotNghiep/core-os-lib/README.md) | [AI_READ_SCOPE.md](file:///y:/Learn/ProjectTotNghiep/AI_READ_SCOPE.md)
 
 ---
 
@@ -9,9 +9,9 @@
 
 | Entrypoint / Runtime | File | Used By | Active Contract (`v2.3.0`) |
 |---|---|---|---|
-| **`Get_data(Input)` C-ABI** | [SimulationApi.cpp](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Simulation/SimulationApi.cpp) | **Primary 60 Hz Unity Client** (`SpikeCrossCore.dll` / `libSpikeCrossCore.so`), `P02InputContractTest`, `SimulationArchTest` | **ACTIVE primary Unity C-ABI entrypoint** (compiled in `MyGame/Source/Simulation/CMakeLists.txt`). Translates `36B` `Input` button IDs (`1..8` + `9=JumpSpike`) via `InputMapping` -> `SetInput` -> `SimulationRuntime::Update(1/60)` -> packs `4772B` `data` (`4x 156B` entities `{0,3,7,6}`, `20B` Trajectory\|CharPresentation union, `slowMo@673`, `spikeContactHeight@674`). Also exports `Sim_GetAttackServeConfigPtr()` and `Sim_Get/Set/ResetCharacterStats`. |
-| **`SimulationRuntime` + `SpikeNativeApi`** | [SimulationRuntime.cpp](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Simulation/SimulationRuntime.cpp) & [SpikeNativeApi.cpp](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Simulation/SpikeNativeApi.cpp) | `Get_data`, `Sim_CheckAndResetMatch`, `SimDiagRunner`, `SimSnapshotCoverageTest`, `UnityDecoderHarness` | Headless singleton coordinator owning `ComponentStorage`, `IntentStorage`, `CharacterStatStorage`, lifecycle (`Sim_Initialize`, `Sim_Reset`, `Sim_Shutdown`), and API v2 JSON snapshots (`Sim_GetSnapshotJson`). |
-| **`MainScene` (Axmol)** | [MainScene.cpp](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/MainScene.cpp) | Standalone C++ Axmol desktop app (`MyGame`) | Rapid desktop visual/CSV harness (`GenerateIntent`, `TestTrajectorySystem`, `RectSystem`). |
+| **`Get_data(Input)` C-ABI** | [SimulationApi.cpp](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Simulation/SimulationApi.cpp) | **Primary 60 Hz Unity Client** (`SpikeCrossCore.dll` / `libSpikeCrossCore.so`), `P02InputContractTest`, `SimulationArchTest` | **ACTIVE primary Unity C-ABI entrypoint** (compiled in `core-os-lib/Source/Simulation/CMakeLists.txt`). Translates `36B` `Input` button IDs (`1..8` + `9=JumpSpike`) via `InputMapping` -> `SetInput` -> `SimulationRuntime::Update(1/60)` -> packs `4772B` `data` (`4x 156B` entities `{0,3,7,6}`, `20B` Trajectory\|CharPresentation union, `slowMo@673`, `spikeContactHeight@674`). Also exports `Sim_GetAttackServeConfigPtr()` and `Sim_Get/Set/ResetCharacterStats`. |
+| **`SimulationRuntime` + `SpikeNativeApi`** | [SimulationRuntime.cpp](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Simulation/SimulationRuntime.cpp) & [SpikeNativeApi.cpp](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Simulation/SpikeNativeApi.cpp) | `Get_data`, `Sim_CheckAndResetMatch`, `SimDiagRunner`, `SimSnapshotCoverageTest`, `UnityDecoderHarness` | Headless singleton coordinator owning `ComponentStorage`, `IntentStorage`, `CharacterStatStorage`, lifecycle (`Sim_Initialize`, `Sim_Reset`, `Sim_Shutdown`), and API v2 JSON snapshots (`Sim_GetSnapshotJson`). |
+| **`MainScene` (Axmol)** | [MainScene.cpp](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/MainScene.cpp) | Standalone C++ Axmol desktop app (`MyGame`) | Rapid desktop visual/CSV harness (`GenerateIntent`, `TestTrajectorySystem`, `RectSystem`). |
 
 Both live runtimes own one `ComponentStorage`, one `IntentStorage`, and one `CharacterStatStorage`. (`StateStorage` and `Storage` in `ECSCore/` are uncompiled legacy classes — all state pools live directly in `ComponentStorage`).
 

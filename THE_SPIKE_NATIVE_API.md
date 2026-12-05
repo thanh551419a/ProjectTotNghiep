@@ -2,9 +2,9 @@
 
 Library: `SpikeCrossCore` — `SpikeCrossCore.dll` (Windows x64, Unity Editor/Standalone) and
 `libSpikeCrossCore.so` (Android arm64-v8a). Both are built from the **same** CMake object library
-(`SpikeSimObjects`, [CMakeLists.txt](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Simulation/CMakeLists.txt))
+(`SpikeSimObjects`, [CMakeLists.txt](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Simulation/CMakeLists.txt))
 containing the real ECS systems; there is no platform-specific gameplay code.
-Header: [SpikeNativeApi.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Simulation/SpikeNativeApi.h).
+Header: [SpikeNativeApi.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Simulation/SpikeNativeApi.h).
 
 The contract was derived **after** the standalone study (Phase 1/2): every exported field corresponds to
 a field inventoried in [COMPONENT_STORAGE_DATA_MAP.md](file:///y:/Learn/ProjectTotNghiep/COMPONENT_STORAGE_DATA_MAP.md)
@@ -13,7 +13,7 @@ and [STATE_STORAGE_DATA_MAP.md](file:///y:/Learn/ProjectTotNghiep/STATE_STORAGE_
 > [!NOTE]
 > **Coexistence of Primary `60 Hz` Blittable Struct ABI (`Get_data`) and API v2 JSON Contract (`v2.3.0`, `2026-11-25`):**
 > - **Primary `60 Hz` Unity Runtime Path (`SimulationApi.h`):** Unity's `SpikeSimulationManager` calls `extern "C" data Get_data(Input)` (`36B` input -> `4772B` blittable snapshot with `4x 156B` entities, `20B` `SimBallTrajectoryData | SimCharacterPresentationData` union, `slowMoFramesRemaining` @ `+673`, `spikeContactHeight` @ `+674`, plus live RAM tuning `Sim_GetAttackServeConfigPtr()` and `Sim_Get/SetCharacterStats`). See [AI_READ_SCOPE.md §2](file:///y:/Learn/ProjectTotNghiep/AI_READ_SCOPE.md) for the complete byte-offset table.
-> - **API v2 Full-World JSON & Schema Path (`SpikeNativeApi.h`, documented below):** Used by `SimDiagRunner`, `SimSnapshotCoverageTest`, standalone `.NET` `UnityDecoderHarness`, and Unity's `F1` diagnostics overlay (`SimSnapshotDiagnosticsOverlay`). `MyGame/Source/README.md` §11 recommends exposing only what a client needs for network packets, whereas this diagnostic JSON contract intentionally exports 100% of authoritative world pools for bit-exact schema verification. Nothing in either snapshot is writable by the client.
+> - **API v2 Full-World JSON & Schema Path (`SpikeNativeApi.h`, documented below):** Used by `SimDiagRunner`, `SimSnapshotCoverageTest`, standalone `.NET` `UnityDecoderHarness`, and Unity's `F1` diagnostics overlay (`SimSnapshotDiagnosticsOverlay`). `core-os-lib/Source/README.md` §11 recommends exposing only what a client needs for network packets, whereas this diagnostic JSON contract intentionally exports 100% of authoritative world pools for bit-exact schema verification. Nothing in either snapshot is writable by the client.
 
 ---
 

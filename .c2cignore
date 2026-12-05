@@ -3,18 +3,18 @@ Env/
 RapidJson/
 build_win/
 build_android_arm64/
-MyGame/.vs/
-MyGame/proj.win32/
-MyGame/out/
-MyGame/build/
-MyGame/build_native/
-MyGame/Source/ThirdParty/
-Unity/TheSpike/My project/Library/
-Unity/TheSpike/My project/Temp/
-Unity/TheSpike/My project/Logs/
-Unity/TheSpike/My project/UserSettings/
-Unity/TheSpike/My project/.utmp/
-Unity/TheSpike/My project/obj/
+core-os-lib/.vs/
+core-os-lib/proj.win32/
+core-os-lib/out/
+core-os-lib/build/
+core-os-lib/build_native/
+core-os-lib/Source/ThirdParty/
+presentation layer/TheSpike/My project/Library/
+presentation layer/TheSpike/My project/Temp/
+presentation layer/TheSpike/My project/Logs/
+presentation layer/TheSpike/My project/UserSettings/
+presentation layer/TheSpike/My project/.utmp/
+presentation layer/TheSpike/My project/obj/
 Pycharm/
 AI/
 

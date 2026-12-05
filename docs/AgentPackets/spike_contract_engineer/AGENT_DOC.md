@@ -3,16 +3,16 @@
 
 ## 1. STRICT FOLDER READ-LOCK & DIRECT UNITY MCP ACCESS
 - **Documentation Lock:** Read ONLY this file (`docs/AgentPackets/spike_contract_engineer/AGENT_DOC.md`) and assigned owned files below. NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md`, other agent folders, or run `rg`/`grep`/`find`/`Get-ChildItem`/`git status`.
-- **Direct Unity MCP (`http://127.0.0.1:8080/mcp`):** Active project `Y:/Learn/ProjectTotNghiep/Unity/TheSpike/My project` (`Assets/Resources/New Scene.unity`). Allowed tools: `manage_gameobject`, `manage_components`, `script_apply_edits`, `validate_script`.
+- **Direct Unity MCP (`http://127.0.0.1:8080/mcp`):** Active project `Y:/Learn/ProjectTotNghiep/presentation layer/TheSpike/My project` (`Assets/Resources/New Scene.unity`). Allowed tools: `manage_gameobject`, `manage_components`, `script_apply_edits`, `validate_script`.
 - **Strict Bans:** NEVER capture screenshots/video, NEVER dump the full hierarchy unfiltered, and leave Play Mode / `refresh_unity` / `execute_menu_item` / `read_console` to `spike_qa_release` (`editor.lock`).
 - **Owned / Allowed Files:**
-  1. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Native\SpikeNativeBridge.cs` — **SOLE OWNER** of `36B/156B/4772B` ABI, Shadow-Copy DLL Hot-Reload, `Sim_GetAttackServeConfigPtr`, & `Sim_Get/Set/ResetCharacterStats`
-  2. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Table\SimulationDataTable.cs` — **SOLE OWNER** of Double-Buffered Snapshot Store, `20B` Union unpack, `Ball.lastAct`/`shouldZoomInCamera`, `SlowMoFramesRemaining`, `SpikeContactHeight`, & `OnSnapshotCommitted`
-  3. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\SimulationEntityReader.cs` — **`[100]` SOLE OWNER** of Entity `.position` & `.localScale` writes
-  4. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\SpikeInputAdapter.cs` — `NativeSimInput` builder, `InputTraceItem[10]`, `DedicatedSpike` switcher, & Hold-`Bump` routing
-  5. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\GameInput\UIButtonTest.cs` — `IPointerDown/Up/DragHandler` active `pointerId` & hold/release forwarding
-  6. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\P02ActionButtonBootstrap.cs` & `ActionButtonLayoutController.cs` — Action buttons, `55%..260%` Movement Slider in `⚙ CUSTOM UI`, `⚡ RAM STATS`
-  7. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Editor\P02InputAcceptanceTests.cs` — Contract test suite
+  1. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Native\SpikeNativeBridge.cs` — **SOLE OWNER** of `36B/156B/4772B` ABI, Shadow-Copy DLL Hot-Reload, `Sim_GetAttackServeConfigPtr`, & `Sim_Get/Set/ResetCharacterStats`
+  2. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Table\SimulationDataTable.cs` — **SOLE OWNER** of Double-Buffered Snapshot Store, `20B` Union unpack, `Ball.lastAct`/`shouldZoomInCamera`, `SlowMoFramesRemaining`, `SpikeContactHeight`, & `OnSnapshotCommitted`
+  3. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\SimulationEntityReader.cs` — **`[100]` SOLE OWNER** of Entity `.position` & `.localScale` writes
+  4. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\SpikeInputAdapter.cs` — `NativeSimInput` builder, `InputTraceItem[10]`, `DedicatedSpike` switcher, & Hold-`Bump` routing
+  5. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\GameInput\UIButtonTest.cs` — `IPointerDown/Up/DragHandler` active `pointerId` & hold/release forwarding
+  6. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\P02ActionButtonBootstrap.cs` & `ActionButtonLayoutController.cs` — Action buttons, `55%..260%` Movement Slider in `⚙ CUSTOM UI`, `⚡ RAM STATS`
+  7. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Editor\P02InputAcceptanceTests.cs` — Contract test suite
 
 ## 2. ACTIVE TECHNICAL CONTRACTS & INVARIANTS (`v2.3.0`)
 1. **C-ABI (`36B / 156B / 4772B`), Shadow-Copy Hot-Reload & `#if UNITY_5_3_OR_NEWER` Guards (`SpikeNativeBridge.cs` & `SimulationEntityReader.cs`):**
@@ -29,5 +29,5 @@
    - **`⚙ CUSTOM UI` & `InputTraceItem[10]`:** `MovementSliderControlId = 9` scales `55%..260%` in `PlayerPrefs`. `BuildInput()` populates pre-allocated `InputTraceItem[10]` (`InputEventKind.Pressed` vs `Hold` from `prevSubmittedNativeMask`, `0 B` GC).
 
 ## 3. WORKFLOW & REPORT FORMAT (`<= 15` LINES)
-- Never modify `MyGame/Source/**` (return `NEED_CROSS_LAYER: C++ ABI (<reason>)` if needed).
+- Never modify `core-os-lib/Source/**` (return `NEED_CROSS_LAYER: C++ ABI (<reason>)` if needed).
 - Return: `Task` & `FilesChanged` | `Before -> After` | `TestCase` | `Escalation` | `GameFeelPrompt` (`"I am spike_contract_engineer, I need you test <what changed>, happen when <in-game trigger>."`).

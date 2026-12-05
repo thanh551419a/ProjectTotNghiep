@@ -3,7 +3,7 @@
 **Project:** `ProjectTotNghiep` — **The Spike Cross Remastered** | **Version:** `2.3.0` | **Last Updated:** `2026-11-25`
 
 > **READING POLICY (`Mode A` vs. `Mode B`):**
-> - **Mode A (New Session Onboarding / Architecture Study):** Read this entire document in **1 single `read_file` call** alongside the canonical `.md` suite listed in [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md). Do **NOT** crawl `MyGame/Source/**`, `Unity/**`, or `report/report_*.md` during onboarding.
+> - **Mode A (New Session Onboarding / Architecture Study):** Read this entire document in **1 single `read_file` call** alongside the canonical `.md` suite listed in [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md). Do **NOT** crawl `core-os-lib/Source/**`, `presentation layer/**`, or `report/report_*.md` during onboarding.
 > - **Mode B (Department Task Execution per `AGENTS.md`):** `Main Orchestrator` reads **ONLY** `AGENTS.md` + `docs/AgentPackets/pkt_manifest.json`; SubAgents read **ONLY** their own `docs/AgentPackets/<agent>/AGENT_DOC.md` + assigned source files.
 
 ---
@@ -12,7 +12,7 @@
 
 - `§1. Project Context, Benchmark & 3-Person Team Topology`
 - `§2. Complete C-ABI Byte Map (Pack = 4: 36B / 156B / 4772B & Exports)`
-- `§3. Complete C++ Source Directory, Pipeline & Formula Map (MyGame/Source/)`
+- `§3. Complete C++ Source Directory, Pipeline & Formula Map (core-os-lib/Source/)`
 - `§4. Intentional Design Choices & Conscious Phase-1 Tech Debt (DO NOT MISDIAGNOSE)`
 - `§5. Complete Unity Lightweight ECS / SoA Data-Table & Micro-Consumer Map`
 - `§6. Task-to-Source Navigation & Log-Only QA Suites`
@@ -23,7 +23,7 @@
 ## 1. Project Context, Benchmark & 3-Person Team Topology
 
 ### 1.1 Engine-Independent Simulation Runtime + Cross-Platform Unity 6 Client
-- **Core Architecture:** Deterministic fixed-tick (`60 Hz`, `dt = 1/60s`) C++20 ECS Volleyball Simulation Runtime (`MyGame/Source/`) driving a pure presentation & input-forwarding client in **Unity 6 (`6000.5.8f1` URP)** (`Unity/TheSpike/My project/`).
+- **Core Architecture:** Deterministic fixed-tick (`60 Hz`, `dt = 1/60s`) C++20 ECS Volleyball Simulation Runtime (`core-os-lib/Source/`) driving a pure presentation & input-forwarding client in **Unity 6 (`6000.5.8f1` URP)** (`presentation layer/TheSpike/My project/`).
 - **Unidirectional Authority Invariant:**
   ```text
   UI / Keyboard / AI -> NativeSimInput (36B) -> CharacterIntent -> C++ ECS Systems -> Authoritative Components/State -> NativeSimData (4772B) -> SimulationDataTable -> Unity Micro-Consumers
@@ -31,23 +31,23 @@
 - **Verified Headless Performance Benchmark:**
   - Simulates **`10,000` concurrent matches for `5s` at `200+ ticks/s` (`> 2,000,000` simulation steps/sec)** in **`~400 MB RAM`** and **`~20% CPU`** with zero rendering dependencies (`SimMath::Vec2` / `SimMath::Size` under `SIM_BUILD_DLL`).
 - **Cross-Platform Production Binaries:**
-  - **Windows `x86_64`:** `SpikeCrossCore.dll` -> `Unity/TheSpike/My project/Assets/Plugins/x86_64/SpikeCrossCore.dll` (dynamically hot-reloaded in Editor via shadow-copying to `Temp/SpikeNativeHotReload/`).
-  - **Android `arm64-v8a`:** `libSpikeCrossCore.so` -> `Unity/TheSpike/My project/Assets/Plugins/Android/libs/arm64-v8a/libSpikeCrossCore.so` (packaged inside Android `.apk` running at deterministic `60 FPS` for Store release).
+  - **Windows `x86_64`:** `SpikeCrossCore.dll` -> `presentation layer/TheSpike/My project/Assets/Plugins/x86_64/SpikeCrossCore.dll` (dynamically hot-reloaded in Editor via shadow-copying to `Temp/SpikeNativeHotReload/`).
+  - **Android `arm64-v8a`:** `libSpikeCrossCore.so` -> `presentation layer/TheSpike/My project/Assets/Plugins/Android/libs/arm64-v8a/libSpikeCrossCore.so` (packaged inside Android `.apk` running at deterministic `60 FPS` for Store release).
   - **Ecosystem Boundaries:** 3-level AI opponent model injecting `CharacterIntent` + Firebase client telemetry boundary.
 - **Active Gameplay Scope:** 1v1 rally on `ChunkConfig::DEFAULT_MATCH = 0` exporting 4 active entities (`0 = PLAYER`, `3 = OPPONENT_1`, `7 = BALL`, `6 = NET`) while keeping 6 character slots (`0..5`) pre-allocated in ECS pools.
 
 ### 1.2 Fault-Tolerant 3-Person Team Topology
 | Track | Owner / Module | Boundary Contract | Fault-Tolerance Guarantee |
 |---|---|---|---|
-| **1. Core + Client** | **Project Owner** (`MyGame/Source/` + `Unity/.../Assets/`) | C++20 ECS Core + `36B/156B/4772B` C-ABI + Unity 6 Client | **100% standalone shippable** on Windows & Android (with built-in C++ `AIInputSystem`) even if Server or ML-AI tracks are delayed. |
-| **2. Server** | Multiplayer Track | `Client Input -> Frame Queue -> C++ Sim -> Snapshot Queue -> Client` | Thin authoritative network transport wrapping the exact same headless C++ runtime (`MyGame/README.md §10–§11`). |
-| **3. AI** | ML / Policy Track (`AI/`) | `Observation / Rally CSV -> 3-Level Policy -> CharacterIntent` | Plugs into the exact same `CharacterIntent` boundary (`MyGame/README.md §15–§16`); never mutates ECS state directly. |
+| **1. Core + Client** | **Project Owner** (`core-os-lib/Source/` + `Unity/.../Assets/`) | C++20 ECS Core + `36B/156B/4772B` C-ABI + Unity 6 Client | **100% standalone shippable** on Windows & Android (with built-in C++ `AIInputSystem`) even if Server or ML-AI tracks are delayed. |
+| **2. Server** | Multiplayer Track | `Client Input -> Frame Queue -> C++ Sim -> Snapshot Queue -> Client` | Thin authoritative network transport wrapping the exact same headless C++ runtime (`core-os-lib/README.md §10–§11`). |
+| **3. AI** | ML / Policy Track (`AI/`) | `Observation / Rally CSV -> 3-Level Policy -> CharacterIntent` | Plugs into the exact same `CharacterIntent` boundary (`core-os-lib/README.md §15–§16`); never mutates ECS state directly. |
 
 ---
 
 ## 2. Complete C-ABI Byte Map (`#pragma pack(4)` / `Pack = 4`)
 
-Enforced at compile time by 11 `static_assert` locks in `MyGame/Source/Simulation/SimulationApi.h` and at runtime startup by `NativeAbiLayout.Validate()` in `SpikeNativeBridge.cs`.
+Enforced at compile time by 11 `static_assert` locks in `core-os-lib/Source/Simulation/SimulationApi.h` and at runtime startup by `NativeAbiLayout.Validate()` in `SpikeNativeBridge.cs`.
 
 ### 2.1 `Input` / `NativeSimInput` — **`36 Bytes`**
 | Byte Offset | C++ / C# Field | Type | Contract & Button ID Mapping |
@@ -92,7 +92,7 @@ Enforced at compile time by 11 `static_assert` locks in `MyGame/Source/Simulatio
 
 ---
 
-## 3. Complete C++ Source Directory, Pipeline & Formula Map (`MyGame/Source/`)
+## 3. Complete C++ Source Directory, Pipeline & Formula Map (`core-os-lib/Source/`)
 
 ### 3.1 Directory & Module Inventory
 - **`Config/` & `Constants/` & `SimMath/`:**
@@ -106,13 +106,13 @@ Enforced at compile time by 11 `static_assert` locks in `MyGame/Source/Simulatio
   - `ECSCore/ComponentStorage/ComponentStorage.h/.cpp`: Owns all **9 authoritative pools** (`characterPositionPool`, `characterSizePool`, `ballPositionPool`, `jumpUpFramePool`, `ballTrajectoryPool`, `characterActionStatePool`, `ballGameplayStatePool`, `matchStatePool`, `rallyStatePool`) plus runtime slow-mo/contact/camera fields and character stats (`PLAYER` init `300/80/300/300`, `OPPONENT_1` init `20/85/85/90`).
   - `ECSCore/IntentStorage/IntentStorage.h`: Per-tick transient pools (`characterIntentPool`, `velocityIntentPool`, `ballIntentPool`).
   - `ECSCore/States/ActionState.h` & `Gameplay/FinalIntent.h`: `ActionState` (`0..9` + dynamic cooldown ratios) and `FinalIntent` (`0..11` + `PrepareAttackServe = 13`, `LaunchAttackServe = 14`).
-  - `Input/InputMapping.h/.cpp`: Loads nested (`MyGame/Source/Data/InputMapping.json`) or flat (`StreamingAssets/button_mapping.json`) action bindings. *(Warning: `Initialize(nullptr)` falls back to `SimulationDllTest/button_mapping.json` which only maps 4 buttons; always pass the 8-button `StreamingAssets/button_mapping.json` path for P02+).*
+  - `Input/InputMapping.h/.cpp`: Loads nested (`core-os-lib/Source/Data/InputMapping.json`) or flat (`StreamingAssets/button_mapping.json`) action bindings. *(Warning: `Initialize(nullptr)` falls back to `SimulationDllTest/button_mapping.json` which only maps 4 buttons; always pass the 8-button `StreamingAssets/button_mapping.json` path for P02+).*
 - **`System/` & `Utils/` (Active 16-Step `SimulationRuntime::Update` Pipeline):**
   - **Step `0` & `0b` (`SimulationRuntime.cpp`):** Step `0` freezes at `SCORE_TO_WIN = 15`; Step `0b` gates **Full-World `1/6` Slow-Motion** (`(remaining % 6) != 0` returns early, freezing the entire world on 5 of 6 ticks; `30 frames = 500ms` triggered in `TryApplyTrajectory` ONLY when `Spike` hits `withinRange == true` while `stateFrame == -1`, and cleared immediately to `0` on floor impact).
   - **Steps `1–6`:** `IntentStorage::clear` -> `FramePreparationSystem` (formation at post-point start; attach ball & init base Attack Serve parabola on `stateFrame == 0`) -> `PlayerInputSystem` (grounded vs airborne `>= 80%` jump-height gate + 2-phase Hold-`Bump` `PrepareAttackServe` / Release-`Bump` `LaunchAttackServe` outside cooldown block) -> `AIInputSystem` (`OPPONENT_1`) -> `UpdateCharacterActionStateSystem` (`remainTime -= dt*1000`) -> `JumpStartSystem`.
   - **Steps `7–10`:** `GetPositionData` (`cache[8]`) -> `UpdateTrajectoryFromIntent` (`TrajectoryUpdate.cpp` + `TrajectoryMath.cpp` + `RallyStateUtils.cpp`: `speed = finalV0 * 0.04f`, `NaN`-safe `CalculateC` before `y` clamp, `ballRadius` subtracted in `DetectPlayerBall`, 3-step dynamic cooldown `jumpTime = baseTime*(jump/baseJump) -> cooldownMs -> remainTime`, `Bump` cooldown on ball-contact only, `Serve` `0ms` cooldown, `CancelJumpAscentOnStrike`) -> `UpdateTrajectoryByCollision` (`AABB.h` net collision) -> `VelocityIntentSystem` (`vy = -9.81`).
   - **Steps `11–16` (`ApplyIntentToComponent.h` & `GameRuleEvaluationSystem.cpp`):** `ApplyJumpFrames` -> `ApplyHorizontalMovement` (includes **9m Airborne Jump-Serve Rule**: while `stateFrame == Alive && touchCount == 0`, server may jump past `LEFT_9M = 650` in mid-air to spike, setting `touchCount = 1`, else landing with `touchCount == 0` clamps `x` back to `650`) -> `ApplyVerticalVelocity` -> `ApplyBallTrajectory` (**Swept `[enterX, exitX]` Net Clamp** + **2-Stage Parabolic Ground Bounce** [`impactSpeed > k=48`: `c` rises via `(impactSpeed/k)*120`, `speed *= 0.55`; `impactSpeed <= k`: `c` & `speed` decay by `0.55` until rolling] + **Zero-Lag Reset** at `stateFrame == 0`) -> `GameRuleEvaluationSystem` (awards point, preserves `lastAct` during `stateFrame > 0` bounce, clears slow-mo) -> `_frameNumber++`.
-- **`Simulation/` (ABI, Diagnostics & 5 C++ Test Executables in `MyGame/Source/Simulation/CMakeLists.txt`):**
+- **`Simulation/` (ABI, Diagnostics & 5 C++ Test Executables in `core-os-lib/Source/Simulation/CMakeLists.txt`):**
   - `SimulationRuntime.*`, `SimulationApi.*`, `SpikeNativeApi.*`, `Diagnostics/SimDiagnostics.*`, `SimSchema.h`, `SimSnapshotJson.*`.
   - Test targets: `P02InputContractTest` (`455+` assertions incl. net corner traps, Attack Serve, `SimAnimId`), `SimulationArchTest`, `SimulationNativeTest`, `SimSnapshotCoverageTest` (`67/67` checkpoints, compile-time field-count `static_assert`s), `SimDiagRunner`, plus `.NET` `Tools/UnityDecoderHarness`.
 
@@ -120,7 +120,7 @@ Enforced at compile time by 11 `static_assert` locks in `MyGame/Source/Simulatio
 
 ## 4. Intentional Design Choices & Conscious Phase-1 Tech Debt (DO NOT MISDIAGNOSE)
 
-Future AI sessions **must NEVER misreport** the following intentional architectural choices as bugs or refactor them unprompted (`MyGame/README.md §2, §18, §20`):
+Future AI sessions **must NEVER misreport** the following intentional architectural choices as bugs or refactor them unprompted (`core-os-lib/README.md §2, §18, §20`):
 
 1. **`1-to-1` Character Archetype Pool Alignment (`ballPositionPool` Separate from `characterPositionPool`):**
    - `ComponentStorage` deliberately separates `ballPositionPool` (`key 7`) from `characterPositionPool` (`keys 0..5`) so all per-character pools (`characterPositionPool`, `characterSizePool`, `jumpUpFramePool`, `characterActionStatePool`) share identical `0..5` dense archetype indices.
@@ -140,7 +140,7 @@ Future AI sessions **must NEVER misreport** the following intentional architectu
 
 ---
 
-## 5. Complete Unity Lightweight ECS / SoA Data-Table & Micro-Consumer Map (`Unity/TheSpike/My project/Assets/`)
+## 5. Complete Unity Lightweight ECS / SoA Data-Table & Micro-Consumer Map (`presentation layer/TheSpike/My project/Assets/`)
 
 Active Scene: `Assets/Resources/New Scene.unity` | Packages: `com.unity.render-pipelines.universal@17.6.0`, `com.unity.cinemachine@3.1.6`, `com.unity.inputsystem@1.20.0`, `com.unity.ugui@2.5.0`.
 
@@ -172,7 +172,7 @@ Active Scene: `Assets/Resources/New Scene.unity` | Packages: `com.unity.render-p
 
 | Task Domain | Authoritative Files (`spike_*` Owner) | Verification Suite (`0 FAIL` Gate) |
 |---|---|---|
-| **C++ Trajectory, Net Collision, Bounce, Slow-Mo, Attack Serve, Jump/Cooldown** | `MyGame/Source/Config/System/SystemConf.h`, `MatchObjectConfig.h`, `System/PlayerInputSystem.cpp`, `System/Trajectory/UpdateTrajectoryFromIntent.cpp`, `TrajectoryUpdate.cpp`, `TrajectoryMath.cpp`, `UpdateTrajectoryByCollision.cpp`, `Utils/AABB.h`, `Utils/ApplyIntentToComponent.h`, `Simulation/SimulationApi.*`, `SimulationRuntime.*` (`spike_cpp_guardian` — requires Owner `ALLOW` to edit) | `P02InputContractTest.exe` (`455+` checks), `SimulationArchTest.exe`, `SimulationNativeTest.exe`, `SimSnapshotCoverageTest.exe` (`67/67`), `SimDiagRunner.exe` |
+| **C++ Trajectory, Net Collision, Bounce, Slow-Mo, Attack Serve, Jump/Cooldown** | `core-os-lib/Source/Config/System/SystemConf.h`, `MatchObjectConfig.h`, `System/PlayerInputSystem.cpp`, `System/Trajectory/UpdateTrajectoryFromIntent.cpp`, `TrajectoryUpdate.cpp`, `TrajectoryMath.cpp`, `UpdateTrajectoryByCollision.cpp`, `Utils/AABB.h`, `Utils/ApplyIntentToComponent.h`, `Simulation/SimulationApi.*`, `SimulationRuntime.*` (`spike_cpp_guardian` — requires Owner `ALLOW` to edit) | `P02InputContractTest.exe` (`455+` checks), `SimulationArchTest.exe`, `SimulationNativeTest.exe`, `SimSnapshotCoverageTest.exe` (`67/67`), `SimDiagRunner.exe` |
 | **ABI Marshalling, Hot-Reload, `SimulationDataTable`, Transforms, Input & UI Layout** | `Assets/Scripts/Native/SpikeNativeBridge.cs`, `Assets/Table/SimulationDataTable.cs`, `Assets/Scripts/Simulation/SimulationEntityReader.cs`, `SpikeInputAdapter.cs`, `P02ActionButtonBootstrap.cs`, `ActionButtonLayoutController.cs`, `Assets/GameInput/UIButtonTest.cs` (`spike_contract_engineer`) | `UnityDecoderHarness` (`19/19` sections, `5/5` tests), Unity Menu `"Spike/Run P02 Input Acceptance Tests"` |
 | **Animator, Court/Net, Cinemachine Dual-VCam, `lastAct` Zoom, Pause & `[INPUT_TRACE]` HUD** | `Assets/Presentation/Character/CharacterAnimationBinder.cs`, `Assets/Scripts/Camera/CameraFollow.cs`, `Assets/Scripts/Simulation/SpikeSimulationManager.cs`, `CourtLineRenderer.cs`, `NetView.cs`, `Assets/Resources/Knight/KnightAnim.controller` (`spike_presentation_a`) | Unity Menu `"Spike/Run P03 Animation and Camera Acceptance Tests"` |
 | **Sim-Unit Ribbon Trail, 48-Dot Attack Serve Preview + RAM Tuning, Sonic Waves, Tilt, Spike HUD & Polyphonic Audio** | `Assets/Scripts/Feedback/BallFeedbackPresenter.cs`, `Assets/Scripts/Simulation/BallShadowView.cs` (`spike_presentation_b`) | Unity Menu `"Spike/Run P04 Ball Feedback Acceptance Tests"` |
@@ -182,9 +182,9 @@ Active Scene: `Assets/Resources/New Scene.unity` | Packages: `com.unity.render-p
 ## 7. Strict Ignore-By-Default Exclusions & Deleted Legacy Ghost Paths
 
 1. **Never Crawl or Search By Default:**
-   - **Unity Caches & Artifacts:** `Unity/TheSpike/My project/Library/**`, `Temp/**`, `Logs/**`, `Obj/**`, `.utmp/**`, `UserSettings/**`, `Assets/_Recovery/**`, `Builds/**`, `Release/**`, `Unity/TheSpike/My/**`.
-   - **C++ Build Trees:** `MyGame/build*/**`, `MyGame/Source/Simulation/build*/**`, `build_win/**`, `build_android_arm64/**`, `MyGame/out/**`, `MyGame/proj.*/**`, `MyGame/.vs/**`.
-   - **External / Archive / Thesis Folders:** `Env/**` (Axmol engine), `Pycharm/**` (~1 GB), `RapidJson/**`, `AI/.venv/**`, `Backups/**`, `AI_Install_Backups/**`, `Tài liệu/**`, root `Assets/**`, `Unity/TheSpike/ASSETS/**` (*Pixel Adventure 1*), `**/.git/**`.
+   - **Unity Caches & Artifacts:** `presentation layer/TheSpike/My project/Library/**`, `Temp/**`, `Logs/**`, `Obj/**`, `.utmp/**`, `UserSettings/**`, `Assets/_Recovery/**`, `Builds/**`, `Release/**`, `presentation layer/TheSpike/My/**`.
+   - **C++ Build Trees:** `core-os-lib/build*/**`, `core-os-lib/Source/Simulation/build*/**`, `build_win/**`, `build_android_arm64/**`, `core-os-lib/out/**`, `core-os-lib/proj.*/**`, `core-os-lib/.vs/**`.
+   - **External / Archive / Thesis Folders:** `Env/**` (Axmol engine), `Pycharm/**` (~1 GB), `RapidJson/**`, `AI/.venv/**`, `Backups/**`, `AI_Install_Backups/**`, `Tài liệu/**`, root `Assets/**`, `presentation layer/TheSpike/ASSETS/**` (*Pixel Adventure 1*), `**/.git/**`.
    - **Historical Session Reports:** `report/report_*.md` (80+ session logs — **skip completely during onboarding**; inspect a specific report only if explicitly investigating historical changes).
 2. **Deleted Legacy Ghost Paths (Do NOT Probe — Verified Absent on Disk):**
    - `THE_SPIKE_CROSS_LIBRARY_TASKS.md`, `THE_SPIKE_CROSS_LIBRARY_FINAL_REPORT.md`, `THE_SPIKE_BUILD_AND_INTEGRATION.md`, `P04_BALL_FEEDBACK_HANDOFF.md`, and the old `scratch/**` Unity project clones no longer exist on disk (even if listed in stale IDE recent-tab metadata).

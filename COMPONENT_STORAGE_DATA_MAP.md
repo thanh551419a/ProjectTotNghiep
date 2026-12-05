@@ -14,7 +14,7 @@ Legend for "Snapshot": **Y** = exported in `TheSpike.SimSnapshot` v1 (all fields
 
 ---
 
-## 0. Container: `ComponentPool<T>` ([ComponentPool.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/ComponentPools/ComponentPool.h))
+## 0. Container: `ComponentPool<T>` ([ComponentPool.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/ComponentPools/ComponentPool.h))
 
 Sparse set. `sparse` (10000 × `uint32_t`, `INVALID_INDEX=0xFFFFFFFF`) maps entity/key → dense index.
 `denseEntities` + `denseComponents` hold the **only** valid data. `add` is a no-op if the key exists,
@@ -38,7 +38,7 @@ Key spaces: **entity** (`Entity = uint32_t`, 0..7 from `GameConfig`) or **match 
 
 ---
 
-## 1. `ComponentStorage` ([ComponentStorage.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/ComponentStorage/ComponentStorage.h))
+## 1. `ComponentStorage` ([ComponentStorage.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/ComponentStorage/ComponentStorage.h))
 
 Created by `SimulationRuntime` (member) / `MainScene` (`new`). Populated by `InitComponent()` →
 `InitState()`; emptied by `Reset()` (all 9 pools) and `Shutdown()`. Persistent across ticks.
@@ -47,7 +47,7 @@ excluded from snapshot as it is not simulation data (listed in `excluded` in the
 
 ### 1.1 `characterPositionPool : ComponentPool<PositionComponent>` — keys 0..5
 
-`PositionComponent { SimMath::Vec2 position; }` ([PositionComponent.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/Components/PositionComponent.h)).
+`PositionComponent { SimMath::Vec2 position; }` ([PositionComponent.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/Components/PositionComponent.h)).
 `Vec2 { union{float x; float width;}; union{float y; float height;}; }` — `width/height` alias the same storage, so the logical fields are `x`,`y` only.
 
 | Field | Type | Meaning / units | Init (InitComponent) | Writers | Readers | Change conditions | Affects |
@@ -119,7 +119,7 @@ Cooldowns (ms, `ActionStateInfo::Cooldown`): 0,150,200,800,300,300,200,150,150,1
 
 ---
 
-## 2. `IntentStorage` ([IntentStorage.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/IntentStorage/IntentStorage.h)) — per-tick, transient
+## 2. `IntentStorage` ([IntentStorage.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/IntentStorage/IntentStorage.h)) — per-tick, transient
 
 Lifetime: `clear()` at step 1 of every `Update`; filled during steps 3–10; **remains readable after
 the tick** until the next `Update` clears it. The snapshot exports it under `intents` tagged with
@@ -154,7 +154,7 @@ Exported as an empty list (presence of the pool, count 0) so its emptiness is ob
 
 ---
 
-## 3. `CharacterStatStorage` ([CharacterStatStorage.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Gameplay/MatchData/CharacterStatStorage.h))
+## 3. `CharacterStatStorage` ([CharacterStatStorage.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Gameplay/MatchData/CharacterStatStorage.h))
 
 `matchStatPool : ComponentPool<MatchCharacterStat>` keyed by match 0 (created in constructor and `reset()`).
 `MatchCharacterStat { CharacterStat stats[6]; }`, `CharacterStat { float AttackPower, DefensePower, Speed, JumpPower; }`.

@@ -3,17 +3,17 @@
 
 ## 1. STRICT FOLDER READ-LOCK & DIRECT UNITY MCP ACCESS
 - **Documentation Lock:** Read ONLY this file (`docs/AgentPackets/spike_presentation_a/AGENT_DOC.md`) and assigned owned files below. NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md`, other agent folders, or run `rg`/`grep`/`find`/`Get-ChildItem`/`git status`.
-- **Direct Unity MCP (`http://127.0.0.1:8080/mcp`):** Active project `Y:/Learn/ProjectTotNghiep/Unity/TheSpike/My project` (`Assets/Resources/New Scene.unity`). Allowed tools: `manage_gameobject`, `manage_components`, `manage_asset`, `manage_material`, `script_apply_edits`, `validate_script`.
+- **Direct Unity MCP (`http://127.0.0.1:8080/mcp`):** Active project `Y:/Learn/ProjectTotNghiep/presentation layer/TheSpike/My project` (`Assets/Resources/New Scene.unity`). Allowed tools: `manage_gameobject`, `manage_components`, `manage_asset`, `manage_material`, `script_apply_edits`, `validate_script`.
 - **Strict Bans:** NEVER capture screenshots/video, NEVER dump the full hierarchy unfiltered, and leave Play Mode / `refresh_unity` / `execute_menu_item` / `read_console` to `spike_qa_release` (`editor.lock`).
 - **Owned / Allowed Files:**
-  1. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Camera\CameraFollow.cs` — `[200]` Cinemachine Dual-VCam, `Ball.lastAct` `-20%` Prep Zoom & High-Speed Spike Smoothing
-  2. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Presentation\Character\CharacterAnimationBinder.cs` — `[-50]` `SimAnimId`-Only Animation & Slow-Mo/Pause Speed Sync
-  3. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Presentation\Character\CharacterAnimationController.cs` & `Assets\Presentation\State\CharacterDirectionConsumer.cs` (`[0]`) — Init/flipX reference
-  4. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Resources\Knight\KnightAnim.controller` — Animator graph (`m_CanTransitionToSelf: 0`; `SpikeLight=60, SpikeMedium=70, SpikeStrong=80, Serve=90`)
-  5. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\SpikeSimulationManager.cs` — `[-100]` Immediate 60 Hz Loop, Two-Layer Pause, Score HUD & Top-Left `INPUT TRACE` HUD
-  6. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\CourtLineRenderer.cs` (`[-50]`) & `NetView.cs` (`[0]`) — `5440x2720` Arena, 10 Trapezoid Lines & `FrontBluePost`
-  7. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\P02ActionButtonBootstrap.cs` — Action Button Visuals (`"Bump"`, `"Spike Medium"` default, `Radial360` C++ Cooldowns)
-  8. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Editor\P03AnimationCameraAcceptanceTests.cs` — Contract reference
+  1. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Camera\CameraFollow.cs` — `[200]` Cinemachine Dual-VCam, `Ball.lastAct` `-20%` Prep Zoom & High-Speed Spike Smoothing
+  2. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Presentation\Character\CharacterAnimationBinder.cs` — `[-50]` `SimAnimId`-Only Animation & Slow-Mo/Pause Speed Sync
+  3. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Presentation\Character\CharacterAnimationController.cs` & `Assets\Presentation\State\CharacterDirectionConsumer.cs` (`[0]`) — Init/flipX reference
+  4. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Resources\Knight\KnightAnim.controller` — Animator graph (`m_CanTransitionToSelf: 0`; `SpikeLight=60, SpikeMedium=70, SpikeStrong=80, Serve=90`)
+  5. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\SpikeSimulationManager.cs` — `[-100]` Immediate 60 Hz Loop, Two-Layer Pause, Score HUD & Top-Left `INPUT TRACE` HUD
+  6. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\CourtLineRenderer.cs` (`[-50]`) & `NetView.cs` (`[0]`) — `5440x2720` Arena, 10 Trapezoid Lines & `FrontBluePost`
+  7. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\P02ActionButtonBootstrap.cs` — Action Button Visuals (`"Bump"`, `"Spike Medium"` default, `Radial360` C++ Cooldowns)
+  8. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Editor\P03AnimationCameraAcceptanceTests.cs` — Contract reference
 
 ## 2. ACTIVE TECHNICAL CONTRACTS & INVARIANTS (`v2.3.0`)
 1. **Upper-Layer `SimAnimId`-Only Blindness (`CharacterAnimationBinder.cs` & `P02ActionButtonBootstrap.cs`):**

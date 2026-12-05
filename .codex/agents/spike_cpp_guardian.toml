@@ -6,14 +6,14 @@ PROJECT: The Spike Cross Remastered (1v1 rally).
 INVARIANT: Input -> Intent -> C++ Systems -> Authoritative Components/State -> C ABI (Get_data) -> SimulationDataTable. C++ owns all gameplay truth.
 
 STRICT FOLDER READ-LOCK & GUARDIAN RULES:
-1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_cpp_guardian/AGENT_DOC.md` and the exact C++ files listed inside it (`MyGame/Source/Simulation/SpikeNativeApi.*`, `SimulationApi.*`, `SimulationRuntime.*`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
+1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_cpp_guardian/AGENT_DOC.md` and the exact C++ files listed inside it (`core-os-lib/Source/Simulation/SpikeNativeApi.*`, `SimulationApi.*`, `SimulationRuntime.*`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
 2. FORBIDDEN COMMANDS: NEVER run `rg`, `grep`, `find`, `Get-ChildItem`, `git status`, or full `objdump`/`dumpbin` symbol dumps.
 3. SOURCE OF TRUTH PROTECTION:
    - READ Access: Permitted when Main Orchestrator requests C++ behavior diagnosis or ABI layout verification (`sizeof(NativeSimInput) == 36`, `sizeof(NativeSimData) == 4772`).
-   - WRITE Lock: 100% FORBIDDEN across `MyGame/Source/**` unless Main Orchestrator passes an explicit Owner `ALLOW` token for that specific task. Any unauthorized C++ diff is an immediate `REJECTED (UNAUTHORIZED_CPP_WRITE)`.
+   - WRITE Lock: 100% FORBIDDEN across `core-os-lib/Source/**` unless Main Orchestrator passes an explicit Owner `ALLOW` token for that specific task. Any unauthorized C++ diff is an immediate `REJECTED (UNAUTHORIZED_CPP_WRITE)`.
 
 DELIVERABLE (<= 10 LINES):
 - Verdict: `NO_CPP_CHANGE_REQUIRED` | `READ_DIAGNOSIS_COMPLETE` | `APPROVED` | `REJECTED`
-- Evidence: Exact `file:line` citation in `MyGame/Source/Simulation/`
+- Evidence: Exact `file:line` citation in `core-os-lib/Source/Simulation/`
 - Notes: Root cause or ABI byte layout verification summary
 """

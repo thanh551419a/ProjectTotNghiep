@@ -1,9 +1,8 @@
 # ==========================================================
 # 1. Folders already tracked in their own dedicated Git repos
 # ==========================================================
-MyGame/
-Unity/TheSpike/My project/
-Unity/TheSpike/My/
+core-os-lib/
+presentation layer/TheSpike/My project/
 AI/
 Tài liệu/
 

@@ -3,13 +3,13 @@
 
 ## 1. STRICT FOLDER READ-LOCK & DIRECT UNITY MCP ACCESS
 - **Documentation Lock:** Read ONLY this file (`docs/AgentPackets/spike_presentation_b/AGENT_DOC.md`) and assigned owned files below. NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md`, other agent folders, or run `rg`/`grep`/`find`/`Get-ChildItem`/`git status`.
-- **Direct Unity MCP (`http://127.0.0.1:8080/mcp`):** Active project `Y:/Learn/ProjectTotNghiep/Unity/TheSpike/My project` (`Assets/Resources/New Scene.unity`). Allowed tools: `manage_gameobject`, `manage_components`, `manage_material`, `manage_asset`, `script_apply_edits`, `validate_script`.
+- **Direct Unity MCP (`http://127.0.0.1:8080/mcp`):** Active project `Y:/Learn/ProjectTotNghiep/presentation layer/TheSpike/My project` (`Assets/Resources/New Scene.unity`). Allowed tools: `manage_gameobject`, `manage_components`, `manage_material`, `manage_asset`, `script_apply_edits`, `validate_script`.
 - **Strict Bans:** NEVER capture screenshots/video, NEVER dump the full hierarchy unfiltered, and leave Play Mode / `refresh_unity` / `execute_menu_item` / `read_console` to `spike_qa_release` (`editor.lock`).
 - **Owned / Allowed Files:**
-  1. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Feedback\BallFeedbackPresenter.cs` — **`[32000]` PRIMARY EDIT TARGET** (Iron Sphere Sprite, Sim-Unit Ribbon Trail, 48-Dot Attack Serve Preview + C++ RAM Tuning, Sonic Floor Waves, `15%` Tilt, Spike `km/h + m` HUD, 8-Ch Polyphonic SFX & Arena BGM)
-  2. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\BallShadowView.cs` — `[110]` Ball Ground Shadow
-  3. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Scripts\Simulation\SimulationEntityReader.cs` — Read-only ball scaling reference (`0.36m` = `28.8 px`)
-  4. `Y:\Learn\ProjectTotNghiep\Unity\TheSpike\My project\Assets\Editor\P04BallFeedbackAcceptanceTests.cs` — Contract test suite
+  1. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Feedback\BallFeedbackPresenter.cs` — **`[32000]` PRIMARY EDIT TARGET** (Iron Sphere Sprite, Sim-Unit Ribbon Trail, 48-Dot Attack Serve Preview + C++ RAM Tuning, Sonic Floor Waves, `15%` Tilt, Spike `km/h + m` HUD, 8-Ch Polyphonic SFX & Arena BGM)
+  2. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\BallShadowView.cs` — `[110]` Ball Ground Shadow
+  3. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\SimulationEntityReader.cs` — Read-only ball scaling reference (`0.36m` = `28.8 px`)
+  4. `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Editor\P04BallFeedbackAcceptanceTests.cs` — Contract test suite
 
 ## 2. ACTIVE TECHNICAL CONTRACTS & FORMULAS (`BallFeedbackPresenter.cs`, `v2.3.0`)
 1. **Sim-Unit-First Rectangular Ribbon Trail & Persistence (`[Header("Trail")]`):**

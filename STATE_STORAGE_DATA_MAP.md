@@ -5,7 +5,7 @@ observed in a JSONL file produced by running the real simulation, unless it is e
 **source-only** (with the reason it was not reached). Evidence references are `file:line` in
 [`Diagnostics/`](file:///y:/Learn/ProjectTotNghiep/Diagnostics/README.md). They are copied from the
 machine-generated [transition_index.md](file:///y:/Learn/ProjectTotNghiep/Diagnostics/transition_index.md).
-Source root: `MyGame/Source`. Coordinates/units: see [COMPONENT_STORAGE_DATA_MAP.md](file:///y:/Learn/ProjectTotNghiep/COMPONENT_STORAGE_DATA_MAP.md) header.
+Source root: `core-os-lib/Source`. Coordinates/units: see [COMPONENT_STORAGE_DATA_MAP.md](file:///y:/Learn/ProjectTotNghiep/COMPONENT_STORAGE_DATA_MAP.md) header.
 
 ---
 
@@ -13,8 +13,8 @@ Source root: `MyGame/Source`. Coordinates/units: see [COMPONENT_STORAGE_DATA_MAP
 
 | Class | Status | Evidence |
 |---|---|---|
-| `StateStorage` ([StateStorage.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/StateStorage/StateStorage.h)) | **dead code**: declares `ballGameplayStatePool`, `matchStatePool`, `rallyStatePool` + `Init/Reset`, but is only instantiated inside `Storage` | grep: the only references are `Storage.h/.cpp` |
-| `Storage` ([Storage.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/Storage/Storage.h)) | **dead code**: never instantiated by `MainScene`, `SimulationRuntime`, tests | grep |
+| `StateStorage` ([StateStorage.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/StateStorage/StateStorage.h)) | **dead code**: declares `ballGameplayStatePool`, `matchStatePool`, `rallyStatePool` + `Init/Reset`, but is only instantiated inside `Storage` | grep: the only references are `Storage.h/.cpp` |
+| `Storage` ([Storage.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/Storage/Storage.h)) | **dead code**: never instantiated by `MainScene`, `SimulationRuntime`, tests | grep |
 | `ComponentStorage` | **live**: holds the three state pools (same names/types as `StateStorage`) and is the only state written by systems | `ComponentStorage::InitState()` adds match 0 to each pool |
 
 Therefore "StateStorage data" in this project = the match-keyed pools inside `ComponentStorage`
@@ -36,7 +36,7 @@ Persistence classes:
 
 ## 2. Field inventory (every field of every state type)
 
-### 2.1 `BallGamePlayState` — [BallGamePlayState.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/States/BallGamePlayState.h) — snapshot `matches[0].states.ballGameplayStatePool`
+### 2.1 `BallGamePlayState` — [BallGamePlayState.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/States/BallGamePlayState.h) — snapshot `matches[0].states.ballGameplayStatePool`
 
 | Field | Type | Meaning | Init | Writers (system → when) | Readers | Observed values |
 |---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ Persistence classes:
 | `landingX` | float px | predicted x where the ball reaches `MIN_Y` on the current trajectory | 9999 (`DefaultLandingX`) | `FramePreparationSystem/ResetBall` (=0 while stateFrame 0); `UpdateLandingX` after every new trajectory (`UpdateTrajectoryFromIntent`, `UpdateTrajectoryByCollision`); `GameRuleEvaluationSystem` (=0 on point) | `AIInputSystem` (trend + target x), Bump auto-move (`MoveCharacterTowardLanding`) | 9999→0 at tick 0 (S01_idle.jsonl:9); 868.04 (AI serve); 1879.95 (player serve); 1773.71/882.45 (SpikeMedium loop); 2239–2256 (SpikeStrong, out) |
 | `collisionState` | `BallCollisionState : uint8` {None, NetTop, NetMiddle, NetBottom} | intended net-contact classification | None | **none** (no writer in any source) | none | always `None` (0) in every snapshot of every run |
 
-### 2.2 `MatchState` — [MatchState.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/States/MatchState.h) — snapshot `matches[0].states.matchStatePool`
+### 2.2 `MatchState` — [MatchState.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/States/MatchState.h) — snapshot `matches[0].states.matchStatePool`
 
 | Field | Type | Meaning | Init | Writers | Readers | Observed |
 |---|---|---|---|---|---|---|
@@ -56,14 +56,14 @@ Persistence classes:
 | `finished` | bool | match over (a score reached `SCORE_TO_WIN`=15) | false | `SimulationRuntime::Update` step 0 (VictoryCheck) | VictoryCheck (freezes) | false→true at tick 1921 (S09:1972) |
 | `matchWinner` | Team | winner | NONE | VictoryCheck | presentation | NONE→RIGHT (S09:1973) |
 
-### 2.3 `RallyState` — [RallyState.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/States/RallyState.h) — snapshot `matches[0].states.rallyStatePool`
+### 2.3 `RallyState` — [RallyState.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/States/RallyState.h) — snapshot `matches[0].states.rallyStatePool`
 
 | Field | Type | Meaning | Init | Writers | Readers | Observed |
 |---|---|---|---|---|---|---|
 | `lastTouch` | `Entity` u32 | entity that last successfully touched the ball; `8` (`GameConfig::NONE`) = nobody this rally | 8 | `UpdateRallyTouch` (on a successful touch while `stateFrame == −1`); `RallyState::Reset` (→8 on point) | `UpdateRallyTouch` (same team?), `GameRuleEvaluation` (fault team; out → winner), `AIInputSystem::HasUsedItsTouch` | 8→0, 8→3, 0→3, 3→0, x→8 |
 | `touchCount` | uint8 | consecutive touches by `lastTouch`'s team | 0 | `UpdateRallyTouch` (same team: +1, else =1); `Reset` (→0) | `GameRuleEvaluation` (`> MAX_TOUCH_PER_TEAM(3)` ⇒ fault), AI | 0→1 (serve), 1→2 (S11:4891), 2→3 (S12:5758), 3→4 (S12:6662) |
 
-### 2.4 `CharacterActionState` — [ActionState.h](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/ECSCore/States/ActionState.h) — snapshot `entities[e].components.characterActionStatePool` (e = 0..5)
+### 2.4 `CharacterActionState` — [ActionState.h](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/ECSCore/States/ActionState.h) — snapshot `entities[e].components.characterActionStatePool` (e = 0..5)
 
 | Field | Type | Meaning | Init | Writers | Readers | Observed |
 |---|---|---|---|---|---|---|
@@ -91,7 +91,7 @@ afterwards −9.81 per tick (`velocityIntentPool.vy = −9.81`), clamped at 265 
 | `velocityIntentPool[e].vx / vy` | 0 / −9.81 | `VelocityIntentSystem` (airborne by cached y) | `ApplyVerticalVelocity` | same |
 | `ballIntentPool` | — (never written) | none | none | always empty |
 
-PlayerInput priority (later overrides earlier): JumpSpike(pressed: Jump if grounded else Spike) < Bump(held) < Set < Serve < SpikeLight < SpikeMedium < SpikeStrong ([PlayerInputSystem.cpp](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/PlayerInputSystem.cpp)).
+PlayerInput priority (later overrides earlier): JumpSpike(pressed: Jump if grounded else Spike) < Bump(held) < Set < Serve < SpikeLight < SpikeMedium < SpikeStrong ([PlayerInputSystem.cpp](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/PlayerInputSystem.cpp)).
 No intent at all is produced for entity 0 while `remainTime > 0`.
 
 ### 2.7 Runtime / process state (snapshot `tick`, `globals`)
@@ -123,9 +123,9 @@ stateDiagram-v2
 
 | # | From → To | Condition | System (source) | Same-tick side effects | Evidence |
 |---|---|---|---|---|---|
-| R1 | 0 → −1 | Serve intent, `stateFrame==0`, entity team == `servingTeam` | `UpdateTrajectoryFromIntent` [L103-118](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp#L103-L118) | new trajectory (a=−0.0045/5, v0 100·5), `landingX`, `status=Serve`, `remainTime=300`, `touchCount 0→1`, `lastTouch 8→server` | S04:20 (player), S04:4624 (AI t=193) |
-| R2 | −1 → 50 | `ball.y ≤ 265` (landing) or `touchCount > 3` | `GameRuleEvaluationSystem` [L102-143](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/GameRuleEvaluationSystem.cpp#L102-L143) | score++, maybe `servingTeam`/serving entity, `landingX=0`, `RallyState::Reset` | S04:3483 (t=142), S12:6668 (fault) |
-| R3 | 50 → … → 1 | every tick while > 0 | `ApplyBallTrajectory` [L425-428](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Utils/ApplyIntentToComponent.h#L425-L428) | at the tick where step 2 sees 50: formation + all action states → None | S04:3497 (formation t=143) |
+| R1 | 0 → −1 | Serve intent, `stateFrame==0`, entity team == `servingTeam` | `UpdateTrajectoryFromIntent` [L103-118](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp#L103-L118) | new trajectory (a=−0.0045/5, v0 100·5), `landingX`, `status=Serve`, `remainTime=300`, `touchCount 0→1`, `lastTouch 8→server` | S04:20 (player), S04:4624 (AI t=193) |
+| R2 | −1 → 50 | `ball.y ≤ 265` (landing) or `touchCount > 3` | `GameRuleEvaluationSystem` [L102-143](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/GameRuleEvaluationSystem.cpp#L102-L143) | score++, maybe `servingTeam`/serving entity, `landingX=0`, `RallyState::Reset` | S04:3483 (t=142), S12:6668 (fault) |
+| R3 | 50 → … → 1 | every tick while > 0 | `ApplyBallTrajectory` [L425-428](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Utils/ApplyIntentToComponent.h#L425-L428) | at the tick where step 2 sees 50: formation + all action states → None | S04:3497 (formation t=143) |
 | R4 | 1 → 0 | countdown end | `ApplyBallTrajectory` | next tick step 2: ball attached to server, trajectory zeroed, `landingX=0` | S04:4592 (t=192) |
 
 **The ball keeps flying during 50…1** (trajectory is not reset until stateFrame 0). After it reaches
@@ -153,7 +153,7 @@ stateDiagram-v2
 | None → Spike | JumpSpike pressed **while airborne**, `TrajectoryConfig::Get(distance%, angle)` ≠ 0 (distance ∈ [20, 60) %, angle ∈ [0°, 250°)) | same | S13:4959 (t=388) |
 | None → SpikeLight / Medium / Strong | button pressed, distance < 50 % of height | same | S07a:3500, S04:1707 (AI Medium), S07c:3499 |
 | X → None | `remainTime` 16.67→0 | `UpdateCharacterActionStateSystem` | S04:463, S05:4144, S07a:3656 |
-| X → None | formation at `stateFrame==50` | `FramePreparationSystem::ResetCharacters` [L117-127](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/FramePreparationSystem.cpp#L117-L127) | S12:6679, S13:5089 |
+| X → None | formation at `stateFrame==50` | `FramePreparationSystem::ResetCharacters` [L117-127](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/FramePreparationSystem.cpp#L117-L127) | S12:6679, S13:5089 |
 
 Cooldown evidence: Serve 300 ms = 18 ticks (S04 t=0→18); SpikeMedium 150 ms = 9 ticks (t=74→83);
 Set 200 ms = 12 ticks (S06 t=264→276); Bump 300 ms = 18 ticks (S05 t=265→283).
@@ -165,7 +165,7 @@ A press that is out of range produces an intent but **no** state change (S08: 43
 
 | Transition | Condition | Writer | Evidence |
 |---|---|---|---|
-| `touchCount` 0→1, `lastTouch` 8→server | serve (R1) | `UpdateRallyTouch` [L32-48](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/Trajectory/RallyStateUtils.cpp#L32-L48) | S04:28-29 |
+| `touchCount` 0→1, `lastTouch` 8→server | serve (R1) | `UpdateRallyTouch` [L32-48](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/Trajectory/RallyStateUtils.cpp#L32-L48) | S04:28-29 |
 | `lastTouch` 3→0 (count stays 1) | touch by the other team → `touchCount = 1` | same | S05:3837 |
 | `touchCount` 1→2→3→4 | consecutive touches by the same team (index/3 equal) | same | S11:4891, S12:5758, S12:6662 |
 | fault: `touchCount 4 → 0`, point to other team | `touchCount > MAX_TOUCH_PER_TEAM (3)` checked in the **same tick** | `GameRuleEvaluationSystem` | S12:6671 (t=630, `rightScore 1→2`) |
@@ -203,7 +203,7 @@ S14:2103-2107 (RIGHT serving: e0→970, e3→2410, e4→1850, e5→1490).
 | AI `Bump`/`Set`/`Spike`/`SpikeLight`/`SpikeStrong` | AI only produces Serve and `PickAttackIntent` (SpikeLight/Medium/Strong). In every run only SpikeMedium was predicted in-court; T03: different seeds never diverge → the `std::rand` branch never changed an outcome | reachable in principle (geometry-dependent), not observed |
 | Net collision **Side → Parabolic** (reflection.y > 0) | requires the ball to hit the net side while rising; observed Side cases were descending (→ Linear) | not observed |
 | `matchWinner = LEFT` | the AI wins the serve-only run; S14 reached 11–12 within 3600 ticks | reachable (S14 scoring path proven), not run to 15 |
-| Touch/state changes while `stateFrame ≠ −1` | `UpdateTrajectoryFromIntent` [L145-146](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp#L145-L146) returns before `UpdateRallyTouch` | **source-only** (see D2) |
+| Touch/state changes while `stateFrame ≠ −1` | `UpdateTrajectoryFromIntent` [L145-146](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp#L145-L146) returns before `UpdateRallyTouch` | **source-only** (see D2) |
 | `remainingFrames > 0` at formation | formation does not reset `jumpUpFramePool`; not hit in runs | **source-only** (see D7) |
 
 ---
@@ -213,8 +213,8 @@ S14:2103-2107 (RIGHT serving: e0→970, e3→2410, e4→1850, e5→1490).
 | ID | Finding | Evidence |
 |---|---|---|
 | D1 | Serving rotation only changes formation; the server/ball attach is always entity 0 (LEFT) or 3 (RIGHT) (`SetServingEntityPositionVer2`, `PrepareBall`) | S14:4046-4050 + 4402-4403 (`leftServingEntity=1`, ball → 375 next to e0) |
-| D2 | Bump/Set/Spike/SpikeX while `stateFrame` is 0 or >0 still overwrite the trajectory, then `return` (skips touch/state and any later entity in the loop) | source [UpdateTrajectoryFromIntent.cpp L141-152](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp#L141-L152) |
-| D3 | Ball keeps moving for 50 ticks after a point: it slides along the floor outside the court (x observed from −151.8 to 3691.8; `VIRTUAL_WIDTH` 2720) and, when the slide hits the net side, the Side branch of `ApplyParabolicTrajectory` recomputes `y` from the parabola **without the floor clamp** (y observed down to −539.0). Measured only while `stateFrame` ≠ −1 (never during play) | S07a_spike_light.jsonl:4451 (t=348, stateFrame 29, y 265→−420.08 at x 1349.2); S14:4402, 13494; source [ApplyIntentToComponent.h L352-367](file:///y:/Learn/ProjectTotNghiep/MyGame/Source/Utils/ApplyIntentToComponent.h#L352-L367) |
+| D2 | Bump/Set/Spike/SpikeX while `stateFrame` is 0 or >0 still overwrite the trajectory, then `return` (skips touch/state and any later entity in the loop) | source [UpdateTrajectoryFromIntent.cpp L141-152](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/System/Trajectory/UpdateTrajectoryFromIntent.cpp#L141-L152) |
+| D3 | Ball keeps moving for 50 ticks after a point: it slides along the floor outside the court (x observed from −151.8 to 3691.8; `VIRTUAL_WIDTH` 2720) and, when the slide hits the net side, the Side branch of `ApplyParabolicTrajectory` recomputes `y` from the parabola **without the floor clamp** (y observed down to −539.0). Measured only while `stateFrame` ≠ −1 (never during play) | S07a_spike_light.jsonl:4451 (t=348, stateFrame 29, y 265→−420.08 at x 1349.2); S14:4402, 13494; source [ApplyIntentToComponent.h L352-367](file:///y:/Learn/ProjectTotNghiep/core-os-lib/Source/Utils/ApplyIntentToComponent.h#L352-L367) |
 | D4 | AI attack choice: `std::rand` only matters with ≠1 valid option; never mattered in runs | T03_seed_determinism.json |
 | D5 | Deterministic endless SpikeMedium exchange (player at ≈882 ↔ AI at ≈1773) | S07b (12/13 exchanges, 1 point), S10 (151/152 exchanges in 20000 ticks) |
 | D6 | Dead data: `collisionState`, `ballIntentPool`, `Jump/Slide` status, `Feint/Block/Slide` intents, `StateStorage`/`Storage` classes, `ComponentStorage::sizeTemp` | grep + all snapshots |

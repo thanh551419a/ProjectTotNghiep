@@ -6,16 +6,16 @@
 - **Forbidden Commands:** NEVER run `rg`, `grep`, `find`, `Get-ChildItem`, `git status`, `objdump`/`dumpbin`, or **ANY screenshot / video / hierarchy capture** from the running game.
 - **Exclusive Editor Mutex Owner (`editor.lock`):** You are the **ONLY** SubAgent permitted to call `refresh_unity`, `read_console`, `execute_menu_item`, and `manage_editor` during `INTEGRATE + QA`.
 - **Owned / Allowed QA Files (`Y:\Learn\ProjectTotNghiep\...`):**
-  1. `Unity\TheSpike\My project\Assets\Editor\P02InputAcceptanceTests.cs` — Menu: `"Spike/Run P02 Input Acceptance Tests"`
-  2. `Unity\TheSpike\My project\Assets\Editor\P03AnimationCameraAcceptanceTests.cs` — Menu: `"Spike/Run P03 Animation and Camera Acceptance Tests"`
-  3. `Unity\TheSpike\My project\Assets\Editor\P04BallFeedbackAcceptanceTests.cs` — Menu: `"Spike/Run P04 Ball Feedback Acceptance Tests"`
-  4. `Unity\TheSpike\My project\Assets\Editor\SimulationDataTablePipelineTests.cs` — Pipeline & ABI (`36B / 156B / 4772B`) verification
-  5. `Unity\TheSpike\My project\Packages\manifest.json` — Verifies `"com.unity.cinemachine": "3.1.6"`
-  6. Standalone C++ / `.NET` Harnesses (when verifying cross-layer or offline builds): `P02InputContractTest.exe`, `SimulationArchTest.exe`, `SimulationNativeTest.exe`, `SimSnapshotCoverageTest.exe`, `SimDiagRunner.exe`, `MyGame\Source\Simulation\Tools\UnityDecoderHarness`
+  1. `presentation layer\TheSpike\My project\Assets\Editor\P02InputAcceptanceTests.cs` — Menu: `"Spike/Run P02 Input Acceptance Tests"`
+  2. `presentation layer\TheSpike\My project\Assets\Editor\P03AnimationCameraAcceptanceTests.cs` — Menu: `"Spike/Run P03 Animation and Camera Acceptance Tests"`
+  3. `presentation layer\TheSpike\My project\Assets\Editor\P04BallFeedbackAcceptanceTests.cs` — Menu: `"Spike/Run P04 Ball Feedback Acceptance Tests"`
+  4. `presentation layer\TheSpike\My project\Assets\Editor\SimulationDataTablePipelineTests.cs` — Pipeline & ABI (`36B / 156B / 4772B`) verification
+  5. `presentation layer\TheSpike\My project\Packages\manifest.json` — Verifies `"com.unity.cinemachine": "3.1.6"`
+  6. Standalone C++ / `.NET` Harnesses (when verifying cross-layer or offline builds): `P02InputContractTest.exe`, `SimulationArchTest.exe`, `SimulationNativeTest.exe`, `SimSnapshotCoverageTest.exe`, `SimDiagRunner.exe`, `core-os-lib\Source\Simulation\Tools\UnityDecoderHarness`
 
 ## 2. LOG-ONLY QA PROTOCOL (100% LOGS, ZERO SCREENSHOTS/VIDEO, `0 FAIL` GATE)
 1. **Step 0 — Cross-Platform Native Binary & Hot-Reload Sync Check (When C++ Rebuilt):**
-   - Verify `Assets/Plugins/x86_64/SpikeCrossCore.dll` matches the latest `MyGame/Source/Simulation/build/Release/SpikeCrossCore.dll` SHA256 (deployed via NTFS `Move-Item ... .locked_old -Force` so `SpikeNativeBridge` shadow-copy hot-reloads `Temp/SpikeNativeHotReload/SpikeCrossCore_hot_*.dll`), AND `Assets/Plugins/Android/libs/arm64-v8a/libSpikeCrossCore.so` matches the latest `arm64-v8a` build SHA256.
+   - Verify `Assets/Plugins/x86_64/SpikeCrossCore.dll` matches the latest `core-os-lib/Source/Simulation/build/Release/SpikeCrossCore.dll` SHA256 (deployed via NTFS `Move-Item ... .locked_old -Force` so `SpikeNativeBridge` shadow-copy hot-reloads `Temp/SpikeNativeHotReload/SpikeCrossCore_hot_*.dll`), AND `Assets/Plugins/Android/libs/arm64-v8a/libSpikeCrossCore.so` matches the latest `arm64-v8a` build SHA256.
    - Verify `0` leftover temporary debug files (`ballPos.csv` I/O or `report/TEMP_DEBUG_RESTORE_JOURNAL.md` un-restored items).
 2. **Step 1 — Forced Refresh, Unity Compile & Standalone `.NET` Harness Check:**
    - Call `refresh_unity(mode="force", scope="all", compile="request", wait_for_ready=true)` (or Bee/Roslyn `ScriptAssemblies` compile when running offline CLI verification) and `read_console` (`error` filter): require **`0` `CS*` compiler errors** across `Assembly-CSharp` and `Assembly-CSharp-Editor`.

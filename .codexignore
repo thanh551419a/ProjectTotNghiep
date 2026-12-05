@@ -9,31 +9,31 @@ AI/
 Tài liệu/
 build_win/
 build_android_arm64/
-MyGame/build/
-MyGame/build_native/
-MyGame/build_android_arm64/
-MyGame/out/
-MyGame/proj.win32/
-MyGame/proj.android/
-MyGame/proj.ios_mac/
-MyGame/proj.linux/
-MyGame/proj.wasm/
-MyGame/proj.winrt/
-MyGame/.vs/
-MyGame/Logs/
-MyGame/Source/ThirdParty/
-MyGame/Source/Simulation/Tools/UnityDecoderHarness/bin/
-MyGame/Source/Simulation/Tools/UnityDecoderHarness/obj/
+core-os-lib/build/
+core-os-lib/build_native/
+core-os-lib/build_android_arm64/
+core-os-lib/out/
+core-os-lib/proj.win32/
+core-os-lib/proj.android/
+core-os-lib/proj.ios_mac/
+core-os-lib/proj.linux/
+core-os-lib/proj.wasm/
+core-os-lib/proj.winrt/
+core-os-lib/.vs/
+core-os-lib/Logs/
+core-os-lib/Source/ThirdParty/
+core-os-lib/Source/Simulation/Tools/UnityDecoderHarness/bin/
+core-os-lib/Source/Simulation/Tools/UnityDecoderHarness/obj/
 
 # Unity Editor Generated Caches & Temp (Category B)
-Unity/TheSpike/My project/Library/
-Unity/TheSpike/My project/Temp/
-Unity/TheSpike/My project/Logs/
-Unity/TheSpike/My project/UserSettings/
-Unity/TheSpike/My project/.utmp/
-Unity/TheSpike/My project/.vs/
-Unity/TheSpike/My project/build/
-Unity/TheSpike/My project/obj/
+presentation layer/TheSpike/My project/Library/
+presentation layer/TheSpike/My project/Temp/
+presentation layer/TheSpike/My project/Logs/
+presentation layer/TheSpike/My project/UserSettings/
+presentation layer/TheSpike/My project/.utmp/
+presentation layer/TheSpike/My project/.vs/
+presentation layer/TheSpike/My project/build/
+presentation layer/TheSpike/My project/obj/
 
 # Logs & Archives
 *.log

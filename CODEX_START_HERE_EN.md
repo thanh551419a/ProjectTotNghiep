@@ -4,8 +4,8 @@
 
 ## 0. Fast Project Onboarding Rule (Mode A vs. Mode B — Zero Repo Crawling)
 - **Mode A — Architecture Onboarding (When the Owner starts a new session and asks AI to read/understand/explain the project):**
-  - Read [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) + the canonical root `.md` maps (`AGENTS.md`, `MyGame/README.md`, `AI_READ_SCOPE.md`, `SIMULATION_SYSTEM_FLOW.md`, `COMPONENT_STORAGE_DATA_MAP.md`, `STATE_STORAGE_DATA_MAP.md`, `THE_SPIKE_DATA_FLOW.md`) in **1 parallel turn (`< 20s`)**.
-  - **DO NOT** crawl `MyGame/Source/**`, `Unity/**`, `Library/`, `build*/`, or `report/report_*.md` during onboarding!
+  - Read [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) + the canonical root `.md` maps (`AGENTS.md`, `core-os-lib/README.md`, `AI_READ_SCOPE.md`, `SIMULATION_SYSTEM_FLOW.md`, `COMPONENT_STORAGE_DATA_MAP.md`, `STATE_STORAGE_DATA_MAP.md`, `THE_SPIKE_DATA_FLOW.md`) in **1 parallel turn (`< 20s`)**.
+  - **DO NOT** crawl `core-os-lib/Source/**`, `presentation layer/**`, `Library/`, `build*/`, or `report/report_*.md` during onboarding!
 - **Mode B — Multi-Agent Coding / QA Task Execution (Default Orchestrator Mode):**
   - `Main Orchestrator` reads **ONLY** [AGENTS.md](file:///y:/Learn/ProjectTotNghiep/AGENTS.md) and [pkt_manifest.json](file:///y:/Learn/ProjectTotNghiep/docs/AgentPackets/pkt_manifest.json). Never run `rg`, `grep`, `find`, or `Get-ChildItem`, and **NEVER** read `MASTER_PROJECT_DOCS.md` or any SubAgent's `AGENT_DOC.md` inside `Main Orchestrator`.
 
@@ -36,7 +36,7 @@
 4. **Targeted Lazy-Load (`report/session/loaded_agents.json`):** Main spawns ONLY the required SubAgents with `fork_turns: "none"` and records them in `loaded_agents.json`. Reuse already-loaded agents via `followup_task`.
 5. **Parallel Work & Direct `unityMCP`:** Non-overlapping Coding SubAgents (`spike_presentation_a`, `spike_presentation_b`, `spike_contract_engineer`) work in parallel via `unityMCP` (`manage_gameobject`, `manage_components`, `manage_material`, `manage_asset`, `script_apply_edits`, `validate_script`) and return a `<= 15`-line report.
 6. **Guardian + Log-Only QA Gate (`0 FAIL`):**
-   - Run `scripts/ai_guard_and_report.ps1 -Action core_guard` (`0` unauthorized changes in `MyGame/Source/**`; if `ALLOW` was granted, rebuild both Windows `.dll` via NTFS hot-swap + Android `arm64-v8a` `.so`).
+   - Run `scripts/ai_guard_and_report.ps1 -Action core_guard` (`0` unauthorized changes in `core-os-lib/Source/**`; if `ALLOW` was granted, rebuild both Windows `.dll` via NTFS hot-swap + Android `arm64-v8a` `.so`).
    - Verify Unity Clean Architecture, `#if UNITY_5_3_OR_NEWER` harness guards, and `anim`-only blindness via `spike_unity_guardian` (`fork_turns: "none"`).
    - `spike_qa_release` (`fork_turns: "none"`) acquires `editor.lock`, verifies `0` compiler errors, runs `P02InputContractTest` / `UnityDecoderHarness` / `P02`–`P04` menu tests via Console logs only (zero screenshots/video).
 7. **Report (`report/report_<timestamp>.md`) & Owner Game-Feel Gate:**

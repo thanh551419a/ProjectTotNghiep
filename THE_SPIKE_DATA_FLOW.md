@@ -26,7 +26,7 @@
                                        │ extern "C" Get_data(Input)
                                        ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│               C++20 AUTHORITATIVE SIMULATION CORE (MyGame/Source)            │
+│               C++20 AUTHORITATIVE SIMULATION CORE (core-os-lib/Source)            │
 │  [Step 0]  VictoryCheck (15 pts)  |  [Step 0b] 1/6 Slow-Mo Frame-Gate        │
 │  [Step 1]  IntentStorage::clear()                                            │
 │  [Step 2]  FramePreparationSystem (Formation / Attach Ball & Base Serve Arc) │
@@ -83,7 +83,7 @@
 
 ## 2. Non-Negotiable Data-Flow Invariants
 
-1. **Unidirectional Gameplay Authority:** C++ (`MyGame/Source/`) owns 100% of positions, trajectories, net/floor collisions, jump gates, action cooldowns, slow-motion ticks, and match scoring. Unity never computes physics or fabricates ball velocities.
+1. **Unidirectional Gameplay Authority:** C++ (`core-os-lib/Source/`) owns 100% of positions, trajectories, net/floor collisions, jump gates, action cooldowns, slow-motion ticks, and match scoring. Unity never computes physics or fabricates ball velocities.
 2. **Upper-Layer `anim`-Only Blindness for Character Presentation:** `CharacterAnimationBinder` and action button cooldown overlays (`P02ActionButtonBootstrap` / `SpikeInputAdapter`) consume strictly the authoritative `SimCharacterPresentationData` (`animId` + `cooldownRemainMs/DurationMs`) exported by C++, never inferring legality from raw `posY` or `isGrounded`.
 3. **Single Transform Writer (`SimulationEntityReader`):** Only `SimulationEntityReader` (`[DefaultExecutionOrder(100)]`) writes authoritative entity `Transform.position` and `Transform.localScale` (camera/arena Z-tilt in `BallFeedbackPresenter` explicitly excludes `ENTITY_BALL`).
 4. **Event-Driven Snapshot Consumption:** Presenters react to `SimulationDataTable.OnSnapshotCommitted(ulong tick)` with zero per-frame allocations or `Find`/`GetComponent` lookups in hot loops.

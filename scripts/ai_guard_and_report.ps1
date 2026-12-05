@@ -11,15 +11,15 @@ $SessionFile = Join-Path $Root "report\session\loaded_agents.json"
 
 switch ($Action) {
     "core_guard" {
-        $myGameDir = Join-Path $Root "MyGame"
+        $myGameDir = Join-Path $Root "core-os-lib"
         if (Test-Path (Join-Path $myGameDir ".git")) {
             $diff = git -c safe.directory=* -C $myGameDir status --porcelain -- Source/
             if ($diff) {
-                Write-Output "[CORE_GUARD] FAIL: Unauthorized changes in MyGame/Source/:"
+                Write-Output "[CORE_GUARD] FAIL: Unauthorized changes in core-os-lib/Source/:"
                 Write-Output $diff
                 exit 1
             }
-            Write-Output "[CORE_GUARD] Checked MyGame/Source/ status (0 modified files)."
+            Write-Output "[CORE_GUARD] Checked core-os-lib/Source/ status (0 modified files)."
         }
         Write-Output "[CORE_GUARD] PASS"
     }
