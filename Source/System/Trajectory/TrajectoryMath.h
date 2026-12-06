@@ -38,9 +38,10 @@ const char* ActionStateToString(ActionState state);
 Team GetEntityTeam1(Entity entity);
 
 // =====================================================
-// DETECT PLAYER <-> BALL (khoảng cách % chiều cao player + góc)
+// DETECT PLAYER <-> BALL & NET BODY REACH GATE
 // =====================================================
 DetectionResult DetectPlayerBall(const ObjectData* data, int characterIndex, int ballIndex, SimMath::Size PercentChange);
+bool IsReachBlockedByNet(const SimMath::Vec2& originCenter, const SimMath::Vec2& ballCenter, Team entityTeam);
 
 // =====================================================
 // TRAJECTORY MATH (a, b, c & vận tốc bay của parabol)
@@ -68,6 +69,15 @@ BallTrajectoryComponent BuildSupportTrajectory(const TrajectoryData& scaledPrese
                                                float atk,
                                                const SimMath::Vec2& ballPos,
                                                int direction);
+
+BallTrajectoryComponent BuildServeTrajectory(const SimMath::Vec2& ballPos,
+                                             int direction);
+
+float ComputeIncomingBallFlightSpeedKmh(const BallTrajectoryComponent* ballTrajectory,
+                                        const SimMath::Vec2& ballPos);
+
+BallTrajectoryComponent BuildGuardBreakShankTrajectory(const SimMath::Vec2& ballPos,
+                                                       Team receiverTeam);
 
 float CalculateC(float v0, float decreaseCPercent = 0.0f);
 float CalculateB(float a, float c, float x0, float y0, int direction, int isSpike);

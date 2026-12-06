@@ -21,7 +21,7 @@ enum SimAnimId : int32_t
     SIM_ANIM_NONE         = 0,
     SIM_ANIM_IDLE         = 10,
     SIM_ANIM_MOVE         = 20,
-    SIM_ANIM_JUMP_UP      = 30,
+    SIM_ANIM_JUMPING      = 30,
     SIM_ANIM_FALL         = 31,
     SIM_ANIM_SPIKE        = 40,
     SIM_ANIM_BUMP         = 50,
@@ -29,7 +29,8 @@ enum SimAnimId : int32_t
     SIM_ANIM_SPIKE_LIGHT  = 60,
     SIM_ANIM_SPIKE_MEDIUM = 70,
     SIM_ANIM_SPIKE_STRONG = 80,
-    SIM_ANIM_SERVE        = 90
+    SIM_ANIM_SERVE        = 90,
+    SIM_ANIM_TOSS         = 100
 };
 #endif
 
@@ -89,7 +90,11 @@ struct SimCharacterPresentationData
     int32_t cooldownAction;      // SimActionState of active skill cooldown (byte offset 128)
     float cooldownRemainMs;      // Remaining skill cooldown in ms (byte offset 132)
     float cooldownDurationMs;    // Total skill cooldown duration in ms (byte offset 136)
-    int32_t reserved;            // Zero-padded to 20 bytes (byte offset 140)
+    union
+    {
+        int32_t staminaPercent;  // Authoritative Character Stamina 0..100% (byte offset 140)
+        int32_t reserved;        // Legacy alias preserving 20-byte struct compatibility (byte offset 140)
+    };
 };
 
 struct SimBallGamePlayStateData
@@ -193,6 +198,7 @@ static_assert(offsetof(SimCharacterPresentationData, animId) == 0, "ABI offset m
 static_assert(offsetof(SimCharacterPresentationData, cooldownAction) == 4, "ABI offset mismatch: cooldownAction must be at +4 (byte 128)");
 static_assert(offsetof(SimCharacterPresentationData, cooldownRemainMs) == 8, "ABI offset mismatch: cooldownRemainMs must be at +8 (byte 132)");
 static_assert(offsetof(SimCharacterPresentationData, cooldownDurationMs) == 12, "ABI offset mismatch: cooldownDurationMs must be at +12 (byte 136)");
+static_assert(offsetof(SimCharacterPresentationData, staminaPercent) == 16, "ABI offset mismatch: staminaPercent must be at +16 (byte 140)");
 static_assert(offsetof(SimEntityData, ballGameplayState) == 144, "ABI offset mismatch: ballGameplayState must be at byte 144");
 
 #ifndef SPIKE_API

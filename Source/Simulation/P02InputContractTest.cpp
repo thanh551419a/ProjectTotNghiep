@@ -554,20 +554,21 @@ void TestContextualJumpSpikeAndConflict(const InputMapping& mapping)
             const int expectedSlowMoHits = (200 * SystemConfig::SLOW_MO_CHANCE_PERCENT) / 100;
             CHECK(hitSlowMoCount >= expectedSlowMoHits - 25 && hitSlowMoCount <= expectedSlowMoHits + 25);
 
-            // Verify 1/6 speed countdown gate over kExpectedSlowMoFrames (60 frames = 1.0s)
+            // Verify 1/10 speed countdown gate over kExpectedSlowMoFrames (10 frames: 9 frozen + 1 active)
+            CHECK(kExpectedSlowMoFrames == 10);
             resetStorage.TriggerSlowMotion(kExpectedSlowMoFrames);
             int activeStepFrames = 0;
             int frozenFrames     = 0;
             while (resetStorage.GetSlowMoFramesRemaining() > 0)
             {
                 const int rem = resetStorage.DecrementSlowMoFrames();
-                if ((rem % 6) == 0)
+                if ((rem % SystemConfig::SLOW_MO_SPEED_DIVISOR) == 0)
                     ++activeStepFrames;
                 else
                     ++frozenFrames;
             }
-            CHECK(activeStepFrames == (kExpectedSlowMoFrames / 6) &&
-                  frozenFrames == (kExpectedSlowMoFrames - (kExpectedSlowMoFrames / 6)) &&
+            CHECK(activeStepFrames == 1 &&
+                  frozenFrames == 9 &&
                   resetStorage.GetSlowMoFramesRemaining() == 0);
 
             // Verify ground-impact / scoring clears slow-motion and does NOT schedule a second slow-motion / camera zoom
@@ -815,12 +816,13 @@ void TestContextualJumpSpikeAndConflict(const InputMapping& mapping)
                 CHECK(sRally->touchCount == 0);
                 CHECK(std::fabs(sBallTraj->speed - (scaledServeCfg.tossV0 / 100.0f) * 4.0f) < 1e-4f);
 
-                // 9m Line Rule Check A: While grounded and touchCount == 0, player cannot walk past LEFT_9M_LINE_X (650.0f)
-                sPlayerPos->position = SimMath::Vec2(BigRect::LEFT_9M_LINE_X, SystemConfig::MIN_Y);
+                // 9m Line Rule Check A: While grounded and touchCount == 0, player cannot walk past LEFT_9M_LINE_X - playerWidth (610.0f)
+                const float leftServerMaxX = BigRect::LEFT_9M_LINE_X - 40.0f;
+                sPlayerPos->position = SimMath::Vec2(leftServerMaxX, SystemConfig::MIN_Y);
                 serveIntents.clear();
                 serveIntents.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{14.0f, FinalIntent::None});
                 ApplyHorizontalMovement(&serveIntents, &serveStorage, nullptr);
-                CHECK(std::fabs(sPlayerPos->position.x - BigRect::LEFT_9M_LINE_X) < 1e-4f);
+                CHECK(std::fabs(sPlayerPos->position.x - leftServerMaxX) < 1e-4f);
 
                 // 9m Line Rule Check B: While airborne (pos.y > MIN_Y) and touchCount == 0, player CAN jump across LEFT_9M_LINE_X into court (> 650.0f)
                 sPlayerPos->position = SimMath::Vec2(BigRect::LEFT_9M_LINE_X + 50.0f, SystemConfig::MIN_Y + 80.0f);
@@ -830,12 +832,12 @@ void TestContextualJumpSpikeAndConflict(const InputMapping& mapping)
                 CHECK(sPlayerPos->position.x > BigRect::LEFT_9M_LINE_X + 50.0f);
 
                 // 9m Line Rule Check C: If player lands on ground (pos.y <= MIN_Y) while touchCount == 0 (missed/whiffed jump serve)
-                // even with FinalIntent::None and no horizontal movement input, ApplyVerticalVelocity snaps x back to LEFT_9M_LINE_X (650.0f)!
+                // even with FinalIntent::None and no horizontal movement input, ApplyVerticalVelocity snaps x back to LEFT_9M_LINE_X - playerWidth (610.0f)!
                 serveIntents.clear();
                 serveIntents.GetVelocityIntentPool().add(GameConfig::PLAYER, VelocityIntent{0.0f, -100.0f});
                 ApplyVerticalVelocity(&serveIntents, &serveStorage);
                 CHECK(sPlayerPos->position.y == SystemConfig::MIN_Y);
-                CHECK(std::fabs(sPlayerPos->position.x - BigRect::LEFT_9M_LINE_X) < 1e-4f);
+                CHECK(std::fabs(sPlayerPos->position.x - leftServerMaxX) < 1e-4f);
 
                 // 9m Line Rule Check D: When player jumps into court and spikes the tossed ball in mid-air, touchCount becomes 1 (> 0)
                 // and landing inside the court (> 650.0f) is allowed for normal rally play!
@@ -1498,7 +1500,7 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
     (void)Get_data(Input{});
     data jumpTick = Get_data(InputWith({5})); // Jump
     CHECK(jumpTick.entities[0].jumpFrame.remainingFrames > 0);
-    CHECK(jumpTick.entities[0].characterPresentation.animId == SIM_ANIM_JUMP_UP);
+    CHECK(jumpTick.entities[0].characterPresentation.animId == SIM_ANIM_JUMPING);
     // Plain Jump ascent lock must NOT report skill button cooldown:
     CHECK(jumpTick.entities[0].characterPresentation.cooldownAction == SIM_ACTION_NONE);
     CHECK(jumpTick.entities[0].characterPresentation.cooldownRemainMs == 0.0f);
@@ -1567,6 +1569,36 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
     CHECK(serveLaunch.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
     CHECK(serveLaunch.entities[2].ballTrajectory.speed > 0.0f);
     CHECK(serveLaunch.rallyState.touchCount == 0u);
+
+    // 6b. Toss hover + SIM_ANIM_TOSS: hold Bump pins ball at fixed hand point; release stops TOSS and continues without jump.
+    {
+        static_assert(SIM_ANIM_JUMPING == 30 && SIM_ANIM_FALL == 31 && SIM_ANIM_TOSS == 100, "SimAnimId values locked");
+        Sim_Reset();
+        data h0 = Get_data(Input{});
+        CHECK(h0.entities[0].characterPresentation.animId != SIM_ANIM_TOSS);
+        data h = h0;
+        for (int i = 0; i < 6; ++i)
+        {
+            h = Get_data(InputWith({3}));
+            float ex = 0.0f, ey = 0.0f;
+            SystemConfig::ComputeServeTossHoverPos(h.entities[0].position.position.x, h.entities[0].position.position.y,
+                                                   h.entities[0].size.size.x, h.entities[0].size.size.y,
+                                                   MatchObjectConfig::BallSize.x, false, ex, ey);
+            CHECK(h.entities[0].characterPresentation.animId == SIM_ANIM_TOSS);
+            CHECK(std::fabs(h.entities[2].position.position.x - ex) < 0.01f);
+            CHECK(std::fabs(h.entities[2].position.position.y - ey) < 0.01f);
+        }
+        const float hoverX = h.entities[2].position.position.x;
+        const float hoverY = h.entities[2].position.position.y;
+        data rel = Get_data(Input{});
+        CHECK(rel.entities[0].characterPresentation.animId != SIM_ANIM_TOSS);
+        CHECK(rel.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
+        CHECK(std::fabs(rel.entities[2].position.position.x - hoverX) < 5.0f);
+        CHECK(std::fabs(rel.entities[2].position.position.y - hoverY) < 5.0f);
+        Sim_Reset();
+        data afterReset = Get_data(Input{});
+        CHECK(afterReset.entities[0].characterPresentation.animId != SIM_ANIM_TOSS);
+    }
 
     // 7. Direct RAM Pointer Contract (Sim_GetAttackServeConfigPtr, 24 bytes = 6 floats: baseA, maxA, baseC, maxC, totalStep, tossV0) & Starting Stats Contract:
     CHECK(sizeof(SystemConfig::SimAttackServeConfig) == 24u);
@@ -1831,9 +1863,22 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
             return TrajectorySample{cfg.maxA, cfg.maxC - SystemConfig::MIN_Y, landX};
         };
 
+        auto sampleServe = [](float rawStartY) -> TrajectorySample {
+            ComponentStorage st;
+            st.InitComponent();
+            auto* bPos   = st.GetBallPositionPool().get(GameConfig::BALL);
+            auto* bTraj  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+            auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+            bState->stateFrame = BallStateFrame::Alive;
+            bPos->position     = SimMath::Vec2(375.0f, SystemConfig::ScaleHeightByReality(rawStartY));
+            const BallTrajectoryComponent resolved = BuildServeTrajectory(bPos->position, /*direction=*/1);
+            ApplyBallHitTrajectory(ActionState::Serve, resolved, &st);
+            return TrajectorySample{bTraj->a, bTraj->c - SystemConfig::MIN_Y, bState->landingX};
+        };
+
         const float disp1x      = SystemConfig::ComputeMaxJumpDisplacementAboveMinYPx(200.0f, 160.0f);
         const float jumpLift1x  = measureJumpPeakLift();
-        const auto serve1x      = sampleSupport(ActionState::Serve, TrajectoryConfig::GetServe(), TrajectoryConfig::GetServeBoost(), 320.0f, TrajectoryConfig::DECREASE_C_FOR_SPIKE);
+        const auto serve1x      = sampleServe(345.0f);
         const auto bump1x       = sampleSupport(ActionState::Bump, TrajectoryConfig::GetBump(), TrajectoryBoost{1.0f, 1.0f}, 300.0f, TrajectoryConfig::DECREASE_C_FOR_BUMP);
         const auto set1x        = sampleSupport(ActionState::Set, TrajectoryConfig::GetSet(), TrajectoryBoost{1.0f, 1.0f}, 340.0f, TrajectoryConfig::DECREASE_C_FOR_SET);
         const auto strong1x     = sampleSpike(ActionState::SpikeStrong, 500.0f, 180.0f);
@@ -1847,7 +1892,7 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
 
         const float disp2x      = SystemConfig::ComputeMaxJumpDisplacementAboveMinYPx(200.0f, 160.0f);
         const float jumpLift2x  = measureJumpPeakLift();
-        const auto serve2x      = sampleSupport(ActionState::Serve, TrajectoryConfig::GetServe(), TrajectoryConfig::GetServeBoost(), 320.0f, TrajectoryConfig::DECREASE_C_FOR_SPIKE);
+        const auto serve2x      = sampleServe(345.0f);
         const auto bump2x       = sampleSupport(ActionState::Bump, TrajectoryConfig::GetBump(), TrajectoryBoost{1.0f, 1.0f}, 300.0f, TrajectoryConfig::DECREASE_C_FOR_BUMP);
         const auto set2x        = sampleSupport(ActionState::Set, TrajectoryConfig::GetSet(), TrajectoryBoost{1.0f, 1.0f}, 340.0f, TrajectoryConfig::DECREASE_C_FOR_SET);
         const auto strong2x     = sampleSpike(ActionState::SpikeStrong, 500.0f, 180.0f);
@@ -2548,7 +2593,7 @@ void TestSpikeCrossManualShoulderFanAndUnifiedConfigContract()
         CHECK(botBumpYAtNet > netTopY);
         CHECK(bState->landingX >= BigRect::LEFT_9M_LINE_X && bState->landingX < netX);
 
-        // 4c. Live Get_data rally: Player serves -> AI (OPPONENT_1) jump-intercepts and spikes ball cleanly over net into Left court!
+        // 4c. Live Get_data rally: Player serves (low 539px float arc) -> AI (OPPONENT_1) cleanly returns ball over net into Left court!
         Sim_Shutdown();
         CHECK(Sim_Initialize(nullptr));
         SeedRuntimeTestStats();
@@ -2556,32 +2601,20 @@ void TestSpikeCrossManualShoulderFanAndUnifiedConfigContract()
         Sim_Reset();
         (void)Get_data(Input{});
         data snap = Get_data(InputWith({4})); // Serve
-        bool botJumped                = false;
-        bool botSpikedIntoLeftCourt   = false;
+        bool botReturnedIntoLeftCourt = false;
         for (int t = 0; t < 240; ++t)
         {
             snap = Get_data(Input{});
-            if (snap.entities[1].isGrounded == 0)
-            {
-                botJumped = true;
-            }
-            const int32_t botStatus = snap.entities[1].actionState.status;
-            const bool isBotSpikeAction =
-                (botStatus == SIM_ACTION_SPIKE || botStatus == SIM_ACTION_SPIKE_LIGHT ||
-                 botStatus == SIM_ACTION_SPIKE_MEDIUM || botStatus == SIM_ACTION_SPIKE_STRONG);
             if (snap.rallyState.lastTouch == GameConfig::OPPONENT_1 &&
-                isBotSpikeAction &&
-                snap.entities[1].isGrounded == 0 &&
                 snap.entities[2].ballTrajectory.speed < 0.0f &&
                 snap.entities[2].ballGameplayState.landingX >= BigRect::LEFT_9M_LINE_X &&
                 snap.entities[2].ballGameplayState.landingX < netX)
             {
-                botSpikedIntoLeftCourt = true;
+                botReturnedIntoLeftCourt = true;
                 break;
             }
         }
-        CHECK(botJumped);
-        CHECK(botSpikedIntoLeftCourt);
+        CHECK(botReturnedIntoLeftCourt);
         Sim_Shutdown();
     }
 }
@@ -2618,8 +2651,24 @@ void TestBotJumpSpikeInterceptAndRandomStrike()
         Sim_Reset();
 
         (void)Get_data(Input{});
-        data snap = Get_data(InputWith({4})); // Player standing Serve
-        const float incomingLandingX = snap.entities[2].ballGameplayState.landingX;
+        // Seed high incoming rally arc (equivalent to previous 815px high lob) so OPPONENT_1 jump-intercepts across all 4 profiles:
+        auto& rtStorage   = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        auto* bPosArc     = rtStorage.GetBallPositionPool().get(GameConfig::BALL);
+        auto* bTrajArc    = rtStorage.GetBallTrajectoryPool().get(GameConfig::BALL);
+        auto* bStateArc   = rtStorage.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+        auto* rStateArc   = rtStorage.GetRallyStatePool().get(DEFAULT_MATCH);
+        bStateArc->stateFrame = BallStateFrame::Alive;
+        rStateArc->lastTouch  = GameConfig::PLAYER;
+        rStateArc->touchCount = 1u;
+        bPosArc->position     = SimMath::Vec2(375.0f, SystemConfig::ScaleHeightByReality(345.0f));
+        bTrajArc->type        = TrajectoryType::Parabolic;
+        bTrajArc->a           = SystemConfig::ScaleCurvatureAByReality(-0.0009f);
+        bTrajArc->b           = -1120.0f;
+        bTrajArc->c           = SystemConfig::ScaleHeightByReality(815.0f);
+        bTrajArc->speed       = 20.0f;
+        UpdateLandingX(&rtStorage);
+        const float incomingLandingX = bStateArc->landingX;
+        data snap{};
 
         bool sawBotJump             = false;
         bool sawAirborneSpikeReturn = false;
@@ -2822,6 +2871,504 @@ void TestBotJumpSpikeInterceptAndRandomStrike()
     }
 }
 
+void TestSlowMoServeClampFloatServeAndConstantSlideContract()
+{
+    // 1. Slow-Motion Config & Live Runtime Gate (10 frames total: 9 frozen ticks + 1 active tick; ground impact 0%)
+    CHECK(SystemConfig::SLOW_MO_SCORE_CHANCE_PERCENT == 0);
+    CHECK(SystemConfig::SLOW_MO_SPEED_DIVISOR == 10);
+    CHECK(SystemConfig::SLOW_MO_DURATION_MS == 167);
+    constexpr int kSlowMoFrames = (SystemConfig::SLOW_MO_DURATION_MS * SystemConfig::TICK_RATE) / 1000;
+    CHECK(kSlowMoFrames == 10);
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        SeedRuntimeTestStats();
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        Sim_Reset();
+        data d0 = Get_data(Input{});
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        auto* pPos = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+        pPos->position.x = 200.0f;
+        st.TriggerSlowMotion(kSlowMoFrames);
+
+        int frozenCount = 0;
+        int steppedCount = 0;
+        float prevX = pPos->position.x;
+        for (int t = 0; t < kSlowMoFrames; ++t)
+        {
+            data dn = Get_data(InputWith({2})); // Hold MoveRight throughout slow-mo window
+            if (std::fabs(dn.entities[0].position.position.x - prevX) < 1e-5f)
+                ++frozenCount;
+            else
+                ++steppedCount;
+            prevX = dn.entities[0].position.position.x;
+        }
+        CHECK(frozenCount == 9);
+        CHECK(steppedCount == 1);
+        CHECK(Sim_GetSlowMoFramesRemaining() == 0);
+        (void)d0;
+        Sim_Shutdown();
+    }
+
+    // 2. Left Server Horizontal Boundary (LEFT_9M_LINE_X - playerWidth = 650 - 40 = 610.0f) vs Right Server (2090.0f)
+    {
+        ComponentStorage st;
+        st.InitComponent();
+        SeedTestStats(st);
+        IntentStorage intents;
+
+        auto* mState = st.GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
+        auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+        auto* rState = st.GetRallyStatePool().get(DEFAULT_MATCH);
+        auto* pPos   = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+        auto* oPos   = st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1);
+        const float expectedLeftMaxX = BigRect::LEFT_9M_LINE_X - 40.0f; // 610.0f
+        CHECK(std::fabs(expectedLeftMaxX - 610.0f) < 1e-4f);
+
+        // 2a. Reset (stateFrame == 0): Left server clamped at 610.0f
+        mState->servingTeam = Team::LEFT;
+        bState->stateFrame  = BallStateFrame::Reset;
+        rState->Reset();
+        pPos->position = SimMath::Vec2(605.0f, SystemConfig::MIN_Y);
+        intents.clear();
+        intents.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{20.0f, FinalIntent::None});
+        ApplyHorizontalMovement(&intents, &st, nullptr);
+        CHECK(std::fabs(pPos->position.x - expectedLeftMaxX) < 1e-4f);
+
+        // 2b. Alive && touchCount == 0 grounded: Left server clamped at 610.0f (and Slide also clamped at 610.0f)
+        bState->stateFrame = BallStateFrame::Alive;
+        rState->touchCount = 0u;
+        pPos->position     = SimMath::Vec2(605.0f, SystemConfig::MIN_Y);
+        intents.clear();
+        intents.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{20.0f, FinalIntent::None});
+        ApplyHorizontalMovement(&intents, &st, nullptr);
+        CHECK(std::fabs(pPos->position.x - expectedLeftMaxX) < 1e-4f);
+
+        st.StartSlide(GameConfig::PLAYER, 1);
+        if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+        {
+            act->status     = ActionState::Slide;
+            act->remainTime = SystemConfig::SLIDE_DURATION_MS;
+        }
+        intents.clear();
+        ApplyHorizontalMovement(&intents, &st, nullptr);
+        CHECK(std::fabs(pPos->position.x - expectedLeftMaxX) < 1e-4f);
+        st.ClearAllSlideStates();
+        if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+        {
+            act->status     = ActionState::None;
+            act->remainTime = 0.0f;
+        }
+
+        // 2c. Whiff-landing snap in ApplyVerticalVelocity: airborne at x = 680 -> lands at MIN_Y -> snapped to 610.0f!
+        pPos->position = SimMath::Vec2(680.0f, SystemConfig::MIN_Y + 30.0f);
+        intents.clear();
+        intents.GetVelocityIntentPool().add(GameConfig::PLAYER, VelocityIntent{0.0f, -60.0f});
+        ApplyVerticalVelocity(&intents, &st);
+        CHECK(std::fabs(pPos->position.y - SystemConfig::MIN_Y) < 1e-4f);
+        CHECK(std::fabs(pPos->position.x - expectedLeftMaxX) < 1e-4f);
+
+        // 2d. Right server (OPPONENT_1) remains clamped at RIGHT_9M_LINE_X (2090.0f)
+        mState->servingTeam = Team::RIGHT;
+        bState->stateFrame  = BallStateFrame::Reset;
+        oPos->position      = SimMath::Vec2(BigRect::RIGHT_9M_LINE_X + 5.0f, SystemConfig::MIN_Y);
+        intents.clear();
+        intents.GetCharacterIntentPool().add(GameConfig::OPPONENT_1, CharacterIntent{-20.0f, FinalIntent::None});
+        ApplyHorizontalMovement(&intents, &st, nullptr);
+        CHECK(std::fabs(oPos->position.x - BigRect::RIGHT_9M_LINE_X) < 1e-4f);
+    }
+
+    // 3. Normal Serve Trajectory (Constant v0, Standing Apex 539px, Option A Jump-Float, Full Net Clearance)
+    {
+        Sim_SetMultiplierReality(1.0f);
+        const float netTop      = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y; // 489.0f
+        const float minNetBallX = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.x; // 1337.2f
+        const float maxNetBallX = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.x;  // 1374.0f
+
+        ComponentStorage st50, st200;
+        st50.InitComponent();
+        st200.InitComponent();
+        st50.SetCharacterStats(GameConfig::PLAYER,  50.0f, 100.0f,  50.0f, 100.0f);
+        st200.SetCharacterStats(GameConfig::PLAYER, 200.0f, 100.0f, 200.0f, 200.0f);
+        IntentStorage int50, int200;
+        UpdateTrajectoryFromIntent sys50(&int50, &st50);
+        UpdateTrajectoryFromIntent sys200(&int200, &st200);
+
+        auto fireLeftServe = [](ComponentStorage& st, IntentStorage& ints, UpdateTrajectoryFromIntent& sys,
+                                float px, float py, float bx, float by) -> BallTrajectoryComponent {
+            st.GetMatchGamePlayStatePool().get(DEFAULT_MATCH)->servingTeam = Team::LEFT;
+            st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame   = BallStateFrame::Reset;
+            st.GetRallyStatePool().get(DEFAULT_MATCH)->Reset();
+            st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(px, py);
+            st.GetBallPositionPool().get(GameConfig::BALL)->position        = SimMath::Vec2(bx, by);
+            ints.clear();
+            ints.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{0.0f, FinalIntent::Serve});
+            ObjectData* obj = GetPositionData(&st);
+            sys.update(obj, SystemConfig::FIXED_DT, nullptr);
+            return *st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        };
+
+        // 3a. Pure constant v0 across atk=50 vs atk=200 AND standing (y=345) vs high-jump (y=585):
+        const auto stand50  = fireLeftServe(st50,  int50,  sys50,  330.0f, 265.0f, 375.0f, 345.0f);
+        const auto stand200 = fireLeftServe(st200, int200, sys200, 330.0f, 265.0f, 375.0f, 345.0f);
+        const auto jump50   = fireLeftServe(st50,  int50,  sys50,  610.0f, 505.0f, 655.0f, 585.0f);
+        const auto jump200  = fireLeftServe(st200, int200, sys200, 610.0f, 505.0f, 655.0f, 585.0f);
+        CHECK(std::fabs(stand50.speed - 20.0f) < 1e-5f);
+        CHECK(std::fabs(stand200.speed - stand50.speed) < 1e-6f);
+        CHECK(std::fabs(jump50.speed - stand50.speed) < 1e-6f);
+        CHECK(std::fabs(jump200.speed - stand50.speed) < 1e-6f);
+
+        // 3b. Standing Serve across entire Left serve zone [10..610]: exact 539px apex, clears [1337.2, 1374.0], lands in [1965..2045]
+        for (float px : {10.0f, 150.0f, 330.0f, 480.0f, 610.0f})
+        {
+            const float bx = px + 45.0f;
+            const auto tr  = fireLeftServe(st50, int50, sys50, px, 265.0f, bx, 345.0f);
+            const float landX = st50.GetBallGameplayStatePool().get(DEFAULT_MATCH)->landingX;
+            const float yMinNet = std::min(tr.a * (minNetBallX + tr.b) * (minNetBallX + tr.b) + tr.c,
+                                           tr.a * (maxNetBallX + tr.b) * (maxNetBallX + tr.b) + tr.c);
+            CHECK(std::fabs(tr.c - 539.0f) < 1e-3f);
+            CHECK(yMinNet > netTop + 5.0f);
+            CHECK(landX >= 1965.0f - 0.1f && landX <= 2045.0f + 0.1f);
+        }
+
+        // 3c. Option A High-Jump Serve (ballY = 585 > 539 at 9m line): 1-branch downward (c == 585, -b == 655), clears net, lands in [1965..2045]
+        const float jumpLandX = st200.GetBallGameplayStatePool().get(DEFAULT_MATCH)->landingX;
+        const float jumpMinNet = std::min(jump200.a * (minNetBallX + jump200.b) * (minNetBallX + jump200.b) + jump200.c,
+                                          jump200.a * (maxNetBallX + jump200.b) * (maxNetBallX + jump200.b) + jump200.c);
+        CHECK(std::fabs(jump200.c - 585.0f) < 1e-4f);
+        CHECK(std::fabs((-jump200.b) - 655.0f) < 1e-4f); // Vertex right at server's hand (1-branch downward!)
+        CHECK(jumpMinNet > netTop + 5.0f);
+        CHECK(jumpLandX >= 1965.0f - 0.1f && jumpLandX <= 2045.0f + 0.1f);
+
+        // Back-wall high jump (px=10, bx=55, by=585): safety fallback guarantees net clearance without clipping
+        const auto backWallJump = fireLeftServe(st200, int200, sys200, 10.0f, 505.0f, 55.0f, 585.0f);
+        const float backWallNet = std::min(backWallJump.a * (minNetBallX + backWallJump.b) * (minNetBallX + backWallJump.b) + backWallJump.c,
+                                           backWallJump.a * (maxNetBallX + backWallJump.b) * (maxNetBallX + backWallJump.b) + backWallJump.c);
+        CHECK(backWallNet > netTop + 5.0f);
+
+        // 3d. Symmetric RIGHT -> LEFT Serve (direction = -1): clears net and lands in [695..775]
+        const BallTrajectoryComponent rightStand = BuildServeTrajectory(SimMath::Vec2(2376.2f, 325.0f), -1);
+        SimMath::Vec2 rightLand = CalculateLandingPoint(SimMath::Vec2(2376.2f, 325.0f),
+                                                        const_cast<BallTrajectoryComponent*>(&rightStand), SystemConfig::MIN_Y);
+        const float rightMinNet = std::min(rightStand.a * (minNetBallX + rightStand.b) * (minNetBallX + rightStand.b) + rightStand.c,
+                                           rightStand.a * (maxNetBallX + rightStand.b) * (maxNetBallX + rightStand.b) + rightStand.c);
+        CHECK(std::fabs(rightStand.speed - (-20.0f)) < 1e-5f);
+        CHECK(std::fabs(rightStand.c - 539.0f) < 1e-3f);
+        CHECK(rightMinNet > netTop + 5.0f);
+        CHECK(rightLand.x >= 695.0f - 0.1f && rightLand.x <= 775.0f + 0.1f);
+    }
+
+    // 4. Slide Displacement Parameter is a Pure Constant (11.55 px/tick, 311.85 px total), Independent of Player Stats
+    {
+        auto measureSlideDisplacement = [](float spdStat, float jmpStat, float atkStat, float defStat, float& outStep1) -> float {
+            Sim_Shutdown();
+            CHECK(Sim_Initialize(nullptr));
+            Sim_SetCharacterStats(GameConfig::PLAYER, atkStat, defStat, spdStat, jmpStat);
+            Sim_SetCharacterStats(GameConfig::OPPONENT_1, 100.0f, 100.0f, 100.0f, 100.0f);
+            CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+            Sim_Reset();
+
+            // Start rally via Serve (button 4) so stateFrame == Alive && touchCount == 1
+            (void)Get_data(InputWith({4}));
+            auto& st   = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+            auto* pPos = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+            auto* bPos = st.GetBallPositionPool().get(GameConfig::BALL);
+            auto* bTr  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+            pPos->position = SimMath::Vec2(700.0f, SystemConfig::MIN_Y);
+            bPos->position = SimMath::Vec2(1800.0f, 600.0f); // Keep ball aloft so rally stays Alive for full 45 ticks
+            bTr->a         = 0.0f;
+            bTr->speed     = 0.0f;
+
+            const float startX = pPos->position.x;
+            data s1 = Get_data(InputWith({10, 2})); // Slide + MoveRight
+            outStep1 = s1.entities[0].position.position.x - startX;
+            data cur = s1;
+            for (int t = 0; t < 50 && cur.entities[0].actionState.status == static_cast<int32_t>(ActionState::Slide); ++t)
+            {
+                cur = Get_data(Input{});
+            }
+            const float totalDx = cur.entities[0].position.position.x - startX;
+            Sim_Shutdown();
+            return totalDx;
+        };
+
+        float step50 = 0.0f, step200 = 0.0f;
+        const float totalDx50  = measureSlideDisplacement( 50.0f, 100.0f,  50.0f,  50.0f, step50);
+        const float totalDx200 = measureSlideDisplacement(200.0f, 200.0f, 250.0f, 200.0f, step200);
+        CHECK(std::fabs(step50 - SystemConfig::SLIDE_STEP_SPEED_PX) < 1e-4f);
+        CHECK(std::fabs(step200 - SystemConfig::SLIDE_STEP_SPEED_PX) < 1e-4f);
+        CHECK(std::fabs(totalDx50 - totalDx200) < 1e-4f);
+        CHECK(std::fabs(totalDx50 - 27.0f * SystemConfig::SLIDE_STEP_SPEED_PX) < 1e-2f);
+    }
+}
+
+void TestNetReachColliderAndStaminaType3Contract()
+{
+    // 1. ABI Byte-Locks + staminaPercent at +140 + MIN_X_RIGHT == 1374.0f
+    CHECK(sizeof(Input) == 36u);
+    CHECK(sizeof(SimCharacterPresentationData) == 20u);
+    CHECK(sizeof(SimEntityData) == 156u);
+    CHECK(sizeof(data) == 4772u);
+    CHECK(offsetof(SimEntityData, characterPresentation) + offsetof(SimCharacterPresentationData, staminaPercent) == 140u);
+    CHECK(std::fabs(SystemConfig::MIN_X_RIGHT - 1374.0f) < 1e-4f);
+
+    {
+        ComponentStorage st;
+        st.InitComponent();
+        SeedTestStats(st);
+        IntentStorage intents;
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount        = 1u;
+        auto* oPos = st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1);
+        oPos->position = SimMath::Vec2(1380.0f, SystemConfig::MIN_Y);
+        intents.GetCharacterIntentPool().add(GameConfig::OPPONENT_1, CharacterIntent{-20.0f, FinalIntent::None});
+        ApplyHorizontalMovement(&intents, &st, nullptr);
+        CHECK(std::fabs(oPos->position.x - 1374.0f) < 1e-4f); // Flush with net right edge [1366..1374], zero overlap!
+    }
+
+    // 2. Net Body Reach Collider (<= 489px blocked across NET_X=1370; > 489px clean above-net overpass kill allowed)
+    {
+        Sim_SetMultiplierReality(1.0f);
+        const float ballHalf = MatchObjectConfig::BallSize.x * 0.5f; // 14.4f
+
+        // Direct geometric unit checks (LEFT & RIGHT symmetry + diagonal yCross check)
+        CHECK(IsReachBlockedByNet({1346.0f, 345.0f}, {1385.0f, 350.0f}, Team::LEFT) == true);   // Through low net
+        CHECK(IsReachBlockedByNet({1346.0f, 440.0f}, {1395.0f, 510.0f}, Team::LEFT) == true);   // Diagonal yCross <= 489
+        CHECK(IsReachBlockedByNet({1346.0f, 560.0f}, {1385.0f, 540.0f}, Team::LEFT) == false);  // Clean above-net kill!
+        CHECK(IsReachBlockedByNet({1346.0f, 345.0f}, {1365.0f, 350.0f}, Team::LEFT) == false);  // Own side allowed!
+        CHECK(IsReachBlockedByNet({1394.0f, 325.0f}, {1355.0f, 350.0f}, Team::RIGHT) == true);  // RIGHT through low net
+        CHECK(IsReachBlockedByNet({1394.0f, 550.0f}, {1355.0f, 535.0f}, Team::RIGHT) == false); // RIGHT clean above-net kill!
+
+        ComponentStorage st;
+        st.InitComponent();
+        SeedTestStats(st);
+        IntentStorage intents;
+        UpdateTrajectoryFromIntent trajSys(&intents, &st);
+
+        auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+        auto* rState = st.GetRallyStatePool().get(DEFAULT_MATCH);
+        auto* pPos   = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+        auto* bPos   = st.GetBallPositionPool().get(GameConfig::BALL);
+        auto* bTraj  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+
+        // 2a. Grounded Bump, Set, and Slide near net (x = 1326) MUST NOT touch a low ball across NET_X (ballCenter.x = 1384.4 > 1370, y <= 489)
+        bState->stateFrame = BallStateFrame::Alive;
+        bState->landingX   = 1380.0f;
+        rState->lastTouch  = GameConfig::OPPONENT_1;
+        rState->touchCount = 1u;
+        pPos->position     = SimMath::Vec2(SystemConfig::MAX_X_LEFT, SystemConfig::MIN_Y); // x = 1326
+        bPos->position     = SimMath::Vec2(1370.0f, 320.0f); // ballCenter = (1384.4, 334.4): within reach/Slide AABB, but on RIGHT side <= 489!
+        bTraj->type        = TrajectoryType::Parabolic;
+        bTraj->a           = -0.002f;
+        bTraj->b           = -1370.0f;
+        bTraj->c           = 420.0f;
+        bTraj->speed       = -4.0f;
+
+        for (FinalIntent blockedIntent : {FinalIntent::Bump, FinalIntent::Set, FinalIntent::SpikeMedium})
+        {
+            if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+            {
+                act->status     = ActionState::None;
+                act->remainTime = 0.0f;
+            }
+            intents.clear();
+            intents.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{0.0f, blockedIntent});
+            ObjectData* obj = GetPositionData(&st);
+            trajSys.update(obj, SystemConfig::FIXED_DT, nullptr);
+            CHECK(rState->lastTouch == GameConfig::OPPONENT_1); // Blocked by net!
+        }
+
+        // Slide dataTemp spans [1266..1426] across net -> MUST ALSO BE BLOCKED by net!
+        st.StartSlide(GameConfig::PLAYER, 1);
+        if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+        {
+            act->status     = ActionState::Slide;
+            act->remainTime = SystemConfig::SLIDE_DURATION_MS;
+        }
+        intents.clear();
+        ObjectData* slideObj = GetPositionData(&st);
+        trajSys.update(slideObj, SystemConfig::FIXED_DT, nullptr);
+        CHECK(!st.IsSlideBallConsumed(GameConfig::PLAYER));
+        CHECK(rState->lastTouch == GameConfig::OPPONENT_1);
+        st.ClearAllSlideStates();
+        if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+        {
+            act->status     = ActionState::None;
+            act->remainTime = 0.0f;
+        }
+
+        // 2b. High-jump SpikeStrong above net (PLAYER at x=1326, y=460 -> shoulder=(1346, 584.8) > 489, ballCenter=(1382, 595) > 489, localAngle=+15.8 deg) IS ALLOWED!
+        pPos->position = SimMath::Vec2(SystemConfig::MAX_X_LEFT, 460.0f);
+        bPos->position = SimMath::Vec2(1382.0f - ballHalf, 595.0f - ballHalf);
+        intents.clear();
+        intents.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{0.0f, FinalIntent::SpikeStrong});
+        ObjectData* airObj = GetPositionData(&st);
+        trajSys.update(airObj, SystemConfig::FIXED_DT, nullptr);
+        CHECK(rState->lastTouch == GameConfig::PLAYER);
+        CHECK(bTraj->speed > 0.0f);
+    }
+
+    // 3. Stamina System (Kiểu 3: MaxStamina = DEF, dame = (|V_kmh| / 120) * 20 on Opponent Bump, Slide = 0 cost, Shank on 0, 100% Reset Refill)
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(1.0f);
+        SeedRuntimeTestStats();
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        Sim_Reset();
+
+        // 3a. Starts at 100% in Get_data (+140)
+        data sInit = Get_data(Input{});
+        CHECK(sInit.entities[0].characterPresentation.staminaPercent == 100);
+        CHECK(sInit.entities[1].characterPresentation.staminaPercent == 100);
+
+        // 3b. Exact Kiểu 3 drain & inverse % scaling with DEF (DEF=100 vs DEF=200)
+        auto measureBumpDrain = [](float defStat, float& outRawLoss, int32_t& outPctAfter) {
+            ComponentStorage st;
+            st.InitComponent();
+            st.SetCharacterStats(GameConfig::PLAYER,     180.0f, defStat, 100.0f, 170.0f);
+            st.SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f,  100.0f, 100.0f);
+            IntentStorage ints;
+            UpdateTrajectoryFromIntent sys(&ints, &st);
+
+            auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+            auto* rState = st.GetRallyStatePool().get(DEFAULT_MATCH);
+            auto* pPos   = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+            auto* bPos   = st.GetBallPositionPool().get(GameConfig::BALL);
+            auto* bTraj  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+
+            bState->stateFrame = BallStateFrame::Alive;
+            bState->landingX   = 820.0f;
+            rState->lastTouch  = GameConfig::OPPONENT_1; // Opponent shot!
+            rState->touchCount = 1u;
+            pPos->position     = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+            bPos->position     = SimMath::Vec2(825.0f, 340.0f);
+            bTraj->type        = TrajectoryType::Parabolic;
+            bTraj->a           = -0.0015f;
+            bTraj->b           = -1350.0f;
+            bTraj->c           = 754.0f;
+            bTraj->speed       = -40.0f; // Fast ~120 km/h incoming spike!
+
+            const float expectedVkmh = ComputeIncomingBallFlightSpeedKmh(bTraj, bPos->position);
+            const float expectedDmg  = (expectedVkmh / SystemConfig::STAMINA_BASE_SPEED_KMH) * SystemConfig::STAMINA_BASE_DAMAGE;
+            const float beforeStam   = st.GetCharacterStamina(GameConfig::PLAYER);
+
+            ints.clear();
+            ints.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{0.0f, FinalIntent::Bump});
+            ObjectData* obj = GetPositionData(&st);
+            sys.update(obj, SystemConfig::FIXED_DT, nullptr);
+
+            outRawLoss  = beforeStam - st.GetCharacterStamina(GameConfig::PLAYER);
+            outPctAfter = st.GetCharacterStaminaPercent(GameConfig::PLAYER);
+            CHECK(std::fabs(outRawLoss - expectedDmg) < 1e-4f);
+            CHECK(rState->lastTouch == GameConfig::PLAYER);
+            CHECK(bTraj->speed > 0.0f); // Normal Bump (stamina > 0) stays in play!
+        };
+
+        float loss100 = 0.0f, loss200 = 0.0f;
+        int32_t pct100 = 0, pct200 = 0;
+        measureBumpDrain(100.0f, loss100, pct100);
+        measureBumpDrain(200.0f, loss200, pct200);
+        CHECK(loss100 > 18.0f && std::fabs(loss100 - loss200) < 1e-4f);
+        CHECK(pct100 < 100 && pct200 > pct100);
+        CHECK(std::abs((100 - pct100) - 2 * (100 - pct200)) <= 1);
+
+        // 3c. Slide drains 0 stamina and succeeds cleanly without guard-breaking even at 2.0f remaining stamina!
+        {
+            ComponentStorage st;
+            st.InitComponent();
+            SeedTestStats(st);
+            IntentStorage ints;
+            UpdateTrajectoryFromIntent sys(&ints, &st);
+
+            auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+            auto* rState = st.GetRallyStatePool().get(DEFAULT_MATCH);
+            auto* pPos   = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+            auto* bPos   = st.GetBallPositionPool().get(GameConfig::BALL);
+            auto* bTraj  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+
+            st.ConsumeCharacterStamina(GameConfig::PLAYER, 98.0f); // Leave only 2.0f stamina!
+            CHECK(std::fabs(st.GetCharacterStamina(GameConfig::PLAYER) - 2.0f) < 1e-4f);
+
+            bState->stateFrame = BallStateFrame::Alive;
+            rState->lastTouch  = GameConfig::OPPONENT_1;
+            rState->touchCount = 1u;
+            pPos->position     = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+            bPos->position     = SimMath::Vec2(860.0f, SystemConfig::MIN_Y + 40.0f);
+            bTraj->type        = TrajectoryType::Parabolic;
+            bTraj->a           = -0.002f;
+            bTraj->b           = -1300.0f;
+            bTraj->c           = 692.0f;
+            bTraj->speed       = -45.0f; // > 120 km/h spike that would break Bump!
+
+            st.StartSlide(GameConfig::PLAYER, 1);
+            if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+            {
+                act->status     = ActionState::Slide;
+                act->remainTime = SystemConfig::SLIDE_DURATION_MS;
+            }
+            ints.clear();
+            ObjectData* obj = GetPositionData(&st);
+            sys.update(obj, SystemConfig::FIXED_DT, nullptr);
+            CHECK(st.IsSlideBallConsumed(GameConfig::PLAYER));
+            CHECK(std::fabs(st.GetCharacterStamina(GameConfig::PLAYER) - 2.0f) < 1e-4f); // 0 stamina cost!
+            CHECK(bTraj->speed > 0.0f && bState->landingX > BigRect::LEFT_9M_LINE_X);     // Clean save, NOT shanked!
+        }
+
+        // 3d. Guard-Break Shank on Bump when stamina hits 0 -> flies backward out of bounds (< 650) -> opponent scores -> 100% refill on Reset!
+        Sim_Reset();
+        (void)Get_data(Input{});
+        auto& rtSt   = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        auto* bState = rtSt.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+        auto* rState = rtSt.GetRallyStatePool().get(DEFAULT_MATCH);
+        auto* pPos   = rtSt.GetCharacterPositionPool().get(GameConfig::PLAYER);
+        auto* bPos   = rtSt.GetBallPositionPool().get(GameConfig::BALL);
+        auto* bTraj  = rtSt.GetBallTrajectoryPool().get(GameConfig::BALL);
+
+        rtSt.ConsumeCharacterStamina(GameConfig::PLAYER, 95.0f); // 5.0f stamina left (< ~20 damage)
+        bState->stateFrame = BallStateFrame::Alive;
+        bState->landingX   = 820.0f;
+        rState->lastTouch  = GameConfig::OPPONENT_1;
+        rState->touchCount = 1u;
+        pPos->position     = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+        bPos->position     = SimMath::Vec2(825.0f, 340.0f);
+        bTraj->type        = TrajectoryType::Parabolic;
+        bTraj->a           = -0.0015f;
+        bTraj->b           = -1350.0f;
+        bTraj->c           = 754.0f;
+        bTraj->speed       = -40.0f;
+
+        data shankTick = Get_data(InputWith({3})); // Hold Bump -> Guard Break!
+        CHECK(shankTick.entities[0].characterPresentation.staminaPercent == 0);
+        CHECK(shankTick.rallyState.lastTouch == GameConfig::PLAYER);
+        CHECK(shankTick.entities[2].ballTrajectory.speed < 0.0f); // Backward away from net!
+        CHECK(shankTick.entities[2].ballGameplayState.landingX < BigRect::LEFT_9M_LINE_X); // Out of bounds (< 650)!
+
+        // Step until ball hits ground out of bounds -> RIGHT scores -> refills stamina to 100% (both at point end and Reset)!
+        data stepSnap = shankTick;
+        bool pointScoredForRight = false;
+        for (int t = 0; t < 260; ++t)
+        {
+            stepSnap = Get_data(Input{});
+            if (!pointScoredForRight && stepSnap.matchState.rightScore == 1)
+            {
+                pointScoredForRight = true;
+                CHECK(stepSnap.entities[0].characterPresentation.staminaPercent == 100);
+            }
+            if (pointScoredForRight && stepSnap.entities[2].ballGameplayState.stateFrame == BallStateFrame::Reset)
+            {
+                CHECK(stepSnap.entities[0].characterPresentation.staminaPercent == 100);
+                CHECK(stepSnap.entities[1].characterPresentation.staminaPercent == 100);
+                break;
+            }
+        }
+        CHECK(pointScoredForRight);
+        CHECK(stepSnap.entities[2].ballGameplayState.stateFrame == BallStateFrame::Reset);
+
+        Sim_Shutdown();
+    }
+}
+
 int main(int argc, char** argv)
 {
     InputMapping& mapping = InputMapping::GetInstance();
@@ -2835,6 +3382,8 @@ int main(int argc, char** argv)
     TestCharacterStatsPoolAndTrajectoryAtkDecoupling();
     TestSpikeCrossManualShoulderFanAndUnifiedConfigContract();
     TestBotJumpSpikeInterceptAndRandomStrike();
+    TestSlowMoServeClampFloatServeAndConstantSlideContract();
+    TestNetReachColliderAndStaminaType3Contract();
     CHECK(mapping.LoadFromString(kFormatB));
     if (argc >= 3 && std::string(argv[1]) == "--get-data")
         TestConfiguredGetDataJump(argv[2]);

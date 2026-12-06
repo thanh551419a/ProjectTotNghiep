@@ -175,6 +175,22 @@ inline void ApplyJumpFrames(IntentStorage* intentStorage, ComponentStorage* comp
         }
     }
 }
+inline float GetLeftServerMaxX(ComponentStorage* componentStorage, Entity entity)
+{
+    float charWidth = SystemConfig::DEFAULT_CHARACTER_WIDTH_PX;
+    if (componentStorage != nullptr)
+    {
+        if (const auto* sz = componentStorage->GetCharacterSizePool().get(entity))
+        {
+            if (sz->size.x > 0.0f)
+            {
+                charWidth = sz->size.x;
+            }
+        }
+    }
+    return BigRect::LEFT_9M_LINE_X - charWidth;
+}
+
 inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStorage* componentStorage, std::ofstream* logFile) {
     auto& posPool    = componentStorage->GetCharacterPositionPool();
     auto& jumpUpPool = componentStorage->GetJumpUpFramePool();
@@ -233,7 +249,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     matchState != nullptr && matchState->servingTeam == Team::LEFT &&
                     entity == GameConfig::PLAYER && pos->position.y <= SystemConfig::MIN_Y)
                 {
-                    maxXLeft = BigRect::LEFT_9M_LINE_X;
+                    maxXLeft = GetLeftServerMaxX(componentStorage, entity);
                 }
                 float temp = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, maxXLeft);
 
@@ -292,8 +308,9 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                 {
                     if (entity == GameConfig::PLAYER)
                     {
-                        // Player phát bóng bên trái
-                        float temp = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, BigRect::LEFT_9M_LINE_X);
+                        // Player phát bóng bên trái (mép phải không vượt qua vạch 9m: LEFT_9M_LINE_X - charWidth)
+                        const float leftServerMaxX = GetLeftServerMaxX(componentStorage, entity);
+                        float temp = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, leftServerMaxX);
 
                         if (temp != pos->position.x)
                             hasEvent = false;
@@ -382,10 +399,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
         if (slideDir == 0)
             continue;
 
-        const float baseSpeed  = SystemConfig::BASE_SPEED_STAT;
-        const float statSpeed  = componentStorage->GetCharacterSpeedStat(e);
-        const float slideSpeed = SystemConfig::SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f) *
-                                 SystemConfig::SLIDE_SPEED_MULTIPLIER;
+        const float slideSpeed = SystemConfig::SLIDE_STEP_SPEED_PX;
 
         pos->position.x += static_cast<float>(slideDir) * slideSpeed;
 
@@ -399,7 +413,7 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     matchState != nullptr && matchState->servingTeam == Team::LEFT &&
                     e == GameConfig::PLAYER && pos->position.y <= SystemConfig::MIN_Y)
                 {
-                    maxXLeft = BigRect::LEFT_9M_LINE_X;
+                    maxXLeft = GetLeftServerMaxX(componentStorage, static_cast<Entity>(e));
                 }
                 pos->position.x = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, maxXLeft);
             }
@@ -414,6 +428,18 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                     minXRight = BigRect::RIGHT_9M_LINE_X;
                 }
                 pos->position.x = ::clampf(minXRight, pos->position.x, SystemConfig::MAX_X_RIGHT);
+            }
+        }
+        else if (matchState != nullptr)
+        {
+            if (matchState->servingTeam == Team::LEFT && e == GameConfig::PLAYER)
+            {
+                pos->position.x = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x,
+                                           GetLeftServerMaxX(componentStorage, static_cast<Entity>(e)));
+            }
+            else if (matchState->servingTeam == Team::RIGHT && e == GameConfig::OPPONENT_1)
+            {
+                pos->position.x = ::clampf(BigRect::RIGHT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_RIGHT);
             }
         }
     }
@@ -455,9 +481,10 @@ inline void ApplyVerticalVelocity(IntentStorage* intentStorage, ComponentStorage
         {
             if (auto* pPos = posPool.get(GameConfig::PLAYER))
             {
-                if (pPos->position.y <= SystemConfig::MIN_Y && pPos->position.x > BigRect::LEFT_9M_LINE_X)
+                const float leftServerMaxX = GetLeftServerMaxX(componentStorage, GameConfig::PLAYER);
+                if (pPos->position.y <= SystemConfig::MIN_Y && pPos->position.x > leftServerMaxX)
                 {
-                    pPos->position.x = BigRect::LEFT_9M_LINE_X;
+                    pPos->position.x = leftServerMaxX;
                 }
             }
         }
@@ -800,6 +827,7 @@ inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* 
             // Ngay khi hết thời gian bóng nảy/lăn sau điểm số (stateFrame vừa đếm về 0 = Reset),
             // xóa sạch toàn bộ quỹ đạo, vận tốc bóng và reset lastAct = None để ResetBall khởi tạo mới quỹ đạo tung bóng cơ bản.
             componentStorage->SetLastBallAction(ActionState::None, BallStateFrame::Reset);
+            componentStorage->RefillAllCharacterStamina();
             ballTrajectory->type    = TrajectoryType::Parabolic;
             ballTrajectory->a       = 0.0f;
             ballTrajectory->b       = 0.0f;
@@ -820,6 +848,21 @@ inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* 
         ballTrajectory->speed = 0.0f;
         auto* ballPos         = componentStorage->GetBallPositionPool().get(GameConfig::BALL);
         auto* matchState      = componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
+        // Hold-Bump toss hover: pin ball to server's tossing hand AFTER character movement (no 1-tick lag),
+        // before b / landingX are recomputed from ballPos below.
+        if (ballPos != nullptr && matchState != nullptr && componentStorage->IsPreparingAttackServe() &&
+            matchState->servingTeam == Team::LEFT)
+        {
+            auto* cPos  = componentStorage->GetCharacterPositionPool().get(GameConfig::PLAYER);
+            auto* cSize = componentStorage->GetCharacterSizePool().get(GameConfig::PLAYER);
+            if (cPos != nullptr && cSize != nullptr)
+            {
+                float hx = 0.0f, hy = 0.0f;
+                SystemConfig::ComputeServeTossHoverPos(cPos->position.x, cPos->position.y, cSize->size.x,
+                                                       cSize->size.y, BallSize.x, false, hx, hy);
+                ballPos->position = {hx, hy};
+            }
+        }
         if (!componentStorage->IsPreparingAttackServe() || ballTrajectory->a == 0.0f || ballTrajectory->c <= SystemConfig::MIN_Y)
         {
             const auto serveCfg = SystemConfig::GetScaledAttackServeConfig();

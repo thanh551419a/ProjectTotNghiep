@@ -138,6 +138,7 @@ void ComponentStorage::InitComponent()
         }
     }
 
+    RefillAllCharacterStamina();
     InitState();
 }
 

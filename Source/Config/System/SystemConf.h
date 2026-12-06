@@ -40,7 +40,8 @@ namespace SystemConfig
 
     static constexpr float BASE_ATTACK_STAT         = 100.0f; // Mốc chỉ số tấn công chuẩn (100 -> 1.0x v0)
     static constexpr float BASE_DEFENSE_STAT        = 100.0f; // Mốc chỉ số phòng thủ chuẩn (100 -> 1.0x bán kính Bump)
-    static constexpr float BASE_SPEED_STAT          = 100.0f; // Mốc chỉ số tốc độ chuẩn (100 -> 1.0x tốc độ chạy/trượt)
+    static constexpr float BASE_SPEED_STAT          = 100.0f; // Mốc chỉ số tốc độ chuẩn (100 -> 1.0x tốc độ chạy)
+    static constexpr float DEFAULT_CHARACTER_WIDTH_PX = 0.5f * PIXELS_PER_METER; // Chiều rộng nhân vật mặc định (40.0px)
     static constexpr float MIN_JUMP_STAT            = 100.0f; // Chỉ số nhảy tối thiểu của nhân vật
     static constexpr float BASE_JUMP_STAT           = 170.0f; // Mốc chỉ số nhảy chuẩn (170 -> BASE_JUMP_TIME_UP = 0.45s) & ngưỡng Boom Jump
     static constexpr float MAX_REF_JUMP_STAT        = 200.0f; // Mốc chỉ số nhảy 200 ứng với độ cao nhảy tối đa 4.00m
@@ -73,7 +74,7 @@ namespace SystemConfig
     static constexpr float SLIDE_DURATION_MS        = 750.0f;                         // Tổng thời gian Slide (750ms = 45 ticks @ 60Hz)
     static constexpr float SLIDE_MOVE_PHASE_RATIO   = 0.60f;                          // 60% đầu (450ms = 27 ticks): trượt ngang + check AABB dataTemp
     static constexpr float SLIDE_STANDUP_REMAIN_MS  = SLIDE_DURATION_MS * (1.0f - SLIDE_MOVE_PHASE_RATIO); // 40% cuối (300ms = 18 ticks): nằm chờ đứng dậy
-    static constexpr float SLIDE_SPEED_MULTIPLIER   = 1.65f;                          // Hệ số tốc độ trượt ngang so với tốc độ chạy thường
+    static constexpr float SLIDE_SPEED_MULTIPLIER   = 1.65f;                          // Hệ số tốc độ trượt ngang cố định (không phụ thuộc chỉ số nhân vật)
     static constexpr float SLIDE_HITBOX_HEIGHT_MULT = 2.0f;                           // dataTemp.Height = PlayerWidth * 2, dataTemp.Width = PlayerHeight
 
     static constexpr float MIN_Y = 265.0f;
@@ -224,11 +225,12 @@ namespace SystemConfig
 
     static constexpr float MAX_X_LEFT = 1366.0f - 0.5f*PIXELS_PER_METER ;
 
-    static constexpr float MIN_X_RIGHT = MAX_X_LEFT + 20.0f;
+    static constexpr float MIN_X_RIGHT = (10.0f + VIRTUAL_WIDTH * 0.5f) + 0.05f * PIXELS_PER_METER; // 1374.0f (mép phải của lưới [1366..1374])
 
     static constexpr float MAX_X_RIGHT = VIRTUAL_WIDTH;
 
     static constexpr float SPEED = 7.0f;
+    static constexpr float SLIDE_STEP_SPEED_PX = SPEED * SLIDE_SPEED_MULTIPLIER; // Hằng số dịch ngang mỗi tick khi Slide (7.0f * 1.65f = 11.55f px/tick)
     // =========================================================
     // COURT (real-world meter unit)
     // =========================================================
@@ -297,14 +299,25 @@ namespace SystemConfig
     static constexpr float DISTANCE_DETECTION_BUMP = 42.0f;  // tầm với tay đỡ bước 1 thực tế (42% chiều cao nhân vật)
 
     // =========================================================
+    // CHARACTER STAMINA CONFIG (Kiểu 3: MaxStamina = DEF, Drain on Opponent Bump Only)
+    // =========================================================
+    static constexpr float STAMINA_BASE_SPEED_KMH    = 120.0f; // Mốc vận tốc chuẩn 120 km/h gây STAMINA_BASE_DAMAGE
+    static constexpr float STAMINA_BASE_DAMAGE       = 20.0f;  // Sát thương thể lực cơ sở tại 120 km/h: dame = (|V_kmh| / 120) * 20
+    static constexpr float MIN_EFFECTIVE_MAX_STAMINA = 50.0f;  // Mức trần tối thiểu của MaxStamina khi DEF > 1.0f
+    static constexpr float SHANK_SPEED_PX_PER_TICK   = 14.0f;  // Tốc độ ngang bóng văng ra biên sau lưng khi vỡ thể lực (stamina == 0)
+    static constexpr float SHANK_MIN_APEX_RAW_Y      = 435.0f; // Đỉnh tối thiểu (ở 1.0x reality) của quỹ đạo văng lỗi
+    static constexpr float SHANK_APEX_LIFT_PX        = 90.0f;  // Độ nâng đỉnh thêm từ vị trí chạm bóng khi văng lỗi
+    static constexpr float SHANK_OUT_OFFSET_PX       = 220.0f; // Độ văng quá vạch biên cuối sân (LEFT_9M - 220 = 430, RIGHT_9M + 220 = 2310)
+
+    // =========================================================
     // FULL-WORLD SLOW-MOTION CONFIG (JumpSpike Ball Contact Only)
     // =========================================================
     static constexpr int SLOW_MO_CHANCE_PERCENT       = 100;  // Tỉ lệ % (0..100) kích hoạt Slow-Motion khi JumpSpike đập trúng bóng
     static constexpr int SLOW_MO_SCORE_CHANCE_PERCENT = 0;    // Tắt Slow-Motion sau khi bóng chạm đất ăn điểm để không bị zoom lần 2 khi bóng nảy ra xa
     static constexpr int SLOW_MO_SCORE_DELAY_MIN_MS   = 100;  // k_min (ms) trễ sau khi ăn điểm
     static constexpr int SLOW_MO_SCORE_DELAY_MAX_MS   = 220;  // k_max (ms) trễ sau khi ăn điểm
-    static constexpr int SLOW_MO_DURATION_MS          = 1000; // Thời lượng Slow-Motion (1000ms = 1.0s = 60 frames ở 60Hz)
-    static constexpr int SLOW_MO_SPEED_DIVISOR        = 6;    // Hệ số làm chậm 1/6 (chỉ chạy 1 trên mỗi 6 frames)
+    static constexpr int SLOW_MO_DURATION_MS          = 167;  // Thời lượng Slow-Motion (167ms -> (167*60)/1000 = 10 frames ở 60Hz)
+    static constexpr int SLOW_MO_SPEED_DIVISOR        = 10;   // Hệ số làm chậm 1/10 (chạy 1 tick, đóng băng 9 ticks)
 
     // =========================================================
     // DEAD-BALL GROUND BOUNCE CONFIG (Post-Ground-Impact Parabolic Bounce)
@@ -345,6 +358,25 @@ namespace SystemConfig
         60.0f,        // totalStep (1.00s hold @ 60Hz)
         56.0f         // tossV0 (2.24 px/tick -> ~1.30s up + 1.39s down = 2.69s)
     };
+
+    // =========================================================
+    // ATTACK SERVE TOSS HOVER (Hold Bump in Reset): fixed hover point at the server's tossing hand.
+    // Sprite measurement (Tossing frames 3..8): hand ~ +7.5 sim px in front of pivot, +2.5 sim px above it.
+    // Character rect (0.5m x ~2.0m = 40x160 px): ball centre sits at 62.5% of character height (+2.5 px) and
+    // GAP_X px in front of the body edge (replaces legacy torso attach GAP 5, y = 50%).
+    // Static data-driven; no per-frame table, no ABI/state change.
+    // =========================================================
+    static constexpr float SERVE_TOSS_HOVER_OFFSET_X       = 7.5f;   // px in front of body edge (flipped for RIGHT serve)
+    static constexpr float SERVE_TOSS_HOVER_HEIGHT_RATIO   = 0.625f; // of character height above its feet
+    static constexpr float SERVE_TOSS_HOVER_OFFSET_Y       = 2.5f;   // extra px above ratio height
+
+    inline void ComputeServeTossHoverPos(float charX, float charY, float charW, float charH, float ballW,
+                                         bool servingRight, float& outX, float& outY)
+    {
+        outX = servingRight ? (charX - ballW - SERVE_TOSS_HOVER_OFFSET_X)
+                            : (charX + charW + SERVE_TOSS_HOVER_OFFSET_X);
+        outY = charY + charH * SERVE_TOSS_HOVER_HEIGHT_RATIO + SERVE_TOSS_HOVER_OFFSET_Y;
+    }
 
     inline constexpr float NormalizeAttackServeA(float rawA)
     {

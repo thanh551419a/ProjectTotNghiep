@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include "../ComponentPools/ComponentPool.h"
 #include "../Components/PositionComponent.h"
 #include "../Components/SizeComponent.h"
@@ -99,6 +101,9 @@ public:
     {
         if (entityId >= static_cast<uint32_t>(ChunkConfig::CHARACTER_PER_MATCH))
             return false;
+        const int idx      = static_cast<int>(entityId);
+        const float oldMax = GetCharacterMaxStamina(idx);
+        const float ratio  = (oldMax > 1e-5f) ? std::clamp(_characterStamina[idx] / oldMax, 0.0f, 1.0f) : 1.0f;
         if (auto* comp = characterStatsPool.get(static_cast<Entity>(entityId)))
         {
             comp->atk  = attack;
@@ -111,6 +116,16 @@ public:
             characterStatsPool.add(static_cast<Entity>(entityId),
                                    CharacterStatsComponent{attack, defense, speed, jump});
         }
+        const float newMax    = GetCharacterMaxStamina(idx);
+        const auto* ballState = ballGameplayStatePool.get(ChunkConfig::DEFAULT_MATCH);
+        if (ballState == nullptr || ballState->stateFrame == BallStateFrame::Reset || ratio >= 0.9999f)
+        {
+            _characterStamina[idx] = newMax;
+        }
+        else
+        {
+            _characterStamina[idx] = std::clamp(ratio * newMax, 0.0f, newMax);
+        }
         return true;
     }
     void ResetCharacterStats()
@@ -119,10 +134,12 @@ public:
         {
             SetCharacterStats(static_cast<uint32_t>(i), 0.0f, 0.0f, 0.0f, 0.0f);
         }
+        RefillAllCharacterStamina();
     }
     void ClearCharacterStats()
     {
         characterStatsPool.clear();
+        RefillAllCharacterStamina();
     }
 
     SizeComponent sizeTemp;
@@ -243,6 +260,64 @@ public:
         }
     }
 
+    // Per-character Stamina runtime state (plain array outside SimSchema pools -> preserves SimSnapshotCoverageTest)
+    float _characterStamina[ChunkConfig::CHARACTER_PER_MATCH] = {
+        SystemConfig::BASE_DEFENSE_STAT, SystemConfig::BASE_DEFENSE_STAT, SystemConfig::BASE_DEFENSE_STAT,
+        SystemConfig::BASE_DEFENSE_STAT, SystemConfig::BASE_DEFENSE_STAT, SystemConfig::BASE_DEFENSE_STAT};
+
+    float GetCharacterMaxStamina(int entityIndex) const
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return SystemConfig::BASE_DEFENSE_STAT;
+        const float def = GetCharacterDefenseStat(entityIndex);
+        return (def > 1.0f) ? std::max(def, SystemConfig::MIN_EFFECTIVE_MAX_STAMINA)
+                            : SystemConfig::BASE_DEFENSE_STAT;
+    }
+
+    float GetCharacterStamina(int entityIndex) const
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0.0f;
+        return _characterStamina[entityIndex];
+    }
+
+    int32_t GetCharacterStaminaPercent(int entityIndex) const
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 0;
+        const float maxS = GetCharacterMaxStamina(entityIndex);
+        if (maxS <= 1e-5f)
+            return 0;
+        const float cur = std::clamp(_characterStamina[entityIndex], 0.0f, maxS);
+        if (cur <= 0.0f)
+            return 0;
+        const int32_t pct = static_cast<int32_t>(std::lround((cur / maxS) * 100.0f));
+        return std::clamp(std::max(1, pct), 0, 100);
+    }
+
+    void RefillAllCharacterStamina()
+    {
+        for (int i = 0; i < ChunkConfig::CHARACTER_PER_MATCH; ++i)
+        {
+            _characterStamina[i] = GetCharacterMaxStamina(i);
+        }
+    }
+
+    bool ConsumeCharacterStamina(int entityIndex, float damage)
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return false;
+        const float sanitizedDamage = (damage > 0.0f) ? damage : 0.0f;
+        const float cur             = _characterStamina[entityIndex];
+        if (cur - sanitizedDamage <= 0.0f)
+        {
+            _characterStamina[entityIndex] = 0.0f;
+            return true;
+        }
+        _characterStamina[entityIndex] = cur - sanitizedDamage;
+        return false;
+    }
+
     void Reset()
     {
         _slowMoFramesRemaining = 0;
@@ -254,6 +329,7 @@ public:
         _lastBallAction = ActionState::None;
         _shouldZoomInCamera = true;
         ClearAllSlideStates();
+        RefillAllCharacterStamina();
         characterPositionPool.clear();
         characterSizePool.clear();
         ballPositionPool.clear();

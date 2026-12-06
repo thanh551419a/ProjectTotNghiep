@@ -81,6 +81,7 @@ inline void ResetRallyState(RallyState* rallyState)
 inline void ResolveRallyEnd(ComponentStorage* componentStorage, Team winnerTeam)
 {
     componentStorage->TriggerSlowMotion(0);
+    componentStorage->RefillAllCharacterStamina();
     auto ballState = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
 
     auto matchState = componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);

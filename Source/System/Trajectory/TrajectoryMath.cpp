@@ -1,4 +1,6 @@
 #include "TrajectoryMath.h"
+#include "../../Config/Match/BigRect.h"
+#include "../../Config/Match/MatchObjectConfig.h"
 #include <algorithm>
 #include <cmath>
 
@@ -74,6 +76,68 @@ DetectionResult DetectPlayerBall(const ObjectData* data, int characterIndex, int
     const float localAngleDeg = std::atan2(dir.y, dir.x * facingSign) * 180.0f / static_cast<float>(SimMath::PI);
 
     return {distancePercent, localAngleDeg};
+}
+
+bool IsReachBlockedByNet(const SimMath::Vec2& originCenter, const SimMath::Vec2& ballCenter, Team entityTeam)
+{
+    const float netX   = BigRect::NET_X;
+    const float netTop = SystemConfig::ScaleHeightByReality(SystemConfig::MIN_Y + MatchObjectConfig::NETSIZE.y);
+
+    if (entityTeam == Team::LEFT)
+    {
+        if (ballCenter.x <= netX)
+        {
+            return false;
+        }
+        if (ballCenter.y <= netTop)
+        {
+            return true;
+        }
+        if (originCenter.x < netX)
+        {
+            const float denom  = ballCenter.x - originCenter.x;
+            const float t      = (denom > 1e-6f) ? ((netX - originCenter.x) / denom) : 0.0f;
+            const float yCross = originCenter.y + t * (ballCenter.y - originCenter.y);
+            if (yCross <= netTop)
+            {
+                return true;
+            }
+        }
+        else if (originCenter.y <= netTop)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    if (entityTeam == Team::RIGHT)
+    {
+        if (ballCenter.x >= netX)
+        {
+            return false;
+        }
+        if (ballCenter.y <= netTop)
+        {
+            return true;
+        }
+        if (originCenter.x > netX)
+        {
+            const float denom  = ballCenter.x - originCenter.x; // negative since ballCenter.x < netX < originCenter.x
+            const float t      = (denom < -1e-6f) ? ((netX - originCenter.x) / denom) : 0.0f;
+            const float yCross = originCenter.y + t * (ballCenter.y - originCenter.y);
+            if (yCross <= netTop)
+            {
+                return true;
+            }
+        }
+        else if (originCenter.y <= netTop)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    return false;
 }
 
 ParabolaGeometry BuildSpikeParabola(float rawMatrixA,
@@ -155,6 +219,204 @@ BallTrajectoryComponent BuildSupportTrajectory(const TrajectoryData& scaledPrese
 
     const float appliedV0 = scaledPreset.v0 * (atk / SystemConfig::BASE_ATTACK_STAT);
     const float speed     = dirSign * (appliedV0 / 100.0f) * 4.0f * boost.v0Multiplier;
+
+    BallTrajectoryComponent resolved{};
+    resolved.type  = TrajectoryType::Parabolic;
+    resolved.a     = finalA;
+    resolved.b     = finalB;
+    resolved.c     = finalC;
+    resolved.speed = speed;
+    return resolved;
+}
+
+BallTrajectoryComponent BuildServeTrajectory(const SimMath::Vec2& ballPos,
+                                             int direction)
+{
+    const float dirSign = (direction >= 0) ? 1.0f : -1.0f;
+
+    // 1. Constant horizontal speed (100% independent of atk, jump, or airborne/grounded state)
+    const TrajectoryData servePreset  = TrajectoryConfig::GetServe();
+    const TrajectoryBoost serveBoost  = TrajectoryConfig::GetServeBoost();
+    const float speed                 = dirSign * (servePreset.v0 / 100.0f) * 4.0f * serveBoost.v0Multiplier;
+
+    // 2. Smooth backcourt targetLandingX mapping (symmetric across NET_X for LEFT and RIGHT servers)
+    const float netX     = BigRect::NET_X;
+    const float ballW    = MatchObjectConfig::BallSize.x;
+    const float zoneSpan = std::max(
+        1.0f, TrajectoryConfig::SERVE_ZONE_BALL_X_MAX_LEFT - TrajectoryConfig::SERVE_ZONE_BALL_X_MIN_LEFT);
+
+    float targetLandingX = 0.0f;
+    float deepLandingX   = 0.0f;
+    if (dirSign > 0.0f)
+    {
+        const float t  = std::clamp((ballPos.x - TrajectoryConfig::SERVE_ZONE_BALL_X_MIN_LEFT) / zoneSpan, 0.0f, 1.0f);
+        targetLandingX = TrajectoryConfig::SERVE_TARGET_LAND_MIN_X +
+                         t * (TrajectoryConfig::SERVE_TARGET_LAND_MAX_X - TrajectoryConfig::SERVE_TARGET_LAND_MIN_X);
+        deepLandingX   = TrajectoryConfig::SERVE_TARGET_LAND_MAX_X;
+    }
+    else
+    {
+        const float equivLeftBallX  = (2.0f * netX - ballW) - ballPos.x;
+        const float t               = std::clamp((equivLeftBallX - TrajectoryConfig::SERVE_ZONE_BALL_X_MIN_LEFT) / zoneSpan, 0.0f, 1.0f);
+        const float equivRightLandX = TrajectoryConfig::SERVE_TARGET_LAND_MIN_X +
+                                      t * (TrajectoryConfig::SERVE_TARGET_LAND_MAX_X - TrajectoryConfig::SERVE_TARGET_LAND_MIN_X);
+        targetLandingX              = (2.0f * netX) - equivRightLandX;
+        deepLandingX                = (2.0f * netX) - TrajectoryConfig::SERVE_TARGET_LAND_MAX_X;
+    }
+
+    // 3. Target apex (netTop + 50px = 539px at 1.0x) & Option A Jump-Float (1-branch downward when ballPos.y >= targetApexY)
+    const float groundY     = SystemConfig::MIN_Y;
+    const float netTopRaw   = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+    const float targetApexY = SystemConfig::ScaleHeightByReality(netTopRaw + TrajectoryConfig::SERVE_NET_CLEARANCE_PX);
+    const float minSafeNetY = SystemConfig::ScaleHeightByReality(netTopRaw + TrajectoryConfig::SERVE_MIN_NET_CLEARANCE_PX);
+    const float minNetBallX = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.x;
+    const float maxNetBallX = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.x;
+
+    const auto solveParabola = [&](float candidateC, float landX, float& outA, float& outB, float& outMinNetY) {
+        const float dxTotal  = std::max(1.0f, std::fabs(landX - ballPos.x));
+        const float dyUp     = std::max(0.0f, candidateC - ballPos.y);
+        const float dyDown   = std::max(1.0f, candidateC - groundY);
+        const float sqrtUp   = std::sqrt(dyUp);
+        const float sqrtDown = std::sqrt(dyDown);
+        const float sqrtAbsA = (sqrtUp + sqrtDown) / dxTotal;
+        outA                 = -(sqrtAbsA * sqrtAbsA);
+        const float dxVertex = (sqrtAbsA > 1e-6f) ? (sqrtUp / sqrtAbsA) : 0.0f;
+        const float xVertex  = ballPos.x + dirSign * dxVertex;
+        outB                 = -xVertex;
+        const float dMin     = minNetBallX + outB;
+        const float dMax     = maxNetBallX + outB;
+        const float yNetMinX = outA * dMin * dMin + candidateC;
+        const float yNetMaxX = outA * dMax * dMax + candidateC;
+        outMinNetY           = std::min(yNetMinX, yNetMaxX);
+    };
+
+    float finalC  = std::max(ballPos.y, targetApexY);
+    float finalA  = 0.0f;
+    float finalB  = 0.0f;
+    float minNetY = 0.0f;
+    solveParabola(finalC, targetLandingX, finalA, finalB, minNetY);
+
+    // 4. Swept-net safety floor across [minNetBallX, maxNetBallX]:
+    //    First push targetLandingX deeper within [1965..2045] / [695..775] (preserving exact finalC);
+    //    only if still below minSafeNetY (e.g., jump-float from back wall), lift finalC minimally.
+    if (minNetY < minSafeNetY)
+    {
+        float deepA      = 0.0f;
+        float deepB      = 0.0f;
+        float deepMinNet = 0.0f;
+        solveParabola(finalC, deepLandingX, deepA, deepB, deepMinNet);
+
+        if (deepMinNet >= minSafeNetY)
+        {
+            float loLand = targetLandingX;
+            float hiLand = deepLandingX;
+            for (int iter = 0; iter < 16; ++iter)
+            {
+                const float midLand = 0.5f * (loLand + hiLand);
+                float midA = 0.0f, midB = 0.0f, midNet = 0.0f;
+                solveParabola(finalC, midLand, midA, midB, midNet);
+                if (midNet >= minSafeNetY)
+                {
+                    hiLand = midLand;
+                }
+                else
+                {
+                    loLand = midLand;
+                }
+            }
+            targetLandingX = hiLand;
+            solveParabola(finalC, targetLandingX, finalA, finalB, minNetY);
+        }
+        else
+        {
+            targetLandingX = deepLandingX;
+            float loC      = finalC;
+            float hiC      = std::max(finalC, minSafeNetY) + 250.0f * SystemConfig::GetBallTrajectoryMultiplier();
+            for (int iter = 0; iter < 16; ++iter)
+            {
+                const float midC = 0.5f * (loC + hiC);
+                float midA = 0.0f, midB = 0.0f, midNet = 0.0f;
+                solveParabola(midC, targetLandingX, midA, midB, midNet);
+                if (midNet >= minSafeNetY)
+                {
+                    hiC = midC;
+                }
+                else
+                {
+                    loC = midC;
+                }
+            }
+            finalC = hiC;
+            solveParabola(finalC, targetLandingX, finalA, finalB, minNetY);
+        }
+    }
+
+    BallTrajectoryComponent resolved{};
+    resolved.type  = TrajectoryType::Parabolic;
+    resolved.a     = finalA;
+    resolved.b     = finalB;
+    resolved.c     = finalC;
+    resolved.speed = speed;
+    return resolved;
+}
+
+float ComputeIncomingBallFlightSpeedKmh(const BallTrajectoryComponent* ballTrajectory,
+                                        const SimMath::Vec2& ballPos)
+{
+    if (ballTrajectory == nullptr)
+        return 0.0f;
+
+    constexpr float kSimPxPerTickToKmh   = (60.0f / SystemConfig::PIXELS_PER_METER) * 3.6f; // 2.70f
+    constexpr float kTwoTickAverageToKmh = 0.5f * kSimPxPerTickToKmh;                       // 1.35f
+
+    const float stepX    = ballTrajectory->speed;
+    const float absStepX = std::fabs(stepX);
+    if (ballTrajectory->type == TrajectoryType::Parabolic &&
+        std::fabs(ballTrajectory->a) > 1e-7f &&
+        absStepX > 1e-4f)
+    {
+        const float x0     = ballPos.x;
+        const float xPrev1 = x0 - stepX;
+        const float xPrev2 = x0 - 2.0f * stepX;
+        const auto evalY   = [&](float x) -> float {
+            const float dx = x + ballTrajectory->b;
+            return ballTrajectory->a * dx * dx + ballTrajectory->c;
+        };
+        const float trajScale = std::max(0.01f, SystemConfig::GetBallTrajectoryMultiplier());
+        const float dy1       = (evalY(xPrev1) - evalY(xPrev2)) / trajScale;
+        const float dy2       = (evalY(x0) - evalY(xPrev1)) / trajScale;
+        const float d1        = std::sqrt(stepX * stepX + dy1 * dy1);
+        const float d2        = std::sqrt(stepX * stepX + dy2 * dy2);
+        return (d1 + d2) * kTwoTickAverageToKmh;
+    }
+
+    return absStepX * kSimPxPerTickToKmh;
+}
+
+BallTrajectoryComponent BuildGuardBreakShankTrajectory(const SimMath::Vec2& ballPos,
+                                                       Team receiverTeam)
+{
+    const int shankDir   = (receiverTeam == Team::LEFT) ? -1 : 1;
+    const float dirSign  = static_cast<float>(shankDir);
+    const float groundY  = SystemConfig::MIN_Y;
+    const float trajMul  = SystemConfig::GetBallTrajectoryMultiplier();
+    const float finalC   = std::max(ballPos.y + SystemConfig::SHANK_APEX_LIFT_PX * trajMul,
+                                    SystemConfig::ScaleHeightByReality(SystemConfig::SHANK_MIN_APEX_RAW_Y));
+
+    const float targetOutX = (receiverTeam == Team::LEFT)
+                                 ? std::min(BigRect::LEFT_9M_LINE_X - SystemConfig::SHANK_OUT_OFFSET_PX, ballPos.x - 160.0f)
+                                 : std::max(BigRect::RIGHT_9M_LINE_X + SystemConfig::SHANK_OUT_OFFSET_PX, ballPos.x + 160.0f);
+
+    const float dxTotal  = std::max(1.0f, std::fabs(targetOutX - ballPos.x));
+    const float dyUp     = std::max(0.0f, finalC - ballPos.y);
+    const float dyDown   = std::max(1.0f, finalC - groundY);
+    const float sqrtUp   = std::sqrt(dyUp);
+    const float sqrtDown = std::sqrt(dyDown);
+    const float sqrtAbsA = (sqrtUp + sqrtDown) / dxTotal;
+    const float finalA   = -(sqrtAbsA * sqrtAbsA);
+    const float dxVertex = (sqrtAbsA > 1e-6f) ? (sqrtUp / sqrtAbsA) : 0.0f;
+    const float finalB   = -(ballPos.x + dirSign * dxVertex);
+    const float speed    = dirSign * SystemConfig::SHANK_SPEED_PX_PER_TICK;
 
     BallTrajectoryComponent resolved{};
     resolved.type  = TrajectoryType::Parabolic;

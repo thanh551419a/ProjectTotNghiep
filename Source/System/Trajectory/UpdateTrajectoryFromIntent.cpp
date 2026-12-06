@@ -43,10 +43,24 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
         if (index == 7)
             continue;
 
-        const float characterAtk = _componentStorage->GetCharacterAttackStat(index);
+        const Team entityTeam     = GetEntityTeam1(static_cast<Entity>(index));
+        const float characterAtk  = _componentStorage->GetCharacterAttackStat(index);
+        const SimMath::Vec2 ballCenter = (ball != nullptr)
+            ? SimMath::Vec2{ball->position.x + MatchObjectConfig::BallSize.x * 0.5f,
+                            ball->position.y + MatchObjectConfig::BallSize.y * 0.5f}
+            : SimMath::Vec2{0.0f, 0.0f};
+        const SimMath::Vec2 charCenter = {
+            data[index].pos.x + data[index].size.x * 0.5f,
+            data[index].pos.y + data[index].size.y * 0.5f};
 
         const auto TryHitSpike = [&](ActionState spikeAction, bool isServeSpike) -> bool {
             if (index >= ChunkConfig::CHARACTER_PER_MATCH || ball == nullptr)
+                return false;
+
+            const SimMath::Vec2 shoulderOrigin = {
+                data[index].pos.x + data[index].size.x * 0.5f,
+                data[index].pos.y + data[index].size.y * (0.5f + 0.005f * SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE)};
+            if (IsReachBlockedByNet(shoulderOrigin, ballCenter, entityTeam))
                 return false;
 
             const TrajectoryData rawMatrix =
@@ -99,15 +113,42 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             const float statDefense = _componentStorage->GetCharacterDefenseStat(index);
             const float bumpRadius  = SystemConfig::DISTANCE_DETECTION_BUMP * (baseDefense > 0.0f ? (statDefense / baseDefense) : 0.0f);
 
-            if (ball != nullptr && detection.distancePercent <= bumpRadius)
+            if (ball != nullptr &&
+                detection.distancePercent <= bumpRadius &&
+                !IsReachBlockedByNet(charCenter, ballCenter, entityTeam))
             {
-                const TrajectoryData bumpPreset =
-                    (index >= ChunkConfig::CHARACTER_PER_MATCH / 2) ? TrajectoryConfig::GetBotClearBump()
-                                                                    : TrajectoryConfig::GetBump();
-                const BallTrajectoryComponent resolved = BuildSupportTrajectory(
-                    bumpPreset, TrajectoryBoost{1.0f, 1.0f}, DECREASE_C_FOR_BUMP,
-                    SystemConfig::BASE_ATTACK_STAT, ball->position, direction);
-                ApplyBallHitTrajectory(ActionState::Bump, resolved, _componentStorage);
+                bool guardBroken = false;
+                const Team lastTouchTeam = (rallyState != nullptr)
+                    ? GetEntityTeam1(static_cast<Entity>(rallyState->lastTouch))
+                    : Team::NONE;
+                if (rallyState != nullptr &&
+                    rallyState->touchCount > 0 &&
+                    lastTouchTeam != Team::NONE &&
+                    lastTouchTeam != entityTeam)
+                {
+                    const auto* incomingTraj = _componentStorage->GetBallTrajectoryPool().get(GameConfig::BALL);
+                    const float flightSpeedKmh = ComputeIncomingBallFlightSpeedKmh(incomingTraj, ball->position);
+                    const float staminaDamage  = (std::fabs(flightSpeedKmh) / SystemConfig::STAMINA_BASE_SPEED_KMH) *
+                                                 SystemConfig::STAMINA_BASE_DAMAGE;
+                    guardBroken = _componentStorage->ConsumeCharacterStamina(index, staminaDamage);
+                }
+
+                if (guardBroken)
+                {
+                    const BallTrajectoryComponent shankResolved =
+                        BuildGuardBreakShankTrajectory(ball->position, entityTeam);
+                    ApplyBallHitTrajectory(ActionState::Bump, shankResolved, _componentStorage);
+                }
+                else
+                {
+                    const TrajectoryData bumpPreset =
+                        (index >= ChunkConfig::CHARACTER_PER_MATCH / 2) ? TrajectoryConfig::GetBotClearBump()
+                                                                        : TrajectoryConfig::GetBump();
+                    const BallTrajectoryComponent resolved = BuildSupportTrajectory(
+                        bumpPreset, TrajectoryBoost{1.0f, 1.0f}, DECREASE_C_FOR_BUMP,
+                        SystemConfig::BASE_ATTACK_STAT, ball->position, direction);
+                    ApplyBallHitTrajectory(ActionState::Bump, resolved, _componentStorage);
+                }
                 lastEvent = ActionState::Bump;
             }
         }
@@ -119,11 +160,11 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             if (rallyState == nullptr || rallyState->touchCount > 0)
             {
                 int slideDir = direction;
-                if (intent[i].moveX > 0.05f)
+                if (intent[i].moveX > 1e-4f)
                 {
                     slideDir = 1;
                 }
-                else if (intent[i].moveX < -0.05f)
+                else if (intent[i].moveX < -1e-4f)
                 {
                     slideDir = -1;
                 }
@@ -246,7 +287,9 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             auto detection = DetectPlayerBall(
                 data, index, 7, SimMath::Size(SystemConfig::HEIGHT_PERCENT_CHANGE, SystemConfig::WIDTH_PERCENT_CHANGE));
 
-            if (ball != nullptr && detection.distancePercent <= SystemConfig::DISTANCE_DETECTION_SET)
+            if (ball != nullptr &&
+                detection.distancePercent <= SystemConfig::DISTANCE_DETECTION_SET &&
+                !IsReachBlockedByNet(charCenter, ballCenter, entityTeam))
             {
                 const BallTrajectoryComponent resolved = BuildSupportTrajectory(
                     TrajectoryConfig::GetSet(), TrajectoryBoost{1.0f, 1.0f}, DECREASE_C_FOR_SET,
@@ -270,9 +313,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             {
                 if (ballGamePlay->stateFrame == Reset)
                     ballGamePlay->stateFrame = Alive;
-                const BallTrajectoryComponent resolved = BuildSupportTrajectory(
-                    TrajectoryConfig::GetServe(), TrajectoryConfig::GetServeBoost(), DECREASE_C_FOR_SPIKE,
-                    SystemConfig::BASE_ATTACK_STAT, ball->position, direction);
+                const BallTrajectoryComponent resolved = BuildServeTrajectory(ball->position, direction);
                 ApplyBallHitTrajectory(ActionState::Serve, resolved, _componentStorage);
                 lastEvent = ActionState::Serve;
             }
@@ -380,8 +421,19 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
                 dataTemp.pos.x       = centerX - dataTemp.size.width * 0.5f;
                 dataTemp.pos.y       = data[e].pos.y;
 
-                if (ball != nullptr && AABBHelper::CheckAABB(dataTemp.pos, dataTemp.size,
-                                                             data[GameConfig::BALL].pos, data[GameConfig::BALL].size))
+                const SimMath::Vec2 slideCenter = {
+                    dataTemp.pos.x + dataTemp.size.width * 0.5f,
+                    dataTemp.pos.y + dataTemp.size.height * 0.5f};
+                const SimMath::Vec2 slideBallCenter = (ball != nullptr)
+                    ? SimMath::Vec2{ball->position.x + MatchObjectConfig::BallSize.x * 0.5f,
+                                    ball->position.y + MatchObjectConfig::BallSize.y * 0.5f}
+                    : SimMath::Vec2{0.0f, 0.0f};
+                const Team slideTeam = GetEntityTeam1(static_cast<Entity>(e));
+
+                if (ball != nullptr &&
+                    AABBHelper::CheckAABB(dataTemp.pos, dataTemp.size,
+                                          data[GameConfig::BALL].pos, data[GameConfig::BALL].size) &&
+                    !IsReachBlockedByNet(slideCenter, slideBallCenter, slideTeam))
                 {
                     _componentStorage->MarkSlideBallConsumed(e);
                     const int teamDir = (e < ChunkConfig::CHARACTER_PER_MATCH / 2) ? 1 : -1;

@@ -26,6 +26,15 @@ namespace
         auto charPos  = componentStorage->GetCharacterPositionPool().get(entity);
         auto charSize = componentStorage->GetCharacterSizePool().get(entity);
 
+        if (componentStorage->IsPreparingAttackServe() && matchState->servingTeam == Team::LEFT && entity == GameConfig::PLAYER)
+        {
+            float hx = 0.0f, hy = 0.0f;
+            SystemConfig::ComputeServeTossHoverPos(charPos->position.x, charPos->position.y, charSize->size.x,
+                                                   charSize->size.y, BallSize.x, false, hx, hy);
+            ballPos->position = {hx, hy};
+            return;
+        }
+
         constexpr float GAP = 5.0f;
 
         float charCenterY = charPos->position.y + charSize->size.y * 0.5f;
@@ -244,6 +253,7 @@ void FramePreparationSystem::update()
     if (_prevStateFrame != BallStateFrame::Reset && stateFrame == BallStateFrame::Reset)
     {
         _componentStorage->ClearAllSlideStates();
+        _componentStorage->RefillAllCharacterStamina();
         const float left   = SystemConfig::offsetX;
         const float bottom = SystemConfig::offsetY;
         const float netX   = left + BigRect::RECT_WIDTH * 0.5f;
@@ -355,6 +365,7 @@ void FramePreparationSystem::update()
     // Thực thi di chuyển dần về vị trí đứng trong <= 400ms bằng cách truyền CharacterIntent (MoveLeft / MoveRight)
     if (stateFrame == BallStateFrame::Reset)
     {
+        _componentStorage->RefillAllCharacterStamina();
         const auto& mapping = InputMapping::GetInstance();
         auto& intentPool    = _intentStorage->GetCharacterIntentPool();
 

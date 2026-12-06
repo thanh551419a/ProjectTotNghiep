@@ -114,7 +114,14 @@ void PopulateCharacterEntitySnapshot(
                                   (std::fabs(e.velocityIntent.vx) > 0.05f);
 
     int32_t animId = SIM_ANIM_IDLE;
-    if (actStatus == ActionState::Serve)
+    const auto* ballGp = storage.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+    const bool isTossing = (entityId == GameConfig::PLAYER) && storage.IsPreparingAttackServe() &&
+                           (ballGp != nullptr && ballGp->stateFrame == BallStateFrame::Reset);
+    if (isTossing)
+    {
+        animId = SIM_ANIM_TOSS;
+    }
+    else if (actStatus == ActionState::Serve)
     {
         animId = SIM_ANIM_SERVE;
     }
@@ -142,11 +149,11 @@ void PopulateCharacterEntitySnapshot(
             animId = SIM_ANIM_SPIKE_STRONG;
             break;
         case ActionState::Jump:
-            animId = SIM_ANIM_JUMP_UP;
+            animId = SIM_ANIM_JUMPING;
             break;
         default:
             if (!e.isGrounded)
-                animId = (e.airborneState == SIM_AIRBORNE_FALL) ? SIM_ANIM_FALL : SIM_ANIM_JUMP_UP;
+                animId = (e.airborneState == SIM_AIRBORNE_FALL) ? SIM_ANIM_FALL : SIM_ANIM_JUMPING;
             else
                 animId = isMovingHoriz ? SIM_ANIM_MOVE : SIM_ANIM_IDLE;
             break;
@@ -154,7 +161,7 @@ void PopulateCharacterEntitySnapshot(
     }
     else if (!e.isGrounded)
     {
-        animId = (e.airborneState == SIM_AIRBORNE_FALL) ? SIM_ANIM_FALL : SIM_ANIM_JUMP_UP;
+        animId = (e.airborneState == SIM_AIRBORNE_FALL) ? SIM_ANIM_FALL : SIM_ANIM_JUMPING;
     }
     else
     {
@@ -192,7 +199,7 @@ void PopulateCharacterEntitySnapshot(
     e.characterPresentation.cooldownAction     = cooldownAction;
     e.characterPresentation.cooldownRemainMs   = cooldownRemainMs;
     e.characterPresentation.cooldownDurationMs = cooldownDurationMs;
-    e.characterPresentation.reserved           = 0;
+    e.characterPresentation.staminaPercent     = storage.GetCharacterStaminaPercent(static_cast<int>(entityId));
 }
 } // namespace
 

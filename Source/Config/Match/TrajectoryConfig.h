@@ -29,6 +29,16 @@ namespace TrajectoryConfig
     constexpr TrajectoryData SERVE_BASE          = TrajectoryData(-0.0045f, 100.0f);
     constexpr TrajectoryBoost SERVE_BOOST        = TrajectoryBoost(5.0f, 5.0f);
 
+    // =====================================================
+    // NORMAL SERVE TRAJECTORY CONFIG (Constant Speed, NetTop + 50px Float & Option A Jump-Float)
+    // =====================================================
+    constexpr float SERVE_NET_CLEARANCE_PX     = 50.0f;   // Đỉnh chuẩn trên mép lưới: netTop (489) + 50 = 539 px (ở 1.0x reality)
+    constexpr float SERVE_MIN_NET_CLEARANCE_PX = 10.0f;   // Độ hở an toàn tối thiểu trên toàn dải [minNetBallX, maxNetBallX]
+    constexpr float SERVE_ZONE_BALL_X_MIN_LEFT = 55.0f;   // Bóng X sát tường trái (pos.x=10 + charW=40 + gap=5)
+    constexpr float SERVE_ZONE_BALL_X_MAX_LEFT = 655.0f;  // Bóng X sát vạch 9m trái (pos.x=610 + charW=40 + gap=5)
+    constexpr float SERVE_TARGET_LAND_MIN_X    = 1965.0f; // Điểm rơi mục tiêu gần nhất bên sân phải (trong [1370..2090])
+    constexpr float SERVE_TARGET_LAND_MAX_X    = 2045.0f; // Điểm rơi mục tiêu sâu nhất bên sân phải (an toàn trước vạch 2090)
+
     constexpr float NET_BOUNCE_A_BASE                = -0.005f;
     constexpr float NET_TOP_BOUNCE_OFFSET_Y_BASE     = 70.0f;
     constexpr float LINEAR_FALLBACK_PARABOLIC_A_BASE = -0.005f;

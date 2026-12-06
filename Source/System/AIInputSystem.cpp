@@ -89,6 +89,16 @@ float AIInputSystem::PredictAttackLandingXAt(const AttackOption& option,
     pairData[GameConfig::BALL].pos  = ballPosition;
     pairData[GameConfig::BALL].size = MatchObjectConfig::BallSize;
 
+    const SimMath::Vec2 shoulderOrigin = {
+        pairData[GameConfig::OPPONENT_1].pos.x + pairData[GameConfig::OPPONENT_1].size.x * 0.5f,
+        pairData[GameConfig::OPPONENT_1].pos.y +
+            pairData[GameConfig::OPPONENT_1].size.y * (0.5f + 0.005f * SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE)};
+    const SimMath::Vec2 ballCenter = {
+        ballPosition.x + MatchObjectConfig::BallSize.x * 0.5f,
+        ballPosition.y + MatchObjectConfig::BallSize.y * 0.5f};
+    if (IsReachBlockedByNet(shoulderOrigin, ballCenter, Team::RIGHT))
+        return -1.0f;
+
     const DetectionResult det = DetectPlayerBall(
         pairData, GameConfig::OPPONENT_1, GameConfig::BALL, SimMath::Size(0.0f, SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE));
     const TrajectoryData rawMatrix = TrajectoryConfig::GetRawFromMatrix(det.distancePercent, det.angle);
@@ -162,6 +172,15 @@ float AIInputSystem::PredictBumpLandingX(PositionComponent* ballPos, bool& outIn
         pairData[GameConfig::OPPONENT_1].size = aiSize->size;
     pairData[GameConfig::BALL].pos  = ballPos->position;
     pairData[GameConfig::BALL].size = MatchObjectConfig::BallSize;
+
+    const SimMath::Vec2 aiCenter = {
+        pairData[GameConfig::OPPONENT_1].pos.x + pairData[GameConfig::OPPONENT_1].size.x * 0.5f,
+        pairData[GameConfig::OPPONENT_1].pos.y + pairData[GameConfig::OPPONENT_1].size.y * 0.5f};
+    const SimMath::Vec2 ballCenter = {
+        ballPos->position.x + MatchObjectConfig::BallSize.x * 0.5f,
+        ballPos->position.y + MatchObjectConfig::BallSize.y * 0.5f};
+    if (IsReachBlockedByNet(aiCenter, ballCenter, Team::RIGHT))
+        return -1.0f;
 
     const DetectionResult det = DetectPlayerBall(
         pairData, GameConfig::OPPONENT_1, GameConfig::BALL,
