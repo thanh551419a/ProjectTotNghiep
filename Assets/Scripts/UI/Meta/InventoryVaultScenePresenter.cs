@@ -37,6 +37,10 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class InventoryVaultScenePresenter : MonoBehaviour
     {
+        public const float FilteredOutSlotAlpha = 0.22f;
+        public const string EmptyOwnedFilterMessage = "No Breakthrough Stones owned yet — scout athletes to obtain stones.";
+        public const string EmptyCraftableFilterMessage = "Need at least 3 stones of the same tier (D- to A+) to fuse.";
+
         [Header("Core & Filters")]
         [SerializeField] private SpikeSceneRouter router;
         [SerializeField] private Image arenaBackdropImage;
@@ -77,6 +81,8 @@ namespace Spike.UI.Meta
         private string lastFusionFeedbackMessage = string.Empty;
         private List<BreakthroughStoneSlotInfo> cachedInventory = new List<BreakthroughStoneSlotInfo>(13);
         private SpikeMetaDataService subscribedService;
+        private RectTransform emptyFilterBannerRoot;
+        private Text emptyFilterBannerText;
 
         public Button[] FilterChipBtns => filterChipBtns;
         public StoneVaultSlotRefs[] StoneSlots => stoneSlots;
@@ -85,6 +91,9 @@ namespace Spike.UI.Meta
         public Button FusionPlusBtn => fusionPlusBtn;
         public Button FusionMaxBtn => fusionMaxBtn;
         public Button ExecuteFusionBtn => executeFusionBtn;
+        public bool IsEmptyFilterBannerVisible => emptyFilterBannerRoot != null && emptyFilterBannerRoot.gameObject.activeSelf;
+        public string ActiveEmptyFilterMessage =>
+            IsEmptyFilterBannerVisible && emptyFilterBannerText != null ? emptyFilterBannerText.text : string.Empty;
 
         public void AssignEditorReferences(
             SpikeSceneRouter sceneRouter, Image arenaBg, Button[] fBtns, Image[] fBgs, Text sumTxt,
@@ -188,6 +197,29 @@ namespace Spike.UI.Meta
 
             int totalOwnedStones = 0;
             int craftableKinds = 0;
+            int matchingFilterCount = 0;
+            int firstMatchingIndex = -1;
+            bool selectedMatchesFilter = false;
+
+            for (int i = 0; i < cachedInventory.Count && i < stoneSlots.Length; i++)
+            {
+                BreakthroughStoneSlotInfo preInfo = cachedInventory[i];
+                bool preCanCraft = svc.CanFuseStoneTierUp(preInfo.materialKey, out _, out _, out int preMaxB, out _) && preMaxB > 0;
+                bool preMatches = filterMode == 0 ||
+                                  (filterMode == 1 && preInfo.ownedCount > 0) ||
+                                  (filterMode == 2 && preCanCraft);
+                if (preMatches)
+                {
+                    matchingFilterCount++;
+                    if (firstMatchingIndex < 0) firstMatchingIndex = i;
+                    if (i == selectedSlotIndex) selectedMatchesFilter = true;
+                }
+            }
+
+            if (!selectedMatchesFilter && firstMatchingIndex >= 0)
+            {
+                selectedSlotIndex = firstMatchingIndex;
+            }
 
             for (int i = 0; i < stoneSlots.Length; i++)
             {
@@ -208,10 +240,17 @@ namespace Spike.UI.Meta
                                      (filterMode == 2 && canCraft);
 
                 stoneSlots[i].button.gameObject.SetActive(true);
+                stoneSlots[i].button.interactable = matchesFilter;
                 CanvasGroup cg = stoneSlots[i].button.GetComponent<CanvasGroup>();
-                if (cg != null) cg.alpha = matchesFilter ? 1f : 0.28f;
+                if (cg == null)
+                {
+                    cg = stoneSlots[i].button.gameObject.AddComponent<CanvasGroup>();
+                }
+                cg.alpha = matchesFilter ? 1f : FilteredOutSlotAlpha;
+                cg.interactable = matchesFilter;
+                cg.blocksRaycasts = matchesFilter;
 
-                bool isSel = i == selectedSlotIndex;
+                bool isSel = matchesFilter && i == selectedSlotIndex;
                 Color tierCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, info.rarity);
                 stoneSlots[i].rarityBadge.Bind(svc.BaseData, info.rarity);
 
@@ -249,7 +288,117 @@ namespace Spike.UI.Meta
                 vaultSummaryText.text = $"STONES <color=#FCFAF5>{totalOwnedStones}</color>";
             }
 
+            RefreshEmptyFilterStateBanner(matchingFilterCount);
             BindSelectedStoneInspector(svc, cachedInventory[selectedSlotIndex]);
+        }
+
+        private void RefreshEmptyFilterStateBanner(int matchingCount)
+        {
+            bool showEmpty = filterMode != 0 && matchingCount == 0;
+            if (!showEmpty)
+            {
+                if (emptyFilterBannerRoot != null && emptyFilterBannerRoot.gameObject.activeSelf)
+                {
+                    emptyFilterBannerRoot.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            EnsureEmptyFilterBanner();
+            if (emptyFilterBannerRoot == null) return;
+
+            if (emptyFilterBannerText != null)
+            {
+                emptyFilterBannerText.text = filterMode == 1
+                    ? EmptyOwnedFilterMessage
+                    : EmptyCraftableFilterMessage;
+            }
+            emptyFilterBannerRoot.SetAsLastSibling();
+            emptyFilterBannerRoot.gameObject.SetActive(true);
+        }
+
+        private void EnsureEmptyFilterBanner()
+        {
+            if (emptyFilterBannerRoot != null) return;
+
+            Transform host = ResolveLeftLanesContainer();
+            if (host == null) return;
+
+            Image card = SpikeMetaVisualFactory.CreateFramedPanel(
+                "EmptyFilterStateBanner",
+                host,
+                SpikeMetaVisualFactory.PanelModal96,
+                SpikeMetaVisualFactory.HairlineStrong,
+                out Image borderImg);
+            card.raycastTarget = false;
+            if (borderImg != null) borderImg.raycastTarget = false;
+
+            LayoutElement le = card.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+
+            emptyFilterBannerRoot = card.rectTransform;
+            emptyFilterBannerRoot.anchorMin = new Vector2(0.06f, 0.36f);
+            emptyFilterBannerRoot.anchorMax = new Vector2(0.94f, 0.64f);
+            emptyFilterBannerRoot.pivot = new Vector2(0.5f, 0.5f);
+            emptyFilterBannerRoot.offsetMin = Vector2.zero;
+            emptyFilterBannerRoot.offsetMax = Vector2.zero;
+
+            emptyFilterBannerText = SpikeMetaVisualFactory.CreateText(
+                "Message",
+                emptyFilterBannerRoot,
+                EmptyOwnedFilterMessage,
+                22,
+                FontStyle.Bold,
+                SpikeMetaVisualFactory.TextPrimary,
+                TextAnchor.MiddleCenter,
+                exactSize: true);
+            emptyFilterBannerText.raycastTarget = false;
+            emptyFilterBannerText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            emptyFilterBannerText.verticalOverflow = VerticalWrapMode.Overflow;
+            emptyFilterBannerText.rectTransform.anchorMin = Vector2.zero;
+            emptyFilterBannerText.rectTransform.anchorMax = Vector2.one;
+            emptyFilterBannerText.rectTransform.offsetMin = new Vector2(24f, 14f);
+            emptyFilterBannerText.rectTransform.offsetMax = new Vector2(-24f, -14f);
+            emptyFilterBannerRoot.gameObject.SetActive(false);
+        }
+
+        private Transform ResolveLeftLanesContainer()
+        {
+            Transform first = null;
+            Transform last = null;
+            if (stoneSlots != null)
+            {
+                for (int i = 0; i < stoneSlots.Length; i++)
+                {
+                    if (stoneSlots[i].button != null)
+                    {
+                        if (first == null) first = stoneSlots[i].button.transform;
+                        last = stoneSlots[i].button.transform;
+                    }
+                }
+            }
+
+            if (first != null && last != null)
+            {
+                var ancestors = new HashSet<Transform>();
+                Transform cur = first.parent;
+                while (cur != null)
+                {
+                    ancestors.Add(cur);
+                    cur = cur.parent;
+                }
+                Transform probe = last.parent;
+                while (probe != null)
+                {
+                    if (ancestors.Contains(probe))
+                    {
+                        return probe;
+                    }
+                    probe = probe.parent;
+                }
+                if (first.parent != null) return first.parent;
+            }
+            return transform;
         }
 
         private void BindSelectedStoneInspector(SpikeMetaDataService svc, BreakthroughStoneSlotInfo slot)
@@ -435,6 +584,65 @@ namespace Spike.UI.Meta
             lastFusionFeedbackMessage = $"<color=#E5A93C>+{res.createdCount} [{res.targetMaterialKey}]!</color>";
             selectedBatchCount = 1;
             Refresh();
+            PlayStoneFusionCelebration(svc, res.targetMaterialKey);
+        }
+
+        private void PlayStoneFusionCelebration(SpikeMetaDataService svc, string targetMaterialKey)
+        {
+            if (socketCrystalIcons != null)
+            {
+                for (int s = 0; s < socketCrystalIcons.Length; s++)
+                {
+                    if (socketCrystalIcons[s] != null)
+                    {
+                        NightTicketUiMotion.PlaySocketCompressPop(
+                            socketCrystalIcons[s].rectTransform,
+                            NightTicketUiMotion.FusionSocketPulseDuration,
+                            delay: s * 0.03f);
+                    }
+                    if (socketBorders != null && s < socketBorders.Length && socketBorders[s] != null)
+                    {
+                        NightTicketUiMotion.PlaySocketCompressPop(
+                            socketBorders[s].rectTransform,
+                            NightTicketUiMotion.FusionSocketPulseDuration,
+                            delay: s * 0.03f);
+                    }
+                }
+            }
+
+            if (dstCrystalIcon != null)
+            {
+                NightTicketUiMotion.PlayOvershootPop(
+                    dstCrystalIcon.rectTransform,
+                    0.72f,
+                    1.18f,
+                    NightTicketUiMotion.FusionOutputPopDuration,
+                    delay: 0.04f);
+            }
+
+            if (dstOrbBorder != null)
+            {
+                Color dstCol = dstCrystalIcon != null ? dstCrystalIcon.color : SpikeMetaVisualFactory.Gold;
+                NightTicketUiMotion.PlayPulseScale(dstOrbBorder.rectTransform, 1.15f, NightTicketUiMotion.FusionOutputPopDuration, delay: 0.04f);
+                NightTicketUiMotion.PlayGraphicAuraPulse(
+                    dstOrbBorder,
+                    SpikeMetaVisualFactory.Gold,
+                    0.45f,
+                    1f,
+                    dstOrbBorder.color.a,
+                    0.96f,
+                    1.14f,
+                    1f,
+                    NightTicketUiMotion.FusionOutputPopDuration);
+                _ = dstCol;
+            }
+
+            if (fusionFeedbackText != null)
+            {
+                NightTicketUiMotion.PlayOvershootPop(fusionFeedbackText.rectTransform, 0.85f, 1.12f, 0.22f, delay: 0.05f);
+            }
+            _ = svc;
+            _ = targetMaterialKey;
         }
 
         public void OnClickCompatibleAthleteSlot(int rowIndex)

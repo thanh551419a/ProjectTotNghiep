@@ -10,9 +10,9 @@ namespace Presentation.Character
 {
     /// <summary>
     /// Binds authoritative C++ character presentation state (SimAnimId & skill cooldown) from SimulationDataTable to Animator.
-    /// Reads ONLY GetEntityAnim and TryGetEntityCooldown (plus SlowMoFramesRemaining for 1/6 slow-mo speed sync) —
-    /// never raw gameplay/physics fields (isGrounded, posX, moveX, actionStatus, or ENTITY_BALL).
-    /// Also drives Stickman Fall frame playback, Boom Jump court shockwave ellipses, and airborne afterimages.
+    /// Never reads raw character physics/intent fields (isGrounded, posX/Y, moveX, actionStatus); checks ball.stateFrame
+    /// strictly during the SimAnimId.Toss -> KnightTossRelease handshake to distinguish LaunchAttackServe (-1) from Reset (0).
+    /// Adapts Jumping clip speed to authoritative ascent duration, and drives Fall frames, landing crouch, and Boom Jump VFX.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public class CharacterAnimationBinder : MonoBehaviour
@@ -29,6 +29,29 @@ namespace Presentation.Character
         private const int SpikeMediumHoldTicks = 25; // 5 frames @ 12 FPS = 0.417s
         private const int SpikeStrongHoldTicks = 22; // 5 frames @ 14 FPS = 0.357s
 
+        // Authoritative Jump ascent speed adaptation (T-08: KnightJumping.anim = 26 frames @ 58 FPS = 0.4483s)
+        public const float JumpClipSampleRate = 58f;
+        public const int JumpClipFrameCount = 26;
+        public const float JumpBaseClipDurationSeconds = JumpClipFrameCount / JumpClipSampleRate;
+        public const float BaseJumpAscentSeconds = 0.45f;
+        public const float MinJumpStat = 100f;
+        public const float BaseJumpStat = 170f;
+
+        // Authoritative 2-phase Attack Serve Toss Prep+Hold -> Release+Recovery (T-14)
+        public const int TossPrepHoldFrameCount = 13;       // TOSSING_0..12 @ 36 FPS = 0.3611s (clamps on frame 12)
+        public const float TossPrepSampleRate = 36f;
+        public const int TossReleaseFrameCount = 20;        // TOSSING_13..32 @ 48 FPS = 0.4167s
+        public const float TossReleaseSampleRate = 48f;
+        public const int TossReleaseHoldTicks = 25;         // 25 ticks @ 60 Hz = 0.4167s
+
+        // Grounded landing crouch/touchdown continuity when landing into Idle (T-08: 3 ticks @ 60 Hz = 0.050s)
+        public const int LandingRecoveryTicks = 3;
+
+        // Authoritative C++ Slow-Motion divisor synchronization (SLOW_MO_SPEED_DIVISOR = 10: 1 active tick + 9 frozen ticks)
+        public const int SlowMoSpeedDivisor = 10;
+        public const float DefaultSlowMoAnimatorSpeedScale = 1f / SlowMoSpeedDivisor;
+        private const float LegacySlowMoAnimatorSpeedScaleSix = 1f / 6f;
+
         private const float CooldownRemainResetEpsilonMs = 0.0001f;
 #if UNITY_EDITOR
         private const float DiagSimFloorY = 265f;
@@ -37,19 +60,14 @@ namespace Presentation.Character
         private const float DiagGateEpsilonPx = 0.5f;
 #endif
 
-        // Stickman Fall & Slide sprite sheet parameters
-        // Fall:  Assets/Resources/Stickman/Fall.png  (3328x256, 13 frames of 256x256 @ 24 FPS)
-        // Slide: Assets/Resources/Stickman/Slide.png (4608x256, 18 frames of 256x256 @ 24 FPS = 0.750s: 450ms dive + 300ms stand-up)
+        // Stickman Fall sprite sheet parameters (Slide is driven exclusively by KnightSlide.anim in AnimatorController)
+        // Fall: Assets/Resources/Stickman/Fall.png (3328x256, 13 frames of 256x256 @ 24 FPS)
         private const string FallResourcePath = "Stickman/Fall";
         private const int FallFrameCount = 13;
         private const int FallFrameSize = 256;
         private const float FallPixelsPerUnit = 385f;
         private const float FallFrameRate = 24f;
-        private const string SlideResourcePath = "Stickman/Slide";
         private const int SlideFrameCount = 18;
-        private const int SlideFrameSize = 256;
-        private const float SlidePixelsPerUnit = 385f;
-        private const float SlideFrameRate = 24f;
         private static readonly Vector2 StickmanPivot = new Vector2(0.5f, 0.375f);
 
         // Boom Jump court shockwave ellipses & afterimage ghost pool parameters (RcTdc--AdaI)
@@ -70,8 +88,6 @@ namespace Presentation.Character
 
         private static Sprite[] cachedFallSprites;
         private static bool fallSpritesAttempted;
-        private static Sprite[] cachedSlideSprites;
-        private static bool slideSpritesAttempted;
         private static Sprite cachedShockwaveRingSprite;
 
         private static bool slowMoAccessorsInitialized;
@@ -79,11 +95,16 @@ namespace Presentation.Character
         private static Func<SimulationDataTable, int> getReservedFromTable;
         private static Func<int> getBridgeSlowMoFrames;
 
+        private static bool jumpStatAccessorsInitialized;
+        private static Func<SimulationDataTable, int, float> getJumpStatFromTable;
+        private static Func<uint, float> getJumpStatFromBridge;
+        private static Func<float> getPlayerJumpStatFromMetaSession;
+
         [Tooltip("Normal Animator playback speed when lower-layer slow-motion is inactive.")]
         [SerializeField] private float normalAnimatorSpeed = 1.0f;
-        [Tooltip("Animator and character VFX playback speed multiplier while lower-layer slow-motion (slowMoFramesRemaining > 0) is active (1/6 = 0.1666667).")]
+        [Tooltip("Animator and character VFX playback speed multiplier while lower-layer slow-motion (slowMoFramesRemaining > 0) is active (1/10 = 0.10).")]
         [Range(0.01f, 1f)]
-        [SerializeField] private float slowMoAnimatorSpeedScale = 1f / 6f;
+        [SerializeField] private float slowMoAnimatorSpeedScale = DefaultSlowMoAnimatorSpeedScale;
         [Tooltip("Editor-only diagnostic logs ([SPIKE_M_DIAG][ANIM] for SpikeLight/SpikeMedium/SpikeStrong) for Player (entityId = 0).")]
         [SerializeField] private bool logSpikeMDiagnostics = true;
 
@@ -98,6 +119,15 @@ namespace Presentation.Character
 
         private static readonly int SlideShortHash =
             Animator.StringToHash("KnightSlide");
+
+        private static readonly int TossShortHash =
+            Animator.StringToHash("KnightToss");
+
+        private static readonly int TossReleaseShortHash =
+            Animator.StringToHash("KnightTossRelease");
+
+        private static readonly int InAirShortHash =
+            Animator.StringToHash("InAir");
 
         private static readonly int ServeShortHash =
             Animator.StringToHash("KnightServe");
@@ -114,12 +144,6 @@ namespace Presentation.Character
         private static readonly int SpikeStrongShortHash =
             Animator.StringToHash("SpikeStrong");
 
-        private static readonly int AirborneStateHash =
-            Animator.StringToHash("AirborneState");
-
-        private static readonly int IsFallingHash =
-            Animator.StringToHash("IsFalling");
-
         private CharacterView characterView;
         private SpriteRenderer spriteRenderer;
         private SimulationDataTable dataTable;
@@ -128,9 +152,17 @@ namespace Presentation.Character
         private float previousCooldownRemainMs;
         private bool hasPreviousSnapshot;
         private bool pendingActionStart;
+        private bool pendingTossStart;
+        private bool pendingTossReleaseStart;
+        private bool pendingJumpStart;
         private CharacterState activeAcceptedAction = CharacterState.None;
         private CharacterState visualHoldState = CharacterState.None;
         private int visualHoldTicks;
+        private int tossReleaseHoldTicks;
+        private int landingRecoveryTicks;
+        private float? jumpStatOverride;
+        private float cachedResolvedJumpStat = BaseJumpStat;
+        private float cachedExpectedJumpAscentSec = BaseJumpAscentSeconds;
         private ulong lastCommittedTick;
 
         private CharacterState boundState =
@@ -138,14 +170,7 @@ namespace Presentation.Character
 
         private bool boundOnTheGround;
 
-        private Animator cachedAnimator;
-        private bool hasAirborneStateParam;
-        private bool hasIsFallingParam;
-        private Native.SimAirborneState boundAirborneState = Native.SimAirborneState.Grounded;
-        private bool boundIsFalling;
-
         private float fallElapsedSeconds;
-        private float slideElapsedSeconds;
 
         private Transform vfxPoolRoot;
         private readonly SpriteRenderer[] courtRingRenderers = new SpriteRenderer[CourtShockwaveRingPoolSize];
@@ -168,10 +193,22 @@ namespace Presentation.Character
         public event System.Action<Native.SimAirborneState> OnAirborneStateChanged;
 
         public int FallSpriteFrameCount => cachedFallSprites != null ? cachedFallSprites.Length : 0;
-        public int SlideSpriteFrameCount => cachedSlideSprites != null ? cachedSlideSprites.Length : 0;
+        public int SlideSpriteFrameCount => SlideFrameCount;
         public int CourtRingCount => courtRingRenderers.Length;
         public int AfterimagePoolCount => afterimageRenderers.Length;
         public bool IsBoomJumpShockwaveActive => shockwaveTimer > 0f;
+        public bool IsTossReleaseActive => tossReleaseHoldTicks > 0 && latestAnim == SimAnimId.Idle;
+        public int RemainingTossReleaseTicks => tossReleaseHoldTicks;
+        public bool IsLandingRecoveryActive =>
+            landingRecoveryTicks > 0 &&
+            latestAnim == SimAnimId.Idle &&
+            CurrentAirborneState == Native.SimAirborneState.Grounded &&
+            !IsOneShotAction(activeAcceptedAction) &&
+            visualHoldTicks <= 0 &&
+            tossReleaseHoldTicks <= 0;
+        public int RemainingLandingRecoveryTicks => landingRecoveryTicks;
+        public float LastResolvedJumpStat => cachedResolvedJumpStat;
+        public float ExpectedJumpAscentSeconds => cachedExpectedJumpAscentSec;
         public bool IsSlowMotionActive { get; private set; }
         public bool IsSlowMoTickFrozen { get; private set; }
         public bool IsPausedWithSimulation { get; private set; }
@@ -202,6 +239,7 @@ namespace Presentation.Character
                     GetComponent<CharacterView>();
             }
 
+            UpgradeLegacySlowMoSpeedScaleIfNeeded();
             EnsureVisualPoolsInitialized();
             BindDataTable(true, true);
         }
@@ -212,8 +250,17 @@ namespace Presentation.Character
             {
                 characterView = GetComponent<CharacterView>();
             }
+            UpgradeLegacySlowMoSpeedScaleIfNeeded();
             EnsureVisualPoolsInitialized();
             BindDataTable(false, true);
+        }
+
+        private void UpgradeLegacySlowMoSpeedScaleIfNeeded()
+        {
+            if (Mathf.Abs(slowMoAnimatorSpeedScale - LegacySlowMoAnimatorSpeedScaleSix) < 0.001f)
+            {
+                slowMoAnimatorSpeedScale = DefaultSlowMoAnimatorSpeedScale;
+            }
         }
 
         private void OnDisable()
@@ -230,7 +277,22 @@ namespace Presentation.Character
         private static void ResetStaticSpriteCaches()
         {
             fallSpritesAttempted = false;
-            slideSpritesAttempted = false;
+        }
+
+        public static float ComputeExpectedJumpAscentSeconds(float jumpStat)
+        {
+            float effectiveStat = jumpStat > 0f ? Mathf.Max(MinJumpStat, jumpStat) : BaseJumpStat;
+            return BaseJumpAscentSeconds * (effectiveStat / BaseJumpStat);
+        }
+
+        public void SetJumpStatOverride(float? overrideStat)
+        {
+            jumpStatOverride = overrideStat;
+            int entityId = (characterView != null && dataTable != null && dataTable.IsInitialized && TryResolveEntityId(out int resolvedId))
+                ? resolvedId
+                : 0;
+            RefreshExpectedJumpAscentSeconds(entityId);
+            SyncSlowMotionAnimationSpeed();
         }
 
         private void ResetTrackingState()
@@ -240,14 +302,18 @@ namespace Presentation.Character
             previousAnim = SimAnimId.None;
             previousCooldownRemainMs = 0f;
             pendingActionStart = false;
+            pendingTossStart = false;
+            pendingTossReleaseStart = false;
+            pendingJumpStart = false;
             activeAcceptedAction = CharacterState.None;
             visualHoldState = CharacterState.None;
             visualHoldTicks = 0;
+            tossReleaseHoldTicks = 0;
+            landingRecoveryTicks = 0;
+            cachedResolvedJumpStat = jumpStatOverride.HasValue && jumpStatOverride.Value > 0f ? jumpStatOverride.Value : BaseJumpStat;
+            cachedExpectedJumpAscentSec = ComputeExpectedJumpAscentSeconds(cachedResolvedJumpStat);
             CurrentAirborneState = Native.SimAirborneState.Grounded;
-            boundAirborneState = Native.SimAirborneState.Grounded;
-            boundIsFalling = false;
             fallElapsedSeconds = 0f;
-            slideElapsedSeconds = 0f;
             shockwaveTimer = 0f;
             afterimageSpawnCooldown = 0f;
             IsSlowMotionActive = false;
@@ -280,7 +346,6 @@ namespace Presentation.Character
             }
 
             EnsureFallSpritesLoaded();
-            EnsureSlideSpritesLoaded();
             EnsureShockwaveRingSpriteCreated();
 
             Transform existingRoot = transform.Find("BoomJumpVfxPool");
@@ -395,43 +460,6 @@ namespace Presentation.Character
                 Sprite s = Sprite.Create(fallTex, rect, StickmanPivot, FallPixelsPerUnit);
                 s.name = "FALL_" + i;
                 cachedFallSprites[i] = s;
-            }
-        }
-
-        private static void EnsureSlideSpritesLoaded()
-        {
-            if (slideSpritesAttempted && cachedSlideSprites != null && cachedSlideSprites.Length == SlideFrameCount && cachedSlideSprites[0] != null)
-            {
-                return;
-            }
-            if (slideSpritesAttempted)
-            {
-                return;
-            }
-            slideSpritesAttempted = true;
-
-            Sprite[] imported = Resources.LoadAll<Sprite>(SlideResourcePath);
-            if (imported != null && imported.Length >= SlideFrameCount)
-            {
-                cachedSlideSprites = imported;
-                return;
-            }
-
-            Texture2D slideTex = Resources.Load<Texture2D>(SlideResourcePath);
-            if (slideTex == null)
-            {
-                return;
-            }
-
-            cachedSlideSprites = new Sprite[SlideFrameCount];
-            int frameWidth = Mathf.Min(SlideFrameSize, slideTex.width / SlideFrameCount);
-            int frameHeight = Mathf.Min(SlideFrameSize, slideTex.height);
-            for (int i = 0; i < SlideFrameCount; i++)
-            {
-                Rect rect = new Rect(i * frameWidth, 0f, frameWidth, frameHeight);
-                Sprite s = Sprite.Create(slideTex, rect, StickmanPivot, SlidePixelsPerUnit);
-                s.name = "SLIDE_" + i;
-                cachedSlideSprites[i] = s;
             }
         }
 
@@ -598,63 +626,6 @@ namespace Presentation.Character
             target.localScale = new Vector3(desiredWorldScale.x / px, desiredWorldScale.y / py, 1f);
         }
 
-        private void EnsureAnimatorParametersCached(Animator animator)
-        {
-            if (animator == cachedAnimator)
-            {
-                return;
-            }
-
-            cachedAnimator = animator;
-            hasAirborneStateParam = false;
-            hasIsFallingParam = false;
-            boundAirborneState = Native.SimAirborneState.Grounded;
-            boundIsFalling = false;
-
-            if (animator == null || animator.runtimeAnimatorController == null)
-            {
-                return;
-            }
-
-            AnimatorControllerParameter[] parameters = animator.parameters;
-            for (int i = 0; i < parameters.Length; i++)
-            {
-                AnimatorControllerParameter param = parameters[i];
-                if (param.nameHash == AirborneStateHash && param.type == AnimatorControllerParameterType.Int)
-                {
-                    hasAirborneStateParam = true;
-                }
-                else if (param.nameHash == IsFallingHash && param.type == AnimatorControllerParameterType.Bool)
-                {
-                    hasIsFallingParam = true;
-                }
-            }
-        }
-
-        private void SyncAirborneAnimatorParameters()
-        {
-            if (characterView == null || characterView.Animator == null)
-            {
-                return;
-            }
-
-            Animator animator = characterView.Animator;
-            EnsureAnimatorParametersCached(animator);
-
-            if (hasAirborneStateParam && CurrentAirborneState != boundAirborneState)
-            {
-                animator.SetInteger(AirborneStateHash, (int)CurrentAirborneState);
-                boundAirborneState = CurrentAirborneState;
-            }
-
-            bool falling = IsFalling;
-            if (hasIsFallingParam && falling != boundIsFalling)
-            {
-                animator.SetBool(IsFallingHash, falling);
-                boundIsFalling = falling;
-            }
-        }
-
         private void BindDataTable(bool forceReset, bool allowSceneLookup)
         {
             SimulationDataTable candidate = SimulationDataTable.Instance;
@@ -690,9 +661,10 @@ namespace Presentation.Character
                     previousCooldownRemainMs = initialCdRemainMs;
                     CurrentAirborneState = ResolveAirborneStateFromAnim(initialAnim);
                     activeAcceptedAction = MapAnimIdToOneShotState(initialAnim);
+                    pendingTossStart = initialAnim == SimAnimId.Toss;
+                    RefreshExpectedJumpAscentSeconds(entityId);
                     hasPreviousSnapshot = true;
                     lastCommittedTick = dataTable.CurrentTick;
-                    SyncAirborneAnimatorParameters();
                     SyncSlowMotionAnimationSpeed();
                 }
             }
@@ -721,7 +693,7 @@ namespace Presentation.Character
         {
             switch (anim)
             {
-                case SimAnimId.JumpUp:
+                case SimAnimId.Jumping:
                     return Native.SimAirborneState.JumpUp;
                 case SimAnimId.Fall:
                     return Native.SimAirborneState.Fall;
@@ -751,11 +723,71 @@ namespace Presentation.Character
             dataTable.TryGetEntityCooldown(entityId, out _, out float cdRemainMs, out _);
             latestAnim = anim;
 
+            // 1. Authoritative Toss Prep+Hold -> Release+Recovery handshake (T-14)
+            bool wasToss = hasPreviousSnapshot && previousAnim == SimAnimId.Toss;
+            bool checkBallReleaseOrReset = (wasToss && anim != SimAnimId.Toss) || tossReleaseHoldTicks > 0;
+            bool isBallLaunched = false;
+            bool isBallReset = false;
+            if (checkBallReleaseOrReset)
+            {
+                if (dataTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ballRec))
+                {
+                    isBallLaunched = ballRec.stateFrame == -1;
+                    isBallReset = ballRec.stateFrame == 0;
+                }
+                else
+                {
+                    isBallLaunched = true;
+                }
+            }
+
+            if (anim == SimAnimId.Toss && (!hasPreviousSnapshot || previousAnim != SimAnimId.Toss))
+            {
+                pendingTossStart = true;
+                tossReleaseHoldTicks = 0;
+                pendingTossReleaseStart = false;
+                landingRecoveryTicks = 0;
+            }
+            else if (wasToss && anim != SimAnimId.Toss)
+            {
+                pendingTossStart = false;
+                if (anim == SimAnimId.Idle && isBallLaunched && !isBallReset)
+                {
+                    tossReleaseHoldTicks = TossReleaseHoldTicks;
+                    pendingTossReleaseStart = true;
+                }
+                else
+                {
+                    tossReleaseHoldTicks = 0;
+                    pendingTossReleaseStart = false;
+                }
+            }
+            else if (tossReleaseHoldTicks > 0)
+            {
+                if (anim != SimAnimId.Idle || isBallReset)
+                {
+                    tossReleaseHoldTicks = 0;
+                    pendingTossReleaseStart = false;
+                }
+                else
+                {
+                    tossReleaseHoldTicks--;
+                }
+            }
+
+            // 2. Airborne Jump ascent adaptation & Fall tracking (T-08)
+            Native.SimAirborneState prevAirborne = CurrentAirborneState;
             bool transitionedFromGround =
                 previousAnim == SimAnimId.None ||
                 previousAnim == SimAnimId.Idle ||
                 previousAnim == SimAnimId.Move ||
-                CurrentAirborneState == Native.SimAirborneState.Grounded;
+                prevAirborne == Native.SimAirborneState.Grounded;
+
+            if (anim == SimAnimId.Jumping && (!hasPreviousSnapshot || previousAnim != SimAnimId.Jumping))
+            {
+                RefreshExpectedJumpAscentSeconds(entityId);
+                pendingJumpStart = true;
+            }
 
             Native.SimAirborneState nextAirborneState = ResolveAirborneStateFromAnim(anim);
             if (nextAirborneState != CurrentAirborneState)
@@ -772,7 +804,6 @@ namespace Presentation.Character
 
                 OnAirborneStateChanged?.Invoke(CurrentAirborneState);
             }
-            SyncAirborneAnimatorParameters();
 
             if (visualHoldTicks > 0)
             {
@@ -814,12 +845,46 @@ namespace Presentation.Character
                     {
                         pendingActionStart = true;
                     }
-                    if (mappedAction == CharacterState.Slide)
-                    {
-                        slideElapsedSeconds = 0f;
-                    }
                     visualHoldState = mappedAction;
                     visualHoldTicks = GetOneShotHoldTicks(mappedAction);
+                    tossReleaseHoldTicks = 0;
+                    pendingTossReleaseStart = false;
+                    landingRecoveryTicks = 0;
+                }
+            }
+
+            // 3. Landing continuity: brief 3-tick (~0.05s) crouch recovery ONLY when landing into Idle
+            bool landedFromAirThisTick =
+                hasPreviousSnapshot &&
+                prevAirborne != Native.SimAirborneState.Grounded &&
+                CurrentAirborneState == Native.SimAirborneState.Grounded;
+            if (landedFromAirThisTick)
+            {
+                if (anim == SimAnimId.Idle &&
+                    !IsOneShotAction(mappedAction) &&
+                    visualHoldTicks <= 0 &&
+                    tossReleaseHoldTicks <= 0)
+                {
+                    landingRecoveryTicks = LandingRecoveryTicks;
+                }
+                else
+                {
+                    landingRecoveryTicks = 0;
+                }
+            }
+            else if (landingRecoveryTicks > 0)
+            {
+                if (anim != SimAnimId.Idle ||
+                    CurrentAirborneState != Native.SimAirborneState.Grounded ||
+                    IsOneShotAction(mappedAction) ||
+                    visualHoldTicks > 0 ||
+                    tossReleaseHoldTicks > 0)
+                {
+                    landingRecoveryTicks = 0;
+                }
+                else
+                {
+                    landingRecoveryTicks--;
                 }
             }
 
@@ -841,17 +906,172 @@ namespace Presentation.Character
 #endif
         }
 
+        private void RefreshExpectedJumpAscentSeconds(int entityId)
+        {
+            float resolvedStat = ResolveCharacterJumpStat(entityId);
+            cachedResolvedJumpStat = resolvedStat;
+            cachedExpectedJumpAscentSec = ComputeExpectedJumpAscentSeconds(resolvedStat);
+        }
+
+        private float ResolveCharacterJumpStat(int entityId)
+        {
+            if (jumpStatOverride.HasValue && jumpStatOverride.Value > 0f)
+            {
+                return jumpStatOverride.Value;
+            }
+
+            EnsureJumpStatAccessorsInitialized();
+            SimulationDataTable table = dataTable != null ? dataTable : SimulationDataTable.Instance;
+            if (table != null && table.IsInitialized && getJumpStatFromTable != null)
+            {
+                try
+                {
+                    float stat = getJumpStatFromTable(table, entityId);
+                    if (stat > 0f) return stat;
+                }
+                catch { }
+            }
+
+            if (entityId >= 0 && getJumpStatFromBridge != null)
+            {
+                try
+                {
+                    float stat = getJumpStatFromBridge((uint)entityId);
+                    if (stat > 0f) return stat;
+                }
+                catch { }
+            }
+
+            if (entityId == 0 &&
+                getPlayerJumpStatFromMetaSession != null &&
+                !Simulation.SpikeInputAdapter.IsAnyInjectionExclusiveActive)
+            {
+                try
+                {
+                    float stat = getPlayerJumpStatFromMetaSession();
+                    if (stat > 0f) return stat;
+                }
+                catch { }
+            }
+
+            return BaseJumpStat;
+        }
+
+        private static void EnsureJumpStatAccessorsInitialized()
+        {
+            if (jumpStatAccessorsInitialized)
+            {
+                return;
+            }
+            jumpStatAccessorsInitialized = true;
+
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+
+            string[] tableMethodNames = { "GetCharacterJumpStat", "GetEntityJumpStat", "GetJumpStat" };
+            for (int i = 0; i < tableMethodNames.Length; i++)
+            {
+                MethodInfo m = typeof(SimulationDataTable).GetMethod(tableMethodNames[i], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new[] { typeof(int) }, null);
+                if (m != null && (m.ReturnType == typeof(float) || m.ReturnType == typeof(int)))
+                {
+                    try
+                    {
+                        ParameterExpression pTable = Expression.Parameter(typeof(SimulationDataTable), "table");
+                        ParameterExpression pId = Expression.Parameter(typeof(int), "id");
+                        Expression call = Expression.Call(pTable, m, pId);
+                        Expression conv = m.ReturnType == typeof(float) ? call : Expression.Convert(call, typeof(float));
+                        getJumpStatFromTable = Expression.Lambda<Func<SimulationDataTable, int, float>>(conv, pTable, pId).Compile();
+                        break;
+                    }
+                    catch { }
+                }
+            }
+
+            string[] bridgeMethodNames = { "GetCharacterJumpStat", "GetJumpStat" };
+            for (int i = 0; i < bridgeMethodNames.Length; i++)
+            {
+                MethodInfo m = typeof(SpikeNativeBridge).GetMethod(bridgeMethodNames[i], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(uint) }, null);
+                if (m != null && (m.ReturnType == typeof(float) || m.ReturnType == typeof(int)))
+                {
+                    try
+                    {
+                        ParameterExpression pId = Expression.Parameter(typeof(uint), "id");
+                        Expression call = Expression.Call(m, pId);
+                        Expression conv = m.ReturnType == typeof(float) ? call : Expression.Convert(call, typeof(float));
+                        getJumpStatFromBridge = Expression.Lambda<Func<uint, float>>(conv, pId).Compile();
+                        break;
+                    }
+                    catch { }
+                }
+            }
+
+            try
+            {
+                Type metaType = null;
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int a = 0; a < assemblies.Length && metaType == null; a++)
+                {
+                    Type[] types;
+                    try { types = assemblies[a].GetTypes(); } catch { continue; }
+                    for (int t = 0; t < types.Length; t++)
+                    {
+                        if (types[t] != null && types[t].Name == "SpikeMetaSession")
+                        {
+                            metaType = types[t];
+                            break;
+                        }
+                    }
+                }
+
+                if (metaType != null)
+                {
+                    PropertyInfo instProp = metaType.GetProperty("Instance", flags) ?? metaType.GetProperty("Current", flags);
+                    string[] jumpMemberNames = { "EffectiveJump", "CurrentJumpStat", "CurrentJump", "PlayerJumpStat", "JumpStat" };
+                    if (instProp != null && instProp.GetGetMethod(true) != null && instProp.GetGetMethod(true).IsStatic)
+                    {
+                        for (int j = 0; j < jumpMemberNames.Length; j++)
+                        {
+                            PropertyInfo jp = metaType.GetProperty(jumpMemberNames[j], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                            if (jp != null && (jp.PropertyType == typeof(float) || jp.PropertyType == typeof(int)))
+                            {
+                                Expression instExpr = Expression.Property(null, instProp);
+                                Expression notNull = Expression.NotEqual(instExpr, Expression.Constant(null, metaType));
+                                Expression propVal = Expression.Property(instExpr, jp);
+                                Expression floatVal = jp.PropertyType == typeof(float) ? propVal : Expression.Convert(propVal, typeof(float));
+                                Expression body = Expression.Condition(notNull, floatVal, Expression.Constant(0f));
+                                getPlayerJumpStatFromMetaSession = Expression.Lambda<Func<float>>(body).Compile();
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
         private void SyncSlowMotionAnimationSpeed()
         {
+            UpgradeLegacySlowMoSpeedScaleIfNeeded();
             SimulationDataTable table = dataTable != null ? dataTable : SimulationDataTable.Instance;
             int slowFrames = ReadSlowMoFramesRemaining(table);
             CurrentSlowMoFramesRemaining = slowFrames;
             IsSlowMotionActive = slowFrames > 0;
-            IsSlowMoTickFrozen = slowFrames > 0 && (slowFrames % 6) != 0;
+            IsSlowMoTickFrozen = slowFrames > 0 && (slowFrames % SlowMoSpeedDivisor) != 0;
             IsPausedWithSimulation = IsSimulationLayerPaused();
+
+            bool isJumpAscentVisual =
+                latestAnim == SimAnimId.Jumping &&
+                !IsOneShotAction(activeAcceptedAction) &&
+                !(visualHoldTicks > 0 && IsOneShotAction(visualHoldState));
+            float baseSpeed = normalAnimatorSpeed;
+            if (isJumpAscentVisual)
+            {
+                float ascentSec = cachedExpectedJumpAscentSec > 0.01f ? cachedExpectedJumpAscentSec : BaseJumpAscentSeconds;
+                baseSpeed *= (JumpBaseClipDurationSeconds / ascentSec);
+            }
+
             float targetSpeed = IsPausedWithSimulation
                 ? 0f
-                : (IsSlowMotionActive ? slowMoAnimatorSpeedScale : normalAnimatorSpeed);
+                : (IsSlowMotionActive ? (baseSpeed * slowMoAnimatorSpeedScale) : baseSpeed);
             AppliedAnimatorSpeed = targetSpeed;
 
             if (characterView != null && characterView.Animator != null)
@@ -1032,6 +1252,8 @@ namespace Presentation.Character
             {
                 case CharacterState.Bump: return BumpShortHash;
                 case CharacterState.Slide: return SlideShortHash;
+                case CharacterState.Toss: return TossShortHash;
+                case CharacterState.TossRelease: return TossReleaseShortHash;
                 case ServeVisualState: return ServeShortHash;
                 case CharacterState.Spike: return SpikeShortHash;
                 case CharacterState.SpikeLight: return SpikeLightShortHash;
@@ -1059,7 +1281,12 @@ namespace Presentation.Character
             bool onTheGround = CurrentAirborneState == Native.SimAirborneState.Grounded;
 
             CharacterState state;
-            if (IsOneShotAction(activeAcceptedAction))
+            if (latestAnim == SimAnimId.Toss)
+            {
+                // Held (non one-shot) attack-serve toss prep+hold: sim-driven, wins over stale visual holds.
+                state = CharacterState.Toss;
+            }
+            else if (IsOneShotAction(activeAcceptedAction))
             {
                 state = activeAcceptedAction;
             }
@@ -1067,11 +1294,16 @@ namespace Presentation.Character
             {
                 state = visualHoldState;
             }
+            else if (tossReleaseHoldTicks > 0 && latestAnim == SimAnimId.Idle)
+            {
+                // Authoritative attack-serve release follow-through (TOSSING_13..32); yields immediately on Move/Jump/Action/Reset.
+                state = CharacterState.TossRelease;
+            }
             else
             {
                 switch (latestAnim)
                 {
-                    case SimAnimId.JumpUp:
+                    case SimAnimId.Jumping:
                     case SimAnimId.Fall:
                         state = CharacterState.Jump;
                         break;
@@ -1106,13 +1338,24 @@ namespace Presentation.Character
                 boundOnTheGround = onTheGround;
             }
 
-            SyncAirborneAnimatorParameters();
             SyncSlowMotionAnimationSpeed();
 
 #if UNITY_EDITOR
             bool didPlayOneShotClip = false;
 #endif
-            if (IsOneShotAction(state) && (stateChanged || pendingActionStart))
+            if (state == CharacterState.Toss && (stateChanged || pendingTossStart))
+            {
+                characterView.Animator.Play(TossShortHash, 0, 0f);
+            }
+            else if (state == CharacterState.TossRelease && (stateChanged || pendingTossReleaseStart))
+            {
+                characterView.Animator.Play(TossReleaseShortHash, 0, 0f);
+            }
+            else if (state == CharacterState.Jump && pendingJumpStart && latestAnim == SimAnimId.Jumping)
+            {
+                characterView.Animator.Play(InAirShortHash, 0, 0f);
+            }
+            else if (IsOneShotAction(state) && (stateChanged || pendingActionStart))
             {
                 Animator animator = characterView.Animator;
                 int targetShortHash = GetActionShortNameHash(state);
@@ -1149,6 +1392,9 @@ namespace Presentation.Character
 #endif
 
             pendingActionStart = false;
+            pendingTossStart = false;
+            pendingTossReleaseStart = false;
+            pendingJumpStart = false;
         }
 
 #if UNITY_EDITOR
@@ -1290,25 +1536,8 @@ namespace Presentation.Character
             float dt = Time.deltaTime > 0.0001f ? Time.deltaTime : (1f / 60f);
             float animSpeedScale = IsSlowMotionActive ? slowMoAnimatorSpeedScale : normalAnimatorSpeed;
 
-            // 1a. Stickman 2-phase Slide animation sync (450ms horizontal pancake dive + 300ms stand-up recovery)
-            bool isSlideVisualActive =
-                activeAcceptedAction == CharacterState.Slide ||
-                (visualHoldTicks > 0 && visualHoldState == CharacterState.Slide);
-            if (isSlideVisualActive &&
-                spriteRenderer != null &&
-                cachedSlideSprites != null &&
-                cachedSlideSprites.Length > 0)
-            {
-                int slideFrameIndex = Mathf.Clamp((int)(slideElapsedSeconds * SlideFrameRate), 0, cachedSlideSprites.Length - 1);
-                Sprite slideSprite = cachedSlideSprites[slideFrameIndex];
-                if (slideSprite != null)
-                {
-                    spriteRenderer.sprite = slideSprite;
-                }
-                slideElapsedSeconds += dt * animSpeedScale;
-            }
-            // 1b. Stickman Fall animation override when C++ emits SimAnimId.Fall with no active one-shot hold
-            else if (latestAnim == SimAnimId.Fall &&
+            // 1a. Stickman Fall animation override when C++ emits SimAnimId.Fall with no active one-shot hold
+            if (latestAnim == SimAnimId.Fall &&
                 !IsOneShotAction(activeAcceptedAction) &&
                 visualHoldTicks <= 0 &&
                 spriteRenderer != null &&
@@ -1322,6 +1551,18 @@ namespace Presentation.Character
                     spriteRenderer.sprite = fallSprite;
                 }
                 fallElapsedSeconds += dt * animSpeedScale;
+            }
+            // 1b. Brief 3-tick (~0.05s) crouch/touchdown continuity when landing into Idle (yields immediately to Move/Actions/Jump)
+            else if (IsLandingRecoveryActive &&
+                spriteRenderer != null &&
+                cachedFallSprites != null &&
+                cachedFallSprites.Length > 0)
+            {
+                Sprite landSprite = cachedFallSprites[cachedFallSprites.Length - 1];
+                if (landSprite != null)
+                {
+                    spriteRenderer.sprite = landSprite;
+                }
             }
 
             // 2. Boom Jump court shockwave ellipses expansion & fade

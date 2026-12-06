@@ -291,7 +291,7 @@ public static class P02InputAcceptanceTests
                 earlyAirSnap.entity0.jumpFrame.remainingFrames > 3 &&
                 earlyAirSnap.entity0.characterIntent.finalIntent == 0 &&
                 earlyAirSnap.entity0.actionState.status == (int)SimActionState.None &&
-                earlyRec.animId == SimAnimId.JumpUp &&
+                earlyRec.animId == SimAnimId.Jumping &&
                 earlyRec.cooldownRemainMs <= 0.001f, ref pass, ref fail);
 
             SpikeNativeBridge.Sim_Reset(); table.ResetTable(); Step(map, table);
@@ -435,13 +435,59 @@ public static class P02InputAcceptanceTests
                 var slideTick2 = adapter.BuildInput();
                 handleUiInput.Invoke(adapter, new object[] { SpikeInputAdapter.UiSlide, false });
 
-                SpikeNativeBridge.Sim_Reset();
-                table.ResetTable();
-                Step(map, table);
-                var slideNativeSnap = Step(map, table, SpikeInputAdapter.NativeSlideButtonId);
-                bool cooldownActive = adapter.TryGetButtonCooldown(SpikeInputAdapter.UiSlide, out float slideRemainSec, out float slideNormFill) &&
-                                      slideRemainSec > 0.5f && slideRemainSec <= 0.8f && slideNormFill > 0.8f &&
-                                      slideNativeSnap.entity0.actionState.status == (int)SimActionState.Slide;
+                bool cooldownActive = false;
+                NativeSimData slideNativeSnap = default;
+                float slideRemainSec = 0f;
+                float slideNormFill = 0f;
+                try
+                {
+                    // C++ Slide requires an active Alive rally (stateFrame == -1), grounded player, and touchCount > 0.
+                    SpikeNativeBridge.TrySetCharacterStats(0, 80f, 80f, 90f, 95f);
+                    for (uint attempt = 0; attempt < 6; attempt++)
+                    {
+                        SpikeNativeBridge.Sim_SeedRandom(81u + attempt);
+                        SpikeNativeBridge.Sim_Reset();
+                        table.ResetTable();
+                        Step(map, table);
+                        var rallySnap = Step(map, table, map.ServeId);
+                        bool rallyReadyForSlide = false;
+                        for (int t = 0; t < 240; t++)
+                        {
+                            table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out var rallyBall);
+                            if (rallyBall.stateFrame == -1 &&
+                                rallySnap.rallyState.touchCount > 0 &&
+                                rallySnap.entity0.isGrounded != 0 &&
+                                rallySnap.entity0.actionState.status == (int)SimActionState.None &&
+                                rallySnap.entity0.actionState.remainTime <= 0.001f)
+                            {
+                                rallyReadyForSlide = true;
+                                break;
+                            }
+                            if (rallyBall.stateFrame != -1)
+                            {
+                                break;
+                            }
+                            rallySnap = Step(map, table);
+                        }
+
+                        if (rallyReadyForSlide)
+                        {
+                            slideNativeSnap = Step(map, table, SpikeInputAdapter.NativeSlideButtonId);
+                            if (slideNativeSnap.entity0.actionState.status == (int)SimActionState.Slide)
+                            {
+                                break;
+                            }
+                        }
+                    }
+
+                    cooldownActive = adapter.TryGetButtonCooldown(SpikeInputAdapter.UiSlide, out slideRemainSec, out slideNormFill) &&
+                                     slideRemainSec > 0.5f && slideRemainSec <= 0.8f && slideNormFill > 0.8f &&
+                                     slideNativeSnap.entity0.actionState.status == (int)SimActionState.Slide;
+                }
+                finally
+                {
+                    SpikeNativeBridge.TrySetCharacterStats(0, 180f, 80f, 90f, 95f);
+                }
 
                 slideUiAndCooldownOk = slideTick1.buttonCount == 1 &&
                                        slideTick1.btn0 == SpikeInputAdapter.NativeSlideButtonId &&

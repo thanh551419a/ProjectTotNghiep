@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Spike.Meta;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Spike.UI.Meta
@@ -59,7 +60,7 @@ namespace Spike.UI.Meta
     }
 
     [DisallowMultipleComponent]
-    public sealed class ShopScoutingScenePresenter : MonoBehaviour
+    public sealed class ShopScoutingScenePresenter : MonoBehaviour, IMetaEscapeHandler
     {
         [Header("Core & Spotlight Stage")]
         [SerializeField] private SpikeSceneRouter router;
@@ -118,6 +119,11 @@ namespace Spike.UI.Meta
         private bool showingPoolTab;
         private int featuredCharacterIndex;
         private SpikeMetaDataService subscribedService;
+        private bool tenCardMotionCached;
+        private readonly RectTransform[] cachedTenCardRects = new RectTransform[10];
+        private readonly CanvasGroup[] cachedTenCardCanvasGroups = new CanvasGroup[10];
+        private bool singleTapCatcherBound;
+        private bool tenTapCatcherBound;
 
         public Button PrevFeaturedBtn => prevFeaturedBtn;
         public Button NextFeaturedBtn => nextFeaturedBtn;
@@ -133,6 +139,9 @@ namespace Spike.UI.Meta
         public Button SingleAgainBtn => singleAgainBtn;
         public Button TenCloseBtn => tenCloseBtn;
         public Button TenAgainBtn => tenAgainBtn;
+        public bool IsInfoModalOpen => MetaModalEntranceAnimator.IsModalLogicallyOpen(infoModalRoot, infoModalAnimator);
+        public bool IsSingleResultOpen => MetaModalEntranceAnimator.IsModalLogicallyOpen(singleResultRoot, singleResultAnimator);
+        public bool IsTenResultOpen => MetaModalEntranceAnimator.IsModalLogicallyOpen(tenResultRoot, tenResultAnimator);
 
         public void AssignEditorReferences(
             SpikeSceneRouter sceneRouter, Image arenaBg, SerializedCharacterStageRig rig,
@@ -187,10 +196,14 @@ namespace Spike.UI.Meta
             tenSummaryText = tSum;
             tenCloseBtn = tClose;
             tenAgainBtn = tAgain;
+            tenCardMotionCached = false;
+            singleTapCatcherBound = false;
+            tenTapCatcherBound = false;
         }
 
         private void OnEnable()
         {
+            SpikeSceneRouter.RegisterEscapeHandler(this);
             subscribedService = SpikeMetaDataService.Instance;
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
@@ -219,11 +232,32 @@ namespace Spike.UI.Meta
 
         private void OnDisable()
         {
+            SpikeSceneRouter.UnregisterEscapeHandler(this);
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
             }
+        }
+
+        public bool TryHandleEscape()
+        {
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(tenResultRoot, tenResultAnimator))
+            {
+                OnClickCloseTenResult();
+                return true;
+            }
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(singleResultRoot, singleResultAnimator))
+            {
+                OnClickCloseSingleResult();
+                return true;
+            }
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(infoModalRoot, infoModalAnimator))
+            {
+                OnClickCloseInfoModal();
+                return true;
+            }
+            return false;
         }
 
         public void Refresh()
@@ -252,17 +286,26 @@ namespace Spike.UI.Meta
                     if (featuredThumbs[t].button == null) continue;
                     CharacterBaseData tb = chars[catIdx];
                     bool isSel = catIdx == featuredCharacterIndex;
+                    CharacterVisualProfile thumbProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, tb, slotSalt: t);
 
                     if (featuredThumbs[t].poseThumb != null)
                     {
-                        featuredThumbs[t].poseThumb.sprite = SpikeMetaVisualFactory.GetFiniFeaturedBustSprite();
-                        featuredThumbs[t].poseThumb.color = Color.white;
+                        featuredThumbs[t].poseThumb.sprite = thumbProfile.portraitSprite;
+                        featuredThumbs[t].poseThumb.color = thumbProfile.spriteAtmosphereTint;
+                        SpikeMetaVisualFactory.EnsureBacklitPortraitAura(
+                            featuredThumbs[t].poseThumb,
+                            thumbProfile.spotlightAuraColor,
+                            isSel ? 0.34f : 0.20f);
                     }
                     featuredThumbs[t].rarityBadge.Bind(svc.BaseData, tb.rarity);
                     if (featuredThumbs[t].nameText != null) featuredThumbs[t].nameText.text = tb.name;
                     if (featuredThumbs[t].border != null)
                     {
-                        featuredThumbs[t].border.color = new Color(1f, 1f, 1f, 0f);
+                        featuredThumbs[t].border.color = new Color(
+                            thumbProfile.rarityColor.r,
+                            thumbProfile.rarityColor.g,
+                            thumbProfile.rarityColor.b,
+                            isSel ? 0.65f : 0.26f);
                     }
                     if (featuredThumbs[t].background != null)
                     {
@@ -281,34 +324,22 @@ namespace Spike.UI.Meta
             {
                 CharacterBaseData feat = chars[featuredCharacterIndex];
                 OwnedCharacterData featOwned = svc.GetOwnedCharacter(feat.id);
+                CharacterVisualProfile featProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, feat);
 
-                if (featuredRig.characterImage != null)
-                {
-                    bool isHeroPose = string.IsNullOrWhiteSpace(feat.spritePose) ||
-                                      feat.spritePose.IndexOf("idle", StringComparison.OrdinalIgnoreCase) >= 0;
-                    featuredRig.characterImage.sprite = isHeroPose
-                        ? SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite()
-                        : SpikeMetaVisualFactory.GetCharacterPoseSprite(feat.spritePose);
-                    featuredRig.characterImage.color = Color.white;
-                    featuredRig.characterImage.rectTransform.localScale = Vector3.one;
-                }
-                if (featuredRig.watermarkText != null) featuredRig.watermarkText.gameObject.SetActive(false);
-                if (featuredRig.skylightBeam != null) featuredRig.skylightBeam.gameObject.SetActive(false);
+                SpikeMetaVisualFactory.ApplyCharacterStageRigProfile(featuredRig, in featProfile, showWatermark: true, dimmedLocked: false);
                 if (featuredRig.floorTapeLine != null) featuredRig.floorTapeLine.gameObject.SetActive(false);
-                if (featuredRig.groundShadow != null) featuredRig.groundShadow.gameObject.SetActive(false);
-                if (featuredRig.radialHalo != null) featuredRig.radialHalo.color = new Color(0.95f, 0.78f, 0.42f, 0.16f);
 
                 featuredRarityBadge.Bind(svc.BaseData, feat.rarity);
                 if (featuredNameText != null)
                 {
-                    featuredNameText.text = $"{feat.name.ToUpperInvariant()}  <color=#E5A93C>#{feat.jerseyNumber:00}</color>";
+                    featuredNameText.text = $"{feat.name.ToUpperInvariant()}  <color=#E5A93C>{featProfile.jerseyTag}</color>";
                 }
                 if (featuredStatusText != null)
                 {
                     string statusPill = featOwned != null
                         ? $"<color=#6AA688>OWNED (+{featOwned.breakthroughTier})</color>"
                         : "<color=#E5A93C>NEW</color>";
-                    featuredStatusText.text = $"{feat.DisplayClassCode}  ·  {feat.HeightCm} CM  ·  {statusPill}";
+                    featuredStatusText.text = $"{featProfile.classFullLabel}  ·  {feat.HeightCm} CM  ·  {statusPill}";
                 }
                 if (featuredStatsSummaryText != null)
                 {
@@ -381,7 +412,7 @@ namespace Spike.UI.Meta
                 if (poolCards[i].nameText != null) poolCards[i].nameText.text = cb.name;
                 if (poolCards[i].statusText != null)
                 {
-                    poolCards[i].statusText.text = $"{cb.DisplayClassCode} · {(owned ? "OWNED" : "NEW")}";
+                    poolCards[i].statusText.text = $"{cb.DisplayClassCode} #{cb.jerseyNumber:00} · {(owned ? "OWNED" : "NEW")}";
                     poolCards[i].statusText.color = owned ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Gold;
                 }
                 if (poolCards[i].background != null)
@@ -395,7 +426,8 @@ namespace Spike.UI.Meta
                 }
                 if (poolCards[i].border != null)
                 {
-                    poolCards[i].border.color = new Color(1f, 1f, 1f, 0f);
+                    Color pc = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, cb.rarity);
+                    poolCards[i].border.color = new Color(pc.r, pc.g, pc.b, sel ? 0.62f : 0.24f);
                 }
             }
         }
@@ -433,7 +465,7 @@ namespace Spike.UI.Meta
         public void OnClickCloseInfoModal()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-            if (infoModalRoot != null) infoModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(infoModalRoot, infoModalAnimator);
         }
 
         public void OnClickTabOdds()
@@ -462,7 +494,7 @@ namespace Spike.UI.Meta
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             featuredCharacterIndex = index;
-            if (infoModalRoot != null) infoModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(infoModalRoot, infoModalAnimator);
             Refresh();
         }
 
@@ -489,6 +521,9 @@ namespace Spike.UI.Meta
 
         public void OnClickScoutOne()
         {
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+
             SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
             RecruitmentOutcome res = svc.RecruitOne();
             if (!res.success)
@@ -502,18 +537,38 @@ namespace Spike.UI.Meta
             }
 
             SpikeMetaAudioController.PlaySfx(res.isDuplicate ? MetaUiSfxKind.GachaDuplicate : MetaUiSfxKind.GachaNew);
-            if (tenResultRoot != null) tenResultRoot.gameObject.SetActive(false);
+            if (tenResultRoot != null)
+            {
+                tenResultAnimator?.CancelCloseAndSnap();
+                tenResultRoot.gameObject.SetActive(false);
+            }
 
             if (singleResultRoot != null && res.characterBase != null)
             {
+                EnsureSingleRevealSkipCatcher();
+                CharacterVisualProfile singleProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, res.characterBase);
+                SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(
+                    svc.BaseData,
+                    res.characterBase.rarity,
+                    out Color highAuraCol,
+                    out bool isHighRarity,
+                    out bool isSRank);
+
+                Image singleAuraImg = null;
                 if (singleResultPoseImage != null)
                 {
-                    singleResultPoseImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(res.characterBase.spritePose);
+                    singleResultPoseImage.sprite = singleProfile.fullPoseSprite;
+                    singleResultPoseImage.color = singleProfile.spriteAtmosphereTint;
+                    singleResultPoseImage.rectTransform.localScale = new Vector3(singleProfile.mirrorX ? -1f : 1f, 1f, 1f);
+                    singleAuraImg = SpikeMetaVisualFactory.EnsureBacklitPortraitAura(
+                        singleResultPoseImage,
+                        isHighRarity ? highAuraCol : singleProfile.spotlightAuraColor,
+                        isHighRarity ? 0.44f : 0.24f);
                 }
                 singleResultRarityBadge.Bind(svc.BaseData, res.characterBase.rarity);
                 if (singleResultTitleText != null)
                 {
-                    singleResultTitleText.text = $"{res.characterBase.name.ToUpperInvariant()}  ·  {res.characterBase.DisplayClassCode}";
+                    singleResultTitleText.text = $"{res.characterBase.name.ToUpperInvariant()}  ·  {singleProfile.classFullLabel}  ·  {singleProfile.jerseyTag}";
                 }
                 if (singleResultOutcomeText != null)
                 {
@@ -527,12 +582,41 @@ namespace Spike.UI.Meta
                 singleResultRoot.SetAsLastSibling();
                 singleResultRoot.gameObject.SetActive(true);
                 singleResultAnimator?.PlayEntrance();
+
+                if (singleResultPoseImage != null)
+                {
+                    NightTicketUiMotion.PlayCardFlipReveal(
+                        singleResultPoseImage.rectTransform,
+                        null,
+                        NightTicketUiMotion.GachaCardFlipDuration,
+                        delay: 0f,
+                        playBreakthroughChimeOnFlip: isSRank,
+                        scopeId: NightTicketUiMotion.GachaSingleScopeId);
+                }
+                if (isHighRarity && singleAuraImg != null)
+                {
+                    NightTicketUiMotion.PlayGraphicAuraPulse(
+                        singleAuraImg,
+                        highAuraCol,
+                        0.14f,
+                        isSRank ? 0.74f : 0.54f,
+                        0.42f,
+                        0.82f,
+                        isSRank ? 1.26f : 1.15f,
+                        1.04f,
+                        0.44f,
+                        delay: 0f,
+                        scopeId: NightTicketUiMotion.GachaSingleScopeId);
+                }
             }
             Refresh();
         }
 
         public void OnClickScoutTen()
         {
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+
             SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
             BatchRecruitmentOutcome batch = svc.RecruitTen();
             if (!batch.success)
@@ -546,10 +630,19 @@ namespace Spike.UI.Meta
             }
 
             SpikeMetaAudioController.PlaySfx(batch.newCharactersCount > 0 ? MetaUiSfxKind.GachaNew : MetaUiSfxKind.GachaDuplicate);
-            if (singleResultRoot != null) singleResultRoot.gameObject.SetActive(false);
+            if (singleResultRoot != null)
+            {
+                singleResultAnimator?.CancelCloseAndSnap();
+                singleResultRoot.gameObject.SetActive(false);
+            }
 
             if (tenResultRoot != null)
             {
+                EnsureTenRevealCacheAndSkipCatcher();
+                tenResultRoot.SetAsLastSibling();
+                tenResultRoot.gameObject.SetActive(true);
+                tenResultAnimator?.PlayEntrance();
+
                 for (int i = 0; i < tenPullCards.Length; i++)
                 {
                     if (tenPullCards[i].root == null) continue;
@@ -561,22 +654,44 @@ namespace Spike.UI.Meta
 
                     tenPullCards[i].root.SetActive(true);
                     RecruitmentOutcome item = batch.results[i];
-                    Color rc = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, item.characterBase.rarity);
+                    CharacterVisualProfile cardProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, item.characterBase);
+                    SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(
+                        svc.BaseData,
+                        item.characterBase.rarity,
+                        out Color highAuraCol,
+                        out bool isHighRarity,
+                        out bool isSRank);
+                    Color rc = cardProfile.rarityColor;
 
-                    if (tenPullCards[i].border != null) tenPullCards[i].border.color = new Color(1f, 1f, 1f, 0f);
+                    if (tenPullCards[i].border != null)
+                    {
+                        Color borderTint = isHighRarity ? highAuraCol : rc;
+                        tenPullCards[i].border.color = new Color(
+                            borderTint.r,
+                            borderTint.g,
+                            borderTint.b,
+                            isHighRarity ? 0.86f : 0.34f);
+                    }
                     if (tenPullCards[i].background != null)
                     {
                         tenPullCards[i].background.type = Image.Type.Sliced;
-                        tenPullCards[i].background.sprite = !item.isDuplicate
+                        tenPullCards[i].background.sprite = (!item.isDuplicate || isHighRarity)
                             ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
                             : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
                         tenPullCards[i].background.color = Color.white;
                         tenPullCards[i].background.pixelsPerUnitMultiplier = 1.45f;
                     }
+
+                    Image cardAuraImg = null;
                     if (tenPullCards[i].poseImage != null)
                     {
-                        tenPullCards[i].poseImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite(item.characterBase.spritePose);
-                        tenPullCards[i].poseImage.color = Color.white;
+                        tenPullCards[i].poseImage.sprite = cardProfile.fullPoseSprite;
+                        tenPullCards[i].poseImage.color = cardProfile.spriteAtmosphereTint;
+                        tenPullCards[i].poseImage.rectTransform.localScale = new Vector3(cardProfile.mirrorX ? -1f : 1f, 1f, 1f);
+                        cardAuraImg = SpikeMetaVisualFactory.EnsureBacklitPortraitAura(
+                            tenPullCards[i].poseImage,
+                            isHighRarity ? highAuraCol : cardProfile.spotlightAuraColor,
+                            isHighRarity ? 0.42f : 0.20f);
                     }
                     tenPullCards[i].rarityBadge.Bind(svc.BaseData, item.characterBase.rarity);
                     if (tenPullCards[i].nameText != null)
@@ -595,7 +710,7 @@ namespace Spike.UI.Meta
                         }
                         if (tenPullCards[i].outcomeTagText != null)
                         {
-                            tenPullCards[i].outcomeTagText.text = "NEW";
+                            tenPullCards[i].outcomeTagText.text = $"NEW · {cardProfile.classCode}";
                             tenPullCards[i].outcomeTagText.color = new Color32(24, 18, 10, 255);
                         }
                     }
@@ -625,34 +740,139 @@ namespace Spike.UI.Meta
                             tenPullCards[i].outcomeTagText.color = new Color32(18, 20, 24, 255);
                         }
                     }
+
+                    float staggerDelay = i * NightTicketUiMotion.GachaTenStagger;
+                    RectTransform cardRt = cachedTenCardRects[i];
+                    CanvasGroup cardCg = cachedTenCardCanvasGroups[i];
+                    if (cardRt != null)
+                    {
+                        cardRt.localScale = Vector3.one;
+                        NightTicketUiMotion.PlayCardFlipReveal(
+                            cardRt,
+                            cardCg,
+                            NightTicketUiMotion.GachaCardFlipDuration,
+                            delay: staggerDelay,
+                            playBreakthroughChimeOnFlip: isSRank,
+                            scopeId: NightTicketUiMotion.GachaTenScopeId);
+                    }
+                    if (isHighRarity && cardAuraImg != null)
+                    {
+                        NightTicketUiMotion.PlayGraphicAuraPulse(
+                            cardAuraImg,
+                            highAuraCol,
+                            0.05f,
+                            isSRank ? 0.76f : 0.52f,
+                            0.42f,
+                            0.80f,
+                            isSRank ? 1.24f : 1.14f,
+                            1.04f,
+                            0.42f,
+                            delay: staggerDelay,
+                            scopeId: NightTicketUiMotion.GachaTenScopeId);
+                    }
                 }
 
                 if (tenSummaryText != null)
                 {
                     tenSummaryText.text = $"NEW <color=#E5A93C>{batch.newCharactersCount}</color>   ·   STONES <color=#6AA688>+{batch.duplicateStonesCount}</color>   ·   LEFT <color=#FCFAF5>{batch.remainingDiamonds} ◆</color>";
                 }
-
-                tenResultRoot.SetAsLastSibling();
-                tenResultRoot.gameObject.SetActive(true);
-                tenResultAnimator?.PlayEntrance();
             }
             Refresh();
         }
 
-        public void OnClickCloseSingleResult()
+        public void OnClickSkipActiveGachaReveal()
         {
-            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-            if (singleResultRoot != null) singleResultRoot.gameObject.SetActive(false);
+            if (NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.GachaTenScopeId))
+            {
+                NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+            }
+            if (NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.GachaSingleScopeId))
+            {
+                NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
+            }
         }
 
-        public void OnClickScoutAgainOne() => OnClickScoutOne();
+        private void EnsureSingleRevealSkipCatcher()
+        {
+            if (singleTapCatcherBound || singleResultRoot == null || !Application.isPlaying) return;
+            singleTapCatcherBound = true;
+            BindOverlayTapSkipCatcher(singleResultRoot);
+        }
+
+        private void EnsureTenRevealCacheAndSkipCatcher()
+        {
+            if (!tenCardMotionCached && tenPullCards != null)
+            {
+                tenCardMotionCached = true;
+                for (int i = 0; i < tenPullCards.Length && i < cachedTenCardRects.Length; i++)
+                {
+                    GameObject cardGo = tenPullCards[i].root;
+                    if (cardGo == null) continue;
+                    cachedTenCardRects[i] = cardGo.GetComponent<RectTransform>();
+                    CanvasGroup cg = cardGo.GetComponent<CanvasGroup>();
+                    if (cg == null && Application.isPlaying)
+                    {
+                        cg = cardGo.AddComponent<CanvasGroup>();
+                    }
+                    cachedTenCardCanvasGroups[i] = cg;
+                }
+            }
+
+            if (!tenTapCatcherBound && tenResultRoot != null && Application.isPlaying)
+            {
+                tenTapCatcherBound = true;
+                BindOverlayTapSkipCatcher(tenResultRoot);
+            }
+        }
+
+        private void BindOverlayTapSkipCatcher(RectTransform overlayRoot)
+        {
+            if (overlayRoot == null) return;
+            Image targetGraphic = overlayRoot.GetComponent<Image>();
+            if (targetGraphic == null && overlayRoot.childCount > 0)
+            {
+                targetGraphic = overlayRoot.GetChild(0).GetComponent<Image>();
+            }
+            if (targetGraphic == null) return;
+
+            EventTrigger trigger = targetGraphic.GetComponent<EventTrigger>();
+            if (trigger == null)
+            {
+                trigger = targetGraphic.gameObject.AddComponent<EventTrigger>();
+            }
+            if (trigger.triggers == null)
+            {
+                trigger.triggers = new List<EventTrigger.Entry>(1);
+            }
+            var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            entry.callback.AddListener(_ => OnClickSkipActiveGachaReveal());
+            trigger.triggers.Add(entry);
+        }
+
+        public void OnClickCloseSingleResult()
+        {
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
+            MetaModalEntranceAnimator.CloseModal(singleResultRoot, singleResultAnimator);
+        }
+
+        public void OnClickScoutAgainOne()
+        {
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
+            OnClickScoutOne();
+        }
 
         public void OnClickCloseTenResult()
         {
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-            if (tenResultRoot != null) tenResultRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(tenResultRoot, tenResultAnimator);
         }
 
-        public void OnClickScoutAgainTen() => OnClickScoutTen();
+        public void OnClickScoutAgainTen()
+        {
+            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+            OnClickScoutTen();
+        }
     }
 }

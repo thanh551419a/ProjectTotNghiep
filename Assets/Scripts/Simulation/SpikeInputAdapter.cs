@@ -152,6 +152,10 @@ namespace Simulation
             {
                 injectionExclusive = value;
                 IsAnyInjectionExclusiveActive = value;
+                if (ActionButtonLayoutController.Instance != null)
+                {
+                    ActionButtonLayoutController.Instance.RefreshTouchControlsVisibility();
+                }
             }
         }
         public bool LogSpikeMDiagnostics => logSpikeMDiagnostics;
@@ -865,7 +869,7 @@ namespace Simulation
             var table = SimulationDataTable.Instance;
             if (table == null || !table.IsInitialized) return false;
             SimAnimId anim = table.GetEntityAnim(SpikeNativeBridge.ENTITY_PLAYER);
-            return anim == SimAnimId.JumpUp || anim == SimAnimId.Fall;
+            return anim == SimAnimId.Jumping || anim == SimAnimId.Fall;
         }
 
 #if UNITY_EDITOR

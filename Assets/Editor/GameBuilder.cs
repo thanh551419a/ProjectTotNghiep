@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -10,23 +11,154 @@ namespace EditorTests
     public static class GameBuilder
     {
         public const string GameplayScene = "Assets/Resources/New Scene.unity";
-        public const string ReleaseApkPath = @"y:\Learn\ProjectTotNghiep\Release\Android\TheSpikeCross-v1.0-arm64.apk";
         public const string AndroidSoPath = "Assets/Plugins/Android/libs/arm64-v8a/libSpikeCrossCore.so";
         public const string MappingPath = "Assets/StreamingAssets/button_mapping.json";
+        public const string DefaultAppIconAssetPath = "Assets/Resources/NightTicketSprites/volleyball_icon.png";
+        public const string TargetCompanyName = "SpikeCrossStudio";
+        public const string TargetApplicationIdentifier = "com.projecttotnghiep.thespikecross";
 
-        /// <summary>Development Windows player (enables the env-var gated self-test / real framebuffer captures).</summary>
+        [InitializeOnLoadMethod]
+        private static void RegisterBrandingSyncOnLoad()
+        {
+            EditorApplication.delayCall += SyncGraduationBrandingSettings;
+        }
+
+        public static void SyncGraduationBrandingSettings()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            bool dirty = false;
+
+            if (PlayerSettings.companyName != TargetCompanyName)
+            {
+                PlayerSettings.companyName = TargetCompanyName;
+                dirty = true;
+            }
+            if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone) != TargetApplicationIdentifier)
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, TargetApplicationIdentifier);
+                dirty = true;
+            }
+            if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != TargetApplicationIdentifier)
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, TargetApplicationIdentifier);
+                dirty = true;
+            }
+            if (PlayerSettings.SplashScreen.show)
+            {
+                PlayerSettings.SplashScreen.show = false;
+                dirty = true;
+            }
+            if (!PlayerSettings.Android.optimizedFramePacing)
+            {
+                PlayerSettings.Android.optimizedFramePacing = true;
+                dirty = true;
+            }
+
+            Texture2D[] curIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            if (curIcons == null || curIcons.Length == 0 || curIcons[0] == null)
+            {
+                Texture2D iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultAppIconAssetPath);
+                if (iconTex != null)
+                {
+                    PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
+                    dirty = true;
+                }
+            }
+
+            if (dirty)
+            {
+                AssetDatabase.SaveAssets();
+            }
+        }
+
+        private static readonly string[] FallbackOrderedScenePaths =
+        {
+            "Assets/Scenes/MainMenu.unity",
+            "Assets/Scenes/PvECampaign.unity",
+            "Assets/Scenes/PvPArena.unity",
+            "Assets/Scenes/ShopScouting.unity",
+            "Assets/Scenes/PlayerManagement.unity",
+            "Assets/Scenes/PlayerUpgrade.unity",
+            "Assets/Scenes/InventoryVault.unity",
+            GameplayScene
+        };
+
+        public static string WorkspaceRootPath =>
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+
+        public static string ReleaseApkPath =>
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "TheSpikeCross-v1.0-arm64.apk"));
+
+        public static string WindowsDevOutputPath =>
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Builds", "WindowsDev", "TheSpikeCross.exe"));
+
+        public static string StandaloneOutputDir =>
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Builds", "TheSpikeCross"));
+
+        /// <summary>
+        /// Collects all enabled scenes from EditorBuildSettings.scenes (MainMenu.unity [0] .. New Scene.unity [7]),
+        /// falling back cleanly to the canonical 8-scene list if EditorBuildSettings is empty.
+        /// </summary>
+        public static string[] GetEnabledBuildScenes()
+        {
+            var scenes = new List<string>();
+            EditorBuildSettingsScene[] configured = EditorBuildSettings.scenes;
+            if (configured != null)
+            {
+                for (int i = 0; i < configured.Length; i++)
+                {
+                    if (configured[i] != null &&
+                        configured[i].enabled &&
+                        !string.IsNullOrWhiteSpace(configured[i].path) &&
+                        File.Exists(configured[i].path))
+                    {
+                        scenes.Add(configured[i].path);
+                    }
+                }
+            }
+
+            if (scenes.Count == 0)
+            {
+                for (int i = 0; i < FallbackOrderedScenePaths.Length; i++)
+                {
+                    if (File.Exists(FallbackOrderedScenePaths[i]))
+                    {
+                        scenes.Add(FallbackOrderedScenePaths[i]);
+                    }
+                }
+            }
+
+            if (scenes.Count == 0)
+            {
+                scenes.Add(GameplayScene);
+            }
+
+            return scenes.ToArray();
+        }
+
+        public static void BuildWindows() => BuildStandalonePlayer();
+        public static void BuildAndroid() => BuildAndroidApk();
+
+        /// <summary>Development Windows player (enables the env-var gated self-test / diagnostics).</summary>
         public static void BuildWindowsDevPlayer()
         {
-            string outputPath = @"y:\Learn\ProjectTotNghiep\Builds\WindowsDev\TheSpikeCross.exe";
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
+            SyncGraduationBrandingSettings();
+            string outputPath = WindowsDevOutputPath;
+            string outputDir = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrEmpty(outputDir))
+            {
+                Directory.CreateDirectory(outputDir);
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { GameplayScene },
+                scenes = scenes,
                 locationPathName = outputPath,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development
             });
-            Debug.Log($"[BUILDER] Windows dev player: {report.summary.result} size={report.summary.totalSize} errors={report.summary.totalErrors} -> {outputPath}");
+            Debug.Log($"[BUILDER] Windows dev player ({scenes.Length} scenes): {report.summary.result} size={report.summary.totalSize} errors={report.summary.totalErrors} -> {outputPath}");
             EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
 
@@ -46,7 +178,7 @@ namespace EditorTests
 
         private static void VerifyApk(string apk)
         {
-            var lines = new System.Collections.Generic.List<string>();
+            var lines = new List<string>();
             using (var zip = System.IO.Compression.ZipFile.OpenRead(apk))
             {
                 foreach (var e in zip.Entries)
@@ -62,17 +194,16 @@ namespace EditorTests
             foreach (var l in lines) Debug.Log("[BUILDER][APK] " + l);
             if (!hasSo || !hasMap) throw new Exception("APK verification failed: native library or button mapping not packaged");
         }
+
         public static void BuildStandalonePlayer()
         {
             Debug.Log("==================================================================");
             Debug.Log("[BUILDER] Building The Spike Cross Standalone Windows Player...");
             Debug.Log("==================================================================");
 
-            string[] scenes = new string[] {
-                "Assets/Resources/New Scene.unity"
-            };
-
-            string outputDir = @"y:\Learn\ProjectTotNghiep\Builds\TheSpikeCross";
+            SyncGraduationBrandingSettings();
+            string[] scenes = GetEnabledBuildScenes();
+            string outputDir = StandaloneOutputDir;
             string outputPath = Path.Combine(outputDir, "TheSpikeCross.exe");
 
             if (!Directory.Exists(outputDir))
@@ -93,7 +224,7 @@ namespace EditorTests
 
             if (summary.result == BuildResult.Succeeded)
             {
-                Debug.Log($"[BUILDER] Standalone build succeeded! Size: {summary.totalSize} bytes. Location: {outputPath}");
+                Debug.Log($"[BUILDER] Standalone build succeeded ({scenes.Length} scenes)! Size: {summary.totalSize} bytes. Location: {outputPath}");
 
                 // Copy SpikeCrossCore.dll to build directory next to executable as an extra safeguard
                 string pluginSrc = Path.Combine(Application.dataPath, "Plugins", "x86_64", "SpikeCrossCore.dll");
@@ -136,10 +267,11 @@ namespace EditorTests
             Debug.Log("[BUILDER] Building The Spike Cross Android APK...");
             Debug.Log("==================================================================");
 
-            // Configure SDK, NDK, JDK paths
-            string ndkPath = @"C:\Program Files\Unity\Hub\Editor\6000.5.8f1\Editor\Data\PlaybackEngines\AndroidPlayer\NDK";
-            string sdkPath = @"C:\Program Files\Unity\Hub\Editor\6000.5.8f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK";
-            string jdkPath = @"C:\Program Files\Unity\Hub\Editor\6000.5.8f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK";
+            // Configure SDK, NDK, JDK paths dynamically from active Editor installation
+            string androidPlaybackRoot = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines", "AndroidPlayer");
+            string ndkPath = Path.Combine(androidPlaybackRoot, "NDK");
+            string sdkPath = Path.Combine(androidPlaybackRoot, "SDK");
+            string jdkPath = Path.Combine(androidPlaybackRoot, "OpenJDK");
 
             if (Directory.Exists(ndkPath))
             {
@@ -160,12 +292,12 @@ namespace EditorTests
                 Environment.SetEnvironmentVariable("JAVA_HOME", jdkPath);
             }
 
-            string[] scenes = new string[] { GameplayScene };
-
+            SyncGraduationBrandingSettings();
+            string[] scenes = GetEnabledBuildScenes();
             string outputPath = ReleaseApkPath;
             string outputDir = Path.GetDirectoryName(outputPath);
 
-            if (!Directory.Exists(outputDir))
+            if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
             {
                 Directory.CreateDirectory(outputDir);
             }
@@ -187,7 +319,7 @@ namespace EditorTests
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.Generic;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.optimizedFramePacing = false;
+            PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
 
             BuildPlayerOptions options = new BuildPlayerOptions
@@ -203,7 +335,7 @@ namespace EditorTests
 
             if (summary.result == BuildResult.Succeeded)
             {
-                Debug.Log($"[BUILDER] Android APK build succeeded! Size: {summary.totalSize} bytes. Location: {outputPath}");
+                Debug.Log($"[BUILDER] Android APK build succeeded ({scenes.Length} scenes)! Size: {summary.totalSize} bytes. Location: {outputPath}");
                 try
                 {
                     VerifyApk(outputPath);

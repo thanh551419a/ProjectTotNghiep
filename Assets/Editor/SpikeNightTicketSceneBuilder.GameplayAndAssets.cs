@@ -1772,16 +1772,21 @@ public static partial class SpikeNightTicketSceneBuilder
     }
 
     /// <summary>
-    /// Eliminates Unity Editor GameView's nearest-neighbor FilterMode.Point (0) pixel decimation!
-    /// Uses exact Unity 6000 PlayModeView & GameView properties:
-    /// 1) PlayModeView.textureFilterMode = FilterMode.Bilinear, PlayModeView.useMipMap = true
-    /// 2) GameView.lowResolutionForAspectRatios = false (zeros m_LowResolutionForAspectRatios array)
-    /// 3) Switches docked views (<1680px wide) to 16:9 Aspect so uGUI renders 1:1 native monitor pixels,
-    ///    then calls ClearTargetTexture() + UpdateZoomAreaAndParent() + Repaint() so changes apply immediately.
+    /// Eliminates Unity Editor GameView's nearest-neighbor FilterMode.Point (0) pixel decimation in idle EditMode only.
+    /// Strictly guarded against running during PlayMode or PlayMode transitions, and never calls ClearTargetTexture()
+    /// or resizes the GameView mid-render (which caused URP Renderer2D / Draw UIToolkit/uGUI Overlay RenderPass attachment mismatches).
     /// </summary>
     public static void EnsureSharpEditorGameView()
     {
-        if (Application.isBatchMode || SpikePlayModeStartSceneBootstrap.IsAutomatedQaRunning()) return;
+        if (Application.isBatchMode ||
+            EditorApplication.isPlayingOrWillChangePlaymode ||
+            EditorApplication.isCompiling ||
+            EditorApplication.isUpdating ||
+            SpikePlayModeStartSceneBootstrap.IsAutomatedQaRunning())
+        {
+            return;
+        }
+
         try
         {
             Type gvType = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
@@ -1792,17 +1797,7 @@ public static partial class SpikeNightTicketSceneBuilder
             PropertyInfo useMipProp = pmvType?.GetProperty("useMipMap", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             PropertyInfo lowResProp = gvType.GetProperty("lowResolutionForAspectRatios", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             FieldInfo lowResArrayField = gvType.GetField("m_LowResolutionForAspectRatios", BindingFlags.Instance | BindingFlags.NonPublic);
-            PropertyInfo selIdxProp = gvType.GetProperty("selectedSizeIndex", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            MethodInfo sizeCallback = gvType.GetMethod(
-                "SizeSelectionCallback",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                null,
-                new[] { typeof(int), typeof(object) },
-                null);
-            MethodInfo clearTexMethod = gvType.GetMethod("ClearTargetTexture", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            MethodInfo updateZoomMethod = gvType.GetMethod("UpdateZoomAreaAndParent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
-            int aspect16x9Index = FindGameView16x9AspectIndex();
             UnityEngine.Object[] views = Resources.FindObjectsOfTypeAll(gvType);
             if (views == null) return;
 
@@ -1846,23 +1841,10 @@ public static partial class SpikeNightTicketSceneBuilder
                     }
                 }
 
-                if (aspect16x9Index >= 0 && sizeCallback != null && win.position.width > 100f && win.position.width < 1680f && selIdxProp != null)
-                {
-                    int curIdx = (int)selIdxProp.GetValue(win, null);
-                    if (curIdx != aspect16x9Index)
-                    {
-                        sizeCallback.Invoke(win, new object[] { aspect16x9Index, null });
-                        if (lowResProp != null && lowResProp.CanWrite) lowResProp.SetValue(win, false, null);
-                        changed = true;
-                    }
-                }
-
                 if (changed)
                 {
-                    clearTexMethod?.Invoke(win, null);
-                    updateZoomMethod?.Invoke(win, null);
+                    win.Repaint();
                 }
-                win.Repaint();
             }
         }
         catch
@@ -2771,7 +2753,6 @@ internal static class SpikeFiniMainMenuAutoApplier
     {
         EditorApplication.delayCall += TryAutoApplyOnce;
         EditorApplication.delayCall += SpikeNightTicketSceneBuilder.EnsureSharpEditorGameView;
-        EditorApplication.playModeStateChanged += _ => EditorApplication.delayCall += SpikeNightTicketSceneBuilder.EnsureSharpEditorGameView;
     }
 
     [MenuItem("Spike/UI/Rebuild Main Menu & Top HUD (Fini ABS Style)", false, 2)]

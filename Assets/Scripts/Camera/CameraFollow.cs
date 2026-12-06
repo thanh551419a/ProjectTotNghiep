@@ -115,8 +115,9 @@ namespace Presentation.CameraSystem
         [Tooltip("Orthographic half-height in world units. Edit this or Camera Size to set a manual zoom.")]
         [Min(0.01f)]
         [SerializeField] private float targetOrthographicSize = DefaultCourtVCamOrthoSize;
-        [Tooltip("Enable upper-layer camera zoom-in on the ball when the lower layer signals a 0.5s slow-motion event.")]
-        [SerializeField] private bool enableSlowMoCameraZoom = true;
+        [Tooltip("Enable upper-layer camera zoom-in on the ball when the lower layer signals a 0.5s slow-motion event (disabled so Spike slow-mo keeps maxScale).")]
+        [SerializeField] private bool enableSlowMoCameraZoom = false;
+        [SerializeField, HideInInspector] private bool slowMoCameraZoomDisabledMigrated = true;
         [Tooltip("Duration in seconds to keep the camera zoomed in on the ball when a 0.5s slow-motion event triggers (default 0.40s).")]
         [Min(0.05f)]
         [SerializeField] private float slowMoZoomDuration = 0.40f;
@@ -177,11 +178,11 @@ namespace Presentation.CameraSystem
         [Tooltip("Maximum horizontal camera pan speed (world meters/second) during high-speed spike ball flight so the camera glides smoothly without jerking.")]
         [Min(1f)]
         [SerializeField] private float highSpeedMaxCameraPanSpeed = 11.5f;
-        [Header("Ball.lastAct Tactical Zoom-In (-20% = 0.80x) vs Normal (1.00x)")]
-        [Tooltip("Camera orthographic size multiplier (0.80 = -20% zoom-in) during Reset/Dead, LaunchAttackServe, Bump, and Set.")]
+        [Header("Pre-Serve Zoom-In (-20% = 0.80x) vs In-Flight Max Scale (1.00x)")]
+        [Tooltip("Camera orthographic size multiplier (0.80 = -20% zoom-in) during pre-serve Reset (stateFrame == 0).")]
         [Range(0.5f, 1.2f)]
         [SerializeField] private float prepZoomInOrthoRatio = DefaultPrepZoomInOrthoRatio;
-        [Tooltip("Camera orthographic size multiplier (1.00 = normal) during Serve, Spike, SpikeLight, SpikeMedium, and SpikeStrong.")]
+        [Tooltip("Camera maximum orthographic size multiplier (1.00 = maxScale) whenever the ball is flying or bouncing (stateFrame != 0).")]
         [Range(0.5f, 1.5f)]
         [SerializeField] private float attackNormalOrthoRatio = DefaultAttackNormalOrthoRatio;
         [Tooltip("SmoothDamp time (seconds) when transitioning between prepZoomInOrthoRatio (0.80x) and attackNormalOrthoRatio (1.00x).")]
@@ -216,10 +217,20 @@ namespace Presentation.CameraSystem
         private const float DefaultAttackNormalOrthoRatio = 1.00f;
         private const float DefaultLastActZoomSmoothTime = 0.22f;
         private const float DefaultPostSlowMoReattachDuration = 0.35f;
+        private const float PostSlowMoMaxCatchUpSpeed = 17.5f;
+        private const float MaxPostSlowMoSingleFrameStepMeters = 0.49f;
+        private const float PostSlowMoCatchUpConvergeThreshold = 0.20f;
         private const float DefaultFallbackImpactShakeTiltDegrees = 2.5f;
         private const float MaxFallbackImpactShakeTiltDegrees = 16.0f;
         private const float ArenaBackgroundSafetyInsetWorld = 0.02f;
         private const int SlideActionStateValue = 3; // SIM_ACTION_SLIDE = 3
+        public const float SpikeLightImpactShakeWorld = 0.075f;
+        public const float SpikeMediumImpactShakeWorld = 0.14f;
+        public const float SpikeStrongImpactShakeWorld = 0.22f;
+        public const float PowerClimaxImpulseDurationSeconds = 0.18f;
+        public const float PowerClimaxOrthoPunchFraction = 0.0f;
+        private const float PowerClimaxAttackPhaseFraction = 0.35f;
+        private const float MaxPowerClimaxSingleFrameStepMeters = 0.44f;
         private static readonly Color DefaultArenaCharcoalClearColor = new Color(0.08f, 0.07f, 0.06f, 1f);
 
         private const float GroundLockSnapEpsilon = 0.002f;
@@ -242,6 +253,11 @@ namespace Presentation.CameraSystem
         public Vector3 LastShakeOffset { get; private set; }
         public int ImpactShakeCount { get; private set; }
         public int LastImpactLandingSideSign { get; private set; }
+        public float LastTriggeredShakeMagnitude => currentShakeMagnitude;
+        public int LastRallySpikeTier => rallyLastSpikeTier;
+        public bool IsPowerClimaxImpulseActive => powerClimaxImpulseElapsed >= 0f && powerClimaxImpulseElapsed < PowerClimaxImpulseDurationSeconds;
+        public float CurrentPowerClimaxOrthoScale { get; private set; } = 1.0f;
+        public int PowerClimaxImpulseTriggerCount { get; private set; }
         public Rect CurrentArenaBackgroundBounds { get; private set; } = CourtLineRenderer.DefaultArenaBackgroundWorldBounds;
         public Rect LastRotatedFrustumWorldAABB { get; private set; }
         public float LastAppliedImpactRollDegrees { get; private set; }
@@ -340,10 +356,14 @@ namespace Presentation.CameraSystem
         private int lastTeam0Score;
         private int lastTeam1Score;
         private bool rallyHadSpike;
+        private int rallyLastSpikeTier;
         private bool rallyShookOnFloorBounce;
         private float lastAirborneBallSpeedWorld;
         private float shakeTimer;
         private float currentShakeMagnitude;
+        private float powerClimaxImpulseElapsed = -1f;
+        private bool wasPowerClimaxActiveLastFrame;
+        private bool powerClimaxSawLiveFlight;
         private bool wroteSelfShakeRoll;
         private float lastSelfShakeRollZ;
         private CourtLineRenderer cachedCourtLineRenderer;
@@ -365,8 +385,11 @@ namespace Presentation.CameraSystem
         private bool slowMoFreezeDrivenByTable;
         private Vector3 slowMoFrozenWorldPos;
         private bool isPostSlowMoReattaching;
+        private bool isPostSlowMoCatchingUp;
         private bool pendingPostSlowMoLiveSeed;
         private Vector3 postSlowMoReattachStartPos;
+        private Vector3 lastAppliedCameraWorldPos;
+        private bool hasLastAppliedCameraWorldPos;
         private float postSlowMoReattachElapsed;
         private float postSlowMoReattachProgress;
         private float postSlowMoReattachBlendWeight;
@@ -448,6 +471,11 @@ namespace Presentation.CameraSystem
 
         private void UpgradeLegacyAutoFitViewScaleIfNeeded()
         {
+            if (!slowMoCameraZoomDisabledMigrated)
+            {
+                enableSlowMoCameraZoom = false;
+                slowMoCameraZoomDisabledMigrated = true;
+            }
             if (Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleHalf) < 0.001f ||
                 Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleMid) < 0.001f ||
                 Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleThreeQuarter) < 0.001f)
@@ -499,6 +527,8 @@ namespace Presentation.CameraSystem
             cameraZInitialized = true;
             smoothedPosition = new Vector3(transform.position.x, transform.position.y, cameraZ);
             hasSmoothedPosition = true;
+            lastAppliedCameraWorldPos = smoothedPosition;
+            hasLastAppliedCameraWorldPos = true;
             BindSceneTable();
             UpdateFraming(0f);
         }
@@ -605,6 +635,12 @@ namespace Presentation.CameraSystem
 
             if (!enableSlowMoCameraZoom)
             {
+                slowMoZoomTimer = 0f;
+                slowMoZoomBlend = 0f;
+                cinemachineBlendProgress = 0f;
+                slowMoOrthoVelocity = 0f;
+                isSlowMoZoomRecovering = false;
+                isApplyingSlowMoOrtho = false;
                 return;
             }
 
@@ -632,12 +668,80 @@ namespace Presentation.CameraSystem
             UpdateFraming(IsPausedWithSimulation ? 0f : Mathf.Max(0f, dt));
         }
 
+        /// <summary>
+        /// Deterministically advances camera framing including pre-serve vs in-flight orthographic scale transitions by dt seconds.
+        /// </summary>
+        public void SimulateCameraZoomStep(float dt)
+        {
+            if (cam == null) cam = GetComponent<Camera>();
+            BindSceneTable();
+            IsPausedWithSimulation = IsSimulationLayerPaused();
+            UpdateFraming(IsPausedWithSimulation ? 0f : Mathf.Max(0f, dt), forceLastActZoomEvaluation: true);
+        }
+
+        public static float GetSpikeTierShakeWorld(int spikeTier, float baseMediumShakeWorld = SpikeMediumImpactShakeWorld)
+        {
+            float scale = baseMediumShakeWorld / Mathf.Max(0.0001f, SpikeMediumImpactShakeWorld);
+            if (spikeTier == 1) return SpikeLightImpactShakeWorld * scale;
+            if (spikeTier == 3) return SpikeStrongImpactShakeWorld * scale;
+            return baseMediumShakeWorld;
+        }
+
+        public void TriggerImpactShake(int spikeTier, int landingSideSign = 0)
+        {
+            if (!enableImpactShake) return;
+            if (landingSideSign != 0)
+            {
+                LastImpactLandingSideSign = landingSideSign > 0 ? 1 : -1;
+            }
+            rallyLastSpikeTier = Mathf.Clamp(spikeTier, 0, 3);
+            shakeTimer = shakeDurationSeconds;
+            currentShakeMagnitude = GetSpikeTierShakeWorld(rallyLastSpikeTier, spikeImpactShakeWorld);
+            ImpactShakeCount++;
+        }
+
+        /// <summary>
+        /// Records a 0.18s presentation-only SpikeStrong climax window while preserving 1.00x maxScale
+        /// orthographic size (zero ortho shrink during live ball flight) when C++ slow-motion is not active.
+        /// </summary>
+        public void TriggerPowerClimaxImpulse()
+        {
+            SimulationDataTable table = boundTable != null ? boundTable : SimulationDataTable.Instance;
+            EnsureSlowMoAccessorsInitialized();
+            if (IsSlowMoZoomActive || isSlowMoCameraFrozen || slowMoZoomBlend > 0.001f ||
+                ReadCurrentReservedHeader(table) > 0 || IsCurrentBallDeadOnFloorBounce())
+            {
+                return;
+            }
+
+            powerClimaxSawLiveFlight = TryReadBallRecord(out SimulationEntityRecord ball) &&
+                                       ball.hasBallGameplayState &&
+                                       ball.stateFrame == -1;
+            powerClimaxImpulseElapsed = 0f;
+            PowerClimaxImpulseTriggerCount++;
+            CurrentPowerClimaxOrthoScale = 1f;
+        }
+
+        private static float EvaluatePowerClimaxEnvelope(float normalizedProgress)
+        {
+            float u = Mathf.Clamp01(normalizedProgress);
+            if (u <= PowerClimaxAttackPhaseFraction)
+            {
+                float tIn = u / Mathf.Max(0.0001f, PowerClimaxAttackPhaseFraction);
+                float inv = 1f - tIn;
+                return 1f - inv * inv;
+            }
+
+            float tOut = (u - PowerClimaxAttackPhaseFraction) / Mathf.Max(0.0001f, 1f - PowerClimaxAttackPhaseFraction);
+            return 1f - (tOut * tOut * (3f - 2f * tOut));
+        }
+
         private void OnTableSnapshotCommitted(ulong tick)
         {
             EvaluateSlowMotionCameraEvent();
         }
 
-        private void UpdateFraming(float deltaTime)
+        private void UpdateFraming(float deltaTime, bool forceLastActZoomEvaluation = false)
         {
             if (cam == null) return;
             UpgradeLegacyBlueBackgroundColorIfNeeded();
@@ -693,12 +797,13 @@ namespace Presentation.CameraSystem
                 deltaTime,
                 baseHalfHeight,
                 court.yMin,
+                forceLastActZoomEvaluation,
                 out bool shouldLogCameraEvent,
                 out ulong logTick,
                 out int logEffectiveLastAct,
                 out int logBallStateFrame,
                 out float logTargetRatio);
-            bool applyLastActZoom = Application.isPlaying && (autoFitCourt || deltaTime > 0.0001f);
+            bool applyLastActZoom = (Application.isPlaying || forceLastActZoomEvaluation) && (autoFitCourt || deltaTime > 0.0001f);
             float effectiveBaseHalfHeight = applyLastActZoom
                 ? (baseHalfHeight * lastActRatio)
                 : baseHalfHeight;
@@ -707,6 +812,57 @@ namespace Presentation.CameraSystem
             {
                 EndSlowMotionCameraFreeze();
             }
+
+            SimulationEntityRecord preCheckBall = default;
+            bool hasPreCheckBall = TryReadBallRecord(out preCheckBall);
+            if (powerClimaxImpulseElapsed >= 0f && hasPreCheckBall && preCheckBall.hasBallGameplayState && preCheckBall.stateFrame == -1)
+            {
+                powerClimaxSawLiveFlight = true;
+            }
+            bool powerClimaxBlocked =
+                IsSlowMoZoomActive ||
+                isSlowMoCameraFrozen ||
+                slowMoZoomBlend > 0.001f ||
+                (hasPreCheckBall && preCheckBall.hasBallGameplayState &&
+                 (preCheckBall.stateFrame > 0 || (powerClimaxSawLiveFlight && preCheckBall.stateFrame == 0)));
+
+            bool powerClimaxStepGuard = wasPowerClimaxActiveLastFrame;
+            if (powerClimaxBlocked)
+            {
+                powerClimaxImpulseElapsed = -1f;
+                powerClimaxSawLiveFlight = false;
+                CurrentPowerClimaxOrthoScale = 1f;
+                wasPowerClimaxActiveLastFrame = false;
+            }
+            else if (powerClimaxImpulseElapsed >= 0f)
+            {
+                if (deltaTime > 0f)
+                {
+                    powerClimaxImpulseElapsed += deltaTime;
+                }
+
+                if (powerClimaxImpulseElapsed >= PowerClimaxImpulseDurationSeconds)
+                {
+                    powerClimaxImpulseElapsed = -1f;
+                    powerClimaxSawLiveFlight = false;
+                    CurrentPowerClimaxOrthoScale = 1f;
+                    wasPowerClimaxActiveLastFrame = false;
+                }
+                else
+                {
+                    float pulse = EvaluatePowerClimaxEnvelope(powerClimaxImpulseElapsed / PowerClimaxImpulseDurationSeconds);
+                    CurrentPowerClimaxOrthoScale = 1f - PowerClimaxOrthoPunchFraction * pulse;
+                    halfHeight = Mathf.Max(0.5f, halfHeight * CurrentPowerClimaxOrthoScale);
+                    wasPowerClimaxActiveLastFrame = true;
+                    powerClimaxStepGuard = true;
+                }
+            }
+            else
+            {
+                CurrentPowerClimaxOrthoScale = 1f;
+                wasPowerClimaxActiveLastFrame = false;
+            }
+
             appliedOrthographicSize = halfHeight;
             cam.orthographicSize = halfHeight;
             LastCharacterScreenHeightFraction = LastCharacterWorldSize.y / (2f * halfHeight);
@@ -803,7 +959,7 @@ namespace Presentation.CameraSystem
             CurrentHorizontalSmoothTime = activeHorizontalSmoothTime;
             CurrentMaxHorizontalPanSpeed = activeMaxHorizontalSpeed;
 
-            EvaluateRallyImpactShake(hasBallRecord, ballRecord);
+            EvaluateRallyImpactShake(hasBallRecord, ballRecord, deltaTime);
 
             goal = ClampToCourtBounds(goal, halfHeight, aspect, required, framed);
             goal.y = baseFramedY;
@@ -825,9 +981,7 @@ namespace Presentation.CameraSystem
             {
                 if (pendingPostSlowMoLiveSeed)
                 {
-                    smoothedPosition = BallTargetAvailable ? goal : framed;
-                    smoothedPosition.y = baseFramedY;
-                    smoothedPosition.z = cameraZ;
+                    smoothedPosition = new Vector3(postSlowMoReattachStartPos.x, baseFramedY, cameraZ);
                     smoothingVelocity = Vector3.zero;
                     hasSmoothedPosition = true;
                     pendingPostSlowMoLiveSeed = false;
@@ -837,6 +991,10 @@ namespace Presentation.CameraSystem
                     smoothedPosition = BallTargetAvailable ? goal : new Vector3(current.x, baseFramedY, cameraZ);
                     hasSmoothedPosition = true;
                 }
+
+                float effectiveMaxHorizontalSpeed = isPostSlowMoCatchingUp
+                    ? Mathf.Min(activeMaxHorizontalSpeed, PostSlowMoMaxCatchUpSpeed)
+                    : activeMaxHorizontalSpeed;
 
                 if (activeHorizontalSmoothTime <= 0f || deltaTime <= 0f)
                 {
@@ -854,7 +1012,7 @@ namespace Presentation.CameraSystem
                         goal,
                         ref smoothingVelocity,
                         activeHorizontalSmoothTime,
-                        activeMaxHorizontalSpeed,
+                        effectiveMaxHorizontalSpeed,
                         deltaTime);
                     smoothedPosition.y = baseFramedY;
                     smoothingVelocity.y = 0f;
@@ -907,6 +1065,31 @@ namespace Presentation.CameraSystem
                 {
                     finalPosition = livePosition;
                 }
+
+                if (!isPostSlowMoReattaching && isPostSlowMoCatchingUp &&
+                    Mathf.Abs(smoothedPosition.x - goal.x) <= PostSlowMoCatchUpConvergeThreshold)
+                {
+                    isPostSlowMoCatchingUp = false;
+                }
+
+                if (deltaTime > 0f && (isPostSlowMoReattaching || isPostSlowMoCatchingUp || powerClimaxStepGuard) && hasLastAppliedCameraWorldPos)
+                {
+                    float maxAllowedStep = powerClimaxStepGuard && !isPostSlowMoReattaching && !isPostSlowMoCatchingUp
+                        ? MaxPowerClimaxSingleFrameStepMeters
+                        : MaxPostSlowMoSingleFrameStepMeters;
+                    Vector2 prevXY = new Vector2(lastAppliedCameraWorldPos.x, lastAppliedCameraWorldPos.y);
+                    Vector2 nextXY = new Vector2(finalPosition.x, finalPosition.y);
+                    float stepDist = Vector2.Distance(prevXY, nextXY);
+                    if (stepDist > maxAllowedStep)
+                    {
+                        Vector2 clampedXY = Vector2.MoveTowards(prevXY, nextXY, maxAllowedStep);
+                        finalPosition = new Vector3(clampedXY.x, clampedXY.y, cameraZ);
+                        if (!isPostSlowMoReattaching)
+                        {
+                            smoothedPosition.x = finalPosition.x;
+                        }
+                    }
+                }
             }
 
             ClampFrustumToArenaBackground(
@@ -919,6 +1102,8 @@ namespace Presentation.CameraSystem
                 out Rect bgBounds);
 
             transform.position = finalPosition;
+            lastAppliedCameraWorldPos = finalPosition;
+            hasLastAppliedCameraWorldPos = true;
             Vector3 courtVCamSyncPos = (freezeCameraDuringSlowMo && (isSlowMoCameraFrozen || isPostSlowMoReattaching))
                 ? finalPosition
                 : framed;
@@ -931,6 +1116,8 @@ namespace Presentation.CameraSystem
                 ballVCamSyncPos = ClampCenterToRotatedBounds(ballVCamSyncPos, rotHalfW, rotHalfH, bgBounds);
             }
             SyncCinemachineVirtualCameras(courtVCamSyncPos, ballVCamSyncPos, effectiveBaseHalfHeight);
+            appliedOrthographicSize = halfHeight;
+            cam.orthographicSize = halfHeight;
 
             float visibleHeight = halfHeight * 2f;
             float visibleWidth = visibleHeight * aspect;
@@ -1064,6 +1251,7 @@ namespace Presentation.CameraSystem
             float deltaTime,
             float baseHalfHeight,
             float courtYMin,
+            bool forceEvaluation,
             out bool shouldLogEvent,
             out ulong currentTick,
             out int effectiveLastAct,
@@ -1089,7 +1277,7 @@ namespace Presentation.CameraSystem
                 }
             }
             SimulationDataTable table = boundTable;
-            if (!Application.isPlaying || table == null || !table.IsInitialized ||
+            if ((!Application.isPlaying && !forceEvaluation) || table == null || !table.IsInitialized ||
                 !table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ballEntity))
             {
                 LastBallActionState = 0;
@@ -1152,62 +1340,36 @@ namespace Presentation.CameraSystem
 
             LastBallActionState = effectiveLastAct;
 
-            bool isAttackAction =
-                effectiveLastAct == (int)SimActionState.Serve ||
-                effectiveLastAct == (int)SimActionState.Spike ||
-                effectiveLastAct == (int)SimActionState.SpikeLight ||
-                effectiveLastAct == (int)SimActionState.SpikeMedium ||
-                effectiveLastAct == (int)SimActionState.SpikeStrong;
-
-            bool shouldZoomIn;
-            if (ballEntity.stateFrame == 0)
-            {
-                shouldZoomIn = true;
-            }
-            else if (isAttackAction)
-            {
-                shouldZoomIn = false;
-            }
-            else
-            {
-                shouldZoomIn = ballEntity.shouldZoomInCamera ||
-                               effectiveLastAct == 0 ||
-                               effectiveLastAct == SlideActionStateValue ||
-                               effectiveLastAct == (int)SimActionState.Bump ||
-                               effectiveLastAct == (int)SimActionState.Set;
-            }
-
-            IsPrepZoomInActive = shouldZoomIn;
             float clampedPrepRatio = Mathf.Clamp(prepZoomInOrthoRatio, 0.5f, 1.2f);
             float clampedAttackRatio = Mathf.Clamp(attackNormalOrthoRatio, 0.5f, 1.5f);
-            targetRatio = shouldZoomIn ? clampedPrepRatio : clampedAttackRatio;
+            float maxScaleRatio = Mathf.Max(clampedPrepRatio, clampedAttackRatio);
+
+            // Pre-serve (stateFrame == 0) keeps the 0.80x prep framing (plus PrepareAttackServe toss-apex preview).
+            // Once the ball flies or bounces (stateFrame != 0), always expand to maxScale (1.00x) and never shrink.
+            bool isPreServeReset = !ballEntity.hasBallGameplayState || ballEntity.stateFrame == 0;
+            bool shouldZoomIn = isPreServeReset;
+            IsPrepZoomInActive = shouldZoomIn;
+            targetRatio = shouldZoomIn ? clampedPrepRatio : maxScaleRatio;
 
             bool isPrepareAttackServe =
-                ballEntity.stateFrame == 0 &&
+                isPreServeReset &&
                 ballEntity.hasBallTrajectory &&
                 ballEntity.trajA < -1e-6f &&
                 ballEntity.trajC > CourtGeometry.FloorY + 1f;
-            bool isLaunchAttackServe =
-                ballEntity.stateFrame == -1 &&
-                table.MatchRecord.touchCount == 0 &&
-                effectiveLastAct == (int)SimActionState.Bump;
 
-            if ((isPrepareAttackServe || isLaunchAttackServe) && baseHalfHeight > 0.01f)
+            if (isPrepareAttackServe && baseHalfHeight > 0.01f)
             {
                 float ballH = (ballEntity.hasSize && ballEntity.sizeY > 0.01f)
                     ? ballEntity.sizeY
                     : DefaultAttackServeBallHeightSimPx;
-                float tossPeakSimY = (ballEntity.hasBallTrajectory && ballEntity.trajA < -1e-6f
-                    ? Mathf.Max(ballEntity.posY, ballEntity.trajC)
-                    : ballEntity.posY) + ballH;
+                float tossPeakSimY = Mathf.Max(ballEntity.posY, ballEntity.trajC) + ballH;
                 float neededCamTopWorldY = CourtGeometry.ToWorldY(tossPeakSimY + Mathf.Max(0f, maxCameraTopMarginSimPx));
                 float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f);
                 float neededHalfH = (neededCamTopWorldY - courtYMin) / Mathf.Max(0.2f, 2f * (1f - nearY));
                 float minAllowedRatio = Mathf.Min(clampedPrepRatio, clampedAttackRatio);
-                float maxAllowedRatio = Mathf.Max(clampedPrepRatio, clampedAttackRatio);
-                float neededRatio = Mathf.Clamp(neededHalfH / Mathf.Max(0.01f, baseHalfHeight), minAllowedRatio, maxAllowedRatio);
+                float neededRatio = Mathf.Clamp(neededHalfH / Mathf.Max(0.01f, baseHalfHeight), minAllowedRatio, maxScaleRatio);
                 targetRatio = Mathf.Max(targetRatio, neededRatio);
-                IsPrepZoomInActive = targetRatio < maxAllowedRatio - 0.001f;
+                IsPrepZoomInActive = targetRatio < maxScaleRatio - 0.001f;
             }
 
             if (!lastActRatioInitialized || table.CurrentTick <= 1)
@@ -1218,6 +1380,19 @@ namespace Presentation.CameraSystem
             }
             else if (deltaTime > 0.0001f)
             {
+                if (!isPreServeReset)
+                {
+                    if (lastActOrthoVelocity < 0f)
+                    {
+                        lastActOrthoVelocity = 0f;
+                    }
+                    if (CurrentLastActOrthoRatio > maxScaleRatio)
+                    {
+                        CurrentLastActOrthoRatio = maxScaleRatio;
+                        lastActOrthoVelocity = 0f;
+                    }
+                }
+
                 float smoothTime = Mathf.Max(0.01f, lastActZoomSmoothTime);
                 CurrentLastActOrthoRatio = Mathf.SmoothDamp(
                     CurrentLastActOrthoRatio,
@@ -1226,6 +1401,11 @@ namespace Presentation.CameraSystem
                     smoothTime,
                     Mathf.Infinity,
                     deltaTime);
+                if (!isPreServeReset && CurrentLastActOrthoRatio > maxScaleRatio)
+                {
+                    CurrentLastActOrthoRatio = maxScaleRatio;
+                    lastActOrthoVelocity = 0f;
+                }
                 if (Mathf.Abs(CurrentLastActOrthoRatio - targetRatio) <= 0.001f)
                 {
                     CurrentLastActOrthoRatio = targetRatio;
@@ -1327,6 +1507,8 @@ namespace Presentation.CameraSystem
                 courtVCamPriority = VCamBaseCourtPriority;
                 ballZoomVCamPriority = VCamInactiveBallZoomPriority;
                 isApplyingSlowMoOrtho = false;
+                appliedOrthographicSize = baseHalfHeight;
+                cam.orthographicSize = baseHalfHeight;
                 return baseHalfHeight;
             }
 
@@ -1740,7 +1922,11 @@ namespace Presentation.CameraSystem
                 ballZoomTargetProxy = existingProxy;
             }
 
-            if (cmBrainType != null)
+            bool allowGlobalCinemachineComponents =
+                useCinemachineZoomBlend &&
+                (gameObject.hideFlags & HideFlags.HideAndDontSave) == 0;
+
+            if (cmBrainType != null && allowGlobalCinemachineComponents)
             {
                 if (cinemachineBrainComponent == null)
                 {
@@ -1757,7 +1943,7 @@ namespace Presentation.CameraSystem
                 }
             }
 
-            if (cmVCamType != null)
+            if (cmVCamType != null && allowGlobalCinemachineComponents && cinemachineBrainComponent != null)
             {
                 if (courtVCamComponent == null && courtVCamTransform != null)
                 {
@@ -1776,6 +1962,10 @@ namespace Presentation.CameraSystem
                     }
                 }
                 cinemachinePackageBound = courtVCamComponent != null && ballZoomVCamComponent != null;
+            }
+            else if (!allowGlobalCinemachineComponents)
+            {
+                cinemachinePackageBound = false;
             }
 
             cinemachineRigInitialized = courtVCamTransform != null && ballZoomVCamTransform != null;
@@ -1815,7 +2005,7 @@ namespace Presentation.CameraSystem
                 }
             }
 
-            if (cinemachinePackageBound)
+            if (cinemachinePackageBound && cinemachineBrainComponent != null && cinemachineBrainComponent.gameObject == gameObject)
             {
                 ApplyVCamComponentState(courtVCamComponent, ref courtVCamStateCache, courtVCamPriority, courtVCamOrthoSize, signedDutchZ, null);
                 ApplyVCamComponentState(ballZoomVCamComponent, ref ballZoomVCamStateCache, ballZoomVCamPriority, ballZoomVCamOrthoSize, signedDutchZ, ballZoomTargetProxy);
@@ -2151,6 +2341,7 @@ namespace Presentation.CameraSystem
             isSlowMoCameraFrozen = true;
             slowMoFreezeDrivenByTable = slowMoFreezeDrivenByTable || drivenByTable;
             isPostSlowMoReattaching = false;
+            isPostSlowMoCatchingUp = false;
             pendingPostSlowMoLiveSeed = false;
             postSlowMoReattachElapsed = 0f;
             postSlowMoReattachProgress = 0f;
@@ -2174,6 +2365,7 @@ namespace Presentation.CameraSystem
             slowMoFreezeDrivenByTable = false;
             postSlowMoReattachStartPos = hasSlowMoFrozenPos ? slowMoFrozenWorldPos : GetCurrentCameraWorldPos();
             isPostSlowMoReattaching = true;
+            isPostSlowMoCatchingUp = true;
             pendingPostSlowMoLiveSeed = true;
             postSlowMoReattachElapsed = 0f;
             postSlowMoReattachProgress = 0f;
@@ -2185,6 +2377,7 @@ namespace Presentation.CameraSystem
             isSlowMoCameraFrozen = false;
             slowMoFreezeDrivenByTable = false;
             isPostSlowMoReattaching = false;
+            isPostSlowMoCatchingUp = false;
             pendingPostSlowMoLiveSeed = false;
             postSlowMoReattachElapsed = 0f;
             postSlowMoReattachProgress = 0f;
@@ -2665,7 +2858,7 @@ namespace Presentation.CameraSystem
             }
         }
 
-        private void EvaluateRallyImpactShake(bool hasBall, in SimulationEntityRecord ball)
+        private void EvaluateRallyImpactShake(bool hasBall, in SimulationEntityRecord ball, float deltaTime)
         {
             SimulationDataTable table = boundTable != null ? boundTable : SimulationDataTable.Instance;
             if (table == null || !table.IsInitialized)
@@ -2673,15 +2866,29 @@ namespace Presentation.CameraSystem
                 return;
             }
 
-            if (table.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord player) &&
-                IsCharacterSpikeAction(player))
+            if (table.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord player))
             {
-                rallyHadSpike = true;
+                UpdateRallySpikeTierFromCharacter(player, ref rallyHadSpike, ref rallyLastSpikeTier);
             }
-            if (table.TryGetEntity(SimulationDataTable.ENTITY_OPPONENT_1, out SimulationEntityRecord opponent) &&
-                IsCharacterSpikeAction(opponent))
+            if (table.TryGetEntity(SimulationDataTable.ENTITY_OPPONENT_1, out SimulationEntityRecord opponent))
             {
-                rallyHadSpike = true;
+                UpdateRallySpikeTierFromCharacter(opponent, ref rallyHadSpike, ref rallyLastSpikeTier);
+            }
+            if (hasBall && ball.lastAct != 0)
+            {
+                int ballActTier = ClassifyActionStateSpikeTier((SimActionState)ball.lastAct);
+                if (ballActTier > 0)
+                {
+                    rallyHadSpike = true;
+                    rallyLastSpikeTier = ballActTier;
+                }
+                else if (ball.lastAct == (int)SimActionState.Bump ||
+                         ball.lastAct == (int)SimActionState.Set ||
+                         ball.lastAct == (int)SimActionState.Serve ||
+                         ball.lastAct == SlideActionStateValue)
+                {
+                    rallyLastSpikeTier = 0;
+                }
             }
 
             ulong currentTick = table.CurrentTick;
@@ -2705,16 +2912,26 @@ namespace Presentation.CameraSystem
                 if (isResetOrRewind)
                 {
                     rallyHadSpike = false;
+                    rallyLastSpikeTier = 0;
                     rallyShookOnFloorBounce = false;
                     lastAirborneBallSpeedWorld = 0f;
                     shakeTimer = 0f;
+                    powerClimaxImpulseElapsed = -1f;
+                    powerClimaxSawLiveFlight = false;
+                    CurrentPowerClimaxOrthoScale = 1f;
+                    wasPowerClimaxActiveLastFrame = false;
                     LastShakeOffset = Vector3.zero;
                     ClearSelfImpactRollIfNeeded();
                 }
                 return;
             }
 
-            if (Application.isPlaying && enableImpactShake)
+            if (hasBall && ball.hasBallGameplayState && currentStateFrame == -1 && lastBallStateFrame > 0)
+            {
+                rallyShookOnFloorBounce = false;
+            }
+
+            if ((Application.isPlaying || deltaTime > 0.0001f) && enableImpactShake)
             {
                 bool highSpeedOrSpiked = rallyHadSpike || Mathf.Abs(lastAirborneBallSpeedWorld) >= lookAheadMinSpeedWorld;
                 bool floorImpact = hasBall && ball.hasBallGameplayState &&
@@ -2743,7 +2960,7 @@ namespace Presentation.CameraSystem
                     LastImpactLandingSideSign = impactWorldX >= netCenterWorldX ? 1 : -1;
                     rallyShookOnFloorBounce = true;
                     shakeTimer = shakeDurationSeconds;
-                    currentShakeMagnitude = spikeImpactShakeWorld;
+                    currentShakeMagnitude = GetSpikeTierShakeWorld(rallyLastSpikeTier, spikeImpactShakeWorld);
                     ImpactShakeCount++;
                 }
                 else if (pointScored && !rallyShookOnFloorBounce)
@@ -2761,6 +2978,7 @@ namespace Presentation.CameraSystem
             if (hasBall && ball.hasBallGameplayState && currentStateFrame == 0)
             {
                 rallyHadSpike = false;
+                rallyLastSpikeTier = 0;
                 rallyShookOnFloorBounce = false;
                 lastAirborneBallSpeedWorld = 0f;
             }
@@ -2770,6 +2988,33 @@ namespace Presentation.CameraSystem
             lastBallCollisionState = currentCollisionState;
             lastTeam0Score = team0Score;
             lastTeam1Score = team1Score;
+        }
+
+        private static int ClassifyActionStateSpikeTier(SimActionState action)
+        {
+            if (action == SimActionState.SpikeLight) return 1;
+            if (action == SimActionState.SpikeMedium) return 2;
+            if (action == SimActionState.SpikeStrong || action == SimActionState.Spike) return 3;
+            return 0;
+        }
+
+        private static void UpdateRallySpikeTierFromCharacter(
+            in SimulationEntityRecord entity,
+            ref bool hadSpike,
+            ref int lastSpikeTier)
+        {
+            if (!entity.hasCharacterActionState) return;
+            SimActionState action = (SimActionState)entity.actionStatus;
+            int tier = ClassifyActionStateSpikeTier(action);
+            if (tier > 0)
+            {
+                hadSpike = true;
+                lastSpikeTier = tier;
+            }
+            else if (action == SimActionState.Bump || action == SimActionState.Set || action == SimActionState.Serve)
+            {
+                lastSpikeTier = 0;
+            }
         }
 
         private static bool IsCharacterSpikeAction(in SimulationEntityRecord entity)

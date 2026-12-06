@@ -43,6 +43,8 @@ namespace Simulation
         private const int SelectorStyle = 4;
         private const int SlideStyle = 5;
         public const float SlideOrbitMultiplier = 2.64f;
+        public const string ServeButtonLabel = "SERVE";
+        public const float ServeUnavailableAlpha = 0.42f;
         private static readonly Sprite[] DiscSprites = new Sprite[6];
         private static Sprite cachedVolleySlideSprite;
         private static readonly Color32 DiscInnerFill = new Color32(24, 28, 35, 236);
@@ -601,7 +603,7 @@ namespace Simulation
             label.color = LabelColor;
             label.raycastTarget = false;
             if (id == SpikeInputAdapter.UiBump) label.text = "BUMP";
-            else if (id == SpikeInputAdapter.UiServe) label.text = "SET / SRV";
+            else if (id == SpikeInputAdapter.UiServe) label.text = ServeButtonLabel;
             else if (id == SpikeInputAdapter.UiJump) label.text = "JUMP";
             else if (id == SpikeInputAdapter.UiSpikeLight) label.text = "LIGHT";
             else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "MED";
@@ -676,6 +678,8 @@ namespace Simulation
             overlayTr.SetAsLastSibling();
             timerTr.SetAsLastSibling();
         }
+
+        internal static Color32 GetMainLabelColor() => LabelColor;
 
         internal static Sprite PrimarySprite(bool spike)
         {
@@ -812,6 +816,11 @@ namespace Simulation
         private Image primaryOverlayImage;
         private UIButtonInputTest dedicatedSpike;
         private Text dedicatedSpikeLabel;
+        private UIButtonInputTest serveButton;
+        private Image serveImage;
+        private Image serveIconImage;
+        private Text serveLabel;
+        private bool lastServeAvailable = true;
         private Sprite jumpSprite;
         private Sprite spikeSprite;
         private bool selectorSubscribed;
@@ -861,6 +870,12 @@ namespace Simulation
             primaryIconImage = primIconTr != null ? primIconTr.GetComponent<Image>() : null;
             dedicatedSpike = FindById(allButtons, SpikeInputAdapter.UiDedicatedSpike);
             dedicatedSpikeLabel = P02ActionButtonBootstrap.FindMainLabel(dedicatedSpike);
+            serveButton = FindById(allButtons, SpikeInputAdapter.UiServe);
+            serveImage = serveButton != null ? serveButton.GetComponent<Image>() : null;
+            serveLabel = P02ActionButtonBootstrap.FindMainLabel(serveButton);
+            Transform serveIconTr = serveButton != null ? serveButton.transform.Find(P02ActionButtonBootstrap.ActionIconName) : null;
+            serveIconImage = serveIconTr != null ? serveIconTr.GetComponent<Image>() : null;
+            lastServeAvailable = true;
             jumpSprite = P02ActionButtonBootstrap.PrimarySprite(false);
             spikeSprite = P02ActionButtonBootstrap.PrimarySprite(true);
             options[0] = FindById(allButtons, SpikeInputAdapter.UiSpikeLight);
@@ -905,7 +920,10 @@ namespace Simulation
             UpdatePrimaryLabel();
             UpdateDedicatedSpikeLabel();
             RefreshCooldownAndHoverVisuals();
+            UpdateServeAvailabilityVisual(force: true);
         }
+
+        public bool IsServeVisuallyAvailable => lastServeAvailable;
 
         public bool TryGetCooldownVisual(int buttonId, out Image overlayImage, out Text timerText)
         {
@@ -943,6 +961,7 @@ namespace Simulation
             UpdatePrimaryLabel();
             UpdateDedicatedSpikeLabel();
             RefreshCooldownAndHoverVisuals();
+            UpdateServeAvailabilityVisual(force: true);
         }
 
         private void OnDisable()
@@ -1008,6 +1027,7 @@ namespace Simulation
         private void OnLayoutEditModeChanged(bool editMode)
         {
             ShowSelector((adapter != null && adapter.SelectorOpen) || editMode);
+            UpdateServeAvailabilityVisual(force: true);
         }
 
         private void BindTable()
@@ -1028,6 +1048,45 @@ namespace Simulation
             UpdatePrimaryLabel();
             UpdateDedicatedSpikeLabel();
             RefreshCooldownAndHoverVisuals();
+            UpdateServeAvailabilityVisual(force: false);
+        }
+
+        private void UpdateServeAvailabilityVisual(bool force)
+        {
+            if (serveButton == null) return;
+
+            bool serveAvailable = true;
+            if (!UIButtonInputTest.IsLayoutEditMode &&
+                table != null &&
+                table.IsInitialized &&
+                table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball) &&
+                ball.hasBallGameplayState)
+            {
+                serveAvailable = ball.stateFrame == 0;
+            }
+
+            if (!force && serveAvailable == lastServeAvailable) return;
+            lastServeAvailable = serveAvailable;
+
+            float alpha = serveAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+            if (serveImage != null)
+            {
+                Color baseCol = StandardReadyColor;
+                baseCol.a *= alpha;
+                serveImage.color = baseCol;
+            }
+            if (serveIconImage != null)
+            {
+                Color iconCol = P02ActionButtonBootstrap.GetActionIconTint(SpikeInputAdapter.UiServe, false);
+                iconCol.a *= alpha;
+                serveIconImage.color = iconCol;
+            }
+            if (serveLabel != null)
+            {
+                Color lblCol = P02ActionButtonBootstrap.GetMainLabelColor();
+                lblCol.a *= alpha;
+                serveLabel.color = lblCol;
+            }
         }
 
         private void UpdatePrimaryLabel()
@@ -1116,7 +1175,7 @@ namespace Simulation
                     }
                 }
 
-                if (slot.baseImage != null)
+                if (slot.baseImage != null && slot.buttonId != SpikeInputAdapter.UiServe)
                 {
                     Color targetColor;
                     if (slot.isSpikeOption)

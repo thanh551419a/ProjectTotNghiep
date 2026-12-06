@@ -70,10 +70,22 @@ namespace Simulation
         private Transform root;
         private SpriteRenderer arenaBackgroundRenderer;
         private SpriteRenderer backdropRenderer;
+        private LineRenderer centreLineRenderer;
+        private NetView cachedSceneNetView;
+        private bool netViewLookupAttempted;
+        private float cachedNetRestX;
+        private float cachedBandHalfDepth;
+        private float netRippleElapsed = -1f;
+        private float netRippleHitWorldY;
+        private float netRippleDirectionSign = 1f;
+        private readonly Vector3[] centreLineScratchPts = new Vector3[5];
         private bool isBuilt;
 
         public IReadOnlyList<Segment> Segments => segments;
         public int LineRendererCount { get; private set; }
+        public bool IsNetRippleActive => netRippleElapsed >= 0f && netRippleElapsed < NetView.NetRippleDurationSeconds;
+        public float CurrentNetRippleOffsetMeters { get; private set; }
+        public int NetRippleTriggerCount { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticBackgroundCache()
@@ -114,6 +126,90 @@ namespace Simulation
 
         private void Start() => EnsureArenaBackgroundOverscan();
 
+        private void LateUpdate()
+        {
+            if (!Application.isPlaying || netRippleElapsed < 0f) return;
+            if (Time.timeScale <= 0.0001f) return;
+            AdvanceNetRipple(Time.deltaTime);
+        }
+
+        private void OnDisable()
+        {
+            if (netRippleElapsed >= 0f || Mathf.Abs(CurrentNetRippleOffsetMeters) > 0.00001f)
+            {
+                ResetNetRippleToRest();
+            }
+        }
+
+        public void TriggerNetRipple(float hitWorldY, float directionSign)
+        {
+            netRippleHitWorldY = hitWorldY;
+            netRippleDirectionSign = directionSign < 0f ? -1f : 1f;
+            netRippleElapsed = 0f;
+            NetRippleTriggerCount++;
+            ApplyCentreLineRipple(0f);
+
+            if (cachedSceneNetView == null && !netViewLookupAttempted)
+            {
+                netViewLookupAttempted = true;
+                cachedSceneNetView = FindAnyObjectByType<NetView>(FindObjectsInactive.Include);
+            }
+            if (cachedSceneNetView != null && cachedSceneNetView.gameObject.scene == gameObject.scene)
+            {
+                cachedSceneNetView.TriggerNetRipple(hitWorldY, directionSign);
+            }
+        }
+
+        public void AdvanceNetRipple(float dt)
+        {
+            if (netRippleElapsed < 0f || dt <= 0f) return;
+            netRippleElapsed += dt;
+            if (netRippleElapsed >= NetView.NetRippleDurationSeconds)
+            {
+                ResetNetRippleToRest();
+                return;
+            }
+            ApplyCentreLineRipple(netRippleElapsed);
+        }
+
+        public void ResetNetRippleToRest()
+        {
+            netRippleElapsed = -1f;
+            CurrentNetRippleOffsetMeters = 0f;
+            if (centreLineRenderer != null && centreLineRenderer.positionCount == centreLineScratchPts.Length)
+            {
+                for (int i = 0; i < centreLineScratchPts.Length; i++)
+                {
+                    float t = i / (float)(centreLineScratchPts.Length - 1);
+                    centreLineScratchPts[i] = new Vector3(cachedNetRestX, Mathf.Lerp(-cachedBandHalfDepth, cachedBandHalfDepth, t), 0f);
+                }
+                centreLineRenderer.SetPositions(centreLineScratchPts);
+            }
+        }
+
+        private void ApplyCentreLineRipple(float elapsed)
+        {
+            float u = Mathf.Clamp01(elapsed / NetView.NetRippleDurationSeconds);
+            float decay = (1f - u) * (1f - u);
+            float harmonic = Mathf.Cos(2f * Mathf.PI * NetView.NetRippleFrequencyHz * elapsed);
+            float signedOffset = netRippleDirectionSign * NetView.NetRippleAmplitudeMeters * decay * harmonic;
+            CurrentNetRippleOffsetMeters = signedOffset;
+
+            if (centreLineRenderer != null && centreLineRenderer.positionCount == centreLineScratchPts.Length)
+            {
+                for (int i = 0; i < centreLineScratchPts.Length; i++)
+                {
+                    float t = i / (float)(centreLineScratchPts.Length - 1);
+                    float arch = Mathf.Sin(Mathf.PI * t);
+                    centreLineScratchPts[i] = new Vector3(
+                        cachedNetRestX + signedOffset * 0.35f * arch,
+                        Mathf.Lerp(-cachedBandHalfDepth, cachedBandHalfDepth, t),
+                        0f);
+                }
+                centreLineRenderer.SetPositions(centreLineScratchPts);
+            }
+        }
+
         private void OnDestroy()
         {
             if (cachedArenaBackgroundRenderer == arenaBackgroundRenderer)
@@ -122,6 +218,9 @@ namespace Simulation
             }
             arenaBackgroundRenderer = null;
             backdropRenderer = null;
+            centreLineRenderer = null;
+            netRippleElapsed = -1f;
+            CurrentNetRippleOffsetMeters = 0f;
             isBuilt = false;
         }
 
@@ -135,6 +234,9 @@ namespace Simulation
             }
             arenaBackgroundRenderer = null;
             backdropRenderer = null;
+            centreLineRenderer = null;
+            netRippleElapsed = -1f;
+            CurrentNetRippleOffsetMeters = 0f;
             isBuilt = false;
             DetachAndDestroyChildrenSafe(root);
             LineGeometry.ClearChildren(root);
@@ -226,9 +328,29 @@ namespace Simulation
             AddTrapezoidCourtLine("RightAttackLine", activeLineColor, attackW, SortLines,
                 new Vector2(x3NearR, -d), new Vector2(x3FarR, d),
                 new Vector2(x3R, -d), new Vector2(x3R, d));
+            cachedNetRestX = xNet;
+            cachedBandHalfDepth = d;
             AddTrapezoidCourtLine("CentreLine", activeLineColor, attackW, SortLines,
                 new Vector2(xNet, -d), new Vector2(xNet, d),
                 new Vector2(xNet, -d), new Vector2(xNet, d));
+            if (root != null)
+            {
+                Transform centreTr = root.Find("CentreLine");
+                if (centreTr != null)
+                {
+                    centreLineRenderer = centreTr.GetComponent<LineRenderer>();
+                    if (centreLineRenderer != null)
+                    {
+                        centreLineRenderer.positionCount = centreLineScratchPts.Length;
+                        for (int i = 0; i < centreLineScratchPts.Length; i++)
+                        {
+                            float t = i / (float)(centreLineScratchPts.Length - 1);
+                            centreLineScratchPts[i] = new Vector3(xNet, Mathf.Lerp(-d, d, t), 0f);
+                        }
+                        centreLineRenderer.SetPositions(centreLineScratchPts);
+                    }
+                }
+            }
 
             isBuilt = true;
         }

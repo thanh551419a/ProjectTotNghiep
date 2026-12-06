@@ -158,6 +158,7 @@ namespace Spike.UI.Meta
                 OwnedCharacterData owned = svc.GetOwnedCharacter(cb.id);
                 bool isEq = string.Equals(cb.id, equippedId, StringComparison.Ordinal);
                 Color poolRarityColor = SpikeMetaVisualFactory.ResolveAthletePoolRarityColor(cb.rarity);
+                CharacterVisualProfile cardProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, cb);
 
                 if (card.background != null)
                 {
@@ -169,12 +170,24 @@ namespace Spike.UI.Meta
                 }
                 if (card.border != null)
                 {
-                    card.border.color = new Color(1f, 1f, 1f, 0f);
+                    card.border.color = new Color(
+                        cardProfile.rarityColor.r,
+                        cardProfile.rarityColor.g,
+                        cardProfile.rarityColor.b,
+                        isEq ? 0.65f : 0.28f);
+                }
+                if (card.rarityBadge.background != null)
+                {
+                    card.rarityBadge.Bind(svc.BaseData, cb.rarity);
                 }
                 if (card.poseThumb != null)
                 {
-                    card.poseThumb.sprite = SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite(isEq ? "spike" : cb.spritePose);
-                    card.poseThumb.color = Color.white;
+                    card.poseThumb.sprite = cardProfile.portraitSprite;
+                    card.poseThumb.color = cardProfile.spriteAtmosphereTint;
+                    SpikeMetaVisualFactory.EnsureBacklitPortraitAura(
+                        card.poseThumb,
+                        cardProfile.spotlightAuraColor,
+                        isEq ? 0.34f : 0.20f);
                 }
 
                 int maxPool = svc.GetMaxUpgradePointPool(cb);
@@ -183,11 +196,24 @@ namespace Spike.UI.Meta
 
                 if (card.positionTagText != null)
                 {
-                    card.positionTagText.text = isEq ? $"★ {cb.DisplayClassCode}" : cb.DisplayClassCode;
+                    card.positionTagText.text = isEq
+                        ? $"★ {cardProfile.classCode} {cardProfile.jerseyTag}"
+                        : $"{cardProfile.classCode} {cardProfile.jerseyTag}";
                     bool isD = !string.IsNullOrEmpty(cb.rarity) && cb.rarity.StartsWith("D", StringComparison.OrdinalIgnoreCase);
                     card.positionTagText.color = isEq
                         ? SpikeMetaVisualFactory.Gold
                         : (isD ? new Color32(156, 163, 174, 255) : SpikeMetaVisualFactory.TextPrimary);
+                }
+
+                if (card.subTagText != null && card.subTagText.gameObject.activeSelf)
+                {
+                    int lv = owned != null ? owned.level : 1;
+                    card.subTagText.text = $"{cardProfile.classCode} · LV.{lv:00}";
+                }
+                if (card.ovrText != null && card.ovrText.gameObject.activeSelf)
+                {
+                    int ovr = owned != null ? owned.Overall : cb.BaseOverall;
+                    card.ovrText.text = $"OVR {ovr}";
                 }
 
                 if (card.nameText != null)

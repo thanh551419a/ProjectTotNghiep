@@ -95,6 +95,7 @@ namespace Simulation
 
         private readonly ActionButtonPressView[] pressViews = new ActionButtonPressView[ButtonCount];
         private readonly RectTransform[] buttonRects = new RectTransform[ButtonCount];
+        private readonly CanvasGroup[] buttonCanvasGroups = new CanvasGroup[ButtonCount];
         private readonly Vector2[] defaultAnchoredPositions = new Vector2[ButtonCount];
         private readonly Vector2[] currentAnchoredPositions = new Vector2[ButtonCount];
         private readonly float[] currentScales = new float[ButtonCount];
@@ -110,6 +111,7 @@ namespace Simulation
 
         // Feature A: Always-On Horizontal Movement Slider
         private RectTransform movementSliderRect;
+        private CanvasGroup movementSliderCanvasGroup;
         private MovementHorizontalSliderControl movementSlider;
         private Outline movementSliderOutline;
         private Vector2 defaultSliderAnchoredPosition;
@@ -117,26 +119,30 @@ namespace Simulation
         private float currentSliderScale = 1f;
         private readonly Vector3[] cachedWorldCorners = new Vector3[WorldCornerCount];
 
-        // Feature B: In-RAM Character Stats Editor
+        // Feature B: In-RAM Character Stats Editor (Editor / Development Build only; inert in Release builds)
         private RectTransform ramStatsToggleButtonRect;
-        private Image ramStatsToggleImage;
-        private Outline ramStatsToggleOutline;
-        private Text ramStatsToggleLabel;
         private RectTransform ramStatsPanelRect;
-        private Image targetPlayerBtnImage;
-        private Image targetOpponentBtnImage;
-        private readonly LayoutScaleSlider[] statSliders = new LayoutScaleSlider[4];
-        private readonly Text[] statValueLabels = new Text[4];
-        private Text ramStatsStatusLabel;
         private bool ramStatsEditorOpen;
         private uint selectedStatsEntityId = 0u;
         private float curAtk = 180f;
         private float curDef = 80f;
         private float curSpd = 90f;
         private float curJmp = 95f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private Image ramStatsToggleImage;
+        private Outline ramStatsToggleOutline;
+        private Text ramStatsToggleLabel;
+        private Image targetPlayerBtnImage;
+        private Image targetOpponentBtnImage;
+        private readonly LayoutScaleSlider[] statSliders = new LayoutScaleSlider[4];
+        private readonly Text[] statValueLabels = new Text[4];
+        private Text ramStatsStatusLabel;
+#endif
 
         private int selectedButtonId = 4;
         private bool subscribedEditMode;
+        private Spike.Meta.SpikeSettingsService subscribedSettingsService;
+        private bool areTouchControlsVisible = true;
 
         public static ActionButtonLayoutController Instance { get; private set; }
 
@@ -147,6 +153,7 @@ namespace Simulation
         }
 
         public bool IsEditMode => UIButtonInputTest.IsLayoutEditMode;
+        public bool AreTouchControlsVisible => areTouchControlsVisible;
         public int SelectedButtonId => selectedButtonId;
         public RectTransform ToggleButtonRect => toggleButtonRect;
         public RectTransform CustomUiToggleButtonRect => toggleButtonRect;
@@ -177,7 +184,12 @@ namespace Simulation
                 case TutorialSpotlightTarget.DedicatedSpikeButton: return buttonRects[SpikeInputAdapter.UiDedicatedSpike];
                 case TutorialSpotlightTarget.SlideButton: return buttonRects[SpikeInputAdapter.UiSlide];
                 case TutorialSpotlightTarget.CustomUiToggleButton: return toggleButtonRect;
-                case TutorialSpotlightTarget.RamStatsToggleButton: return ramStatsToggleButtonRect;
+                case TutorialSpotlightTarget.RamStatsToggleButton:
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    return ramStatsToggleButtonRect;
+#else
+                    return null;
+#endif
                 default: return null;
             }
         }
@@ -286,6 +298,12 @@ namespace Simulation
 
                 RectTransform rect = (RectTransform)btn.transform;
                 buttonRects[id] = rect;
+                CanvasGroup btnCg = btn.GetComponent<CanvasGroup>();
+                if (btnCg == null)
+                {
+                    btnCg = btn.gameObject.AddComponent<CanvasGroup>();
+                }
+                buttonCanvasGroups[id] = btnCg;
 
                 ActionButtonPressView pressView = btn.GetComponent<ActionButtonPressView>();
                 if (pressView == null)
@@ -311,34 +329,154 @@ namespace Simulation
             EnsureEditorHud();
             LoadSavedLayoutIfPresent();
             SubscribeEditMode();
+            SubscribeSettings();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             SelectStatsEntity(selectedStatsEntityId);
             RefreshRamStatsVisuals();
+#else
+            DisableExistingRamStatsObjectsForRelease();
+#endif
             RefreshEditModeVisuals(UIButtonInputTest.IsLayoutEditMode);
+            RefreshTouchControlsVisibility();
+        }
+
+        private void Start()
+        {
+            RefreshTouchControlsVisibility();
         }
 
         private void OnEnable()
         {
             Instance = this;
             SubscribeEditMode();
+            SubscribeSettings();
             if (movementSliderRect != null && !movementSliderRect.gameObject.activeSelf)
             {
                 movementSliderRect.gameObject.SetActive(true);
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             RefreshRamStatsVisuals();
+#else
+            DisableExistingRamStatsObjectsForRelease();
+#endif
             RefreshEditModeVisuals(UIButtonInputTest.IsLayoutEditMode);
+            RefreshTouchControlsVisibility();
         }
 
         private void OnDisable()
         {
             UnsubscribeEditMode();
+            UnsubscribeSettings();
         }
 
         private void OnDestroy()
         {
             UnsubscribeEditMode();
+            UnsubscribeSettings();
             if (Instance == this)
             {
                 Instance = null;
+            }
+        }
+
+        private void SubscribeSettings()
+        {
+            Spike.Meta.SpikeSettingsService currentSvc = Spike.Meta.SpikeSettingsService.Instance;
+            if (ReferenceEquals(subscribedSettingsService, currentSvc))
+            {
+                return;
+            }
+            UnsubscribeSettings();
+            subscribedSettingsService = currentSvc;
+            if (subscribedSettingsService != null)
+            {
+                subscribedSettingsService.OnSettingsChanged += HandleSettingsChanged;
+            }
+        }
+
+        private void UnsubscribeSettings()
+        {
+            if (subscribedSettingsService != null)
+            {
+                subscribedSettingsService.OnSettingsChanged -= HandleSettingsChanged;
+                subscribedSettingsService = null;
+            }
+        }
+
+        private void HandleSettingsChanged(Spike.Meta.SpikeSettingsData settings)
+        {
+            RefreshTouchControlsVisibility();
+        }
+
+        /// <summary>
+        /// Applies SpikeSettingsService.Instance.Current.useTouchControls to touch action buttons (2..9)
+        /// and MovementHorizontalSlider via CanvasGroup without deactivating or destroying UIButtonInputTest objects.
+        /// </summary>
+        public void RefreshTouchControlsVisibility()
+        {
+            SubscribeSettings();
+            bool useTouch = true;
+            Spike.Meta.SpikeSettingsService svc = subscribedSettingsService ?? Spike.Meta.SpikeSettingsService.Instance;
+            if (svc != null && svc.Current != null)
+            {
+                useTouch = svc.Current.useTouchControls;
+            }
+
+            bool shouldShow = useTouch ||
+                              UIButtonInputTest.IsLayoutEditMode ||
+                              SpikeInputAdapter.IsAnyInjectionExclusiveActive;
+
+            bool visibilityChanged = areTouchControlsVisible != shouldShow;
+            areTouchControlsVisible = shouldShow;
+            float targetAlpha = shouldShow ? 1f : 0f;
+
+            for (int id = FirstGameplayButtonId; id < ButtonCount; id++)
+            {
+                if (buttonCanvasGroups[id] == null && buttonRects[id] != null)
+                {
+                    CanvasGroup cg = buttonRects[id].GetComponent<CanvasGroup>();
+                    if (cg == null)
+                    {
+                        cg = buttonRects[id].gameObject.AddComponent<CanvasGroup>();
+                    }
+                    buttonCanvasGroups[id] = cg;
+                }
+
+                CanvasGroup group = buttonCanvasGroups[id];
+                if (group != null)
+                {
+                    group.alpha = targetAlpha;
+                    group.interactable = shouldShow;
+                    group.blocksRaycasts = shouldShow;
+                }
+            }
+
+            if (movementSliderCanvasGroup == null && movementSliderRect != null)
+            {
+                movementSliderCanvasGroup = movementSliderRect.GetComponent<CanvasGroup>();
+                if (movementSliderCanvasGroup == null)
+                {
+                    movementSliderCanvasGroup = movementSliderRect.gameObject.AddComponent<CanvasGroup>();
+                }
+            }
+
+            if (movementSliderCanvasGroup != null)
+            {
+                movementSliderCanvasGroup.alpha = targetAlpha;
+                movementSliderCanvasGroup.interactable = shouldShow;
+                movementSliderCanvasGroup.blocksRaycasts = shouldShow;
+            }
+
+            if (visibilityChanged && !shouldShow)
+            {
+                if (movementSlider != null)
+                {
+                    movementSlider.ResetToCenterWithoutNotify();
+                }
+                if (inputAdapter != null)
+                {
+                    inputAdapter.SetSliderHorizontalAxis(0f);
+                }
             }
         }
 
@@ -362,11 +500,13 @@ namespace Simulation
 
         private void OnLayoutEditModeChanged(bool editMode)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (editMode && ramStatsEditorOpen)
             {
                 ramStatsEditorOpen = false;
                 RefreshRamStatsVisuals();
             }
+#endif
             if (editMode && SpikeSimulationManager.Instance != null && SpikeSimulationManager.Instance.IsPaused)
             {
                 SpikeSimulationManager.Instance.SetPaused(false);
@@ -384,10 +524,11 @@ namespace Simulation
         }
 
         // ------------------------------------------------------------------
-        // Feature B: Live In-RAM Character Stats Editor
+        // Feature B: Live In-RAM Character Stats Editor (Editor / Dev Build Only)
         // ------------------------------------------------------------------
         public void OpenRamStatsEditor(bool open)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (open && UIButtonInputTest.IsLayoutEditMode)
             {
                 SetEditMode(false);
@@ -398,15 +539,23 @@ namespace Simulation
                 SelectStatsEntity(selectedStatsEntityId);
             }
             RefreshRamStatsVisuals();
+#else
+            ramStatsEditorOpen = false;
+#endif
         }
 
         public void ToggleRamStatsEditor()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             OpenRamStatsEditor(!ramStatsEditorOpen);
+#else
+            ramStatsEditorOpen = false;
+#endif
         }
 
         public void SelectStatsEntity(uint entityId)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             selectedStatsEntityId = entityId == 3u ? 3u : 0u;
             SpikeNativeBridge.TryGetCharacterStats(selectedStatsEntityId, out curAtk, out curDef, out curSpd, out curJmp);
             curAtk = Mathf.Clamp(curAtk, MinStatValue, MaxStatValue);
@@ -419,10 +568,12 @@ namespace Simulation
                 string role = selectedStatsEntityId == 3u ? "OPPONENT (ID 3)" : "PLAYER (ID 0)";
                 ramStatsStatusLabel.text = "LIVE IN RAM • " + role;
             }
+#endif
         }
 
         public void ApplyCharacterStatsToRam(uint entityId, float atk, float def, float spd, float jmp)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             uint targetId = entityId == 3u ? 3u : 0u;
             float clampedAtk = Mathf.Clamp(Mathf.Round(atk), MinStatValue, MaxStatValue);
             float clampedDef = Mathf.Clamp(Mathf.Round(def), MinStatValue, MaxStatValue);
@@ -444,16 +595,19 @@ namespace Simulation
                     ramStatsStatusLabel.text = "RAM APPLIED • " + role;
                 }
             }
+#endif
         }
 
         public void ResetCharacterStatsInRam()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             SpikeNativeBridge.TryResetCharacterStats();
             SelectStatsEntity(selectedStatsEntityId);
             if (ramStatsStatusLabel != null)
             {
                 ramStatsStatusLabel.text = "RAM RESET TO DEFAULT";
             }
+#endif
         }
 
         public void GetDisplayedCharacterStats(out float atk, out float def, out float spd, out float jmp)
@@ -464,6 +618,7 @@ namespace Simulation
             jmp = curJmp;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void AdjustStatByStep(int statIndex, float delta)
         {
             float atk = curAtk, def = curDef, spd = curSpd, jmp = curJmp;
@@ -490,6 +645,28 @@ namespace Simulation
             }
             ApplyCharacterStatsToRam(selectedStatsEntityId, atk, def, spd, jmp);
         }
+#else
+        private void DisableExistingRamStatsObjectsForRelease()
+        {
+            ramStatsEditorOpen = false;
+            ramStatsToggleButtonRect = null;
+            ramStatsPanelRect = null;
+
+            Transform existingToggle = transform.Find(RamStatsToggleButtonName);
+            if (existingToggle != null)
+            {
+                existingToggle.gameObject.SetActive(false);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(existingToggle.gameObject);
+            }
+
+            Transform existingPanel = transform.Find(RamStatsPanelName);
+            if (existingPanel != null)
+            {
+                existingPanel.gameObject.SetActive(false);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(existingPanel.gameObject);
+            }
+        }
+#endif
 
         public void SelectButton(int buttonId)
         {
@@ -835,6 +1012,7 @@ namespace Simulation
             return (buttonId >= FirstGameplayButtonId && buttonId < ButtonCount) ? buttonRects[buttonId] : null;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void RefreshRamStatsVisuals()
         {
             if (ramStatsToggleLabel != null)
@@ -884,6 +1062,7 @@ namespace Simulation
                 }
             }
         }
+#endif
 
         private void RefreshEditModeVisuals(bool editMode)
         {
@@ -920,10 +1099,12 @@ namespace Simulation
             {
                 toggleButtonRect.SetAsLastSibling();
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (ramStatsToggleButtonRect != null)
             {
                 ramStatsToggleButtonRect.SetAsLastSibling();
             }
+#endif
 
             for (int id = FirstGameplayButtonId; id < ButtonCount; id++)
             {
@@ -934,6 +1115,7 @@ namespace Simulation
             }
 
             RefreshMovementSliderHighlight(editMode && selectedButtonId == MovementSliderControlId);
+            RefreshTouchControlsVisibility();
 
             if (editMode)
             {
@@ -1287,7 +1469,11 @@ namespace Simulation
                 effectiveSafe.yMax - 176f * uiScale);
 
             EnsureMovementSliderHud(layer, invScale);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             EnsureRamStatsHud(layer, invScale, topPillSize);
+#else
+            DisableExistingRamStatsObjectsForRelease();
+#endif
         }
 
         private void EnsureMovementSliderHud(int layer, float invScale)
@@ -1410,6 +1596,11 @@ namespace Simulation
             currentSliderScale = 1f;
             ApplyMovementSliderBaseLayout(defaultSliderAnchoredPosition, 1f);
             movementSliderRect.gameObject.SetActive(true);
+            movementSliderCanvasGroup = movementSliderRect.GetComponent<CanvasGroup>();
+            if (movementSliderCanvasGroup == null)
+            {
+                movementSliderCanvasGroup = movementSliderRect.gameObject.AddComponent<CanvasGroup>();
+            }
 
             movementSliderOutline = movementSliderRect.GetComponent<Outline>();
             if (movementSliderOutline == null)
@@ -1469,6 +1660,7 @@ namespace Simulation
             }
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void EnsureRamStatsHud(int layer, float invScale, Vector2 topPillSize)
         {
             Transform existingStatsToggle = transform.Find(RamStatsToggleButtonName);
@@ -1739,6 +1931,7 @@ namespace Simulation
                 Screen.safeArea.xMin + 286f * uiScale,
                 Screen.safeArea.yMax - 274f * uiScale);
         }
+#endif
 
         private static Shadow FindPureShadow(GameObject go)
         {

@@ -48,8 +48,9 @@ namespace Simulation
 
 #if UNITY_5_3_OR_NEWER
         private const byte OpaqueAlphaThreshold = 12; // ~0.05 alpha
-        private const int SpriteMetricsCacheCapacity = 32;
-        private const int TexturePixelsCacheCapacity = 8;
+        private const int SpriteMetricsCacheCapacity = 256;
+        private const int TexturePixelsCacheCapacity = 16;
+        private const string StickmanResourcesFolder = "Stickman";
         private const float DefaultFallbackScale = 1.0f;
         private const float DefaultLocalZScale = 1.0f;
         private const float DefaultWorldZ = 0.0f;
@@ -82,6 +83,28 @@ namespace Simulation
             new Dictionary<Sprite, CharacterSpriteMetrics>(SpriteMetricsCacheCapacity);
         private static readonly Dictionary<Texture2D, Color32[]> TexturePixelsCache =
             new Dictionary<Texture2D, Color32[]>(TexturePixelsCacheCapacity);
+        private static readonly HashSet<int> PrewarmedAnimatorControllerIds =
+            new HashSet<int>();
+        private static readonly HashSet<string> CharacterSheetTextureNames =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "ATTACK 1",
+                "ATTACK 3",
+                "IDLE",
+                "JUMP",
+                "Jumping",
+                "RUN 1",
+                "RUN",
+                "SERVE",
+                "SPIKE_LIGHT",
+                "SPIKE_MEDIUM",
+                "SPIKE_STRONG",
+                "Tossing",
+                "WALK",
+                "Fall",
+                "Slide"
+            };
+        private static bool hasPrewarmedCharacterSpriteSheets;
         private static Material cachedDebugRectMaterial;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -89,6 +112,8 @@ namespace Simulation
         {
             SpriteMetricsCache.Clear();
             TexturePixelsCache.Clear();
+            PrewarmedAnimatorControllerIds.Clear();
+            hasPrewarmedCharacterSpriteSheets = false;
             if (cachedDebugRectMaterial != null)
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(cachedDebugRectMaterial);
@@ -121,6 +146,7 @@ namespace Simulation
         private Sprite lastCheckedBallSprite;
         private bool lastCheckedBallSpriteValid;
         private Vector2 lastAppliedNetSize = new Vector2(-1f, -1f);
+        private Animator cachedCharacterAnimator;
         private LineRenderer debugRectLineRenderer;
         private readonly Vector3[] debugRectCorners = new Vector3[DebugRectCornerCount];
 
@@ -135,6 +161,10 @@ namespace Simulation
         public bool IsBall => entityId == SimulationDataTable.ENTITY_BALL;
         public bool IsNet => entityId == SimulationDataTable.ENTITY_NET;
         public bool IsCharacter => !IsBall && !IsNet;
+        public int CharacterStaminaPercent =>
+            IsCharacter && boundTable != null && boundTable.IsInitialized
+                ? boundTable.GetCharacterStaminaPercent(entityId)
+                : SimulationEntityRecord.MaxStaminaPercent;
         public float IdleReferenceBodyHeightPx { get => idleReferenceBodyHeightPx; set => idleReferenceBodyHeightPx = value; }
         public bool ShowDebugHitboxRect { get => showDebugHitboxRect; set => showDebugHitboxRect = value; }
         public LineRenderer DebugHitboxLineRenderer => debugRectLineRenderer;
@@ -148,6 +178,7 @@ namespace Simulation
         {
             if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
             if (netView == null) netView = GetComponent<NetView>();
+            if (IsCharacter && cachedCharacterAnimator == null) cachedCharacterAnimator = GetComponent<Animator>();
             if (IsBall && GetComponent<BallFeedbackPresenter>() == null)
                 gameObject.AddComponent<BallFeedbackPresenter>();
 
@@ -161,6 +192,99 @@ namespace Simulation
                     existingDebugChild.gameObject.SetActive(false);
                 }
             }
+        }
+
+        private void Start()
+        {
+            if (Application.isPlaying && IsCharacter)
+            {
+                PrewarmAssignedCharacterSprites();
+            }
+        }
+
+        public void PrewarmAssignedCharacterSprites()
+        {
+            if (!IsCharacter) return;
+
+            if (spriteRenderer != null && spriteRenderer.sprite != null)
+            {
+                GetOrComputeOpaqueSpriteMetrics(spriteRenderer.sprite, idleReferenceBodyHeightPx);
+            }
+
+            if (cachedCharacterAnimator == null)
+            {
+                cachedCharacterAnimator = GetComponent<Animator>();
+            }
+
+            RuntimeAnimatorController controller = cachedCharacterAnimator != null
+                ? cachedCharacterAnimator.runtimeAnimatorController
+                : null;
+            if (controller != null &&
+                PrewarmedAnimatorControllerIds.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(controller)))
+            {
+#if UNITY_EDITOR
+                AnimationClip[] clips = controller.animationClips;
+                if (clips != null)
+                {
+                    for (int c = 0; c < clips.Length; c++)
+                    {
+                        AnimationClip clip = clips[c];
+                        if (clip == null) continue;
+                        var bindings = UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(clip);
+                        for (int b = 0; b < bindings.Length; b++)
+                        {
+                            var keyframes = UnityEditor.AnimationUtility.GetObjectReferenceCurve(clip, bindings[b]);
+                            if (keyframes == null) continue;
+                            for (int k = 0; k < keyframes.Length; k++)
+                            {
+                                if (keyframes[k].value is Sprite clipSprite)
+                                {
+                                    GetOrComputeOpaqueSpriteMetrics(clipSprite, idleReferenceBodyHeightPx);
+                                }
+                            }
+                        }
+                    }
+                }
+#endif
+            }
+
+            if (!hasPrewarmedCharacterSpriteSheets)
+            {
+                hasPrewarmedCharacterSpriteSheets = true;
+
+                Sprite[] stickmanSprites = Resources.LoadAll<Sprite>(StickmanResourcesFolder);
+                if (stickmanSprites != null)
+                {
+                    for (int i = 0; i < stickmanSprites.Length; i++)
+                    {
+                        Sprite s = stickmanSprites[i];
+                        if (s != null)
+                        {
+                            GetOrComputeOpaqueSpriteMetrics(s, idleReferenceBodyHeightPx);
+                        }
+                    }
+                }
+
+                Sprite[] loadedSprites = Resources.FindObjectsOfTypeAll<Sprite>();
+                if (loadedSprites != null)
+                {
+                    for (int i = 0; i < loadedSprites.Length; i++)
+                    {
+                        Sprite s = loadedSprites[i];
+                        if (s == null || SpriteMetricsCache.ContainsKey(s)) continue;
+                        Texture2D tex = s.texture;
+                        if (tex == null || !tex.isReadable) continue;
+                        if (Mathf.Approximately(s.pixelsPerUnit, DefaultPixelsPerUnit) ||
+                            CharacterSheetTextureNames.Contains(tex.name))
+                        {
+                            GetOrComputeOpaqueSpriteMetrics(s, idleReferenceBodyHeightPx);
+                        }
+                    }
+                }
+            }
+
+            // Release temporary Color32[] pixel buffers once all sprite metrics are cached.
+            TexturePixelsCache.Clear();
         }
 
         private void OnEnable()

@@ -133,7 +133,7 @@ namespace Spike.Meta
                 bool canAccessDisk = persistToDisk || !string.IsNullOrEmpty(customSavePath);
                 if (canAccessDisk)
                 {
-                    SpikeSettingsData loaded = TryReadSettingsFromDisk(SaveFilePath);
+                    SpikeSettingsData loaded = TryReadSettingsFromDisk(SaveFilePath, persistToDisk);
                     if (loaded != null)
                     {
                         settingsData = loaded;
@@ -290,7 +290,7 @@ namespace Spike.Meta
             bool canAccessDisk = persistToDisk || !string.IsNullOrEmpty(customSavePath);
             if (canAccessDisk)
             {
-                SpikeSettingsData loaded = TryReadSettingsFromDisk(SaveFilePath);
+                SpikeSettingsData loaded = TryReadSettingsFromDisk(SaveFilePath, persistToDisk);
                 if (loaded != null)
                 {
                     settingsData = loaded;
@@ -360,7 +360,20 @@ namespace Spike.Meta
                 }
 
                 string json = JsonUtility.ToJson(settingsData, prettyPrint: true);
-                File.WriteAllText(path, json, Encoding.UTF8);
+                string tmpPath = path + ".tmp";
+                string bakPath = path + ".bak";
+
+                File.WriteAllText(tmpPath, json, Encoding.UTF8);
+                if (File.Exists(path) && new FileInfo(path).Length > 0)
+                {
+                    File.Copy(path, bakPath, overwrite: true);
+                }
+                File.Copy(tmpPath, path, overwrite: true);
+                File.Delete(tmpPath);
+                if (!File.Exists(bakPath))
+                {
+                    File.Copy(path, bakPath, overwrite: true);
+                }
             }
             catch (Exception ex)
             {
@@ -368,34 +381,86 @@ namespace Spike.Meta
             }
         }
 
-        private static SpikeSettingsData TryReadSettingsFromDisk(string filePath)
+        private static SpikeSettingsData TryReadSettingsFromDisk(string filePath, bool allowRepairWrite = false)
         {
             if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
             {
                 return null;
             }
 
+            if (TryParseSettingsFile(filePath, out SpikeSettingsData primaryParsed))
+            {
+                primaryParsed.Sanitize();
+                return primaryParsed;
+            }
+
+            PreserveCorruptSettingsFile(filePath);
+
+            string bakPath = filePath + ".bak";
+            if (File.Exists(bakPath) && TryParseSettingsFile(bakPath, out SpikeSettingsData bakParsed))
+            {
+                bakParsed.Sanitize();
+                Debug.LogWarning("[SpikeSettingsService] Recovered settings_config.json from .bak backup.");
+                if (allowRepairWrite)
+                {
+                    try
+                    {
+                        File.Copy(bakPath, filePath, overwrite: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning("[SpikeSettingsService] Failed to restore primary settings_config.json from .bak: " + ex.Message);
+                    }
+                }
+                return bakParsed;
+            }
+
+            return null;
+        }
+
+        private static bool TryParseSettingsFile(string filePath, out SpikeSettingsData parsed)
+        {
+            parsed = null;
             try
             {
                 string json = File.ReadAllText(filePath, Encoding.UTF8);
                 if (string.IsNullOrWhiteSpace(json))
                 {
-                    return null;
+                    return false;
                 }
 
-                SpikeSettingsData parsed = JsonUtility.FromJson<SpikeSettingsData>(json);
-                if (parsed == null)
+                string trimmed = json.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+                if (!trimmed.StartsWith("{", StringComparison.Ordinal))
                 {
-                    return null;
+                    return false;
                 }
 
-                parsed.Sanitize();
-                return parsed;
+                parsed = JsonUtility.FromJson<SpikeSettingsData>(json);
+                return parsed != null;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[SpikeSettingsService] Failed to read settings_config.json: " + ex.Message);
-                return null;
+                Debug.LogWarning("[SpikeSettingsService] Failed to read settings file '" + filePath + "': " + ex.Message);
+                parsed = null;
+                return false;
+            }
+        }
+
+        private static void PreserveCorruptSettingsFile(string filePath)
+        {
+            try
+            {
+                if (File.Exists(filePath))
+                {
+                    string corruptPath = filePath + ".corrupt";
+                    File.Copy(filePath, corruptPath, overwrite: true);
+                    File.Delete(filePath);
+                    Debug.LogWarning("[SpikeSettingsService] Preserved corrupted settings_config.json as " + corruptPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeSettingsService] Failed to preserve corrupted settings_config.json: " + ex.Message);
             }
         }
 

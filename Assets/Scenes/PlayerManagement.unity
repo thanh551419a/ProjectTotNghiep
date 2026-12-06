@@ -8616,21 +8616,6 @@ RectTransform:
   m_AnchoredPosition: {x: -14, y: -14}
   m_SizeDelta: {x: 84, y: 84}
   m_Pivot: {x: 1, y: 1}
---- !u!115 &741545124
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: MetaAdaptiveCanvasScaler
-  m_Namespace: Spike.UI.Meta
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &743423107
 GameObject:
   m_ObjectHideFlags: 0
@@ -14859,8 +14844,8 @@ Camera:
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
   m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
+  m_HDR: 0
+  m_AllowMSAA: 0
   m_AllowDynamicResolution: 0
   m_ForceIntoRT: 0
   m_OcclusionCulling: 1
@@ -15609,7 +15594,6 @@ GameObject:
   - component: {fileID: 1394084955}
   - component: {fileID: 1394084954}
   - component: {fileID: 1394084953}
-  - component: {fileID: 1394084952}
   m_Layer: 0
   m_Name: SpikeNightTicketCanvas
   m_TagString: Untagged
@@ -15617,18 +15601,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1394084952
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1394084951}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 741545124}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Spike.UI.Meta.MetaAdaptiveCanvasScaler
 --- !u!114 &1394084953
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -53,6 +53,7 @@ namespace Spike.UI.Meta
         [SerializeField] private Text inventoryStonesHintText;
 
         private SpikeMetaDataService subscribedService;
+        private string lastBoundEquippedCharacterId;
 
         public Button FeaturedPosterBtn => featuredPosterBtn;
         public Button ManageEquippedBtn => manageEquippedBtn;
@@ -132,6 +133,7 @@ namespace Spike.UI.Meta
 
         private void OnDisable()
         {
+            lastBoundEquippedCharacterId = null;
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
@@ -155,10 +157,12 @@ namespace Spike.UI.Meta
             CharacterBaseData featuredAce = FindFeaturedBannerCharacter(svc);
             if (featuredAce != null)
             {
+                CharacterVisualProfile featProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, featuredAce, slotSalt: 0);
                 if (featuredPosterPoseImg != null)
                 {
-                    featuredPosterPoseImg.sprite = SpikeMetaVisualFactory.GetFiniFeaturedBustSprite();
-                    featuredPosterPoseImg.color = Color.white;
+                    featuredPosterPoseImg.sprite = featProfile.portraitSprite;
+                    featuredPosterPoseImg.color = featProfile.spriteAtmosphereTint;
+                    SpikeMetaVisualFactory.EnsureBacklitPortraitAura(featuredPosterPoseImg, featProfile.spotlightAuraColor, 0.30f);
                 }
                 if (featuredPosterRarityBadge.background != null)
                 {
@@ -170,41 +174,37 @@ namespace Spike.UI.Meta
                 }
                 if (featuredPosterSubText != null)
                 {
-                    featuredPosterSubText.text = $"{featuredAce.DisplayClassCode}  ·  SCOUT ›";
+                    featuredPosterSubText.text = $"{featProfile.classCode}  ·  {featProfile.jerseyTag}  ·  SCOUT ›";
                 }
             }
 
-            // 2. Bind Center Equipped Athlete under Tokusatsu Cool Silver-White Spotlight + Identity Plaque
+            // 2. Bind Center Equipped Athlete with Dynamic CharacterVisualProfile + Identity Plaque
             OwnedCharacterData eqOwned = svc.GetEquippedOwnedCharacter();
             CharacterBaseData eqBase = svc.GetEquippedBaseCharacter();
-            if (stageRig.characterImage != null)
-            {
-                stageRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite();
-                stageRig.characterImage.color = Color.white;
-                stageRig.characterImage.rectTransform.localScale = Vector3.one;
-            }
-            if (stageRig.watermarkText != null)
-            {
-                stageRig.watermarkText.text = string.Empty;
-                stageRig.watermarkText.gameObject.SetActive(false);
-            }
+            CharacterVisualProfile eqProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, eqBase);
+            SpikeMetaVisualFactory.ApplyCharacterStageRigProfile(stageRig, in eqProfile, showWatermark: true, dimmedLocked: false);
             if (stageRig.floorTapeLine != null)
             {
                 stageRig.floorTapeLine.gameObject.SetActive(false);
             }
-            if (stageRig.groundShadow != null)
+
+            string curEqId = eqBase != null ? eqBase.id : null;
+            if (!string.IsNullOrEmpty(lastBoundEquippedCharacterId) &&
+                !string.Equals(lastBoundEquippedCharacterId, curEqId, StringComparison.Ordinal) &&
+                stageRig.radialHalo != null)
             {
-                // fini_hero_spotlight already carries its exact grounded shadow ellipse inside the floor light pool
-                stageRig.groundShadow.gameObject.SetActive(false);
+                NightTicketUiMotion.PlayGraphicAuraPulse(
+                    stageRig.radialHalo,
+                    eqProfile.spotlightAuraColor,
+                    0.12f,
+                    0.52f,
+                    eqProfile.spotlightAuraColor.a,
+                    0.90f,
+                    1.14f,
+                    1f,
+                    0.32f);
             }
-            if (stageRig.radialHalo != null)
-            {
-                stageRig.radialHalo.color = new Color(0.95f, 0.82f, 0.56f, 0.15f);
-            }
-            if (stageRig.skylightBeam != null)
-            {
-                stageRig.skylightBeam.gameObject.SetActive(false);
-            }
+            lastBoundEquippedCharacterId = curEqId;
 
             if (eqBase != null && eqOwned != null)
             {
@@ -226,7 +226,7 @@ namespace Spike.UI.Meta
                 }
                 if (equippedMetaSubText != null)
                 {
-                    equippedMetaSubText.text = $"{eqBase.DisplayClassCode}  ·  #{eqBase.jerseyNumber:00}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
+                    equippedMetaSubText.text = $"{eqProfile.classFullLabel}  ·  {eqProfile.jerseyTag}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
                 }
                 if (equippedStatsText != null)
                 {
@@ -332,6 +332,26 @@ namespace Spike.UI.Meta
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             if (router != null) router.OpenInventoryVault();
             else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, true, true);
+        }
+
+        public void OnClickRequestExitGame()
+        {
+            if (router != null)
+            {
+                router.PromptExitGame();
+                return;
+            }
+            SpikeSceneRouter activeRouter = SpikeSceneRouter.Instance ?? FindAnyObjectByType<SpikeSceneRouter>();
+            if (activeRouter != null)
+            {
+                activeRouter.PromptExitGame();
+                return;
+            }
+            SpikeSharedModalsPresenter.Instance?.ShowConfirmModal(
+                SpikeSceneRouter.ExitGameDialogTitle,
+                SpikeSceneRouter.ExitGameDialogBody,
+                SpikeSceneRouter.ExitGameConfirmLabel,
+                Application.Quit);
         }
     }
 }

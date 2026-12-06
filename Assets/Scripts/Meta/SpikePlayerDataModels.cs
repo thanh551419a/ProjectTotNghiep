@@ -19,6 +19,7 @@ namespace Spike.Meta
         public float bgmVolume = 0.80f;
         public float sfxVolume = 0.85f;
         public bool useTouchControls = true;
+        public bool hasCompletedTutorial = false;
         public int activePvpEscrowDiamonds = 0;
         public List<OwnedCharacterData> ownedCharacters = new List<OwnedCharacterData>();
         public List<BreakthroughMaterialEntry> breakthroughMaterials = new List<BreakthroughMaterialEntry>();

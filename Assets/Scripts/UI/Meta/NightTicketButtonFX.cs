@@ -254,7 +254,15 @@ namespace Spike.UI.Meta
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (!IsInteractable()) return;
+            bool wasAlreadyHovered = isHovered;
             isHovered = true;
+            if (!wasAlreadyHovered && Application.isPlaying &&
+                (SpikeMetaAudioController.Instance != null || !Application.isBatchMode))
+            {
+                SpikeMetaAudioController.PlayMicroSfx(
+                    MetaUiMicroSfxKind.Hover,
+                    SpikeMetaAudioController.HoverDefaultVolumeScale);
+            }
             if (effectKind == NightButtonEffectKind.FoilWave)
             {
                 foilPhase = 0.001f;

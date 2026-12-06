@@ -43,11 +43,20 @@ namespace Assets.Table
         public int actionStatus;
         public float actionRemainTime;
 
-        // Authoritative Character Presentation (anim & skill cooldown from C++ union)
+        public const int MinStaminaPercent = 0;
+        public const int MaxStaminaPercent = 100;
+
+        // Authoritative Character Presentation (anim, skill cooldown & stamina from C++ union)
         public SimAnimId animId;
         public SimActionState cooldownAction;
         public float cooldownRemainMs;
         public float cooldownDurationMs;
+        public int staminaPercent;
+
+        public int CharacterStaminaPercent => ClampStaminaPercent(staminaPercent);
+
+        public static int ClampStaminaPercent(int value) =>
+            value < MinStaminaPercent ? MinStaminaPercent : (value > MaxStaminaPercent ? MaxStaminaPercent : value);
 
         // Intent & Velocity
         public float moveX;
@@ -189,6 +198,7 @@ namespace Assets.Table
                 rec.cooldownAction = (SimActionState)pres.cooldownAction;
                 rec.cooldownRemainMs = pres.cooldownRemainMs;
                 rec.cooldownDurationMs = pres.cooldownDurationMs;
+                rec.staminaPercent = ClampStaminaPercent(pres.staminaPercent);
             }
 
             if (rec.hasBallGameplayState || ent.entityId == SimulationDataTable.ENTITY_BALL)
@@ -274,6 +284,8 @@ namespace Assets.Table
         public SimulationMatchRecord MatchRecord { get; private set; }
         public SimulationEntityRecord Ball => GetEntity(ENTITY_BALL);
         public SimulationEntityRecord Player => GetEntity(ENTITY_PLAYER);
+        public int PlayerStaminaPercent => GetCharacterStaminaPercent(ENTITY_PLAYER);
+        public int OpponentStaminaPercent => GetCharacterStaminaPercent(ENTITY_OPPONENT_1);
         public int SlowMoFramesRemaining { get; private set; }
         public int PreviousSlowMoFramesRemaining { get; private set; }
         public float SpikeContactHeight { get; private set; }
@@ -603,6 +615,34 @@ namespace Assets.Table
             }
         }
 
+        public int GetCharacterStaminaPercent(int entityIndex)
+        {
+            return entityIndex < 0
+                ? SimulationEntityRecord.MaxStaminaPercent
+                : GetCharacterStaminaPercent((uint)entityIndex);
+        }
+
+        public int GetCharacterStaminaPercent(uint entityId)
+        {
+            lock (lockObj)
+            {
+                if (frontEntities.TryGetValue(entityId, out var rec) &&
+                    rec.entityId != ENTITY_BALL &&
+                    rec.entityId != ENTITY_NET &&
+                    !rec.hasBallTrajectory)
+                {
+                    return SimulationEntityRecord.ClampStaminaPercent(rec.staminaPercent);
+                }
+                if (entityId == 1u &&
+                    frontEntities.TryGetValue(ENTITY_OPPONENT_1, out var oppRec) &&
+                    !oppRec.hasBallTrajectory)
+                {
+                    return SimulationEntityRecord.ClampStaminaPercent(oppRec.staminaPercent);
+                }
+                return SimulationEntityRecord.MaxStaminaPercent;
+            }
+        }
+
         public SimAnimId GetEntityAnim(int entityId)
         {
             return entityId < 0 ? SimAnimId.None : GetEntityAnim((uint)entityId);
@@ -654,7 +694,7 @@ namespace Assets.Table
 
             if (!record.isGrounded)
             {
-                return record.airborneState == SimAirborneState.Fall ? SimAnimId.Fall : SimAnimId.JumpUp;
+                return record.airborneState == SimAirborneState.Fall ? SimAnimId.Fall : SimAnimId.Jumping;
             }
 
             return Math.Abs(record.moveX) > 0.05f ? SimAnimId.Move : SimAnimId.Idle;
@@ -804,7 +844,7 @@ namespace Assets.Table
         {
             switch (anim)
             {
-                case SimAnimId.JumpUp:
+                case SimAnimId.Jumping:
                 case SimAnimId.Fall:
                     return Presentation.State.CharacterState.Jump;
 
@@ -826,6 +866,9 @@ namespace Assets.Table
 
                 case SimAnimId.Slide:
                     return Presentation.State.CharacterState.Slide;
+
+                case SimAnimId.Toss:
+                    return Presentation.State.CharacterState.Toss;
 
                 case SimAnimId.Move:
                     return Presentation.State.CharacterState.Move;

@@ -1,4 +1,4 @@
-﻿namespace Presentation.State
+namespace Presentation.State
 {
     public enum CharacterState
     {
@@ -12,5 +12,7 @@
         SpikeLight = 60,
         SpikeMedium = 70,
         SpikeStrong = 80,
+        Toss = 100,
+        TossRelease = 101,
     }
 }

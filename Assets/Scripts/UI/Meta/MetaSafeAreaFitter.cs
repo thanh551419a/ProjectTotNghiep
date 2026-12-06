@@ -4,53 +4,6 @@ using UnityEngine.UI;
 namespace Spike.UI.Meta
 {
     /// <summary>
-    /// Keeps 1920x1080 (1.5x of 1280x720) CanvasScaler locked to height (1.0f) on 16:9..21:9 landscape
-    /// phones so vertical proportions match web v0.2.0 1:1 while horizontal space expands cleanly,
-    /// and switches to width-match (0.0f) on narrower aspect ratios (< 1.75) to prevent clipping.
-    /// </summary>
-    [DisallowMultipleComponent]
-    public sealed class MetaAdaptiveCanvasScaler : MonoBehaviour
-    {
-        private CanvasScaler scaler;
-        private Vector2Int lastSize;
-
-        private void Awake()
-        {
-            ApplyNow();
-        }
-
-        private void OnEnable()
-        {
-            ApplyNow();
-        }
-
-        private void Update()
-        {
-            if (Screen.width != lastSize.x || Screen.height != lastSize.y)
-            {
-                ApplyNow();
-            }
-        }
-
-        public void ApplyNow()
-        {
-            if (scaler == null) scaler = GetComponent<CanvasScaler>();
-            if (scaler == null) return;
-
-            int sw = Mathf.Max(1, Screen.width);
-            int sh = Mathf.Max(1, Screen.height);
-            lastSize = new Vector2Int(sw, sh);
-
-            float aspect = sw / (float)sh;
-            float desiredMatch = aspect >= 1.75f ? 1.0f : 0.0f;
-            if (Mathf.Abs(scaler.matchWidthOrHeight - desiredMatch) > 0.001f)
-            {
-                scaler.matchWidthOrHeight = desiredMatch;
-            }
-        }
-    }
-
-    /// <summary>
     /// Applies Screen.safeArea + symmetric >= 39dp horizontal notch/punch-hole safe margin on 19.5:9..21:9
     /// target-market Android HD+ phones (Redmi 9A/9C/13C/14C/A2, Realme C11, OPPO A6x) + reference padding.
     /// </summary>
@@ -62,6 +15,8 @@ namespace Spike.UI.Meta
         [SerializeField] private bool applyReferencePadding = true;
 
         private RectTransform rectTransform;
+        private CanvasScaler parentCanvasScaler;
+        private bool resolvedParentScaler;
         private Rect lastSafeArea;
         private Vector2Int lastScreenSize = new Vector2Int(-1, -1);
         private ScreenOrientation lastOrientation = (ScreenOrientation)(-1);
@@ -129,6 +84,19 @@ namespace Spike.UI.Meta
 
             int sw = Mathf.Max(1, Screen.width);
             int sh = Mathf.Max(1, Screen.height);
+            if (!resolvedParentScaler)
+            {
+                resolvedParentScaler = true;
+                parentCanvasScaler = GetComponentInParent<CanvasScaler>();
+            }
+            if (parentCanvasScaler != null)
+            {
+                float desiredMatch = (sw / (float)sh) >= 1.75f ? 1.0f : 0.0f;
+                if (Mathf.Abs(parentCanvasScaler.matchWidthOrHeight - desiredMatch) > 0.001f)
+                {
+                    parentCanvasScaler.matchWidthOrHeight = desiredMatch;
+                }
+            }
             ScreenOrientation ori = Screen.orientation;
             Rect rawSafe = Screen.safeArea;
             lastSafeArea = rawSafe;

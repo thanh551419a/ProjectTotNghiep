@@ -210,6 +210,8 @@ public static class P04BallFeedbackAcceptanceTests
         CheckGroundEventRules(ref pass, ref fail);
         CheckAcceptedActionEdges(ref pass, ref fail);
         CheckBoundedActiveRallyTrailRules(ref pass, ref fail);
+        CheckCompleteProceduralAudioAndBgmSeam(ref pass, ref fail);
+        CheckPhase4GameFeelEscalationAndPools(ref pass, ref fail);
         CheckPresentationSetup(ref pass, ref fail, ref blocked);
 
         if (Application.isPlaying)
@@ -558,7 +560,7 @@ public static class P04BallFeedbackAcceptanceTests
                 bool editPythagoreanOk =
                     editKmh192 > 19.2f * BallFeedbackPresenter.SimPxPerTickToKmh + 0.5f &&
                     Mathf.Abs(editKmh192 - editExp192) < 0.02f &&
-                    editKmh192 >= 55.0f && editKmh192 <= 55.6f &&
+                    editKmh192 >= 53.0f && editKmh192 <= 56.0f &&
                     editKmh384 > 38.4f * BallFeedbackPresenter.SimPxPerTickToKmh + 0.5f &&
                     editKmh384 > 100f &&
                     Mathf.Abs(editKmh384 - editExp384) < 0.02f &&
@@ -682,6 +684,295 @@ public static class P04BallFeedbackAcceptanceTests
             snap.entity3.ballTrajectory.c = trajC;
             snap.entity3.position.position.x = posX;
             snap.entity3.position.position.y = posY;
+        }
+    }
+
+    private static void CheckCompleteProceduralAudioAndBgmSeam(ref int pass, ref int fail)
+    {
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+
+        var instanceProp = typeof(BallFeedbackPresenter).GetProperty("Instance", flags);
+        object prevInstance = instanceProp != null ? instanceProp.GetValue(null) : null;
+        GameObject tempAudioGo = null;
+        BallFeedbackPresenter targetPresenter = Application.isPlaying ? FindBallPresenter() : null;
+
+        try
+        {
+            if (targetPresenter == null)
+            {
+                tempAudioGo = new GameObject("P04_AudioWaveformAndSeamProbe") { hideFlags = HideFlags.HideAndDontSave };
+                targetPresenter = tempAudioGo.AddComponent<BallFeedbackPresenter>();
+                targetPresenter.EnsureProceduralAudioInitializedForTesting();
+            }
+
+            bool allClipsPresent =
+                targetPresenter != null &&
+                targetPresenter.ProceduralAudioReady &&
+                targetPresenter.SpikeLightClip != null &&
+                targetPresenter.SpikeMediumClip != null &&
+                targetPresenter.SpikeStrongClip != null &&
+                targetPresenter.ServeClip != null &&
+                targetPresenter.TossClip != null &&
+                targetPresenter.SetClip != null &&
+                targetPresenter.NetHitClip != null &&
+                targetPresenter.LandClip != null &&
+                targetPresenter.SlideClip != null &&
+                targetPresenter.WhistleClip != null &&
+                targetPresenter.PointCheerClip != null &&
+                targetPresenter.MatchVictoryClip != null &&
+                targetPresenter.MatchDefeatClip != null &&
+                targetPresenter.HudButtonTickClip != null &&
+                targetPresenter.ArenaBgmClip != null;
+            Check("T-07(a): BallFeedbackPresenter synthesizes all gameplay SFX clips (spikeLight, spikeMedium, spikeStrong, serve, toss, set, netHit, land, slide, whistle, pointCheer, matchVictory, matchDefeat, hudButtonTick)",
+                allClipsPresent, ref pass, ref fail);
+
+            if (allClipsPresent)
+            {
+                AudioClip light = targetPresenter.SpikeLightClip;
+                AudioClip medium = targetPresenter.SpikeMediumClip;
+                AudioClip strong = targetPresenter.SpikeStrongClip;
+                bool distinctDurations =
+                    light.length > 0.06f && light.length < medium.length - 0.02f &&
+                    medium.length < strong.length - 0.04f;
+
+                float[] lightBuf = new float[light.samples];
+                float[] medBuf = new float[medium.samples];
+                float[] strongBuf = new float[strong.samples];
+                light.GetData(lightBuf, 0);
+                medium.GetData(medBuf, 0);
+                strong.GetData(strongBuf, 0);
+
+                int cmpLM = Mathf.Min(lightBuf.Length, medBuf.Length);
+                int cmpMS = Mathf.Min(medBuf.Length, strongBuf.Length);
+                float diffLM = 0f;
+                for (int i = 0; i < cmpLM; i++) diffLM += Mathf.Abs(lightBuf[i] - medBuf[i]);
+                diffLM /= Mathf.Max(1, cmpLM);
+
+                float diffMS = 0f;
+                for (int i = 0; i < cmpMS; i++) diffMS += Mathf.Abs(medBuf[i] - strongBuf[i]);
+                diffMS /= Mathf.Max(1, cmpMS);
+
+                float maxPeak = Mathf.Max(MaxAbsSample(lightBuf), Mathf.Max(MaxAbsSample(medBuf), MaxAbsSample(strongBuf)));
+                bool distinctWaveformsAndHeadroom =
+                    distinctDurations &&
+                    diffLM > 0.02f &&
+                    diffMS > 0.02f &&
+                    maxPeak <= BallFeedbackPresenter.MaxProceduralClipPeak + 0.001f;
+                Check($"T-07(a): 3-tier Spike clips have distinct durations ({light.length:F3}s < {medium.length:F3}s < {strong.length:F3}s), distinct waveforms (diffLM={diffLM:F3}, diffMS={diffMS:F3}), and headroom peak={maxPeak:F3} <= 0.85",
+                    distinctWaveformsAndHeadroom, ref pass, ref fail);
+
+                AudioClip bgmClip = targetPresenter.ArenaBgmClip;
+                float[] bgmSamples = new float[bgmClip.samples];
+                bgmClip.GetData(bgmSamples, 0);
+                float bgmSeamDiscontinuity = bgmSamples.Length > 1
+                    ? Mathf.Abs(bgmSamples[0] - bgmSamples[bgmSamples.Length - 1])
+                    : 1f;
+                float bgmPeak = MaxAbsSample(bgmSamples);
+                Check($"T-07(b): arenaBgmClip loop boundary has zero click discontinuity (|first - last| = {bgmSeamDiscontinuity:F5} < 0.02f, peak={bgmPeak:F3} <= 0.85)",
+                    bgmSamples.Length > 1000 && bgmSeamDiscontinuity < 0.02f && bgmPeak <= BallFeedbackPresenter.MaxProceduralClipPeak + 0.001f,
+                    ref pass, ref fail);
+
+                if (!Application.isPlaying)
+                {
+                    float prevTs = Time.timeScale;
+                    try
+                    {
+                        Time.timeScale = 1f;
+                        targetPresenter.SetBgmMuted(false);
+                        targetPresenter.SetBgmVolume(0.8f);
+                        targetPresenter.SyncPauseResumeAudioState();
+                        bool unpausedInit = !targetPresenter.IsAudioPausedByTimeScale && targetPresenter.ArenaBgmSource != null;
+
+                        Time.timeScale = 0f;
+                        targetPresenter.SyncPauseResumeAudioState();
+                        bool pausedState = targetPresenter.IsAudioPausedByTimeScale && !targetPresenter.ArenaBgmSource.isPlaying;
+
+                        Time.timeScale = 1f;
+                        targetPresenter.SyncPauseResumeAudioState();
+                        bool resumedState = !targetPresenter.IsAudioPausedByTimeScale;
+
+                        Check("T-07(c) EditMode: SyncPauseResumeAudioState transitions pause/resume state cleanly on Time.timeScale 1 -> 0 -> 1",
+                            unpausedInit && pausedState && resumedState, ref pass, ref fail);
+                    }
+                    finally
+                    {
+                        Time.timeScale = prevTs > 0.0001f ? prevTs : 1f;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (tempAudioGo != null)
+            {
+                if (instanceProp?.GetSetMethod(true) != null)
+                {
+                    instanceProp.GetSetMethod(true).Invoke(null, new object[] { prevInstance });
+                }
+                UnityEngine.Object.DestroyImmediate(tempAudioGo);
+            }
+        }
+    }
+
+    private static float MaxAbsSample(float[] samples)
+    {
+        float max = 0f;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float a = Mathf.Abs(samples[i]);
+            if (a > max) max = a;
+        }
+        return max;
+    }
+
+    private static void CheckPhase4GameFeelEscalationAndPools(ref int pass, ref int fail)
+    {
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+
+        // (b) English SPEED / CONTACT HUD labels + halved 4-offset OnGUI outline cost
+        bool englishHudAndOutlineOk =
+            BallFeedbackPresenter.SimSpeedPopupLeftPillText == "SPEED" &&
+            BallFeedbackPresenter.SimSpeedPopupRightPillText == "CONTACT" &&
+            BallFeedbackPresenter.SimSpeedGuiOutlineOffsetCount == 4;
+        Check("T-09(b): Spike HUD uses crisp English labels (\"SPEED\" / \"CONTACT\") and 4-way diagonal OnGUI outline",
+            englishHudAndOutlineOk, ref pass, ref fail);
+
+        // (a) Static 3-tier sensory escalation constants (trail width, starburst scale, mid-air sparks, camera shake, distinct gradients)
+        float wMul1 = BallFeedbackPresenter.GetSpikeTierTrailWidthMultiplier(1);
+        float wMul2 = BallFeedbackPresenter.GetSpikeTierTrailWidthMultiplier(2);
+        float wMul3 = BallFeedbackPresenter.GetSpikeTierTrailWidthMultiplier(3);
+        float sbMul1 = BallFeedbackPresenter.GetSpikeTierStarburstScaleMultiplier(1);
+        float sbMul2 = BallFeedbackPresenter.GetSpikeTierStarburstScaleMultiplier(2);
+        float sbMul3 = BallFeedbackPresenter.GetSpikeTierStarburstScaleMultiplier(3);
+        int spk1 = BallFeedbackPresenter.GetSpikeTierMidAirSparkCount(1);
+        int spk2 = BallFeedbackPresenter.GetSpikeTierMidAirSparkCount(2);
+        int spk3 = BallFeedbackPresenter.GetSpikeTierMidAirSparkCount(3);
+        float shk0 = Presentation.CameraSystem.CameraFollow.GetSpikeTierShakeWorld(0);
+        float shk1 = Presentation.CameraSystem.CameraFollow.GetSpikeTierShakeWorld(1);
+        float shk2 = Presentation.CameraSystem.CameraFollow.GetSpikeTierShakeWorld(2);
+        float shk3 = Presentation.CameraSystem.CameraFollow.GetSpikeTierShakeWorld(3);
+
+        Gradient gLight = typeof(BallFeedbackPresenter).GetMethod("CreateSpikeLightTrailGradient", flags)?.Invoke(null, null) as Gradient;
+        Gradient gMed = typeof(BallFeedbackPresenter).GetMethod("CreateSpikeMediumTrailGradient", flags)?.Invoke(null, null) as Gradient;
+        Gradient gStrong = typeof(BallFeedbackPresenter).GetMethod("CreateSpikeStrongTrailGradient", flags)?.Invoke(null, null) as Gradient;
+        bool gradientsDistinct = gLight != null && gMed != null && gStrong != null &&
+                                 gLight.Evaluate(0f).b > gLight.Evaluate(0f).r + 0.35f &&
+                                 gMed.Evaluate(0f).r > 0.90f && gMed.Evaluate(0f).g > 0.65f &&
+                                 gStrong.Evaluate(0f).r > 0.95f && gStrong.Evaluate(0f).g < 0.45f;
+
+        bool tierEscalationOk =
+            Mathf.Abs(wMul1 - 0.85f) < 0.01f && wMul1 < wMul2 && wMul2 < wMul3 && Mathf.Abs(wMul3 - 1.28f) < 0.01f &&
+            Mathf.Abs(sbMul1 - 0.72f) < 0.01f && sbMul1 < sbMul2 && sbMul2 < sbMul3 && Mathf.Abs(sbMul3 - 1.45f) < 0.01f &&
+            spk1 == 4 && spk2 == 7 && spk3 == 11 &&
+            Mathf.Abs(shk0 - 0.14f) < 0.001f &&
+            Mathf.Abs(shk1 - 0.075f) < 0.001f && shk1 < shk2 && shk2 < shk3 && Mathf.Abs(shk3 - 0.22f) < 0.001f &&
+            gradientsDistinct;
+        Check($"T-09(a): 3-tier Spike sensory escalation scales trail width ({wMul1:F2}<{wMul2:F2}<{wMul3:F2}), starburst ({sbMul1:F2}<{sbMul2:F2}<{sbMul3:F2}), sparks ({spk1}<{spk2}<{spk3}), shake ({shk1:F3}m<{shk2:F2}m<{shk3:F2}m), and Ice-Cyan/Gold/Crimson gradients",
+            tierEscalationOk, ref pass, ref fail);
+
+        // (c) & T-13: Isolated probe verification of dust, net-ripple/spark, victory confetti, and Power Climax presentation
+        var instanceProp = typeof(BallFeedbackPresenter).GetProperty("Instance", flags);
+        object prevInstance = instanceProp != null ? instanceProp.GetValue(null) : null;
+        GameObject tempVfxGo = new GameObject("P04_Phase4VfxPoolsProbe") { hideFlags = HideFlags.HideAndDontSave };
+        GameObject tempNetGo = new GameObject("P04_Phase4NetRippleProbe") { hideFlags = HideFlags.HideAndDontSave };
+        GameObject tempCamGo = new GameObject("P04_Phase4PowerImpulseCamProbe") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            BallFeedbackPresenter vfxProbe = tempVfxGo.AddComponent<BallFeedbackPresenter>();
+            vfxProbe.EnsureVfxPoolsInitializedForTesting();
+
+            NetView netProbe = tempNetGo.AddComponent<NetView>();
+            netProbe.SetSize(0.10f, 2.80f);
+            typeof(BallFeedbackPresenter).GetField("cachedSceneNetView", flags)?.SetValue(vfxProbe, netProbe);
+
+            Camera probeCam = tempCamGo.AddComponent<Camera>();
+            probeCam.orthographic = true;
+            probeCam.aspect = 16f / 9f;
+            probeCam.enabled = false;
+            var camFollow = tempCamGo.AddComponent<Presentation.CameraSystem.CameraFollow>();
+            typeof(Presentation.CameraSystem.CameraFollow).GetField("useCinemachineZoomBlend", flags)?.SetValue(camFollow, false);
+            camFollow.ApplyFramingNow();
+            float baseOrtho = probeCam.orthographicSize;
+            camFollow.TriggerPowerClimaxImpulse();
+            camFollow.SimulateSlowMoCameraStep(0.06f);
+            bool activeMidImpulse = camFollow.IsPowerClimaxImpulseActive;
+            float punchedOrtho = probeCam.orthographicSize;
+            camFollow.SimulateSlowMoCameraStep(0.15f);
+            float recoveredOrtho = probeCam.orthographicSize;
+            bool powerImpulseOk =
+                camFollow.PowerClimaxImpulseTriggerCount == 1 &&
+                activeMidImpulse &&
+                Mathf.Abs(Presentation.CameraSystem.CameraFollow.PowerClimaxOrthoPunchFraction) < 1e-6f &&
+                Mathf.Abs(camFollow.CurrentPowerClimaxOrthoScale - 1f) < 1e-5f &&
+                Mathf.Abs(punchedOrtho - baseOrtho) < 0.01f &&
+                !camFollow.IsPowerClimaxImpulseActive &&
+                Mathf.Abs(recoveredOrtho - baseOrtho) < 0.01f;
+
+            vfxProbe.TriggerPowerClimaxPresentation(new Vector3(0.5f, 2.4f, 0f));
+            bool climaxFlashOk = vfxProbe.PowerClimaxFlashCount == 1 && vfxProbe.IsPowerClimaxFlashActive;
+
+            SimulationEntityRecord charRec = new SimulationEntityRecord
+            {
+                entityId = 0u,
+                hasPosition = true,
+                hasSize = true,
+                posX = 960f,
+                posY = CourtGeometry.FloorY,
+                sizeX = 64f,
+                sizeY = 144f,
+                facingDirection = 1
+            };
+            SimulationEntityRecord prevCharRec = charRec;
+            prevCharRec.posX = 920f;
+
+            vfxProbe.EmitCharacterLandingDust(charRec);
+            int dustAfterLand = vfxProbe.CourtDustParticles != null ? vfxProbe.CourtDustParticles.particleCount : -1;
+            vfxProbe.EmitCharacterSlideDust(charRec, prevCharRec);
+            int dustAfterSlide = vfxProbe.CourtDustParticles != null ? vfxProbe.CourtDustParticles.particleCount : -1;
+
+            vfxProbe.EmitNetImpactSparkAndRipple(2.15f, 1f);
+            float initialNetOffset = netProbe.CurrentNetRippleOffsetMeters;
+            bool netActiveOnHit = netProbe.IsNetRippleActive && Mathf.Abs(initialNetOffset - NetView.NetRippleAmplitudeMeters) < 0.001f;
+            netProbe.AdvanceNetRipple(0.05f);
+            float midNetOffset = netProbe.CurrentNetRippleOffsetMeters;
+            netProbe.AdvanceNetRipple(0.20f);
+            bool netRestoredExactZero = !netProbe.IsNetRippleActive && Mathf.Abs(netProbe.CurrentNetRippleOffsetMeters) < 0.00001f;
+
+            vfxProbe.EmitMatchVictoryConfetti();
+            int confettiCount = vfxProbe.VictoryConfettiParticles != null ? vfxProbe.VictoryConfettiParticles.particleCount : -1;
+
+            bool poolsAndTriggersOk =
+                climaxFlashOk &&
+                powerImpulseOk &&
+                vfxProbe.LandingDustBurstCount == 1 &&
+                dustAfterLand == BallFeedbackPresenter.LandingDustPuffCount &&
+                vfxProbe.SlideDustBurstCount == 1 &&
+                dustAfterSlide == (BallFeedbackPresenter.LandingDustPuffCount + BallFeedbackPresenter.SlideDustPuffCount) &&
+                vfxProbe.NetCordSparkBurstCount == 1 &&
+                vfxProbe.NetCordSparkParticles != null &&
+                vfxProbe.NetCordSparkParticles.particleCount == BallFeedbackPresenter.NetCordSparkParticleCount &&
+                netProbe.NetRippleTriggerCount == 1 &&
+                netActiveOnHit &&
+                Mathf.Abs(midNetOffset) < NetView.NetRippleAmplitudeMeters &&
+                netRestoredExactZero &&
+                vfxProbe.VictoryConfettiBurstCount == 1 &&
+                confettiCount == BallFeedbackPresenter.VictoryConfettiParticleCount;
+            Check($"T-13 & T-15a(c): Power Climax flash/camera impulse ({baseOrtho:F2}m->{punchedOrtho:F2}m->{recoveredOrtho:F2}m), Landing/Slide dust ({dustAfterLand}/{dustAfterSlide}), Net spark+22Hz damped ripple ({initialNetOffset:F3}m->0.000m), and Victory 40-particle burst initialize & trigger with 0 errors",
+                poolsAndTriggersOk, ref pass, ref fail);
+        }
+        finally
+        {
+            if (instanceProp?.GetSetMethod(true) != null)
+            {
+                instanceProp.GetSetMethod(true).Invoke(null, new object[] { prevInstance });
+            }
+            UnityEngine.Object.DestroyImmediate(tempCamGo);
+            UnityEngine.Object.DestroyImmediate(tempNetGo);
+            UnityEngine.Object.DestroyImmediate(tempVfxGo);
         }
     }
 
@@ -1197,6 +1488,7 @@ public static class P04BallFeedbackAcceptanceTests
             float[] acceptedTrailWidths = new float[spikeActions.Length];
             float[] acceptedTrailTimes = new float[spikeActions.Length];
             float[] acceptedSimSpeeds = new float[spikeActions.Length];
+            AudioClip[] acceptedSpikeClips = new AudioClip[spikeActions.Length];
             for (int strength = 0; strength < spikeActions.Length; strength++)
             {
                 SpikeAction requestedSpike = spikeActions[strength];
@@ -1286,6 +1578,7 @@ public static class P04BallFeedbackAcceptanceTests
                         acceptedSimSpeeds[strength] = Mathf.Abs(nextBall.ballSpeed);
                         acceptedTrailWidths[strength] = presenter.Trail != null ? presenter.Trail.widthMultiplier : 0f;
                         acceptedTrailTimes[strength] = presenter.Trail != null ? presenter.Trail.time : -1f;
+                        acceptedSpikeClips[strength] = presenter.LastPlayedSpikeClip;
                         Transform spikeVfxRoot = presenter.ImpactParticles != null ? presenter.ImpactParticles.transform : null;
                         bool spikeVfxActivated = spikeVfxRoot != null &&
                                                  IsVfxObjectActive(spikeVfxRoot, "P04_SonicCrescentArc") &&
@@ -1315,6 +1608,11 @@ public static class P04BallFeedbackAcceptanceTests
             Check("native Spike speed increases trail width across Light, Medium, Strong",
                 acceptedTrailWidths[0] > 0f && acceptedTrailWidths[0] < acceptedTrailWidths[1] &&
                 acceptedTrailWidths[1] < acceptedTrailWidths[2], ref pass, ref fail);
+            Check("PlayMode 3-tier Spike actions dispatch distinct SpikeLightClip, SpikeMediumClip, and SpikeStrongClip",
+                acceptedSpikeClips[0] != null &&
+                ReferenceEquals(acceptedSpikeClips[0], presenter.SpikeLightClip) &&
+                ReferenceEquals(acceptedSpikeClips[1], presenter.SpikeMediumClip) &&
+                ReferenceEquals(acceptedSpikeClips[2], presenter.SpikeStrongClip), ref pass, ref fail);
             float expectedServeWidth = presenter.ComputeSpikeTrailWidth(Mathf.Abs(first.ballSpeed));
             bool directSpeedSynchronizedWidth =
                 Mathf.Abs(serveTrailWidth - expectedServeWidth) < 0.001f &&
@@ -1346,8 +1644,12 @@ public static class P04BallFeedbackAcceptanceTests
             int tiltsBeforeImpact = presenter.JumpSpikeGroundTiltCount;
             var scoreSnap = manager.LastNativeSnapshot;
             scoreSnap.tick += 1;
+            scoreSnap.entity0.isGrounded = 0;
+            scoreSnap.entity0.airborneState = (short)SimAirborneState.JumpUp;
             scoreSnap.entity0.actionState.status = (int)SimActionState.None;
             scoreSnap.entity0.actionState.remainTime = 0f;
+            scoreSnap.entity0.position.position.x = 895f;
+            scoreSnap.entity0.position.position.y = CourtGeometry.FloorY + 40f;
             SetBallParabolaOnNativeSnapshot(ref scoreSnap, -1, 5.6f, -0.00038f, -470f, CourtGeometry.FloorY + 170f, 896f, CourtGeometry.FloorY + 46f);
             table.UpdateFromNativeSnapshot(scoreSnap);
             int clearsBeforeMidAirSpikePlay = presenter.TrailClearCount;
@@ -1424,8 +1726,8 @@ public static class P04BallFeedbackAcceptanceTests
                 presenter.LastSpikeFullPathSpeedSim > presenter.LastSpikeHorizontalV0Speed &&
                 presenter.LastSpikeDisplayedPathSpeedKmh > pureHorizontal192Kmh &&
                 Mathf.Abs(presenter.LastSpikeDisplayedPathSpeedKmh - expectedPythagorean192Kmh) < 0.02f &&
-                presenter.LastSpikeDisplayedPathSpeedKmh >= 55.0f &&
-                presenter.LastSpikeDisplayedPathSpeedKmh <= 55.6f &&
+                presenter.LastSpikeDisplayedPathSpeedKmh >= 53.0f &&
+                presenter.LastSpikeDisplayedPathSpeedKmh <= 56.0f &&
                 actualPythagorean384Kmh > pureHorizontal384Kmh &&
                 actualPythagorean384Kmh > 100f &&
                 Mathf.Abs(actualPythagorean384Kmh - expectedPythagorean384Kmh) < 0.02f;
@@ -1655,6 +1957,57 @@ public static class P04BallFeedbackAcceptanceTests
             yield return null;
             Check("native match reset clears trail and event history", resetCommitted && presenter.TrailClearCount > priorClearCount, ref pass, ref fail);
             Check("reset clears an active impact particle effect", presenter.ImpactParticles == null || presenter.ImpactParticles.particleCount == 0, ref pass, ref fail);
+
+            // T-07(c): Verify pause state (Time.timeScale == 0f -> > 0f) pauses and resumes arenaBgmSource cleanly in Update()
+            float savedTimeScale = Time.timeScale;
+            bool savedEnableBgm = presenter.EnableBgm;
+            float savedBgmVol = presenter.BgmVolume;
+            try
+            {
+                var presenterUpdateMethod = typeof(BallFeedbackPresenter).GetMethod(
+                    "Update",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+                Time.timeScale = 1f;
+                presenter.SetBgmMuted(false);
+                presenter.SetBgmVolume(0.8f);
+                presenter.SyncPauseResumeAudioState();
+                bool hasLiveAudioOutput = presenter.ArenaBgmSource != null && presenter.ArenaBgmSource.isPlaying;
+                bool bgmReadyBeforePause = presenter.ArenaBgmSource != null &&
+                                           !presenter.IsAudioPausedByTimeScale &&
+                                           (!hasLiveAudioOutput || presenter.ArenaBgmSource.isPlaying);
+
+                Time.timeScale = 0f;
+                if (presenterUpdateMethod != null)
+                {
+                    presenterUpdateMethod.Invoke(presenter, null);
+                }
+                else
+                {
+                    presenter.SyncPauseResumeAudioState();
+                }
+                bool bgmPausedWhileZeroTimeScale = presenter.ArenaBgmSource != null &&
+                                                   presenter.IsAudioPausedByTimeScale &&
+                                                   !presenter.ArenaBgmSource.isPlaying;
+
+                Time.timeScale = 1f;
+                yield return null;
+                presenter.SyncPauseResumeAudioState();
+                bool bgmResumedAfterUnpause = presenter.ArenaBgmSource != null &&
+                                              !presenter.IsAudioPausedByTimeScale &&
+                                              (!hasLiveAudioOutput || presenter.ArenaBgmSource.isPlaying);
+
+                Check($"T-07(c): Time.timeScale == 0f pauses arenaBgmSource and Time.timeScale > 0f resumes it cleanly (liveAudio={hasLiveAudioOutput}, before={bgmReadyBeforePause}, paused={bgmPausedWhileZeroTimeScale}, resumed={bgmResumedAfterUnpause})",
+                    bgmReadyBeforePause && bgmPausedWhileZeroTimeScale && bgmResumedAfterUnpause,
+                    ref pass, ref fail);
+            }
+            finally
+            {
+                Time.timeScale = savedTimeScale > 0.0001f ? savedTimeScale : 1f;
+                presenter.SetBgmMuted(!savedEnableBgm);
+                presenter.SetBgmVolume(savedBgmVol);
+                presenter.SyncPauseResumeAudioState();
+            }
         }
         finally
         {

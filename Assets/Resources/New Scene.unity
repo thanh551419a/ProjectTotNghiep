@@ -7156,21 +7156,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!115 &698663690
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: MetaAdaptiveCanvasScaler
-  m_Namespace: Spike.UI.Meta
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &708373245
 GameObject:
   m_ObjectHideFlags: 0
@@ -11127,7 +11112,8 @@ MonoBehaviour:
   autoFitCourt: 1
   autoFitViewScale: 0.585659
   targetOrthographicSize: 5.798023
-  enableSlowMoCameraZoom: 1
+  enableSlowMoCameraZoom: 0
+  slowMoCameraZoomDisabledMigrated: 1
   slowMoZoomDuration: 0.4
   slowMoZoomOrthoSize: 3.1
   slowMoZoomInSpeed: 14
@@ -13002,7 +12988,6 @@ GameObject:
   - component: {fileID: 1465047397}
   - component: {fileID: 1465047396}
   - component: {fileID: 1465047395}
-  - component: {fileID: 1465047394}
   - component: {fileID: 1465047393}
   m_Layer: 0
   m_Name: SpikeGameplayHudCanvas
@@ -13103,18 +13088,6 @@ MonoBehaviour:
   pvpLobbyBtn: {fileID: 1958524538}
   pvpRematchBtn: {fileID: 1453144123}
   pvpRematchLabel: {fileID: 739236553}
---- !u!114 &1465047394
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1465047392}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 698663690}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Spike.UI.Meta.MetaAdaptiveCanvasScaler
 --- !u!114 &1465047395
 MonoBehaviour:
   m_ObjectHideFlags: 0

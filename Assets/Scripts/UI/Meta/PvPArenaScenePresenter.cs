@@ -62,6 +62,8 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class PvPArenaScenePresenter : MonoBehaviour
     {
+        public const string ModeClaritySubtitle = "WAGER DUEL • VS AI RIVAL";
+
         [Header("Core & Stage Rigs")]
         [SerializeField] private SpikeSceneRouter router;
         [SerializeField] private Image arenaBackdropImage;
@@ -105,6 +107,8 @@ namespace Spike.UI.Meta
         private bool isRollingDice;
         private Coroutine diceRollCoroutine;
         private SpikeMetaDataService subscribedService;
+        private RectTransform modeSubtitlePillRoot;
+        private Text modeSubtitleText;
 
         public Button RollRivalDiceBtn => rollRivalDiceBtn;
         public Button PrevRivalBtn => prevRivalBtn;
@@ -113,6 +117,8 @@ namespace Spike.UI.Meta
         public Button StakeMinusBtn => stakeMinusBtn;
         public Button StakePlusBtn => stakePlusBtn;
         public Button EnterArenaBtn => enterArenaBtn;
+        public int SelectedRivalIndex => selectedRivalIndex;
+        public string ActiveModeSubtitle => modeSubtitleText != null ? modeSubtitleText.text : string.Empty;
 
         public void AssignEditorReferences(
             SpikeSceneRouter sceneRouter, Image arenaBg, SerializedCharacterStageRig lRig, SerializedCharacterStageRig rRig,
@@ -151,10 +157,17 @@ namespace Spike.UI.Meta
             enterArenaBtn = enterBtn;
             enterArenaBg = enterBg;
             enterArenaLabel = enterLbl;
+            BindRivalNavigationButtons();
+        }
+
+        private void Awake()
+        {
+            BindRivalNavigationButtons();
         }
 
         private void OnEnable()
         {
+            BindRivalNavigationButtons();
             subscribedService = SpikeMetaDataService.Instance;
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
@@ -162,6 +175,31 @@ namespace Spike.UI.Meta
             isRollingDice = false;
             if (rollDiceIconRect != null) rollDiceIconRect.localRotation = Quaternion.identity;
             Refresh();
+        }
+
+        private void BindRivalNavigationButtons()
+        {
+            // Override any scene-serialized duplicate binding to OnClickRollRivalDice on < / > buttons.
+            OverrideButtonClick(prevRivalBtn, OnClickPrevRival);
+            OverrideButtonClick(nextRivalBtn, OnClickNextRival);
+
+            if (rollRivalDiceBtn != null && rollRivalDiceBtn.onClick.GetPersistentEventCount() == 0)
+            {
+                rollRivalDiceBtn.onClick.RemoveListener(OnClickRollRivalDice);
+                rollRivalDiceBtn.onClick.AddListener(OnClickRollRivalDice);
+            }
+        }
+
+        private static void OverrideButtonClick(Button btn, UnityEngine.Events.UnityAction action)
+        {
+            if (btn == null || action == null) return;
+            int persistentCount = btn.onClick.GetPersistentEventCount();
+            for (int i = 0; i < persistentCount; i++)
+            {
+                btn.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
+            }
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(action);
         }
 
         private void OnDisable()
@@ -206,21 +244,13 @@ namespace Spike.UI.Meta
 
             if (p1Base != null && p1Owned != null)
             {
-                if (leftPlayerRig.characterImage != null)
-                {
-                    leftPlayerRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniHeroSpotlightSprite();
-                    leftPlayerRig.characterImage.color = Color.white;
-                    leftPlayerRig.characterImage.rectTransform.localScale = Vector3.one;
-                }
-                if (leftPlayerRig.watermarkText != null) leftPlayerRig.watermarkText.gameObject.SetActive(false);
-                if (leftPlayerRig.skylightBeam != null) leftPlayerRig.skylightBeam.gameObject.SetActive(false);
+                CharacterVisualProfile p1Profile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, p1Base);
+                SpikeMetaVisualFactory.ApplyCharacterStageRigProfile(leftPlayerRig, in p1Profile, showWatermark: true, dimmedLocked: false);
                 if (leftPlayerRig.floorTapeLine != null) leftPlayerRig.floorTapeLine.gameObject.SetActive(false);
-                if (leftPlayerRig.groundShadow != null) leftPlayerRig.groundShadow.gameObject.SetActive(false);
-                if (leftPlayerRig.radialHalo != null) leftPlayerRig.radialHalo.color = new Color(0.95f, 0.78f, 0.42f, 0.14f);
 
                 p1RarityBadge.Bind(svc.BaseData, p1Base.rarity);
-                if (p1NameText != null) p1NameText.text = $"{p1Base.name.ToUpperInvariant()} #{p1Base.jerseyNumber:00}";
-                if (p1MetaText != null) p1MetaText.text = $"{p1Base.DisplayClassCode}  ·  LV.{p1Owned.level:00}  ·  <color=#E5A93C>OVR {p1Owned.Overall}</color>";
+                if (p1NameText != null) p1NameText.text = $"{p1Base.name.ToUpperInvariant()} {p1Profile.jerseyTag}";
+                if (p1MetaText != null) p1MetaText.text = $"{p1Profile.classFullLabel}  ·  LV.{p1Owned.level:00}  ·  <color=#E5A93C>OVR {p1Owned.Overall}</color>";
             }
 
             CharacterSimStats rStats = rival != null
@@ -229,23 +259,21 @@ namespace Spike.UI.Meta
 
             if (rival != null)
             {
-                if (rightRivalRig.characterImage != null)
-                {
-                    rightRivalRig.characterImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
-                    rightRivalRig.characterImage.color = Color.white;
-                    rightRivalRig.characterImage.rectTransform.localScale = Vector3.one;
-                }
-                if (rightRivalRig.watermarkText != null) rightRivalRig.watermarkText.gameObject.SetActive(false);
-                if (rightRivalRig.skylightBeam != null) rightRivalRig.skylightBeam.gameObject.SetActive(false);
+                CharacterVisualProfile rivalProfile = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(svc.BaseData, rival, selectedRivalIndex);
+                SpikeMetaVisualFactory.ApplyCharacterStageRigProfile(rightRivalRig, in rivalProfile, showWatermark: true, dimmedLocked: false);
                 if (rightRivalRig.floorTapeLine != null) rightRivalRig.floorTapeLine.gameObject.SetActive(false);
-                if (rightRivalRig.groundShadow != null) rightRivalRig.groundShadow.gameObject.SetActive(false);
-                if (rightRivalRig.radialHalo != null) rightRivalRig.radialHalo.color = new Color(0.86f, 0.34f, 0.28f, 0.16f);
+
+                Color rivalTextAccent = Color.Lerp(rivalProfile.spotlightAuraColor, SpikeMetaVisualFactory.TextPrimary, 0.25f);
+                rivalTextAccent.a = 1f;
+                string rivalHex = ColorUtility.ToHtmlStringRGB(rivalTextAccent);
 
                 p2RarityBadge.Bind(svc.BaseData, rival.rarity);
-                if (p2NameText != null) p2NameText.text = $"{rival.name.ToUpperInvariant()} #{rival.jerseyNumber:00}";
-                if (p2MetaText != null) p2MetaText.text = $"<color=#DE5A48>{rival.DisplayClassCode}  ·  OVR {rStats.Overall}</color>";
+                if (p2NameText != null) p2NameText.text = $"{rival.name.ToUpperInvariant()} {rivalProfile.jerseyTag}";
+                if (p2MetaText != null) p2MetaText.text = $"<color=#{rivalHex}>{rivalProfile.classFullLabel}  ·  OVR {rStats.Overall}</color>  ·  AI RIVAL {selectedRivalIndex + 1}/{rivalCount}";
                 if (rivalIndexLabel != null) rivalIndexLabel.text = "VS";
             }
+
+            EnsureModeClaritySubtitle();
 
             int pAtk = p1Owned != null ? p1Owned.attack : 120;
             int pDef = p1Owned != null ? p1Owned.defense : 110;
@@ -304,6 +332,55 @@ namespace Spike.UI.Meta
             {
                 enterArenaLabel.text = canAfford ? $"▶  PLAY ({selectedStake} ◆)" : $"NEED {selectedStake} ◆";
                 enterArenaLabel.color = canAfford ? new Color32(24, 18, 10, 255) : Color.white;
+            }
+        }
+
+        private void EnsureModeClaritySubtitle()
+        {
+            if (modeSubtitlePillRoot == null)
+            {
+                Canvas parentCanvas = GetComponentInParent<Canvas>();
+                Transform host = parentCanvas != null ? parentCanvas.transform : transform;
+                if (host == null) return;
+
+                Image pill = SpikeMetaVisualFactory.CreateFramedPanel(
+                    "PvPModeClaritySubtitle",
+                    host,
+                    SpikeMetaVisualFactory.PanelModal96,
+                    SpikeMetaVisualFactory.Gold,
+                    out Image borderImg);
+                pill.raycastTarget = false;
+                if (borderImg != null) borderImg.raycastTarget = false;
+
+                LayoutElement le = pill.gameObject.AddComponent<LayoutElement>();
+                le.ignoreLayout = true;
+
+                modeSubtitlePillRoot = pill.rectTransform;
+                modeSubtitlePillRoot.anchorMin = new Vector2(0.5f, 1f);
+                modeSubtitlePillRoot.anchorMax = new Vector2(0.5f, 1f);
+                modeSubtitlePillRoot.pivot = new Vector2(0.5f, 1f);
+                modeSubtitlePillRoot.anchoredPosition = new Vector2(0f, -96f);
+                modeSubtitlePillRoot.sizeDelta = new Vector2(360f, 34f);
+
+                modeSubtitleText = SpikeMetaVisualFactory.CreateText(
+                    "Label",
+                    modeSubtitlePillRoot,
+                    ModeClaritySubtitle,
+                    16,
+                    FontStyle.Bold,
+                    SpikeMetaVisualFactory.Gold,
+                    TextAnchor.MiddleCenter,
+                    exactSize: true);
+                modeSubtitleText.raycastTarget = false;
+                modeSubtitleText.rectTransform.anchorMin = Vector2.zero;
+                modeSubtitleText.rectTransform.anchorMax = Vector2.one;
+                modeSubtitleText.rectTransform.offsetMin = new Vector2(12f, 2f);
+                modeSubtitleText.rectTransform.offsetMax = new Vector2(-12f, -2f);
+            }
+
+            if (modeSubtitleText != null && !string.Equals(modeSubtitleText.text, ModeClaritySubtitle, StringComparison.Ordinal))
+            {
+                modeSubtitleText.text = ModeClaritySubtitle;
             }
         }
 

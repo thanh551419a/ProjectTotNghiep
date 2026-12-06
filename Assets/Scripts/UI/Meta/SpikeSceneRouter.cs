@@ -7,6 +7,15 @@ using UnityEngine.SceneManagement;
 namespace Spike.UI.Meta
 {
     /// <summary>
+    /// Implemented by scene presenters that own local modal overlays (e.g. Boss Details, Rates/Gacha Reveal,
+    /// Breakthrough Bonus, or Gameplay Pause/Forfeit) so Escape / Android Back closes the topmost modal first.
+    /// </summary>
+    public interface IMetaEscapeHandler
+    {
+        bool TryHandleEscape();
+    }
+
+    /// <summary>
     /// Persistent Scene Router placed in each of the 6 dedicated Meta .unity scenes:
     /// MainMenu, PvECampaign, PvPArena, ShopScouting, PlayerManagement, and InventoryVault.
     /// Exposes public parameterless methods so every navigation Button.onClick can be wired
@@ -15,18 +24,76 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class SpikeSceneRouter : MonoBehaviour
     {
+        public const string ExitGameDialogTitle = "EXIT GAME?";
+        public const string ExitGameDialogBody = "Are you sure you want to quit The Spike Cross?";
+        public const string ExitGameConfirmLabel = "EXIT";
         private const float LobbyBgmFadeInSeconds = 0.55f;
 
         private static readonly Stack<string> NavigationHistory = new Stack<string>();
+        private static readonly List<IMetaEscapeHandler> RegisteredEscapeHandlers = new List<IMetaEscapeHandler>(4);
+        private static bool hasPendingAccountLevelUp;
+        private static int pendingAccountLevelUpNewLevel;
+        private static int pendingAccountLevelUpDiamonds;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticHistory()
         {
             NavigationHistory.Clear();
+            RegisteredEscapeHandlers.Clear();
+            hasPendingAccountLevelUp = false;
+            pendingAccountLevelUpNewLevel = 0;
+            pendingAccountLevelUpDiamonds = 0;
+            LastEditModeNavigatedScene = null;
             Instance = null;
         }
 
         public static SpikeSceneRouter Instance { get; private set; }
+        public static string LastEditModeNavigatedScene { get; private set; }
+
+        public static void RegisterEscapeHandler(IMetaEscapeHandler handler)
+        {
+            if (handler == null) return;
+            RegisteredEscapeHandlers.Remove(handler);
+            RegisteredEscapeHandlers.Add(handler);
+        }
+
+        public static void UnregisterEscapeHandler(IMetaEscapeHandler handler)
+        {
+            if (handler == null) return;
+            RegisteredEscapeHandlers.Remove(handler);
+        }
+
+        public static void QueuePendingAccountLevelUp(int newLevel, int diamondsEarned)
+        {
+            if (newLevel <= 1) return;
+            hasPendingAccountLevelUp = true;
+            pendingAccountLevelUpNewLevel = newLevel;
+            pendingAccountLevelUpDiamonds = Mathf.Max(1, diamondsEarned);
+        }
+
+        public static bool TryConsumePendingAccountLevelUp(out int newLevel, out int diamondsEarned)
+        {
+            if (!hasPendingAccountLevelUp)
+            {
+                newLevel = 0;
+                diamondsEarned = 0;
+                return false;
+            }
+
+            hasPendingAccountLevelUp = false;
+            newLevel = pendingAccountLevelUpNewLevel;
+            diamondsEarned = pendingAccountLevelUpDiamonds;
+            pendingAccountLevelUpNewLevel = 0;
+            pendingAccountLevelUpDiamonds = 0;
+            return true;
+        }
+
+        public static void ClearPendingAccountLevelUp()
+        {
+            hasPendingAccountLevelUp = false;
+            pendingAccountLevelUpNewLevel = 0;
+            pendingAccountLevelUpDiamonds = 0;
+        }
 
         [SerializeField] private string sceneTitle = "HOME";
         [SerializeField] private SpikeTopHudBarView topHudBar;
@@ -108,8 +175,30 @@ namespace Spike.UI.Meta
                     Application.CanStreamedLevelBeLoaded(expectedScene))
                 {
                     NavigateToScene(expectedScene, pushCurrentToHistory: false, slideRightToLeft: true);
+                    return;
                 }
             }
+
+            TryShowQueuedAccountLevelUpModal();
+        }
+
+        public bool TryShowQueuedAccountLevelUpModal()
+        {
+            if (!TryConsumePendingAccountLevelUp(out int newLv, out int diamondsEarned))
+            {
+                return false;
+            }
+
+            if (sharedModals == null)
+            {
+                sharedModals = FindAnyObjectByType<SpikeSharedModalsPresenter>(FindObjectsInactive.Include);
+            }
+            if (sharedModals != null)
+            {
+                sharedModals.ShowAccountLevelUpModal(newLv, diamondsEarned);
+                return true;
+            }
+            return false;
         }
 
         private void OnDestroy()
@@ -127,16 +216,81 @@ namespace Spike.UI.Meta
                 return;
             }
 
+            HandleEscapeKey();
+        }
+
+        public bool HandleEscapeKey()
+        {
+            if (sharedModals == null)
+            {
+                sharedModals = FindAnyObjectByType<SpikeSharedModalsPresenter>(FindObjectsInactive.Include);
+            }
             if (sharedModals != null && sharedModals.TryHandleEscapeClose())
             {
-                return;
+                return true;
+            }
+
+            for (int i = RegisteredEscapeHandlers.Count - 1; i >= 0; i--)
+            {
+                IMetaEscapeHandler handler = RegisteredEscapeHandlers[i];
+                if (handler == null || (handler is UnityEngine.Object uo && uo == null))
+                {
+                    RegisteredEscapeHandlers.RemoveAt(i);
+                    continue;
+                }
+                if (handler is MonoBehaviour mb && !mb.isActiveAndEnabled)
+                {
+                    continue;
+                }
+                if (handler.TryHandleEscape())
+                {
+                    return true;
+                }
             }
 
             Scene active = SceneManager.GetActiveScene();
-            if (!string.Equals(active.name, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase))
+            if (IsMainMenuContext(active))
             {
-                GoBack();
+                PromptExitGame();
+                return true;
             }
+
+            GoBack();
+            return true;
+        }
+
+        private bool IsMainMenuContext(Scene active)
+        {
+            if (!Application.isPlaying)
+            {
+                return string.IsNullOrWhiteSpace(sceneTitle) ||
+                       string.Equals(sceneTitle, "HOME", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(sceneTitle, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return string.Equals(active.name, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public void PromptExitGame()
+        {
+            if (sharedModals == null)
+            {
+                sharedModals = FindAnyObjectByType<SpikeSharedModalsPresenter>(FindObjectsInactive.Include);
+            }
+            if (sharedModals != null)
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
+                sharedModals.ShowConfirmModal(
+                    ExitGameDialogTitle,
+                    ExitGameDialogBody,
+                    ExitGameConfirmLabel,
+                    QuitApplication);
+            }
+        }
+
+        private static void QuitApplication()
+        {
+            Application.Quit();
         }
 
         private static void EnsureCameraBackground()
@@ -286,6 +440,12 @@ namespace Spike.UI.Meta
             {
                 Debug.LogWarning($"[SpikeSceneRouter] Scene '{targetSceneName}' is not registered in Build Settings; falling back to MainMenu.");
                 targetSceneName = SpikeMetaSession.MainMenuSceneName;
+            }
+
+            if (!Application.isPlaying)
+            {
+                LastEditModeNavigatedScene = targetSceneName;
+                return;
             }
 
             SpikeSceneSlideTransition.LoadSceneWithSlide(targetSceneName, slideRightToLeft);

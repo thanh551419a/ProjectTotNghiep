@@ -23,6 +23,13 @@ namespace Spike.UI.Meta
         Defeat = 10
     }
 
+    public enum MetaUiMicroSfxKind
+    {
+        Hover = 0,
+        ModalOpen = 1,
+        ModalClose = 2
+    }
+
     [DisallowMultipleComponent]
     public sealed class SpikeMetaAudioController : MonoBehaviour
     {
@@ -32,8 +39,17 @@ namespace Spike.UI.Meta
 
         private const int SfxPolyphonyChannelCount = 8;
         private const int SfxKindCount = 11;
+        private const int MicroSfxKindCount = 3;
         private const int SineLutSize = 4096;
         private const int SineLutMask = SineLutSize - 1;
+
+        public const float HoverDefaultVolumeScale = 0.16f;
+        public const float HoverMinCooldownSeconds = 0.045f;
+        public const float ModalOpenDefaultVolumeScale = 0.44f;
+        public const float ModalCloseDefaultVolumeScale = 0.38f;
+        private const float MaxUiSfxFinalGain = 0.92f;
+        private const float MaxProceduralWaveformPeak = 0.85f;
+        private const float UiPitchVariationRange = 0.03f;
 
         private const int BgmSampleRate = 22050;
         private const int BgmBeatsTotal = 32; // 8 bars of 4/4 at 90 BPM = 21.3333s
@@ -56,6 +72,7 @@ namespace Spike.UI.Meta
         private static float[] sineLut;
         private static AudioClip cachedLobbyBgmClip;
         private static AudioClip[] cachedSfxClips;
+        private static AudioClip[] cachedMicroSfxClips;
         private static bool staticSceneHookRegistered;
 
         public static SpikeMetaAudioController Instance { get; private set; }
@@ -68,6 +85,8 @@ namespace Spike.UI.Meta
         private AudioSource bgmSource;
         private AudioSource[] sfxChannels;
         private int nextSfxChannelCursor;
+        private float lastHoverPlayedUnscaledTime = -10f;
+        private uint uiPitchRngState = 0x85EBCA6Bu;
         private bool initialized;
         private bool isLobbyBgmRequested;
         private float currentFadeMultiplier = 1f;
@@ -91,6 +110,7 @@ namespace Spike.UI.Meta
             Instance = null;
             cachedLobbyBgmClip = null;
             cachedSfxClips = null;
+            cachedMicroSfxClips = null;
             ReusableButtonBuffer.Clear();
         }
 
@@ -204,6 +224,12 @@ namespace Spike.UI.Meta
         {
             SpikeMetaAudioController controller = EnsureInstance();
             controller.PlaySfxInternal(kind, volumeScale);
+        }
+
+        public static void PlayMicroSfx(MetaUiMicroSfxKind kind, float volumeScale = 1f)
+        {
+            SpikeMetaAudioController controller = EnsureInstance();
+            controller.PlayMicroSfxInternal(kind, volumeScale);
         }
 
         public static void BindButtonSfx(Button button, MetaUiSfxKind kind = MetaUiSfxKind.Tap)
@@ -603,7 +629,7 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            float finalGain = Mathf.Clamp(currentSfxVolume * MasterSfxBaseGain * volumeScale, 0f, 1.25f);
+            float finalGain = Mathf.Clamp(currentSfxVolume * MasterSfxBaseGain * volumeScale, 0f, MaxUiSfxFinalGain);
             if (finalGain <= 0.0001f || sfxChannels == null || sfxChannels.Length == 0 || !Application.isPlaying)
             {
                 return;
@@ -612,8 +638,68 @@ namespace Spike.UI.Meta
             AudioSource selected = SelectPolyphonicSfxChannel();
             if (selected != null && !selected.mute)
             {
+                bool varyPitch = kind == MetaUiSfxKind.Tap;
+                selected.pitch = varyPitch ? NextUiVariedPitch() : 1f;
                 selected.PlayOneShot(clip, finalGain);
             }
+        }
+
+        private void PlayMicroSfxInternal(MetaUiMicroSfxKind kind, float volumeScale)
+        {
+            InitializeIfNeeded();
+            EnsureMicroSfxClips();
+
+            int index = (int)kind;
+            if (cachedMicroSfxClips == null || index < 0 || index >= cachedMicroSfxClips.Length)
+            {
+                return;
+            }
+
+            AudioClip clip = cachedMicroSfxClips[index];
+            if (clip == null || volumeScale <= 0f)
+            {
+                return;
+            }
+
+            if (kind == MetaUiMicroSfxKind.Hover && Application.isPlaying)
+            {
+                float now = Time.unscaledTime;
+                if (now >= lastHoverPlayedUnscaledTime && (now - lastHoverPlayedUnscaledTime) < HoverMinCooldownSeconds)
+                {
+                    return;
+                }
+                lastHoverPlayedUnscaledTime = now;
+            }
+
+            if (currentSfxMuted)
+            {
+                return;
+            }
+
+            float finalGain = Mathf.Clamp(currentSfxVolume * MasterSfxBaseGain * volumeScale, 0f, MaxUiSfxFinalGain);
+            if (finalGain <= 0.0001f || sfxChannels == null || sfxChannels.Length == 0 || !Application.isPlaying)
+            {
+                return;
+            }
+
+            AudioSource selected = SelectPolyphonicSfxChannel();
+            if (selected != null && !selected.mute)
+            {
+                selected.pitch = kind == MetaUiMicroSfxKind.Hover ? NextUiVariedPitch() : 1f;
+                selected.PlayOneShot(clip, finalGain);
+            }
+        }
+
+        private float NextUiVariedPitch()
+        {
+            uint x = uiPitchRngState;
+            if (x == 0u) x = 0x85EBCA6Bu;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            uiPitchRngState = x;
+            float unit01 = (x & 0xFFFFu) / 65535f;
+            return 1f + (unit01 * 2f - 1f) * UiPitchVariationRange;
         }
 
         private AudioSource SelectPolyphonicSfxChannel()
@@ -1060,6 +1146,21 @@ namespace Spike.UI.Meta
             cachedSfxClips[(int)MetaUiSfxKind.Error] = CreateErrorClip();
             cachedSfxClips[(int)MetaUiSfxKind.Victory] = CreateVictoryClip();
             cachedSfxClips[(int)MetaUiSfxKind.Defeat] = CreateDefeatClip();
+            EnsureMicroSfxClips();
+        }
+
+        private static void EnsureMicroSfxClips()
+        {
+            if (cachedMicroSfxClips != null && cachedMicroSfxClips.Length == MicroSfxKindCount && cachedMicroSfxClips[0] != null)
+            {
+                return;
+            }
+
+            EnsureSineLut();
+            cachedMicroSfxClips = new AudioClip[MicroSfxKindCount];
+            cachedMicroSfxClips[(int)MetaUiMicroSfxKind.Hover] = CreateHoverClip();
+            cachedMicroSfxClips[(int)MetaUiMicroSfxKind.ModalOpen] = CreateModalOpenClip();
+            cachedMicroSfxClips[(int)MetaUiMicroSfxKind.ModalClose] = CreateModalCloseClip();
         }
 
         private static AudioClip BuildClipFromSamples(string name, float[] samples)
@@ -1106,8 +1207,9 @@ namespace Spike.UI.Meta
             }
         }
 
-        private static void FinalizeSfxBuffer(float[] buffer, float peakTarget = 0.88f)
+        private static void FinalizeSfxBuffer(float[] buffer, float peakTarget = 0.85f)
         {
+            float clampedTarget = Mathf.Min(peakTarget, MaxProceduralWaveformPeak);
             float maxAbs = 0f;
             for (int i = 0; i < buffer.Length; i++)
             {
@@ -1115,7 +1217,7 @@ namespace Spike.UI.Meta
                 if (abs > maxAbs) maxAbs = abs;
             }
 
-            float scale = maxAbs > peakTarget ? (peakTarget / maxAbs) : 1f;
+            float scale = maxAbs > clampedTarget ? (clampedTarget / maxAbs) : 1f;
             int tailFade = Mathf.Min(buffer.Length / 4, Mathf.RoundToInt(0.006f * SfxSampleRate));
             for (int i = 0; i < buffer.Length; i++)
             {
@@ -1125,7 +1227,7 @@ namespace Spike.UI.Meta
                 {
                     fade = rem / (float)tailFade;
                 }
-                buffer[i] = Mathf.Clamp(buffer[i] * scale * fade, -0.96f, 0.96f);
+                buffer[i] = Mathf.Clamp(buffer[i] * scale * fade, -MaxProceduralWaveformPeak, MaxProceduralWaveformPeak);
             }
         }
 
@@ -1380,6 +1482,106 @@ namespace Spike.UI.Meta
 
             FinalizeSfxBuffer(samples, 0.78f);
             return BuildClipFromSamples("MetaSfx_Defeat", samples);
+        }
+
+        // 11. Hover (~18ms): Soft velvet micro-tick for desktop pointer focus
+        private static AudioClip CreateHoverClip()
+        {
+            int count = Mathf.CeilToInt(0.018f * SfxSampleRate);
+            float[] samples = new float[count];
+            float phase = 0f;
+            float lpNoise = 0f;
+            float invRate = 1f / SfxSampleRate;
+            System.Random rng = new System.Random(11018);
+            int attack = Mathf.Max(6, Mathf.RoundToInt(0.0008f * SfxSampleRate));
+            int release = Mathf.Max(16, Mathf.RoundToInt(0.0055f * SfxSampleRate));
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+                float freq = Mathf.Lerp(960f, 510f, Mathf.Clamp01(t / 0.014f));
+                phase += freq * invRate;
+                if (phase >= 1f) phase -= 1f;
+
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lpNoise += (raw - lpNoise) * 0.22f;
+
+                float env = ComputeSmoothAttackRelease(i, count, attack, release) * Mathf.Exp(-t * 145f);
+                samples[i] = (FastSin01(phase) * 0.74f + lpNoise * 0.26f) * env;
+            }
+
+            FinalizeSfxBuffer(samples, 0.52f);
+            return BuildClipFromSamples("MetaSfx_Hover", samples);
+        }
+
+        // 12. ModalOpen (~95ms): Soft upward air-shutter + velvet cushion
+        private static AudioClip CreateModalOpenClip()
+        {
+            const float duration = 0.095f;
+            int count = Mathf.CeilToInt(duration * SfxSampleRate);
+            float[] samples = new float[count];
+            System.Random rng = new System.Random(12095);
+            float lpFast = 0f;
+            float lpSlow = 0f;
+            float airPhase = 0f;
+            float invRate = 1f / SfxSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float u = i / (float)(count - 1);
+                float env = Mathf.Pow(Mathf.Sin(Mathf.PI * u), 1.35f);
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float alphaFast = Mathf.Lerp(0.09f, 0.26f, u);
+                lpFast += (raw - lpFast) * alphaFast;
+                lpSlow += (raw - lpSlow) * (alphaFast * 0.32f);
+                float bandAir = lpFast - lpSlow;
+
+                float sweepHz = Mathf.Lerp(260f, 590f, u);
+                airPhase += sweepHz * invRate;
+                if (airPhase >= 1f) airPhase -= 1f;
+
+                samples[i] = (bandAir * 0.58f + FastSin01(airPhase) * 0.22f) * env;
+            }
+
+            LayerChimeTone(samples, 0.006f, 0.072f, 392.00f, 0.22f, 28f, 0.10f, 0.0f); // G4
+            LayerChimeTone(samples, 0.026f, 0.068f, 523.25f, 0.26f, 24f, 0.12f, 0.0f); // C5
+            FinalizeSfxBuffer(samples, 0.62f);
+            return BuildClipFromSamples("MetaSfx_ModalOpen", samples);
+        }
+
+        // 13. ModalClose (~95ms): Soft downward air-shutter tuck
+        private static AudioClip CreateModalCloseClip()
+        {
+            const float duration = 0.095f;
+            int count = Mathf.CeilToInt(duration * SfxSampleRate);
+            float[] samples = new float[count];
+            System.Random rng = new System.Random(13095);
+            float lpFast = 0f;
+            float lpSlow = 0f;
+            float airPhase = 0f;
+            float invRate = 1f / SfxSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float u = i / (float)(count - 1);
+                float env = Mathf.Pow(Mathf.Sin(Mathf.PI * u), 1.35f);
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float alphaFast = Mathf.Lerp(0.24f, 0.08f, u);
+                lpFast += (raw - lpFast) * alphaFast;
+                lpSlow += (raw - lpSlow) * (alphaFast * 0.32f);
+                float bandAir = lpFast - lpSlow;
+
+                float sweepHz = Mathf.Lerp(560f, 240f, u);
+                airPhase += sweepHz * invRate;
+                if (airPhase >= 1f) airPhase -= 1f;
+
+                samples[i] = (bandAir * 0.54f + FastSin01(airPhase) * 0.22f) * env;
+            }
+
+            LayerChimeTone(samples, 0.004f, 0.065f, 440.00f, 0.22f, 30f, 0.08f, 0.0f); // A4
+            LayerChimeTone(samples, 0.026f, 0.068f, 329.63f, 0.24f, 26f, 0.08f, 0.0f); // E4
+            FinalizeSfxBuffer(samples, 0.56f);
+            return BuildClipFromSamples("MetaSfx_ModalClose", samples);
         }
     }
 }

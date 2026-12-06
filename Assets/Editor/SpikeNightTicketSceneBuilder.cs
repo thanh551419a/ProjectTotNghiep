@@ -113,6 +113,8 @@ public static partial class SpikeNightTicketSceneBuilder
         cam.orthographicSize = 5f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = SpikeMetaVisualFactory.BgObsidian;
+        cam.allowHDR = false;
+        cam.allowMSAA = false;
 
         // 2. EventSystem
         var esGo = new GameObject("EventSystem", typeof(EventSystem));

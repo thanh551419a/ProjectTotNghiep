@@ -38,6 +38,11 @@ namespace Simulation
         private const float HudMarginMax = 10f, HudMarginHeightFraction = 0.01f;
         private const float HudAccentMinHeight = 2f, HudAccentHeight = 3f;
         private const float HudCardInset = 8f, HudCardRightX = 264f, HudCardWidth = 88f, HudCardHeight = 42f;
+        private const float HudStaminaTop = 44.5f, HudStaminaHeight = 4.5f;
+        private static readonly Color FallbackStaminaEmerald = new Color32(46, 229, 157, 255);
+        private static readonly Color FallbackStaminaAmber = new Color32(255, 200, 61, 255);
+        private static readonly Color FallbackStaminaCrimson = new Color32(255, 71, 87, 255);
+        private static readonly Color FallbackStaminaTrack = new Color(0.035f, 0.043f, 0.059f, 0.92f);
         private const float HudTeamTextTop = 9f, HudTeamTextHeight = 22f;
         private const float HudServeTop = 30f, HudServeHeight = 16f;
         private const float HudScoreTop = 7f, HudScoreHeight = 43f;
@@ -80,11 +85,17 @@ namespace Simulation
         private const string PauseSfxRowLabel = "🔊 SFX";
         private const string PauseChannelOnLabel = "🔊 ON";
         private const string PauseChannelOffLabel = "🔇 OFF";
+        public const int ExhibitionTargetScore = 15;
+        private const int TutorialWorldCornerCount = 4;
+        private const float ExhibitionResultCardWidth = 540f, ExhibitionResultCardHeight = 296f;
+        private const float ExhibitionResultBtnWidth = 216f, ExhibitionResultBtnHeight = 50f, ExhibitionResultBtnGap = 18f;
+        private const float FallbackTopRightPauseWidth = 154f, FallbackTopRightPauseHeight = 46f;
         private const string PauseResumeBtnLabel = "▶  RESUME MATCH";
-        private const string PauseGuideBtnLabel = "📖  HƯỚNG DẪN CHƠI";
+        private const string PauseGuideBtnLabel = "📖  HOW TO PLAY";
         private const string PauseCustomHudBtnLabel = "⚙  CUSTOMIZE HUD LAYOUT";
-        private const string PauseRestartBtnLabel = "↻  RESTART MATCH (R)";
-        private const string PauseMainMenuBtnLabel = "⌂  VỀ MENU CHÍNH (MAIN MENU)";
+        private const string PauseRestartBtnLabel = "↻  RESTART MATCH";
+        private const string PauseLockedPvpRestartBtnLabel = "🔒  RESTART LOCKED (PvP)";
+        private const string PauseMainMenuBtnLabel = "⌂  MAIN MENU";
         private const string HudPanelColor = "#0F1114D8";
         private const string HudPlayerColor = "#1B2028E6";
         private const string HudOpponentColor = "#241C1FE6";
@@ -117,10 +128,10 @@ namespace Simulation
         private const float FallbackTopLeftPillX = 16f, FallbackTopLeftPillY = 14f;
         private const float FallbackTopLeftPillWidth = 168f, FallbackTopLeftPillHeight = 46f;
         private const float PrimaryVsSecondaryWidthRatio = 1.15f;
-        private const string TutorialSkipBtnLabel = "BỎ QUA ✕";
-        private const string TutorialPrevBtnLabel = "◄ TRƯỚC";
-        private const string TutorialNextBtnLabel = "TIẾP THEO ►";
-        private const string TutorialStartPlayBtnLabel = "▶ BẮT ĐẦU CHƠI";
+        private const string TutorialSkipBtnLabel = "SKIP ✕";
+        private const string TutorialPrevBtnLabel = "◄ BACK";
+        private const string TutorialNextBtnLabel = "NEXT ►";
+        private const string TutorialStartPlayBtnLabel = "FINISH ✓";
         private const string ArrowLeftGlyph = "◄";
         private const string ArrowRightGlyph = "►";
         private const string ArrowUpGlyph = "▲";
@@ -130,35 +141,35 @@ namespace Simulation
 
         private static readonly string[] TutorialStepBadges =
         {
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 1/7",
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 2/7",
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 3/7",
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 4/7",
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 5/7",
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 6/7",
-            "HƯỚNG DẪN CHƠI  •  BƯỚC 7/7"
+            "HOW TO PLAY  •  STEP 1/7",
+            "HOW TO PLAY  •  STEP 2/7",
+            "HOW TO PLAY  •  STEP 3/7",
+            "HOW TO PLAY  •  STEP 4/7",
+            "HOW TO PLAY  •  STEP 5/7",
+            "HOW TO PLAY  •  STEP 6/7",
+            "HOW TO PLAY  •  STEP 7/7"
         };
 
         private static readonly string[] TutorialStepTitles =
         {
-            "THANH TRƯỢT DI CHUYỂN",
-            "PHÁT BÓNG CƠ BẢN (SERVE)",
-            "ĐỠ BÓNG & TUNG BÓNG TẤN CÔNG (BUMP)",
-            "BẬT NHẢY & ĐIỂM TREO ĐỈNH (JUMP)",
-            "ĐẬP BÓNG & VUỐT ĐỔI LỰC (SPIKE)",
-            "TÙY CHỈNH GIAO DIỆN (⚙ CUSTOM UI)",
-            "ÂM THANH BGM / SFX & TẠM DỪNG"
+            "MOVEMENT & MATCH RULES",
+            "SERVE & ATTACK TOSS (SERVE)",
+            "RECEIVE & TEAM PASS (BUMP)",
+            "DIVING EMERGENCY SAVE (SLIDE)",
+            "JUMP & 80% APEX WINDOW (JUMP)",
+            "AIRBORNE SPIKE & POWER MODES",
+            "PAUSE, AUDIO & CUSTOM HUD (❚❚)"
         };
 
         private static readonly string[] TutorialStepBodies =
         {
-            "Kéo sang <b>trái / phải</b> để di chuyển nhân vật trên sân (hoặc nhấn phím <color=#FFB547>A / D</color>).",
-            "Đầu pha bóng khi cầm bóng ở cuối sân, bấm <color=#FFB547>SERVE</color> để giao bóng an toàn sang sân đối thủ.",
-            "Trong pha bóng bấm <color=#7FD3FF>BUMP</color> để đỡ bóng bổng.\n<color=#FFB547>★ Mẹo giao bóng tấn công:</color> Lúc chuẩn bị phát bóng, <b>NHẤN GIỮ BUMP</b> để ngắm đường chấm trắng, thả ra để tung bóng cao rồi chạy đà nhảy đập!",
-            "Bấm <color=#FFB547>JUMP</color> để bật nhảy. Khi đạt từ <color=#7FD3FF>80% tầm nhảy</color> trở lên nhân vật sẽ có nhịp lơ lửng nhẹ ở đỉnh — đây là lúc mở khóa cú <b>Đập bóng</b>!",
-            "Đang trên không (<color=#7FD3FF>>= 80% tầm nhảy</color>) và gần bóng, <b>CHẠM</b> để đập bóng!\n<color=#FFB547>★ Mẹo đổi lực:</color> <b>NHẤN GIỮ >= 0.22s rồi KÉO NHẸ</b> trên nút Spike để chuyển giữa <b>Spike Light</b> (bỏ nhỏ), <b>Spike Medium</b> và <b>Spike Strong</b> (đập sấm sét).",
-            "Kéo thả vị trí và chỉnh kích thước nút bấm / thanh trượt vừa tay bạn.",
-            "Bật / tắt riêng Nhạc nền (<color=#7FD3FF>BGM</color>) và Hiệu ứng (<color=#FFB547>SFX</color>) để dễ test, hoặc mở <color=#FFB547>PAUSE</color> để chỉnh thanh âm lượng chi tiết."
+            "Drag <b>Left / Right</b> on the slider (or press <color=#FFB547>A / D</color>) to position your player.\n<color=#7FD3FF>Match Rules:</color> <b>First to 11 pts  •  Max 3 team touches  •  Win 11-0 for 3★</b>.",
+            "Behind the baseline, tap <color=#FFB547>SERVE</color> (<color=#FFB547>Space</color>) for a safe serve.\n<color=#FFB547>★ Attack Serve:</color> <b>HOLD BUMP</b> pre-serve to aim the arc, release to toss high, then sprint in to jump-spike!",
+            "During a live rally, tap <color=#7FD3FF>BUMP</color> (<color=#FFB547>S</color>) to cushion hard shots high into the air and set up your counter-attack within 3 touches.",
+            "Tap <color=#FFB547>SLIDE</color> (<color=#FFB547>E</color>) for a fast diving emergency save (<color=#7FD3FF>750ms</color> recovery) to rescue far balls before they hit the court floor.",
+            "Tap <color=#FFB547>JUMP</color> (<color=#FFB547>W</color>) to leap. Reaching <color=#7FD3FF>>= 80% jump height</color> unlocks your airborne <b>Spike</b> strike window at the peak!",
+            "While airborne (<color=#7FD3FF>>= 80% jump height</color>) near the ball, tap <color=#FFB547>SPIKE</color> (<color=#FFB547>J / K / L</color>) to smash!\n<color=#FFB547>★ Power Modes:</color> <b>HOLD >= 0.22s & DRAG</b> on Spike to switch <b>Spike Light</b>, <b>Spike Medium</b>, or <b>Spike Strong</b>.",
+            "Tap <color=#FFB547>❚❚</color> (<color=#FFB547>Esc / P</color>) in the top-right corner to pause the match, adjust <color=#7FD3FF>BGM / SFX</color> volume sliders, or open <color=#FFB547>⚙ Custom HUD</color> layout."
         };
 
         private enum TutorialArrowDirection
@@ -180,6 +191,8 @@ namespace Simulation
         }
 
         private const int InputTraceLogSbCapacity = 256;
+        private const string InputTraceEnvVarName = "SPIKE_INPUT_TRACE";
+        private const string InputTraceEnabledValue = "1";
         private const string MetaConfigFileName = "meta_config.json";
         private const float MinValidMultiplierReality = 0.01f;
         private static readonly Regex MultiplierRealityRegex =
@@ -270,6 +283,9 @@ namespace Simulation
         private IntPtr lastCachedAttackServeRamPtr;
 
         private readonly StringBuilder inputTraceLogSb = new StringBuilder(InputTraceLogSbCapacity);
+        private readonly Vector3[] cachedTutorialWorldCorners = new Vector3[TutorialWorldCornerCount];
+        private bool cachedInputTraceEnvEnabled;
+        private bool hasCachedInputTraceEnv;
 
         private RunState state = RunState.Starting;
         private string fatalError;
@@ -277,6 +293,8 @@ namespace Simulation
         private bool matchStarted;
         private bool isPaused;
         private bool isMetaResultActive;
+        private bool isExhibitionResultActive;
+        private bool hasActiveSelfTestComponent;
         private bool manualTickMode;
         private bool fallbackBgmMuted;
         private bool fallbackSfxMuted;
@@ -327,7 +345,7 @@ namespace Simulation
                 if (manualTickMode && (isTutorialActive || tutorialPendingAutoOpen))
                 {
                     tutorialPendingAutoOpen = false;
-                    DismissTutorial();
+                    DismissTutorial(markCompleted: false);
                 }
                 SyncUnityTimeScaleWithPauseState();
             }
@@ -337,6 +355,7 @@ namespace Simulation
         public bool MatchStarted => matchStarted;
         public bool IsPaused => isPaused || isTutorialActive || isMetaResultActive;
         public bool IsMetaResultActive => isMetaResultActive;
+        public bool IsExhibitionResultActive => isExhibitionResultActive;
         public bool IsTutorialActive => isTutorialActive;
         public int CurrentTutorialStepIndex => tutorialStepIndex;
         public bool IsBgmMuted => ResolveIsBgmMuted();
@@ -432,6 +451,8 @@ namespace Simulation
             fatalError = null;
             isPaused = false;
             isMetaResultActive = false;
+            isExhibitionResultActive = false;
+            hasActiveSelfTestComponent = DetectSelfTestComponentInSceneOnce();
             isTutorialActive = false;
             tutorialPendingAutoOpen = false;
             hasAutoShownTutorialThisPlaySession = false;
@@ -440,6 +461,7 @@ namespace Simulation
             hasPendingFallbackAudioSync = false;
             cachedHudGraphicRaycaster = null;
             disabledHudGraphicRaycasterForTutorial = false;
+            RefreshInputTraceEnvironmentFlag();
 
             // Native code advances 1/60 s per Get_data call; drive it at the same rate.
             Time.fixedDeltaTime = TickSeconds;
@@ -600,6 +622,8 @@ namespace Simulation
         {
             matchStarted = true;
             isPaused = false;
+            isExhibitionResultActive = false;
+            SetGameplayHudRaycastBlocked(false);
             SyncUnityTimeScaleWithPauseState();
             ResetMatch();
             StepOnce();
@@ -631,6 +655,8 @@ namespace Simulation
         {
             isPaused = false;
             isMetaResultActive = false;
+            isExhibitionResultActive = false;
+            SetGameplayHudRaycastBlocked(false);
             Time.timeScale = 1f;
             SpikeMetaSession.ClearActiveMatch();
             SpikeMetaSession.ReturnToMainMenu(MetaReturnPanel.Home);
@@ -639,6 +665,7 @@ namespace Simulation
         public void EnterMetaMatchResultFreeze()
         {
             isPaused = false;
+            isExhibitionResultActive = false;
             isMetaResultActive = true;
             if (inputAdapter != null)
             {
@@ -655,10 +682,30 @@ namespace Simulation
             SyncUnityTimeScaleWithPauseState();
         }
 
+        public void EnterExhibitionMatchResultFreeze()
+        {
+            isPaused = false;
+            isExhibitionResultActive = true;
+            if (inputAdapter != null)
+            {
+                inputAdapter.ClearInjected();
+            }
+            SetGameplayHudRaycastBlocked(true);
+            SyncUnityTimeScaleWithPauseState();
+        }
+
+        public void ExitExhibitionMatchResultFreeze()
+        {
+            isExhibitionResultActive = false;
+            SetGameplayHudRaycastBlocked(false);
+            SyncUnityTimeScaleWithPauseState();
+        }
+
         public void RestartActiveMetaMatchInPlace()
         {
             isPaused = false;
             isMetaResultActive = false;
+            isExhibitionResultActive = false;
             SetGameplayHudRaycastBlocked(false);
             SyncUnityTimeScaleWithPauseState();
             ResetMatch();
@@ -741,7 +788,7 @@ namespace Simulation
 
         public void TogglePause()
         {
-            if (!matchStarted || state != RunState.Running || isMetaResultActive) return;
+            if (!matchStarted || state != RunState.Running || isMetaResultActive || isExhibitionResultActive) return;
             if (isTutorialActive)
             {
                 DismissTutorial();
@@ -779,25 +826,92 @@ namespace Simulation
             SyncUnityTimeScaleWithPauseState();
         }
 
-        public void DismissTutorial()
+        public void DismissTutorial(bool markCompleted = true)
         {
+            bool wasOpenOrPending = isTutorialActive || tutorialPendingAutoOpen;
             tutorialPendingAutoOpen = false;
             isTutorialActive = false;
+            if (markCompleted && wasOpenOrPending)
+            {
+                SpikeMetaDataService metaSvc = SpikeMetaDataService.Instance;
+                PlayerSaveData save = metaSvc != null ? metaSvc.CurrentSave : null;
+                if (save != null && !save.hasCompletedTutorial)
+                {
+                    save.hasCompletedTutorial = true;
+                    metaSvc.Save();
+                }
+            }
             SetGameplayHudRaycastBlocked(false);
             SyncUnityTimeScaleWithPauseState();
         }
 
+        private static bool DetectSelfTestComponentInSceneOnce()
+        {
+            var behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour mb = behaviours[i];
+                if (mb == null || !mb.isActiveAndEnabled) continue;
+                string typeName = mb.GetType().Name;
+                if (typeName.IndexOf("SelfTest", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool IsAutomatedTestActive()
+        {
+            if (!Application.isPlaying || ManualTickMode || Application.isBatchMode)
+            {
+                return true;
+            }
+            if (inputAdapter != null && inputAdapter.InjectionExclusive)
+            {
+                return true;
+            }
+            if (SpikeMetaSession.CustomSceneLoader != null)
+            {
+                return true;
+            }
+            return hasActiveSelfTestComponent;
+        }
+
         private void ScheduleStartOfGameTutorialIfEligible()
         {
-            if (SpikeMetaSession.IsMetaMatchActive) return;
             if (hasAutoShownTutorialThisPlaySession) return;
-            hasAutoShownTutorialThisPlaySession = true;
-            if (!Application.isPlaying || ManualTickMode || Application.isBatchMode || !matchStarted)
+            if (!SpikeMetaSession.IsMetaMatchActive || SpikeMetaSession.Mode != MetaMatchMode.PvE)
+            {
+                return;
+            }
+            if (IsAutomatedTestActive() || !matchStarted)
             {
                 tutorialPendingAutoOpen = false;
                 isTutorialActive = false;
                 return;
             }
+
+            SpikeMetaDataService metaSvc = SpikeMetaDataService.Instance;
+            PlayerSaveData save = metaSvc != null ? metaSvc.CurrentSave : null;
+            if (save == null || save.hasCompletedTutorial)
+            {
+                return;
+            }
+
+            StageBaseData firstStage = (metaSvc.BaseData?.stages != null && metaSvc.BaseData.stages.Count > 0)
+                ? metaSvc.BaseData.stages[0]
+                : null;
+            StageBaseData activeStage = metaSvc.BaseData?.GetStage(SpikeMetaSession.StageId);
+            bool isFirstPvEStage = activeStage == null ||
+                                   activeStage.stageNumber <= 1 ||
+                                   (firstStage != null && string.Equals(activeStage.id, firstStage.id, StringComparison.Ordinal));
+            if (!isFirstPvEStage)
+            {
+                return;
+            }
+
+            hasAutoShownTutorialThisPlaySession = true;
             tutorialStepIndex = 0;
             tutorialPendingAutoOpen = true;
             tutorialAutoOpenEarliestFrame = Time.frameCount + 1;
@@ -836,7 +950,7 @@ namespace Simulation
         {
             if (!Application.isPlaying) return;
             bool shouldPauseTime = !ManualTickMode && state == RunState.Running &&
-                                   (isPaused || isMetaResultActive || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode);
+                                   (isPaused || isMetaResultActive || isExhibitionResultActive || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode);
             if (shouldPauseTime)
             {
                 if (Time.timeScale > 0f) Time.timeScale = 0f;
@@ -1007,7 +1121,7 @@ namespace Simulation
         private void FixedUpdate()
         {
             if (state != RunState.Running || ManualTickMode || !matchStarted ||
-                isPaused || isMetaResultActive || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode)
+                isPaused || isMetaResultActive || isExhibitionResultActive || isTutorialActive || tutorialPendingAutoOpen || UIButtonInputTest.IsLayoutEditMode)
             {
                 return;
             }
@@ -1027,31 +1141,43 @@ namespace Simulation
                     inputAdapter.Configure(ButtonMappingConfig.Parse(System.IO.File.ReadAllText(streamingPath), streamingPath));
             }
 
-            bool hadPlayerBefore = dataTable.TryGetEntity(0, out var playerBefore);
-            bool hadOpponentBefore = dataTable.TryGetEntity(3, out var opponentBefore);
+            bool inputTraceEnvEnabled = IsInputTraceEnvironmentEnabled();
+            bool shouldBuildTraceSummary = inputTraceEnvEnabled;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            shouldBuildTraceSummary |= showInputTraceHud && inputTraceEnvEnabled;
+#endif
+            SimulationEntityRecord playerBefore = default;
+            SimulationEntityRecord opponentBefore = default;
+            bool hadPlayerBefore = inputTraceEnvEnabled && dataTable.TryGetEntity(0, out playerBefore);
+            bool hadOpponentBefore = inputTraceEnvEnabled && dataTable.TryGetEntity(3, out opponentBefore);
             NativeSimInput input = inputAdapter.BuildInput();
-            string sourceTrace = inputAdapter.BuildTraceSummary();
+            string sourceTrace = shouldBuildTraceSummary ? inputAdapter.BuildTraceSummary() : null;
             NativeSimData snap;
             string abiMethod = "Sim_CheckAndResetMatch";
             try
             {
-                int resetResult = SpikeNativeBridge.Sim_CheckAndResetMatch();
-                if (resetResult < 0)
+                if (SpikeMetaSession.IsMetaMatchActive)
                 {
-                    Fail($"Sim_CheckAndResetMatch returned {resetResult}");
-                    return false;
-                }
-                if (resetResult == 1)
-                {
-                    ApplyMatchStatsToNative();
-                    SyncDefaultAttackServeMaxCWithCurrentReality();
-                    dataTable.ResetTable();
-                    hudSnapshotReady = false;
-                    consecutiveRejects = 0;
+                    int resetResult = SpikeNativeBridge.Sim_CheckAndResetMatch();
+                    if (resetResult < 0)
+                    {
+                        Fail($"Sim_CheckAndResetMatch returned {resetResult}");
+                        return false;
+                    }
+                    if (resetResult == 1)
+                    {
+                        ApplyMatchStatsToNative();
+                        SyncDefaultAttackServeMaxCWithCurrentReality();
+                        dataTable.ResetTable();
+                        hudSnapshotReady = false;
+                        consecutiveRejects = 0;
+                    }
                 }
 
                 abiMethod = "Get_data";
+#if UNITY_EDITOR
                 PushInspectorAttackServeConfigToCppRamIfChanged();
+#endif
                 snap = SpikeNativeBridge.Get_data(input);
             }
             catch (Exception ex)
@@ -1100,13 +1226,57 @@ namespace Simulation
                     Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
                 }
             }
-            if (Environment.GetEnvironmentVariable("SPIKE_INPUT_TRACE") == "1")
+            else if (committed && !SpikeMetaSession.IsMetaMatchActive && !isExhibitionResultActive && dataTable != null && dataTable.IsInitialized)
             {
+                var matchRec = dataTable.MatchRecord;
+                if (matchRec.finished || matchRec.leftScore >= ExhibitionTargetScore || matchRec.rightScore >= ExhibitionTargetScore)
+                {
+                    if (!IsAutomatedTestActive())
+                    {
+                        EnterExhibitionMatchResultFreeze();
+                    }
+                }
+            }
+            if (inputTraceEnvEnabled)
+            {
+                _ = sourceTrace;
+                _ = hadPlayerBefore;
+                _ = playerBefore;
+                _ = hadOpponentBefore;
+                _ = opponentBefore;
                 bool hasPlayerAfter = dataTable.TryGetEntity(0, out var playerAfter);
                 bool hasOpponentAfter = dataTable.TryGetEntity(3, out var opponentAfter);
+                _ = hasPlayerAfter;
+                _ = playerAfter;
+                _ = hasOpponentAfter;
+                _ = opponentAfter;
                 // Debug.Log($"[P02_INPUT_TRACE] sourceAndMapping={sourceTrace} unityFrame={lastTick.unityFrame} managerTick={lastTick.index} nativeTick={lastTick.nativeTick} submittedIds={SpikeInputAdapter.DescribeIds(lastTick.submittedIds)} nativeStatus={lastTick.nativeStatus} committed={lastTick.committed} playerBefore={FormatTraceEntity(hadPlayerBefore, playerBefore)} playerAfter={FormatTraceEntity(hasPlayerAfter, playerAfter)} opponentBefore={FormatTraceEntity(hadOpponentBefore, opponentBefore)} opponentAfter={FormatTraceEntity(hasOpponentAfter, opponentAfter)}");
             }
             return committed;
+        }
+
+        public void RefreshInputTraceEnvironmentFlag()
+        {
+            cachedInputTraceEnvEnabled = string.Equals(
+                Environment.GetEnvironmentVariable(InputTraceEnvVarName),
+                InputTraceEnabledValue,
+                StringComparison.Ordinal);
+            hasCachedInputTraceEnv = true;
+        }
+
+        private bool IsInputTraceEnvironmentEnabled()
+        {
+            if (!hasCachedInputTraceEnv)
+            {
+                RefreshInputTraceEnvironmentFlag();
+            }
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                RefreshInputTraceEnvironmentFlag();
+            }
+#endif
+            return cachedInputTraceEnvEnabled;
         }
 
         private static string FormatTraceEntity(bool available, SimulationEntityRecord entity)
@@ -1120,6 +1290,11 @@ namespace Simulation
         {
             Spike.UI.Meta.SpikeMatchResultOverlay.DismissIfPresent();
             isMetaResultActive = false;
+            isExhibitionResultActive = false;
+            if (!isTutorialActive && !tutorialPendingAutoOpen)
+            {
+                SetGameplayHudRaycastBlocked(false);
+            }
             if (Application.isPlaying && !isPaused && !isTutorialActive && !tutorialPendingAutoOpen &&
                 !UIButtonInputTest.IsLayoutEditMode && Time.timeScale == 0f)
             {
@@ -1150,14 +1325,16 @@ namespace Simulation
         {
             if (Instance != this) return;
             SyncAudioPresenterIfReady();
+#if UNITY_EDITOR
             PushInspectorAttackServeConfigToCppRamIfChanged();
+#endif
 
-            if (ManualTickMode || Application.isBatchMode)
+            if (IsAutomatedTestActive())
             {
                 if (tutorialPendingAutoOpen || isTutorialActive)
                 {
                     tutorialPendingAutoOpen = false;
-                    DismissTutorial();
+                    DismissTutorial(markCompleted: false);
                 }
             }
             else if (tutorialPendingAutoOpen && matchStarted && state == RunState.Running)
@@ -1179,6 +1356,17 @@ namespace Simulation
 
             if (isMetaResultActive)
             {
+                return;
+            }
+
+            if (isExhibitionResultActive)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (Input.GetKeyDown(KeyCode.R) && state == RunState.Running)
+                {
+                    StartMatch();
+                }
+#endif
                 return;
             }
 
@@ -1207,12 +1395,16 @@ namespace Simulation
             {
                 ToggleAudioMute();
             }
-            if (Input.GetKeyDown(KeyCode.R) && state == RunState.Running)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Input.GetKeyDown(KeyCode.R) && state == RunState.Running &&
+                !(SpikeMetaSession.IsMetaMatchActive && SpikeMetaSession.Mode == MetaMatchMode.PvP))
             {
                 matchStarted = true;
                 isPaused = false;
                 ResetMatch();
+                StepOnce();
             }
+#endif
         }
 
         private NativeAttackServeConfig GetInspectorAttackServeConfig()
@@ -1444,12 +1636,19 @@ namespace Simulation
         private bool hudSnapshotReady;
         private float cachedPeakRallySpeedKmh;
         private int cachedLastScorerTeam = -1;
+        private int cachedPlayerStaminaPct = 100, cachedOpponentStaminaPct = 100;
+        private float displayedFallbackPlayerStamina = 1f, displayedFallbackOpponentStamina = 1f;
+        private float fallbackPlayerGuardBreakFlash, fallbackOpponentGuardBreakFlash;
         private string leftScoreText = "0", rightScoreText = "0", statusText = "", pointBannerText = "";
+        private string cachedExhibitionScoreLine = "YOU   <color=#F0B64C>0  :  0</color>   CPU";
+        private Spike.UI.Meta.SpikeGameplayHudPresenter cachedUguiUtilityPresenter;
+        private Canvas cachedUguiUtilityCanvas;
         private string fatalErrorText;
 
         private void OnEnable()
         {
             EnforceGlobal60FpsPolicy();
+            RefreshInputTraceEnvironmentFlag();
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigRamChanged;
             SpikeNativeBridge.OnAttackServeConfigRamChanged += HandleExternalAttackServeConfigRamChanged;
 #if UNITY_EDITOR
@@ -1561,6 +1760,7 @@ namespace Simulation
         {
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigRamChanged;
             isMetaResultActive = false;
+            isExhibitionResultActive = false;
             Spike.UI.Meta.SpikeMatchResultOverlay.DismissIfPresent();
             SetGameplayHudRaycastBlocked(false);
             if (Application.isPlaying && Time.timeScale == 0f)
@@ -1671,11 +1871,13 @@ namespace Simulation
             cachedHasBall = hasBall;
             cachedBallStateFrame = ballStateFrame;
             cachedWinner = match.matchWinner;
+            bool scoreChanged = false;
             if (match.leftScore != cachedLeftScore)
             {
                 if (cachedLeftScore >= 0 && match.leftScore > cachedLeftScore) cachedLastScorerTeam = 0;
                 cachedLeftScore = match.leftScore;
                 leftScoreText = match.leftScore.ToString();
+                scoreChanged = true;
                 statusChanged = true;
             }
             if (match.rightScore != cachedRightScore)
@@ -1683,14 +1885,19 @@ namespace Simulation
                 if (cachedRightScore >= 0 && match.rightScore > cachedRightScore) cachedLastScorerTeam = 1;
                 cachedRightScore = match.rightScore;
                 rightScoreText = match.rightScore.ToString();
+                scoreChanged = true;
                 statusChanged = true;
+            }
+            if (scoreChanged)
+            {
+                cachedExhibitionScoreLine = $"YOU   <color=#F0B64C>{leftScoreText}  :  {rightScoreText}</color>   CPU";
             }
 
             if (statusChanged && cachedFinished)
             {
                 string winner = cachedWinner == 0 ? "<color=#7FD3FF>VICTORY!</color>" :
                     cachedWinner == 1 ? "<color=#FF9C8A>DEFEAT</color>" : "MATCH COMPLETE";
-                statusText = winner + "  •  Press R or Tap to Restart";
+                statusText = winner + "  •  Match Complete";
             }
             else if (statusChanged && !cachedHasBall) statusText = "Rally status unavailable";
             else if (statusChanged && cachedBallStateFrame == 0 && cachedServe == 0) statusText = "<color=#FFB547>YOUR SERVE</color>  •  Press SERVE (Space)";
@@ -1705,6 +1912,17 @@ namespace Simulation
             }
             else if (statusChanged && cachedBallStateFrame == -1) statusText = $"LIVE RALLY  •  TOUCHES: <color=#FFB547>{cachedTouchCount}/3</color>";
             else if (statusChanged) statusText = "Rally status unavailable";
+            int nextPlayerStam = dataTable.PlayerStaminaPercent;
+            int nextOppStam = dataTable.OpponentStaminaPercent;
+            if (hudSnapshotReady && cachedPlayerStaminaPct > 0 && nextPlayerStam <= 0) fallbackPlayerGuardBreakFlash = 0.55f;
+            if (hudSnapshotReady && cachedOpponentStaminaPct > 0 && nextOppStam <= 0) fallbackOpponentGuardBreakFlash = 0.55f;
+            if (!hudSnapshotReady)
+            {
+                displayedFallbackPlayerStamina = Mathf.Clamp01(nextPlayerStam * 0.01f);
+                displayedFallbackOpponentStamina = Mathf.Clamp01(nextOppStam * 0.01f);
+            }
+            cachedPlayerStaminaPct = nextPlayerStam;
+            cachedOpponentStaminaPct = nextOppStam;
             hudSnapshotReady = true;
         }
 
@@ -1750,16 +1968,13 @@ namespace Simulation
 
             if (Spike.UI.Meta.SpikeGameplayHudPresenter.HasActiveHudInScene)
             {
-                ComputeTopRightUtilityBarLayout(
-                    safe, safeTop, margin, panel.xMax,
-                    out _, out _, out _,
-                    out Rect bgmClusterR, out Rect sfxClusterR, out Rect pauseClusterR);
-                float clusterRight = matchStarted ? pauseClusterR.xMax : sfxClusterR.xMax;
-                lastUtilityAudioPauseClusterRect = Rect.MinMaxRect(bgmClusterR.xMin, bgmClusterR.yMin, clusterRight, bgmClusterR.yMax);
-
-                if (matchStarted && !isPaused && !isTutorialActive && !UIButtonInputTest.IsLayoutEditMode)
+                if (matchStarted && !isPaused && !isTutorialActive && !isExhibitionResultActive && !UIButtonInputTest.IsLayoutEditMode)
                 {
                     DrawWorldTrackingIndicators(k);
+                }
+                if (isExhibitionResultActive && state == RunState.Running && !ManualTickMode && !Application.isBatchMode)
+                {
+                    DrawExhibitionMatchResultOverlay(safe, k);
                 }
                 if (isTutorialActive && state == RunState.Running && !ManualTickMode && !Application.isBatchMode)
                 {
@@ -1778,7 +1993,8 @@ namespace Simulation
             if (cachedServe == 0)
                 GUI.Label(new Rect(panel.x + HudCardInset * k, panel.y + HudServeTop * k, HudCardWidth * k, HudServeHeight * k), "● SERVE", smallStyle);
             if (cachedServe == 1)
-                GUI.Label(new Rect(panel.x + HudCardRightX * k, panel.y + HudServeTop * k, HudCardWidth * k, HudServeHeight * k), "● SERVE", smallStyle);
+                GUI.Label(new Rect(panel.x + HudCardInset * k + (HudCardRightX - HudCardInset) * k, panel.y + HudServeTop * k, HudCardWidth * k, HudServeHeight * k), "● SERVE", smallStyle);
+            DrawFallbackScoreboardStaminaBars(panel, k);
             GUI.Label(new Rect(panel.x + HudLeftScoreX * k, panel.y + HudScoreTop * k, HudScoreWidth * k, HudScoreHeight * k), leftScoreText, scoreStyle);
             GUI.Label(new Rect(panel.x + HudSeparatorX * k, panel.y + HudScoreTop * k, HudSeparatorWidth * k, HudScoreHeight * k), ":", scoreStyle);
             GUI.Label(new Rect(panel.x + HudRightScoreX * k, panel.y + HudScoreTop * k, HudScoreWidth * k, HudScoreHeight * k), rightScoreText, scoreStyle);
@@ -1805,7 +2021,11 @@ namespace Simulation
                 GUI.Label(bannerRect, pointBannerText, pointBannerStyle);
             }
 
-            if (cachedFinished && !isTutorialActive && !UIButtonInputTest.IsLayoutEditMode)
+            if (isExhibitionResultActive && state == RunState.Running && !ManualTickMode && !Application.isBatchMode)
+            {
+                DrawExhibitionMatchResultOverlay(safe, k);
+            }
+            else if (cachedFinished && !isTutorialActive && !UIButtonInputTest.IsLayoutEditMode)
             {
                 float replayW = LobbyBtnWidth * k;
                 float replayH = LobbyBtnHeight * 0.85f * k;
@@ -1829,6 +2049,43 @@ namespace Simulation
             {
                 DrawTutorialSpotlightOverlay(safe, safeTop, margin, k);
             }
+        }
+
+        private void DrawFallbackScoreboardStaminaBars(Rect panel, float k)
+        {
+            if (Event.current.type == EventType.Repaint && !IsPaused)
+            {
+                float dt = Time.unscaledDeltaTime;
+                float alpha = 1f - Mathf.Exp(-14f * dt);
+                displayedFallbackPlayerStamina = Mathf.Lerp(displayedFallbackPlayerStamina, Mathf.Clamp01(cachedPlayerStaminaPct * 0.01f), alpha);
+                displayedFallbackOpponentStamina = Mathf.Lerp(displayedFallbackOpponentStamina, Mathf.Clamp01(cachedOpponentStaminaPct * 0.01f), alpha);
+                if (fallbackPlayerGuardBreakFlash > 0f) fallbackPlayerGuardBreakFlash = Mathf.Max(0f, fallbackPlayerGuardBreakFlash - dt);
+                if (fallbackOpponentGuardBreakFlash > 0f) fallbackOpponentGuardBreakFlash = Mathf.Max(0f, fallbackOpponentGuardBreakFlash - dt);
+            }
+
+            Color prevGuiColor = GUI.color;
+            Texture2D white = Texture2D.whiteTexture;
+            float barY = panel.y + HudStaminaTop * k;
+            float barW = HudCardWidth * k;
+            float barH = Mathf.Max(3f, HudStaminaHeight * k);
+
+            DrawSingleFallbackStaminaRect(new Rect(panel.x + HudCardInset * k, barY, barW, barH), displayedFallbackPlayerStamina, cachedPlayerStaminaPct, fallbackPlayerGuardBreakFlash, alignRight: false, white);
+            DrawSingleFallbackStaminaRect(new Rect(panel.x + HudCardRightX * k, barY, barW, barH), displayedFallbackOpponentStamina, cachedOpponentStaminaPct, fallbackOpponentGuardBreakFlash, alignRight: true, white);
+            GUI.color = prevGuiColor;
+        }
+
+        private static void DrawSingleFallbackStaminaRect(Rect track, float fill01, int pct, float pulseTimer, bool alignRight, Texture2D white)
+        {
+            float flash = pulseTimer > 0f ? Mathf.Abs(Mathf.Sin((1f - pulseTimer / 0.55f) * Mathf.PI * 3f)) * (pulseTimer / 0.55f) : 0f;
+            GUI.color = flash > 0.001f ? Color.Lerp(FallbackStaminaTrack, FallbackStaminaCrimson, flash * 0.7f) : FallbackStaminaTrack;
+            GUI.DrawTexture(track, white);
+
+            float clamped = Mathf.Clamp01(fill01);
+            if (clamped <= 0.001f) return;
+            float fillW = Mathf.Max(1f, (track.width - 2f) * clamped);
+            float fillX = alignRight ? (track.xMax - 1f - fillW) : (track.x + 1f);
+            GUI.color = pct >= 50 ? FallbackStaminaEmerald : (pct >= 25 ? FallbackStaminaAmber : FallbackStaminaCrimson);
+            GUI.DrawTexture(new Rect(fillX, track.y + 1f, fillW, Mathf.Max(1f, track.height - 2f)), white);
         }
 
         private void RecordUpperLayerInputTrace(ulong currentTick)
@@ -2113,12 +2370,17 @@ namespace Simulation
                 SyncUnityTimeScaleWithPauseState();
             }
 
-            if (GUI.Button(new Rect(card.center.x - btnW * 0.5f, startY + stepY * 3f, btnW, btnH), PauseRestartBtnLabel, pauseActionBtnStyle))
+            bool isLockedPvp = SpikeMetaSession.IsMetaMatchActive && SpikeMetaSession.Mode == MetaMatchMode.PvP;
+            string restartLbl = isLockedPvp ? PauseLockedPvpRestartBtnLabel : PauseRestartBtnLabel;
+            bool prevGuiEnabled = GUI.enabled;
+            GUI.enabled = prevGuiEnabled && !isLockedPvp;
+            if (GUI.Button(new Rect(card.center.x - btnW * 0.5f, startY + stepY * 3f, btnW, btnH), restartLbl, pauseActionBtnStyle) && !isLockedPvp)
             {
                 isPaused = false;
                 ResetMatch();
                 StepOnce();
             }
+            GUI.enabled = prevGuiEnabled;
 
             if (GUI.Button(new Rect(card.center.x - btnW * 0.5f, startY + stepY * 4f, btnW, btnH), PauseMainMenuBtnLabel, pauseActionBtnStyle))
             {
@@ -2241,7 +2503,7 @@ namespace Simulation
             float borderPx = Mathf.Max(TutorialSpotlightBorderThickness, Mathf.Round(TutorialSpotlightBorderThickness * tk));
             DrawRectBorder(spotRect, borderPx, accentTex);
 
-            // 3. Fast top-right "BỎ QUA ✕" button (shifts cleanly below spotRect on Step 7 so it never covers spotRect)
+            // 3. Fast top-right "SKIP ✕" button (shifts cleanly below spotRect on Step 7 so it never covers spotRect)
             float skipW = TutorialSkipBtnWidth * tk;
             float skipH = TutorialSkipBtnHeight * tk;
             float skipX = safe.xMax - TutorialSkipMarginRight * tk - skipW;
@@ -2270,7 +2532,7 @@ namespace Simulation
             GUI.DrawTexture(new Rect(innerX, cardRect.y + 66f * tk, innerW, Mathf.Max(1f, tk)), tutorialDividerTex);
             GUI.Label(new Rect(innerX, cardRect.y + 75f * tk, innerW, cardRect.height - 140f * tk), TutorialStepBodies[step], tutorialBodyStyle);
 
-            // Footer navigation: "◄ TRƯỚC", 7-step indicator pills, "TIẾP THEO ►" / "▶ BẮT ĐẦU CHƠI"
+            // Footer navigation: "◄ BACK", 7-step indicator pills, "NEXT ►" / "FINISH ✓"
             float navH = TutorialNavBtnHeight * tk;
             float navY = cardRect.yMax - navH - 14f * tk;
             float prevW = TutorialPrevBtnWidth * tk;
@@ -2358,7 +2620,17 @@ namespace Simulation
                         secondaryD,
                         secondaryD);
                 }
-                case 3: // JumpButton
+                case 3: // SlideButton
+                {
+                    if (P02ActionButtonBootstrap.TryGetTutorialTargetScreenRect(TutorialSpotlightTarget.SlideButton, out Rect r) && r.width > 1f)
+                        return r;
+                    return new Rect(
+                        safe.xMax - rightMargin - primaryD - (btnGap + secondaryD) * 2f,
+                        safeGuiBottom - bottomMargin - secondaryD,
+                        secondaryD,
+                        secondaryD);
+                }
+                case 4: // JumpButton
                 {
                     if (P02ActionButtonBootstrap.TryGetTutorialTargetScreenRect(TutorialSpotlightTarget.JumpButton, out Rect r) && r.width > 1f)
                         return r;
@@ -2368,7 +2640,7 @@ namespace Simulation
                         secondaryD,
                         secondaryD);
                 }
-                case 4: // DedicatedSpikeButton
+                case 5: // DedicatedSpikeButton
                 {
                     if (P02ActionButtonBootstrap.TryGetTutorialTargetScreenRect(TutorialSpotlightTarget.DedicatedSpikeButton, out Rect r) && r.width > 1f)
                         return r;
@@ -2382,35 +2654,141 @@ namespace Simulation
                     }
                     return new Rect(safe.xMax - rightMargin - primaryD, safeGuiBottom - bottomMargin - primaryD, primaryD, primaryD);
                 }
-                case 5: // CustomUiToggleButton
-                {
-                    if (P02ActionButtonBootstrap.TryGetTutorialTargetScreenRect(TutorialSpotlightTarget.CustomUiToggleButton, out Rect r) && r.width > 1f)
-                        return r;
-                    return new Rect(
-                        safe.xMin + FallbackTopLeftPillX * uiScale,
-                        safeTop + FallbackTopLeftPillY * uiScale,
-                        FallbackTopLeftPillWidth * uiScale,
-                        FallbackTopLeftPillHeight * uiScale);
-                }
                 case TutorialUtilityBarStepIndex:
-                default: // Step 7 (index 6): Top-Right BGM + SFX + PAUSE utility bar Rect
+                default: // Step 7 (index 6): Top-Right uGUI Pause & Settings cluster (or clean top-right fallback)
                 {
-                    if (lastUtilityAudioPauseClusterRect.width > 1f && lastUtilityAudioPauseClusterRect.height > 1f)
+                    if (TryResolveActiveUguiTopRightUtilityRect(out Rect uguiPauseRect))
+                    {
+                        return uguiPauseRect;
+                    }
+                    if (!Spike.UI.Meta.SpikeGameplayHudPresenter.HasActiveHudInScene &&
+                        lastUtilityAudioPauseClusterRect.width > 1f &&
+                        lastUtilityAudioPauseClusterRect.height > 1f)
+                    {
                         return lastUtilityAudioPauseClusterRect;
-                    ComputeTopRightUtilityBarLayout(
-                        safe,
-                        safeTop,
-                        margin,
-                        safe.center.x + HudWidth * 0.5f,
-                        out _,
-                        out _,
-                        out _,
-                        out Rect bgmRect,
-                        out Rect sfxRect,
-                        out Rect pauseRect);
-                    float rightMax = matchStarted ? pauseRect.xMax : sfxRect.xMax;
-                    return Rect.MinMaxRect(bgmRect.xMin, bgmRect.yMin, rightMax, bgmRect.yMax);
+                    }
+                    float w = FallbackTopRightPauseWidth * uiScale;
+                    float h = FallbackTopRightPauseHeight * uiScale;
+                    float rightPad = TopUtilityRightMargin * uiScale;
+                    float topPad = Mathf.Max(margin, (TopUtilityTopAnchorY - FallbackTopRightPauseHeight * 0.5f) * uiScale);
+                    return new Rect(safe.xMax - rightPad - w, safeTop + topPad, w, h);
                 }
+            }
+        }
+
+        private bool TryResolveActiveUguiTopRightUtilityRect(out Rect guiScreenRect)
+        {
+            guiScreenRect = default;
+            var hud = Spike.UI.Meta.SpikeGameplayHudPresenter.Instance;
+            if (hud == null || !hud.isActiveAndEnabled) return false;
+
+            if (!ReferenceEquals(cachedUguiUtilityPresenter, hud))
+            {
+                cachedUguiUtilityPresenter = hud;
+                cachedUguiUtilityCanvas = hud.GetComponentInParent<Canvas>();
+            }
+            Camera eventCam = (cachedUguiUtilityCanvas != null && cachedUguiUtilityCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                ? cachedUguiUtilityCanvas.worldCamera
+                : null;
+
+            bool hasAny = false;
+            float minX = float.MaxValue;
+            float maxX = float.MinValue;
+            float minY = float.MaxValue;
+            float maxY = float.MinValue;
+
+            AccumulateUguiButtonScreenBounds(hud.PauseBtn, eventCam, ref hasAny, ref minX, ref maxX, ref minY, ref maxY);
+            AccumulateUguiButtonScreenBounds(hud.GuideBtn, eventCam, ref hasAny, ref minX, ref maxX, ref minY, ref maxY);
+
+            if (!hasAny || maxX - minX <= 1f || maxY - minY <= 1f)
+            {
+                return false;
+            }
+
+            guiScreenRect = new Rect(minX, Screen.height - maxY, maxX - minX, maxY - minY);
+            return true;
+        }
+
+        private void AccumulateUguiButtonScreenBounds(
+            UnityEngine.UI.Button button,
+            Camera eventCam,
+            ref bool hasAny,
+            ref float minX,
+            ref float maxX,
+            ref float minY,
+            ref float maxY)
+        {
+            if (button == null || !button.gameObject.activeInHierarchy) return;
+            RectTransform rt = button.transform as RectTransform;
+            if (rt == null) return;
+
+            rt.GetWorldCorners(cachedTutorialWorldCorners);
+            for (int i = 0; i < TutorialWorldCornerCount; i++)
+            {
+                Vector2 sp = RectTransformUtility.WorldToScreenPoint(eventCam, cachedTutorialWorldCorners[i]);
+                if (sp.x < minX) minX = sp.x;
+                if (sp.x > maxX) maxX = sp.x;
+                if (sp.y < minY) minY = sp.y;
+                if (sp.y > maxY) maxY = sp.y;
+            }
+            hasAny = true;
+        }
+
+        private void DrawExhibitionMatchResultOverlay(Rect safe, float k)
+        {
+            float mk = Mathf.Min(
+                Mathf.Max(0.65f, k),
+                (safe.width * PauseModalMaxSafeWidthFraction) / ExhibitionResultCardWidth,
+                (safe.height * PauseModalMaxSafeHeightFraction) / ExhibitionResultCardHeight);
+            if (mk <= 0f) return;
+            EnsurePauseModalStyles(mk);
+
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), tutorialDimTex);
+
+            float cardW = ExhibitionResultCardWidth * mk;
+            float cardH = ExhibitionResultCardHeight * mk;
+            var card = new Rect(safe.center.x - cardW * 0.5f, safe.center.y - cardH * 0.5f, cardW, cardH);
+
+            GUI.Box(card, GUIContent.none, lobbyBackdropStyle);
+            DrawRectBorder(card, 1f, tutorialDividerTex);
+            bool playerWon = cachedLeftScore > cachedRightScore || (cachedLeftScore == cachedRightScore && cachedWinner == 0);
+            GUI.DrawTexture(new Rect(card.x, card.y, cardW, Mathf.Max(3f, 4f * mk)), playerWon ? accentTex : errorTex);
+
+            string titleLabel = playerWon
+                ? "EXHIBITION <color=#F0B64C>VICTORY!</color>"
+                : "EXHIBITION <color=#FF9C8A>DEFEAT</color>";
+            GUI.Label(new Rect(card.x, card.y + 22f * mk, cardW, 34f * mk), titleLabel, pauseTitleStyle);
+            GUI.Label(new Rect(card.x, card.y + 58f * mk, cardW, 20f * mk),
+                "<color=#C6CBD2>EXHIBITION MATCH COMPLETE  •  FIRST TO 15 PTS</color>", pauseSubStyle);
+
+            GUI.Label(new Rect(card.x, card.y + 98f * mk, cardW, 44f * mk), cachedExhibitionScoreLine, lobbyTitleStyle);
+
+            float dividerInset = PauseMixerInsetX * mk;
+            GUI.DrawTexture(
+                new Rect(card.x + dividerInset, card.y + 162f * mk, cardW - dividerInset * 2f, Mathf.Max(1f, mk)),
+                tutorialDividerTex);
+
+            float btnW = ExhibitionResultBtnWidth * mk;
+            float btnH = ExhibitionResultBtnHeight * mk;
+            float gap = ExhibitionResultBtnGap * mk;
+            float totalBtnsW = btnW * 2f + gap;
+            float leftBtnX = card.center.x - totalBtnsW * 0.5f;
+            float btnY = card.yMax - btnH - 30f * mk;
+
+            if (GUI.Button(new Rect(leftBtnX, btnY, btnW, btnH), "▶  PLAY AGAIN", pauseStartBtnStyle))
+            {
+                StartMatch();
+            }
+
+            if (GUI.Button(new Rect(leftBtnX + btnW + gap, btnY, btnW, btnH), PauseMainMenuBtnLabel, pauseActionBtnStyle))
+            {
+                ExitMatchToMainMenu();
+            }
+
+            Event ev = Event.current;
+            if (ev != null && (ev.type == EventType.MouseDown || ev.type == EventType.MouseUp || ev.type == EventType.MouseDrag))
+            {
+                ev.Use();
             }
         }
 

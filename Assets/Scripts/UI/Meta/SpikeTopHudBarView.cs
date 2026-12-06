@@ -65,6 +65,15 @@ namespace Spike.UI.Meta
         [SerializeField] private Button settingsButton;
 
         private SpikeMetaDataService subscribedService;
+        private bool hasInitializedCurrencyState;
+        private int lastGold;
+        private int lastUpgradeExp;
+        private int lastDiamonds;
+        private int lastAccountLevel;
+        private RectTransform cachedGoldPillRect;
+        private RectTransform cachedExpPillRect;
+        private RectTransform cachedDiamondPillRect;
+        private RectTransform cachedAccountBadgeRect;
 
         public Button BackButton => backButton;
         public Button HomeDockButton => homeDockButton;
@@ -234,6 +243,7 @@ namespace Spike.UI.Meta
 
         private void OnDisable()
         {
+            hasInitializedCurrencyState = false;
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
@@ -258,16 +268,85 @@ namespace Spike.UI.Meta
             }
         }
 
+        private void CacheCurrencyPillRectsIfNeeded()
+        {
+            if (cachedGoldPillRect == null && goldValueText != null)
+            {
+                cachedGoldPillRect = goldValueText.transform.parent as RectTransform ?? goldValueText.rectTransform;
+            }
+            if (cachedExpPillRect == null && expValueText != null)
+            {
+                cachedExpPillRect = expValueText.transform.parent as RectTransform ?? expValueText.rectTransform;
+            }
+            if (cachedDiamondPillRect == null)
+            {
+                cachedDiamondPillRect = diamondPillButton != null
+                    ? diamondPillButton.transform as RectTransform
+                    : (diamondValueText != null ? (diamondValueText.transform.parent as RectTransform ?? diamondValueText.rectTransform) : null);
+            }
+            if (cachedAccountBadgeRect == null && accountLvBadgeText != null)
+            {
+                cachedAccountBadgeRect = accountLvBadgeText.transform.parent as RectTransform ?? accountLvBadgeText.rectTransform;
+            }
+        }
+
         public void Refresh()
         {
             SpikeMetaDataService service = subscribedService ?? SpikeMetaDataService.Instance;
             if (service == null) return;
             service.EnsureInitialized();
+            CacheCurrencyPillRectsIfNeeded();
 
             PlayerSaveData p = service.PlayerData;
-            if (goldValueText != null) goldValueText.text = FormatCompactNumber(p.gold);
-            if (expValueText != null) expValueText.text = FormatCompactNumber(p.upgradeExp);
-            if (diamondValueText != null) diamondValueText.text = p.diamonds.ToString("N0");
+            bool animateDeltas = hasInitializedCurrencyState && !NightTicketUiMotion.ShouldSettleImmediately();
+
+            if (!animateDeltas)
+            {
+                if (goldValueText != null) goldValueText.text = FormatCompactNumber(p.gold);
+                if (expValueText != null) expValueText.text = FormatCompactNumber(p.upgradeExp);
+                if (diamondValueText != null) diamondValueText.text = p.diamonds.ToString("N0");
+            }
+            else
+            {
+                if (goldValueText != null)
+                {
+                    if (p.gold != lastGold)
+                    {
+                        NightTicketUiMotion.RollCurrencyInt(goldValueText, lastGold, p.gold, MetaNumberFormatMode.CompactKiloMega);
+                        NightTicketUiMotion.PlayPulseScale(cachedGoldPillRect, NightTicketUiMotion.CurrencyPulsePeakScale, NightTicketUiMotion.CurrencyPulseDuration);
+                    }
+                    else if (!NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.DefaultScopeId))
+                    {
+                        goldValueText.text = FormatCompactNumber(p.gold);
+                    }
+                }
+
+                if (expValueText != null)
+                {
+                    if (p.upgradeExp != lastUpgradeExp)
+                    {
+                        NightTicketUiMotion.RollCurrencyInt(expValueText, lastUpgradeExp, p.upgradeExp, MetaNumberFormatMode.CompactKiloMega);
+                        NightTicketUiMotion.PlayPulseScale(cachedExpPillRect, NightTicketUiMotion.CurrencyPulsePeakScale, NightTicketUiMotion.CurrencyPulseDuration);
+                    }
+                    else if (!NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.DefaultScopeId))
+                    {
+                        expValueText.text = FormatCompactNumber(p.upgradeExp);
+                    }
+                }
+
+                if (diamondValueText != null)
+                {
+                    if (p.diamonds != lastDiamonds)
+                    {
+                        NightTicketUiMotion.RollCurrencyInt(diamondValueText, lastDiamonds, p.diamonds, MetaNumberFormatMode.ThousandsN0);
+                        NightTicketUiMotion.PlayPulseScale(cachedDiamondPillRect, NightTicketUiMotion.CurrencyPulsePeakScale, NightTicketUiMotion.CurrencyPulseDuration);
+                    }
+                    else if (!NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.DefaultScopeId))
+                    {
+                        diamondValueText.text = p.diamonds.ToString("N0");
+                    }
+                }
+            }
 
             if (accountLvBadgeText != null)
             {
@@ -278,7 +357,18 @@ namespace Spike.UI.Meta
                 if (accountExpDetailText != null) accountExpDetailText.text = $"{p.accountExp}/{req}";
                 if (accountLvRingFill != null) accountLvRingFill.fillAmount = Mathf.Max(0.12f, ratio);
                 if (accountExpBarFill != null) accountExpBarFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.06f, ratio), 1f);
+
+                if (animateDeltas && p.accountLevel > lastAccountLevel)
+                {
+                    NightTicketUiMotion.PlayOvershootPop(cachedAccountBadgeRect, 0.78f, 1.22f, 0.28f);
+                }
             }
+
+            hasInitializedCurrencyState = true;
+            lastGold = p.gold;
+            lastUpgradeExp = p.upgradeExp;
+            lastDiamonds = p.diamonds;
+            lastAccountLevel = p.accountLevel;
 
             int ownedCount = p.ownedCharacters != null ? p.ownedCharacters.Count : 0;
             if (playersOwnedPipRoot != null) playersOwnedPipRoot.SetActive(ownedCount > 0);

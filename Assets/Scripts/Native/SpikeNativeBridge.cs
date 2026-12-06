@@ -74,7 +74,7 @@ namespace Native
         None        = 0,
         Idle        = 10,
         Move        = 20,
-        JumpUp      = 30,
+        Jumping     = 30,
         Fall        = 31,
         Spike       = 40,
         Bump        = 50,
@@ -82,7 +82,8 @@ namespace Native
         SpikeLight  = 60,
         SpikeMedium = 70,
         SpikeStrong = 80,
-        Serve       = 90
+        Serve       = 90,
+        Toss        = 100
     }
 
     /// <summary>
@@ -327,7 +328,13 @@ namespace Native
         public int cooldownAction;
         public float cooldownRemainMs;
         public float cooldownDurationMs;
-        public int reserved;
+        public int staminaPercent;
+
+        public int reserved
+        {
+            get => staminaPercent;
+            set => staminaPercent = value;
+        }
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
@@ -535,15 +542,25 @@ namespace Native
             [FieldOffset(0)] public int i;
         }
 
+        public int CharacterStaminaPercent
+        {
+            get
+            {
+                int raw = new FloatIntBits { f = ballTrajectory.c }.i;
+                return raw < 0 ? 0 : (raw > 100 ? 100 : raw);
+            }
+        }
+
         public SimCharacterPresentationData GetCharacterPresentation()
         {
+            int rawStamina = new FloatIntBits { f = ballTrajectory.c }.i;
             return new SimCharacterPresentationData
             {
                 animId = ballTrajectory.type,
                 cooldownAction = new FloatIntBits { f = ballTrajectory.speed }.i,
                 cooldownRemainMs = ballTrajectory.a,
                 cooldownDurationMs = ballTrajectory.b,
-                reserved = new FloatIntBits { f = ballTrajectory.c }.i
+                staminaPercent = rawStamina < 0 ? 0 : (rawStamina > 100 ? 100 : rawStamina)
             };
         }
     }

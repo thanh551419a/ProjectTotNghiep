@@ -32,7 +32,7 @@ namespace Spike.UI.Meta
     }
 
     [DisallowMultipleComponent]
-    public sealed class PvECampaignScenePresenter : MonoBehaviour
+    public sealed class PvECampaignScenePresenter : MonoBehaviour, IMetaEscapeHandler
     {
         [Header("Scene & Grid")]
         [SerializeField] private SpikeSceneRouter router;
@@ -87,6 +87,8 @@ namespace Spike.UI.Meta
         public Button StartStageBtn => startStageBtn;
         public Button ModalCloseBtn => modalCloseBtn;
         public Button ModalCloseXBtn => modalCloseXBtn;
+        public bool IsOpponentDetailsModalOpen =>
+            MetaModalEntranceAnimator.IsModalLogicallyOpen(oppDetailsModalRoot, oppDetailsModalAnimator);
 
         public void AssignEditorReferences(
             SpikeSceneRouter sceneRouter, Image arenaBg, Text progTxt, CampaignStageTileRefs[] tiles,
@@ -137,6 +139,7 @@ namespace Spike.UI.Meta
 
         private void OnEnable()
         {
+            SpikeSceneRouter.RegisterEscapeHandler(this);
             subscribedService = SpikeMetaDataService.Instance;
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
@@ -149,11 +152,22 @@ namespace Spike.UI.Meta
 
         private void OnDisable()
         {
+            SpikeSceneRouter.UnregisterEscapeHandler(this);
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
             }
+        }
+
+        public bool TryHandleEscape()
+        {
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(oppDetailsModalRoot, oppDetailsModalAnimator))
+            {
+                OnClickCloseOpponentDetails();
+                return true;
+            }
+            return false;
         }
 
         private static int ResolveInitialStageIndex(SpikeMetaDataService svc)
@@ -306,6 +320,8 @@ namespace Spike.UI.Meta
 
         private void BindRightDossier(SpikeMetaDataService svc, StageBaseData stg, StageProgressData prog, bool unlocked)
         {
+            CharacterVisualProfile bossProfile = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(svc.BaseData, stg);
+
             if (!unlocked)
             {
                 if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>STAGE</size>\n{stg.stageNumber:00}";
@@ -322,11 +338,13 @@ namespace Spike.UI.Meta
                     difficultyBarFill.color = SpikeMetaVisualFactory.TextMuted;
                 }
 
-                if (oppSquareBorder != null) oppSquareBorder.color = new Color(1f, 1f, 1f, 0f);
+                if (oppSquareBorder != null) oppSquareBorder.color = new Color(1f, 1f, 1f, 0.08f);
                 if (oppAvatarImage != null)
                 {
-                    oppAvatarImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
+                    oppAvatarImage.sprite = bossProfile.fullPoseSprite;
                     oppAvatarImage.color = new Color(0.05f, 0.06f, 0.08f, 0.96f);
+                    oppAvatarImage.rectTransform.localScale = new Vector3(bossProfile.mirrorX ? -1f : 1f, 1f, 1f);
+                    SpikeMetaVisualFactory.EnsureBacklitPortraitAura(oppAvatarImage, SpikeMetaVisualFactory.TextMuted, 0.10f);
                 }
                 oppRarityBadge.Bind(svc.BaseData, "?");
                 if (oppPositionText != null) oppPositionText.text = "???";
@@ -369,19 +387,24 @@ namespace Spike.UI.Meta
                 difficultyBarFill.color = diffCol;
             }
 
-            Color tierCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, stg.opponentRarity);
-            if (oppSquareBorder != null) oppSquareBorder.color = new Color(1f, 1f, 1f, 0f);
+            Color stageAura = Color.Lerp(bossProfile.spotlightAuraColor, diffCol, 0.35f);
+            if (oppSquareBorder != null)
+            {
+                oppSquareBorder.color = new Color(stageAura.r, stageAura.g, stageAura.b, 0.44f);
+            }
             if (oppAvatarImage != null)
             {
-                oppAvatarImage.sprite = SpikeMetaVisualFactory.GetFiniRivalCinnabarSprite();
-                oppAvatarImage.color = Color.white;
+                oppAvatarImage.sprite = bossProfile.fullPoseSprite;
+                oppAvatarImage.color = bossProfile.spriteAtmosphereTint;
+                oppAvatarImage.rectTransform.localScale = new Vector3(bossProfile.mirrorX ? -1f : 1f, 1f, 1f);
+                SpikeMetaVisualFactory.EnsureBacklitPortraitAura(oppAvatarImage, stageAura, 0.32f);
             }
             oppRarityBadge.Bind(svc.BaseData, stg.opponentRarity);
             int heightCm = 176 + ((stg.stageNumber * 3 + stg.opponentJerseyNumber) % 21);
             if (oppPositionText != null)
             {
-                oppPositionText.text = $"{stg.DisplayOpponentClassCode}  ·  #{stg.opponentJerseyNumber:00}";
-                oppPositionText.color = new Color32(224, 108, 92, 255);
+                oppPositionText.text = $"{bossProfile.classFullLabel}  ·  {bossProfile.jerseyTag}";
+                oppPositionText.color = Color.Lerp(stageAura, SpikeMetaVisualFactory.TextPrimary, 0.28f);
             }
             if (oppNameText != null) oppNameText.text = stg.opponentName;
             if (oppHeightText != null) oppHeightText.text = $"{heightCm} CM";
@@ -455,9 +478,14 @@ namespace Spike.UI.Meta
         // Persistent UnityEvent Methods
         public void OnSelectStageIndex(int index)
         {
+            bool changed = selectedStageIndex != index;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             selectedStageIndex = index;
             Refresh();
+            if (changed && oppAvatarImage != null)
+            {
+                NightTicketUiMotion.PlayPulseScale(oppAvatarImage.rectTransform, 1.05f, 0.18f);
+            }
         }
 
         public void OnClickOpenOpponentDetails()
@@ -490,12 +518,13 @@ namespace Spike.UI.Meta
             }
             else
             {
+                CharacterVisualProfile bossProfile = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(svc.BaseData, stg);
                 int symbolicBt = Mathf.Clamp((stg.stageNumber - 1) * 5 / 7, 0, 5);
                 int heightCm = 176 + ((stg.stageNumber * 3 + stg.opponentJerseyNumber) % 21);
                 if (modalOppTitleText != null) modalOppTitleText.text = $"{stg.opponentName}  [{stg.opponentRarity}]";
                 if (modalOppSubText != null)
                 {
-                    modalOppSubText.text = $"{stg.DisplayOpponentClassCode}  ·  #{stg.opponentJerseyNumber:00}  ·  {heightCm} CM  ·  BT +{symbolicBt}";
+                    modalOppSubText.text = $"{bossProfile.classFullLabel}  ·  {bossProfile.jerseyTag}  ·  {heightCm} CM  ·  BT +{symbolicBt}";
                 }
                 modalAtkBar.Bind(stg.opponentAttack, 200);
                 modalDefBar.Bind(stg.opponentDefense, 200);
@@ -511,7 +540,7 @@ namespace Spike.UI.Meta
         public void OnClickCloseOpponentDetails()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-            if (oppDetailsModalRoot != null) oppDetailsModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(oppDetailsModalRoot, oppDetailsModalAnimator);
         }
 
         public void OnClickStartStage()

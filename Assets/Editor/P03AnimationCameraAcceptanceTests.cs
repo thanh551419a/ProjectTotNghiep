@@ -16,7 +16,7 @@ public static class P03AnimationCameraAcceptanceTests
     private const string ControllerPath = "Assets/Animation/Sprites/KnightAnim.controller";
     private const string IdleClipPath = "Assets/Animation/Sprites/KnightIdle.anim";
     private const string RunClipPath = "Assets/Animation/Sprites/KnightRun.anim";
-    private const string JumpClipPath = "Assets/Animation/Sprites/KnightJump.anim";
+    private const string JumpClipPath = "Assets/Animation/Sprites/KnightJumping.anim";
     private const string BumpClipPath = "Assets/Animation/Sprites/KnightBump.anim";
     private const string SlideClipPath = "Assets/Animation/Sprites/KnightSlide.anim";
     private const string ServeClipPath = "Assets/Animation/Sprites/KnightServe.anim";
@@ -24,8 +24,12 @@ public static class P03AnimationCameraAcceptanceTests
     private const string SpikeLightClipPath = "Assets/Animation/Sprites/KnightSpikeLight.anim";
     private const string SpikeMediumClipPath = "Assets/Animation/Sprites/KnightSpikeMedium.anim";
     private const string SpikeStrongClipPath = "Assets/Animation/Sprites/KnightSpikeStrong.anim";
+    private const string TossClipPath = "Assets/Animation/Sprites/KnightToss.anim";
+    private const string TossReleaseClipPath = "Assets/Animation/Sprites/KnightTossRelease.anim";
     private const int SlideStateValue = 55;
     private const int ServeStateValue = 90;
+    private const int TossStateValue = 100;
+    private const int TossReleaseStateValue = 101;
 
     [MenuItem("Spike/Run P03 Animation and Camera Acceptance Tests")]
     public static void RunAll()
@@ -80,6 +84,33 @@ public static class P03AnimationCameraAcceptanceTests
                                  (int)slideShortHashField.GetValue(null) == Animator.StringToHash("KnightSlide");
         Check("CharacterAnimationBinder maps SimAnimId.Slide (55) -> CharacterState.Slide (55) -> SlideShortHash (KnightSlide)",
             binderSlideMapped, ref pass, ref fail);
+
+        FieldInfo tossShortHashField = typeof(CharacterAnimationBinder).GetField("TossShortHash", binderFlags);
+        FieldInfo tossReleaseShortHashField = typeof(CharacterAnimationBinder).GetField("TossReleaseShortHash", binderFlags);
+        bool binderTossMapped = getShortHash != null && tossShortHashField != null && tossReleaseShortHashField != null &&
+                                (int)SimAnimId.Toss == TossStateValue && (int)SimAnimId.Jumping == 30 &&
+                                (int)CharacterState.Toss == TossStateValue && (int)CharacterState.TossRelease == TossReleaseStateValue &&
+                                (int)getShortHash.Invoke(null, new object[] { CharacterState.Toss }) == (int)tossShortHashField.GetValue(null) &&
+                                (int)tossShortHashField.GetValue(null) == Animator.StringToHash("KnightToss") &&
+                                (int)getShortHash.Invoke(null, new object[] { CharacterState.TossRelease }) == (int)tossReleaseShortHashField.GetValue(null) &&
+                                (int)tossReleaseShortHashField.GetValue(null) == Animator.StringToHash("KnightTossRelease");
+        Check("CharacterAnimationBinder maps SimAnimId.Toss (100) -> KnightToss and CharacterState.TossRelease (101) -> KnightTossRelease; Jumping = 30",
+            binderTossMapped, ref pass, ref fail);
+
+        bool jumpAscentMathOk =
+            Mathf.Abs(CharacterAnimationBinder.JumpBaseClipDurationSeconds - (26f / 58f)) < 1e-5f &&
+            Mathf.Abs(CharacterAnimationBinder.ComputeExpectedJumpAscentSeconds(100f) - (0.45f * 100f / 170f)) < 1e-5f &&
+            Mathf.Abs(CharacterAnimationBinder.ComputeExpectedJumpAscentSeconds(170f) - 0.45f) < 1e-5f &&
+            Mathf.Abs(CharacterAnimationBinder.ComputeExpectedJumpAscentSeconds(200f) - (0.45f * 200f / 170f)) < 1e-5f &&
+            Mathf.Abs(CharacterAnimationBinder.ComputeExpectedJumpAscentSeconds(300f) - (0.45f * 300f / 170f)) < 1e-5f;
+        Check("CharacterAnimationBinder computes authoritative jump ascent duration (0.45s * max(100, jumpStat) / 170) against 26f/58f base clip",
+            jumpAscentMathOk, ref pass, ref fail);
+
+        bool deadAirborneParamsAndSlideDupRemoved =
+            typeof(CharacterAnimationBinder).GetMethod("SyncAirborneAnimatorParameters", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public) == null &&
+            typeof(CharacterAnimationBinder).GetField("cachedSlideSprites", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public) == null;
+        Check("CharacterAnimationBinder removes dead SyncAirborneAnimatorParameters() and deduplicates Slide.png LateUpdate playback",
+            deadAirborneParamsAndSlideDupRemoved, ref pass, ref fail);
     }
 
     private static CharacterState Map(MethodInfo map, SimActionState action, bool grounded)
@@ -100,11 +131,16 @@ public static class P03AnimationCameraAcceptanceTests
         var spikeLightClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SpikeLightClipPath);
         var spikeMediumClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SpikeMediumClipPath);
         var spikeStrongClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SpikeStrongClipPath);
+        var tossClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(TossClipPath);
+        var tossReleaseClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(TossReleaseClipPath);
 
         Check("active Knight AnimatorController exists", controller != null, ref pass, ref fail);
         CheckClipSprites("KnightIdle", idleClip, 20, ref pass, ref fail);
         CheckClipSprites("KnightRun", runClip, 20, ref pass, ref fail);
-        CheckClipSprites("KnightJump", jumpClip, 13, ref pass, ref fail);
+        CheckClipSprites("KnightJumping", jumpClip, 26, ref pass, ref fail);
+        Check("KnightJumping clip uses 58 FPS (26/58 = 0.4483s <= 0.450s baseline ascent) with LoopTime=false",
+            jumpClip != null && Mathf.Approximately(jumpClip.frameRate, 58f) &&
+            !AnimationUtility.GetAnimationClipSettings(jumpClip).loopTime, ref pass, ref fail);
         CheckClipSprites("KnightBump", bumpClip, 20, ref pass, ref fail);
         CheckClipSprites("KnightSlide", slideClip, 18, ref pass, ref fail);
         CheckClipSprites("KnightServe", serveClip, 6, ref pass, ref fail);
@@ -112,6 +148,8 @@ public static class P03AnimationCameraAcceptanceTests
         CheckClipSprites("KnightSpikeLight", spikeLightClip, 20, ref pass, ref fail);
         CheckClipSprites("KnightSpikeMedium", spikeMediumClip, 20, ref pass, ref fail);
         CheckClipSprites("KnightSpikeStrong", spikeStrongClip, 20, ref pass, ref fail);
+        CheckExactClipSprites("KnightToss (Prep+Hold TOSSING_0..12)", tossClip, 13, 36f, false, "TOSSING_0", "TOSSING_12", ref pass, ref fail);
+        CheckExactClipSprites("KnightTossRelease (Release+Recovery TOSSING_13..32)", tossReleaseClip, 20, 48f, false, "TOSSING_13", "TOSSING_32", ref pass, ref fail);
         Sprite[] fallFrames = Resources.LoadAll<Sprite>("Stickman/Fall");
         Check($"Stickman/Fall sprite sheet resources load (frames={(fallFrames != null ? fallFrames.Length : 0)})",
             fallFrames != null && fallFrames.Length > 0, ref pass, ref fail);
@@ -146,19 +184,49 @@ public static class P03AnimationCameraAcceptanceTests
             EnumerateStates(root).Any(s => MotionReferencesClip(s.motion, idleClip)), ref pass, ref fail);
         Check("KnightRun clip is bound in AnimatorController",
             EnumerateStates(root).Any(s => MotionReferencesClip(s.motion, runClip)), ref pass, ref fail);
-        Check("KnightJump clip is bound in AnimatorController",
+        Check("KnightJumping clip is bound in AnimatorController",
             EnumerateStates(root).Any(s => MotionReferencesClip(s.motion, jumpClip)), ref pass, ref fail);
         bool directGroundToInAirOnJumpState = HasStateCondition(grounded, airborne, (int)CharacterState.Jump);
         bool directGroundToInAirOnAirborneBool = grounded.transitions.Any(t =>
             !t.mute && t.destinationState == airborne && !t.hasExitTime &&
             t.conditions.Any(c => c.parameter == "OnTheGround" && c.mode == AnimatorConditionMode.IfNot));
         bool noLegacyUnmutedKnightJumpRoute = !grounded.transitions.Any(t =>
-            !t.mute && t.destinationState != null && t.destinationState.name == "KnightJump");
-        Check("OnTheGround routes directly to InAir (KnightJump.anim) without legacy KnightJump HasExitTime",
+            !t.mute && t.destinationState != null && t.destinationState.name == "KnightJumping");
+        Check("OnTheGround routes directly to InAir (KnightJumping.anim) without legacy KnightJump HasExitTime",
             airborne.motion == jumpClip && directGroundToInAirOnJumpState &&
             directGroundToInAirOnAirborneBool && noLegacyUnmutedKnightJumpRoute, ref pass, ref fail);
         Check("KnightBump state binds KnightBump clip",
             MotionReferencesClip(bump.motion, bumpClip), ref pass, ref fail);
+        bool bumpAnyStateZeroLag = root.anyStateTransitions.Any(t =>
+            !t.mute && t.destinationState == bump && !t.hasExitTime && !t.canTransitionToSelf &&
+            Mathf.Approximately(t.duration, 0f) &&
+            t.conditions.Any(c => c.parameter == "State" && c.mode == AnimatorConditionMode.Equals && Mathf.Approximately(c.threshold, (int)CharacterState.Bump)));
+        bool bumpToInAirZeroLag = bump.transitions.Any(t =>
+            !t.mute && t.destinationState == airborne && !t.hasExitTime && Mathf.Approximately(t.duration, 0f) &&
+            t.conditions.Any(c => c.parameter == "State" && c.mode == AnimatorConditionMode.Equals && Mathf.Approximately(c.threshold, (int)CharacterState.Jump)));
+        Check("KnightBump has zero-lag AnyState entry (State == 50) and direct KnightBump -> InAir cancel (State == 30)",
+            bumpAnyStateZeroLag && bumpToInAirZeroLag, ref pass, ref fail);
+
+        AnimatorState tossState = FindStateInHierarchy(root, "KnightToss");
+        AnimatorState tossReleaseState = FindStateInHierarchy(root, "KnightTossRelease");
+        bool tossGraphOk =
+            tossState != null && tossClip != null && tossState.motion == tossClip &&
+            tossReleaseState != null && tossReleaseClip != null && tossReleaseState.motion == tossReleaseClip &&
+            HasAnyStateCondition(root, tossState, TossStateValue) &&
+            HasAnyStateCondition(root, tossReleaseState, TossReleaseStateValue) &&
+            HasStateCondition(tossState, tossReleaseState, TossReleaseStateValue) &&
+            HasStateCondition(tossState, airborne, (int)CharacterState.Jump) &&
+            HasStateCondition(tossReleaseState, airborne, (int)CharacterState.Jump) &&
+            tossReleaseState.transitions.Any(t => !t.mute && t.destinationState == grounded && !t.hasExitTime && Mathf.Approximately(t.duration, 0f));
+        Check("KnightToss (State == 100) and KnightTossRelease (State == 101) bind 13f/20f clips with zero-lag transitions to Release, InAir, and OnTheGround",
+            tossGraphOk, ref pass, ref fail);
+
+        bool hygieneOk =
+            FindStateInHierarchy(root, "KnightJumping") == null &&
+            FindStateInHierarchy(root, "KnightIdle 0") == null &&
+            root.anyStateTransitions.All(t => Mathf.Approximately(t.duration, 0f) && !t.canTransitionToSelf && !t.hasExitTime);
+        Check("KnightAnim.controller hygiene: orphan KnightJumping and KnightIdle 0 removed, and all AnyState transitions have duration == 0",
+            hygieneOk, ref pass, ref fail);
         Check("KnightSlide state exists and binds KnightSlide clip",
             slide != null && slide.motion == slideClip, ref pass, ref fail);
         Check("KnightSlide state has State == 55 entry transition and recovery exits",
@@ -204,6 +272,43 @@ public static class P03AnimationCameraAcceptanceTests
 
         Check($"{label} clip has valid sliced Stickman SpriteRenderer keyframes (frames={keyframes.Length} >= {minKeyframes}, fps={clip.frameRate:F0})",
             hasBinding && validKeyframes, ref pass, ref fail);
+    }
+
+    private static void CheckExactClipSprites(
+        string label,
+        AnimationClip clip,
+        int exactKeyframes,
+        float expectedFps,
+        bool expectedLoop,
+        string firstSpriteName,
+        string lastSpriteName,
+        ref int pass,
+        ref int fail)
+    {
+        Check($"{label} clip asset exists", clip != null, ref pass, ref fail);
+        if (clip == null) return;
+
+        EditorCurveBinding[] bindings = AnimationUtility.GetObjectReferenceCurveBindings(clip);
+        EditorCurveBinding spriteBinding = bindings.FirstOrDefault(
+            b => b.type == typeof(SpriteRenderer) && b.propertyName == "m_Sprite");
+        bool hasBinding = spriteBinding.type == typeof(SpriteRenderer) && spriteBinding.propertyName == "m_Sprite";
+        ObjectReferenceKeyframe[] keyframes = hasBinding
+            ? AnimationUtility.GetObjectReferenceCurve(clip, spriteBinding)
+            : Array.Empty<ObjectReferenceKeyframe>();
+
+        Sprite firstSpr = (keyframes != null && keyframes.Length > 0) ? keyframes[0].value as Sprite : null;
+        Sprite lastSpr = (keyframes != null && keyframes.Length > 0) ? keyframes[keyframes.Length - 1].value as Sprite : null;
+        AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+
+        bool ok = hasBinding &&
+                  keyframes != null &&
+                  keyframes.Length == exactKeyframes &&
+                  Mathf.Approximately(clip.frameRate, expectedFps) &&
+                  settings.loopTime == expectedLoop &&
+                  firstSpr != null && firstSpr.name == firstSpriteName &&
+                  lastSpr != null && lastSpr.name == lastSpriteName;
+        Check($"{label} has exact {exactKeyframes} frames ({(firstSpr != null ? firstSpr.name : "null")}..{(lastSpr != null ? lastSpr.name : "null")}) @ {clip.frameRate:F0} FPS, loop={settings.loopTime}",
+            ok, ref pass, ref fail);
     }
 
     private static void CheckSpikeState(AnimatorController controller, AnimatorStateMachine airMachine,
@@ -497,6 +602,7 @@ public static class P03AnimationCameraAcceptanceTests
 
             CheckSlowMoFreezeAndSmoothReattachContracts(ref pass, ref fail);
             CheckArenaClearColorRotatedFrustumAndLandingSideContracts(follow, camera, ref pass, ref fail);
+            CheckPreServeVsInFlightMaxScaleZoomContracts(ref pass, ref fail);
         }
 
         if (Application.isPlaying)
@@ -525,8 +631,6 @@ public static class P03AnimationCameraAcceptanceTests
             return;
         }
 
-        MethodInfo lateUpdate = typeof(CameraFollow).GetMethod(
-            "LateUpdate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         SimulationEntityReader[] entityReaders = UnityEngine.Object.FindObjectsByType<SimulationEntityReader>(FindObjectsInactive.Include);
         MethodInfo readerUpdate = typeof(SimulationEntityReader).GetMethod(
             "Update", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) ??
@@ -534,6 +638,9 @@ public static class P03AnimationCameraAcceptanceTests
             "LateUpdate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         bool oldManual = manager.ManualTickMode;
         bool oldExclusive = manager.InputAdapter.InjectionExclusive;
+        bool oldEditMode = UIButtonInputTest.IsLayoutEditMode;
+        manager.SetPaused(false);
+        UIButtonInputTest.SetLayoutEditMode(false);
         manager.ManualTickMode = true;
         manager.InputAdapter.InjectionExclusive = true;
         try
@@ -545,6 +652,14 @@ public static class P03AnimationCameraAcceptanceTests
             if (readerUpdate != null)
                 foreach (var reader in entityReaders) if (reader != null) readerUpdate.Invoke(reader, null);
             follow.ApplyFramingNow();
+            Camera playTrackCam = follow.GetComponent<Camera>();
+            float expectedMaxScaleOrtho = follow.BaseOrthographicSize;
+            float preServeOrtho = playTrackCam != null ? playTrackCam.orthographicSize : 0f;
+            bool preServeKeptAt080x =
+                playTrackCam != null &&
+                follow.IsPrepZoomInActive &&
+                Mathf.Abs(follow.CurrentLastActOrthoRatio - 0.80f) < 0.015f &&
+                Mathf.Abs(preServeOrtho - expectedMaxScaleOrtho * 0.80f) < 0.03f;
 
             float minCamX = follow.transform.position.x;
             float maxCamX = follow.transform.position.x;
@@ -552,6 +667,10 @@ public static class P03AnimationCameraAcceptanceTests
             float maxCamY = follow.transform.position.y;
             bool allTicksClampedAndFinite = IsFinite(follow.transform.position);
             bool stayedGroundLockedOnNormalTicks = true;
+            bool inFlightNeverShrankToPrep = true;
+            bool inFlightMonotonicNonShrinking = true;
+            float prevNonSlowMoFlightOrtho = preServeOrtho;
+            float peakInFlightOrtho = preServeOrtho;
 
             manager.InputAdapter.SetInjected(SpikeAction.Serve, true);
             bool serveOk = manager.StepOnce();
@@ -563,10 +682,10 @@ public static class P03AnimationCameraAcceptanceTests
                 if (!manager.StepOnce()) break;
                 if (readerUpdate != null)
                     foreach (var reader in entityReaders) if (reader != null) readerUpdate.Invoke(reader, null);
-                if (lateUpdate != null && Time.deltaTime > 0.0001f)
-                    lateUpdate.Invoke(follow, null);
-                else
-                    follow.ApplyFramingNow();
+                float camStepDt = Time.deltaTime > 0.0001f
+                    ? Mathf.Min(Time.deltaTime, 1f / 30f)
+                    : SpikeSimulationManager.TickSeconds;
+                follow.SimulateSlowMoCameraStep(camStepDt);
 
                 Vector3 pos = follow.transform.position;
                 Rect r = follow.LastVisibleRect;
@@ -580,16 +699,38 @@ public static class P03AnimationCameraAcceptanceTests
                                             r.xMin >= court.xMin - 0.05f &&
                                             r.xMax <= court.xMax + 0.05f;
 
-                if (manager.DataTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball) &&
-                    ball.stateFrame > 0)
+                if (manager.DataTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball))
                 {
-                    terminalStateFrame = ball.stateFrame;
-                    break;
+                    if (ball.stateFrame != 0)
+                    {
+                        inFlightNeverShrankToPrep &= !follow.IsPrepZoomInActive;
+                        if (playTrackCam != null && !follow.IsSlowMoZoomActive && !follow.IsSlowMoZoomReturning)
+                        {
+                            float curFlightOrtho = playTrackCam.orthographicSize;
+                            if (curFlightOrtho + 0.002f < prevNonSlowMoFlightOrtho)
+                            {
+                                inFlightMonotonicNonShrinking = false;
+                            }
+                            prevNonSlowMoFlightOrtho = curFlightOrtho;
+                            peakInFlightOrtho = Mathf.Max(peakInFlightOrtho, curFlightOrtho);
+                        }
+                    }
+
+                    if (ball.stateFrame > 0)
+                    {
+                        terminalStateFrame = ball.stateFrame;
+                        break;
+                    }
                 }
             }
 
             Check($"camera tracks ball horizontally across PlayMode rally ticks while staying ground-locked on Y and clamped (dx={maxCamX - minCamX:F2}m, dy={maxCamY - minCamY:F2}m)",
                 initOk && serveOk && allTicksClampedAndFinite && stayedGroundLockedOnNormalTicks && (maxCamX - minCamX) > 0.25f, ref pass, ref fail);
+            Check($"PlayMode camera keeps 0.80x pre-serve framing ({preServeOrtho:F3}m) at stateFrame==0 and expands monotonically to 1.00x maxScale ({peakInFlightOrtho:F3}m == {expectedMaxScaleOrtho:F3}m) without shrinking while ball flies/bounces (stateFrame!=0)",
+                preServeKeptAt080x &&
+                inFlightNeverShrankToPrep &&
+                inFlightMonotonicNonShrinking &&
+                Mathf.Abs(peakInFlightOrtho - expectedMaxScaleOrtho) < 0.03f, ref pass, ref fail);
             Check($"native HandleBallState sets floor terminal stateFrame in [80..150] (extended post-ground bounce window over 50-frame baseline, actual={terminalStateFrame})",
                 terminalStateFrame >= 80 && terminalStateFrame <= 150, ref pass, ref fail);
 
@@ -712,10 +853,10 @@ public static class P03AnimationCameraAcceptanceTests
             specialSnap.tick += 1;
             specialSnap.matchState.leftScore += 1;
             manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
-            if (lateUpdate != null && Time.deltaTime > 0.0001f)
-                lateUpdate.Invoke(follow, null);
-            else
-                follow.ApplyFramingNow();
+            float scoreStepDt = Time.deltaTime > 0.0001f
+                ? Mathf.Min(Time.deltaTime, 1f / 30f)
+                : SpikeSimulationManager.TickSeconds;
+            follow.SimulateSlowMoCameraStep(scoreStepDt);
             Rect shakeVisible = follow.LastVisibleRect;
             bool shakeClamped = IsFinite(follow.transform.position) &&
                                 shakeVisible.xMin >= court.xMin - 0.05f &&
@@ -850,6 +991,7 @@ public static class P03AnimationCameraAcceptanceTests
             manager.StepOnce();
             manager.InputAdapter.InjectionExclusive = oldExclusive;
             manager.ManualTickMode = oldManual;
+            UIButtonInputTest.SetLayoutEditMode(oldEditMode);
             follow.ApplyFramingNow();
         }
     }
@@ -1381,6 +1523,277 @@ public static class P03AnimationCameraAcceptanceTests
         }
     }
 
+    private static void CheckPreServeVsInFlightMaxScaleZoomContracts(ref int pass, ref int fail)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        SimulationDataTable prevTableInstance = SimulationDataTable.Instance;
+        MethodInfo setTableInstanceMethod = typeof(SimulationDataTable).GetMethod("SetInstance", flags);
+        FieldInfo boundTableField = typeof(CameraFollow).GetField("boundTable", flags);
+        MethodInfo subscribeMethod = typeof(CameraFollow).GetMethod("SubscribeToTable", flags);
+
+        NativeSimData baseSnap = default;
+        bool nativeSnapReady = false;
+        if (Application.isPlaying && SpikeSimulationManager.Instance != null && SpikeSimulationManager.Instance.LastNativeSnapshot.entityCount == 4)
+        {
+            baseSnap = SpikeSimulationManager.Instance.LastNativeSnapshot;
+            nativeSnapReady = true;
+        }
+        else if (!Application.isPlaying)
+        {
+            bool tempInit = false;
+            try
+            {
+                string mappingPath = System.IO.Path.Combine(Application.streamingAssetsPath, ButtonMappingConfig.FileName);
+                tempInit = SpikeNativeBridge.Sim_Initialize(mappingPath);
+                if (tempInit)
+                {
+                    SpikeNativeBridge.Sim_Reset();
+                    baseSnap = SpikeNativeBridge.Get_data(NativeSimInput.Empty);
+                    nativeSnapReady = baseSnap.status >= 0 && baseSnap.entityCount == 4;
+                }
+            }
+            finally
+            {
+                if (tempInit) SpikeNativeBridge.Sim_Shutdown();
+            }
+        }
+
+        if (!nativeSnapReady)
+        {
+            Check("Pre-serve vs in-flight maxScale camera zoom probe acquired baseline NativeSimData", false, ref pass, ref fail);
+            return;
+        }
+
+        GameObject tempTableGo = new GameObject("P03_MaxScaleZoomTempTable") { hideFlags = HideFlags.HideAndDontSave };
+        GameObject probeCamGo = new GameObject("P03_MaxScaleZoomTempCamera") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            SimulationDataTable tempTable = tempTableGo.AddComponent<SimulationDataTable>();
+            tempTable.ResetTable();
+
+            probeCamGo.transform.position = new Vector3(0f, 0f, -10f);
+            Camera probeCam = probeCamGo.AddComponent<Camera>();
+            probeCam.orthographic = true;
+            probeCam.aspect = 16f / 9f;
+            probeCam.enabled = false;
+
+            CameraFollow probeFollow = probeCamGo.AddComponent<CameraFollow>();
+            boundTableField?.SetValue(probeFollow, tempTable);
+            subscribeMethod?.Invoke(probeFollow, new object[] { tempTable });
+
+            // 1) Pre-serve idle (stateFrame == 0): keeps 0.80x prep framing (~4.638m)
+            NativeSimData snap = baseSnap;
+            snap.tick = 1;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            ConfigureZoomProbeBall(ref snap, stateFrame: 0, lastAct: 0, shouldZoomIn: true, trajA: 0f, trajC: 0f, speed: 0f, posX: 508f, posY: Simulation.CourtGeometry.FloorY + 40f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            probeFollow.SimulateCameraZoomStep(1f / 60f);
+
+            float maxScaleOrtho = probeFollow.BaseOrthographicSize;
+            float idlePrepOrtho = probeCam.orthographicSize;
+            bool idlePreServeOk =
+                maxScaleOrtho > 5.0f &&
+                probeFollow.IsPrepZoomInActive &&
+                Mathf.Abs(probeFollow.CurrentLastActOrthoRatio - 0.80f) < 0.005f &&
+                Mathf.Abs(idlePrepOrtho - maxScaleOrtho * 0.80f) < 0.01f;
+
+            // 2) Pre-serve PrepareAttackServe (stateFrame == 0, holding Bump: trajA < 0, high trajC): smoothly previews upward toward 1.00x
+            snap.tick = 2;
+            ConfigureZoomProbeBall(ref snap, stateFrame: 0, lastAct: 0, shouldZoomIn: true, trajA: -0.00055f, trajC: 960f, speed: 0f, posX: 508f, posY: Simulation.CourtGeometry.FloorY + 40f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            for (int i = 0; i < 30; i++) probeFollow.SimulateCameraZoomStep(1f / 60f);
+            float prepTossPreviewOrtho = probeCam.orthographicSize;
+            bool prepTossPreviewOk = prepTossPreviewOrtho > idlePrepOrtho + 0.15f && prepTossPreviewOrtho <= maxScaleOrtho + 0.01f;
+
+            // Reset cleanly back to 0.80x pre-serve baseline
+            snap.tick = 3;
+            ConfigureZoomProbeBall(ref snap, stateFrame: 0, lastAct: 0, shouldZoomIn: true, trajA: 0f, trajC: 0f, speed: 0f, posX: 508f, posY: Simulation.CourtGeometry.FloorY + 40f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            for (int i = 0; i < 90; i++) probeFollow.SimulateCameraZoomStep(1f / 60f);
+            float resetIdleOrtho = probeCam.orthographicSize;
+
+            // 3) LaunchAttackServe (stateFrame == -1, low toss trajC=420, lastAct=Bump, shouldZoomIn=true):
+            //    MUST expand monotonically to 1.00x maxScale instead of staying at 0.80x or shrinking!
+            snap.tick = 4;
+            snap.entity0.actionState.status = (int)SimActionState.Bump;
+            snap.entity0.actionState.remainTime = 0.25f;
+            ConfigureZoomProbeBall(ref snap, stateFrame: -1, lastAct: (int)SimActionState.Bump, shouldZoomIn: true, trajA: -0.00045f, trajC: 420f, speed: 3.4f, posX: 525f, posY: Simulation.CourtGeometry.FloorY + 55f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            bool launchMonotonic = true;
+            bool launchNeverPrepZoom = true;
+            float prevOrtho = resetIdleOrtho;
+            for (int i = 0; i < 90; i++)
+            {
+                probeFollow.SimulateCameraZoomStep(1f / 60f);
+                launchNeverPrepZoom &= !probeFollow.IsPrepZoomInActive;
+                if (probeCam.orthographicSize + 1e-4f < prevOrtho) launchMonotonic = false;
+                prevOrtho = probeCam.orthographicSize;
+            }
+            float postLaunchMaxOrtho = probeCam.orthographicSize;
+            bool launchReachedMaxScale =
+                launchNeverPrepZoom &&
+                launchMonotonic &&
+                Mathf.Abs(probeFollow.CurrentLastActOrthoRatio - 1.00f) < 0.002f &&
+                Mathf.Abs(postLaunchMaxOrtho - maxScaleOrtho) < 0.01f;
+
+            // 4) Mid-rally Serve, Bump, Set, Slide (with shouldZoomInCamera=true), SpikeStrong + PowerClimax, and stateFrame > 0 bounce:
+            //    ALL keep camera locked at 1.00x maxScale without EVER shrinking!
+            int[] flightActions =
+            {
+                (int)SimActionState.Serve,
+                (int)SimActionState.Bump,
+                (int)SimActionState.Set,
+                3, // Slide
+                (int)SimActionState.SpikeStrong
+            };
+            bool allRallyActionsKeepMaxScale = true;
+            float minObservedRallyOrtho = postLaunchMaxOrtho;
+            for (int a = 0; a < flightActions.Length; a++)
+            {
+                snap.tick += 1;
+                snap.entity0.actionState.status = flightActions[a];
+                snap.entity0.actionState.remainTime = 0.30f;
+                ConfigureZoomProbeBall(ref snap, stateFrame: -1, lastAct: flightActions[a], shouldZoomIn: true, trajA: -0.0004f, trajC: 510f, speed: 12f, posX: 980f + a * 90f, posY: Simulation.CourtGeometry.FloorY + 130f);
+                tempTable.UpdateFromNativeSnapshot(snap);
+                if (flightActions[a] == (int)SimActionState.SpikeStrong)
+                {
+                    probeFollow.TriggerPowerClimaxImpulse();
+                }
+                for (int s = 0; s < 20; s++)
+                {
+                    probeFollow.SimulateCameraZoomStep(1f / 60f);
+                    minObservedRallyOrtho = Mathf.Min(minObservedRallyOrtho, probeCam.orthographicSize);
+                    allRallyActionsKeepMaxScale &= !probeFollow.IsPrepZoomInActive &&
+                                                   Mathf.Abs(probeFollow.CurrentLastActOrthoRatio - 1.00f) < 0.002f &&
+                                                   Mathf.Abs(probeCam.orthographicSize - maxScaleOrtho) < 0.01f;
+                }
+            }
+
+            // Post-ground bounce (stateFrame = 95 > 0, lastAct = Bump, shouldZoomIn = true) -> stays at 1.00x maxScale
+            snap.tick += 1;
+            snap.entity0.actionState.status = (int)SimActionState.None;
+            snap.entity0.actionState.remainTime = 0f;
+            ConfigureZoomProbeBall(ref snap, stateFrame: 95, lastAct: (int)SimActionState.Bump, shouldZoomIn: true, trajA: -0.0004f, trajC: 360f, speed: 6f, posX: 1680f, posY: Simulation.CourtGeometry.FloorY);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            for (int s = 0; s < 25; s++)
+            {
+                probeFollow.SimulateCameraZoomStep(1f / 60f);
+                minObservedRallyOrtho = Mathf.Min(minObservedRallyOrtho, probeCam.orthographicSize);
+                allRallyActionsKeepMaxScale &= !probeFollow.IsPrepZoomInActive &&
+                                               Mathf.Abs(probeFollow.CurrentLastActOrthoRatio - 1.00f) < 0.002f &&
+                                               Mathf.Abs(probeCam.orthographicSize - maxScaleOrtho) < 0.01f;
+            }
+
+            // 5) Early re-serve mid-zoom-in guard + final Reset (stateFrame == 0) return to 0.80x
+            snap.tick += 1;
+            ConfigureZoomProbeBall(ref snap, stateFrame: 0, lastAct: 0, shouldZoomIn: true, trajA: 0f, trajC: 0f, speed: 0f, posX: 508f, posY: Simulation.CourtGeometry.FloorY + 40f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            for (int s = 0; s < 6; s++) probeFollow.SimulateCameraZoomStep(1f / 60f); // mid-way downward velocity (< 0)
+            float midReturnStartOrtho = probeCam.orthographicSize;
+
+            snap.tick += 1;
+            ConfigureZoomProbeBall(ref snap, stateFrame: -1, lastAct: (int)SimActionState.Serve, shouldZoomIn: false, trajA: -0.00035f, trajC: 480f, speed: 14f, posX: 540f, posY: Simulation.CourtGeometry.FloorY + 70f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            bool zeroDownwardDipOnQuickServe = true;
+            float prevQuickOrtho = midReturnStartOrtho;
+            for (int s = 0; s < 80; s++)
+            {
+                probeFollow.SimulateCameraZoomStep(1f / 60f);
+                if (probeCam.orthographicSize + 1e-4f < prevQuickOrtho) zeroDownwardDipOnQuickServe = false;
+                prevQuickOrtho = probeCam.orthographicSize;
+            }
+
+            snap.tick += 1;
+            ConfigureZoomProbeBall(ref snap, stateFrame: 0, lastAct: 0, shouldZoomIn: true, trajA: 0f, trajC: 0f, speed: 0f, posX: 508f, posY: Simulation.CourtGeometry.FloorY + 40f);
+            tempTable.UpdateFromNativeSnapshot(snap);
+            for (int s = 0; s < 90; s++) probeFollow.SimulateCameraZoomStep(1f / 60f);
+            bool returnedToPreServe080x =
+                probeFollow.IsPrepZoomInActive &&
+                Mathf.Abs(probeFollow.CurrentLastActOrthoRatio - 0.80f) < 0.002f &&
+                Mathf.Abs(probeCam.orthographicSize - maxScaleOrtho * 0.80f) < 0.01f;
+
+            Check($"Camera pre-serve vs in-flight maxScale contract: stateFrame==0 keeps 0.80x ({idlePrepOrtho:F3}m, PrepareAttackServe preview={prepTossPreviewOrtho:F3}m), and stateFrame!=0 (LaunchAttackServe, Serve, Bump, Set, Slide, SpikeStrong/PowerClimax, and stateFrame>0 bounce) expands monotonically to 1.00x maxScale ({postLaunchMaxOrtho:F3}m == {maxScaleOrtho:F3}m, minRally={minObservedRallyOrtho:F3}m) without shrinking until stateFrame==0 Reset",
+                idlePreServeOk &&
+                prepTossPreviewOk &&
+                launchReachedMaxScale &&
+                allRallyActionsKeepMaxScale &&
+                zeroDownwardDipOnQuickServe &&
+                returnedToPreServe080x,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            if (probeCamGo != null) UnityEngine.Object.DestroyImmediate(probeCamGo);
+            if (tempTableGo != null) UnityEngine.Object.DestroyImmediate(tempTableGo);
+            if (setTableInstanceMethod != null)
+            {
+                setTableInstanceMethod.Invoke(null, new object[] { prevTableInstance });
+            }
+        }
+    }
+
+    private static void ConfigureZoomProbeBall(
+        ref NativeSimData snap,
+        int stateFrame,
+        int lastAct,
+        bool shouldZoomIn,
+        float trajA,
+        float trajC,
+        float speed,
+        float posX,
+        float posY)
+    {
+        if (snap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            ApplyZoomProbeFieldsToBallEntity(ref snap.entity2, stateFrame, lastAct, shouldZoomIn, trajA, trajC, speed, posX, posY);
+        }
+        if (snap.entity3.entityId == SimulationDataTable.ENTITY_BALL)
+        {
+            ApplyZoomProbeFieldsToBallEntity(ref snap.entity3, stateFrame, lastAct, shouldZoomIn, trajA, trajC, speed, posX, posY);
+        }
+    }
+
+    private static void ApplyZoomProbeFieldsToBallEntity(
+        ref NativeSimEntity ball,
+        int stateFrame,
+        int lastAct,
+        bool shouldZoomIn,
+        float trajA,
+        float trajC,
+        float speed,
+        float posX,
+        float posY)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        ball.ballGameplayState.stateFrame = stateFrame;
+        ball.ballTrajectory.type = (Mathf.Abs(trajA) > 1e-7f || Mathf.Abs(speed) > 1e-4f) ? 1 : 0;
+        ball.ballTrajectory.a = trajA;
+        ball.ballTrajectory.b = -posX;
+        ball.ballTrajectory.c = trajC;
+        ball.ballTrajectory.speed = speed;
+        ball.position.position.x = posX;
+        ball.position.position.y = posY;
+
+        object boxedGp = ball.ballGameplayState;
+        Type gpType = boxedGp.GetType();
+        FieldInfo lastActField = gpType.GetField("lastAct", flags);
+        if (lastActField != null)
+        {
+            lastActField.SetValue(boxedGp, Convert.ChangeType(lastAct, lastActField.FieldType));
+        }
+        FieldInfo zoomField = gpType.GetField("shouldZoomInCamera", flags);
+        if (zoomField != null)
+        {
+            object zoomVal = zoomField.FieldType == typeof(bool)
+                ? (object)shouldZoomIn
+                : Convert.ChangeType(shouldZoomIn ? 1 : 0, zoomField.FieldType);
+            zoomField.SetValue(boxedGp, zoomVal);
+        }
+        ball.ballGameplayState = CastUnboxed(ball.ballGameplayState, boxedGp);
+    }
+
+    private static T CastUnboxed<T>(T _, object boxed) => (T)boxed;
+
     private static void ConfigureSlowMoProbeBall(ref NativeSimData snap, int stateFrame, float speed, float posX, float posY)
     {
         if (snap.entity2.entityId == SimulationDataTable.ENTITY_BALL)
@@ -1784,7 +2197,7 @@ public static class P03AnimationCameraAcceptanceTests
                 playerBinder.ReplayTriggerCount == replaysBeforeHold + 1, ref pass, ref fail);
             var baseSnap = repeatSnap;
 
-            // Tick +4: Lower-layer slow-motion active (slowMoFramesRemaining = 30 => animator.speed = 1/6)
+            // Tick +4: Lower-layer slow-motion active (slowMoFramesRemaining = 30 => animator.speed = 1/10)
             baseSnap.tick += 1;
             TrySetSnapshotReservedHeader(ref baseSnap, 30);
             manager.DataTable.UpdateFromNativeSnapshot(baseSnap);
@@ -1793,7 +2206,7 @@ public static class P03AnimationCameraAcceptanceTests
             float slowMoAnimSpeed = playerAnimator.speed;
             bool slowMoSynced = playerBinder.IsSlowMotionActive &&
                                 !playerBinder.IsSlowMoTickFrozen &&
-                                Mathf.Abs(slowMoAnimSpeed - (1f / 6f)) < 0.005f;
+                                Mathf.Abs(slowMoAnimSpeed - (1f / 10f)) < 0.005f;
 
             // Tick +4b: Frozen slow-mo tick (slowMoFramesRemaining = 29 => IsSlowMoTickFrozen == true, VFX timers paused)
             baseSnap.tick += 1;
@@ -1822,6 +2235,8 @@ public static class P03AnimationCameraAcceptanceTests
                                   Mathf.Abs(restoredAnimSpeed - 1.0f) < 0.005f;
             Check($"CharacterAnimationBinder synchronizes Animator.speed & VFX pause with lower-layer slowMoFramesRemaining and pause state (slowMo={slowMoAnimSpeed:F4}, frozen29={frozenSlowTickSynced}, paused0={pauseSynced}, restored={restoredAnimSpeed:F2})",
                 slowMoSynced && frozenSlowTickSynced && pauseSynced && normalRestored, ref pass, ref fail);
+
+            CheckJumpingAdaptationTossPhasesAndLandingContinuity(manager, playerBinder, playerAnimator, binders, animators, ref pass, ref fail);
         }
         finally
         {
@@ -1829,6 +2244,273 @@ public static class P03AnimationCameraAcceptanceTests
             manager.StepOnce();
             manager.InputAdapter.InjectionExclusive = oldExclusive;
             manager.ManualTickMode = oldManual;
+        }
+    }
+
+    private static void CheckJumpingAdaptationTossPhasesAndLandingContinuity(
+        SpikeSimulationManager manager,
+        CharacterAnimationBinder playerBinder,
+        Animator playerAnimator,
+        CharacterAnimationBinder[] binders,
+        Animator[] animators,
+        ref int pass,
+        ref int fail)
+    {
+        SpriteRenderer playerSr = playerBinder.GetComponent<SpriteRenderer>() ?? playerBinder.GetComponentInChildren<SpriteRenderer>();
+        int tossHash = Animator.StringToHash("KnightToss");
+        int tossReleaseHash = Animator.StringToHash("KnightTossRelease");
+        int inAirHash = Animator.StringToHash("InAir");
+        int runHash = Animator.StringToHash("KnightRun");
+
+        try
+        {
+            // 1. T-08 Jumping Speed Adaptation across jumpStat = 170, 200, 300 (+ SlowMo 1/10 & Pause 0)
+            manager.ResetMatch();
+            manager.InputAdapter.ClearInjected();
+            if (!manager.StepOnce()) return;
+
+            var snap = manager.LastNativeSnapshot;
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            snap.tick += 1;
+            snap.entity0.isGrounded = 0;
+            snap.entity0.airborneState = (short)SimAirborneState.JumpUp;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Jumping, 0, 0f, 0f);
+
+            playerBinder.SetJumpStatOverride(170f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            float speed170 = playerAnimator.speed;
+            float expected170 = CharacterAnimationBinder.JumpBaseClipDurationSeconds / 0.45f;
+
+            // Re-enter Jumping with jumpStat = 200 (0.5294s ascent)
+            snap.tick += 1;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+
+            playerBinder.SetJumpStatOverride(200f);
+            snap.tick += 1;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Jumping, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            float speed200 = playerAnimator.speed;
+            float expected200 = CharacterAnimationBinder.JumpBaseClipDurationSeconds / (0.45f * 200f / 170f);
+
+            // Re-enter Jumping with jumpStat = 300 (0.7941s ascent) + SlowMo (1/10) + Pause (0)
+            snap.tick += 1;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+
+            playerBinder.SetJumpStatOverride(300f);
+            snap.tick += 1;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Jumping, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            float speed300 = playerAnimator.speed;
+            float expected300 = CharacterAnimationBinder.JumpBaseClipDurationSeconds / (0.45f * 300f / 170f);
+
+            snap.tick += 1;
+            TrySetSnapshotReservedHeader(ref snap, 30);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            float speed300SlowMo = playerAnimator.speed;
+
+            manager.SetPaused(true);
+            UpdatePresentation(binders, animators);
+            float speed300Paused = playerAnimator.speed;
+            manager.SetPaused(false);
+            TrySetSnapshotReservedHeader(ref snap, 0);
+            playerBinder.SetJumpStatOverride(null);
+
+            Check($"T-08 Jumping speed adapts to authoritative jumpStat (170->{speed170:F4}, 200->{speed200:F4}, 300->{speed300:F4}, slowMo={speed300SlowMo:F4}, paused={speed300Paused:F4})",
+                Mathf.Abs(speed170 - expected170) < 0.005f &&
+                Mathf.Abs(speed200 - expected200) < 0.005f &&
+                Mathf.Abs(speed300 - expected300) < 0.005f &&
+                Mathf.Abs(speed300SlowMo - (expected300 / 10f)) < 0.005f &&
+                Mathf.Abs(speed300Paused) < 0.0001f,
+                ref pass, ref fail);
+
+            // 2. T-14 Short Hold (< 0.36s: 5 ticks = 0.083s) -> Early Release immediately enters KnightTossRelease (TOSSING_13)
+            snap.tick += 1;
+            snap.entity0.isGrounded = 1;
+            snap.entity0.airborneState = (short)SimAirborneState.Grounded;
+            ConfigureSlowMoProbeBall(ref snap, 0, 0f, 508f, Simulation.CourtGeometry.FloorY);
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+
+            for (int t = 0; t < 5; t++)
+            {
+                snap.tick += 1;
+                SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Toss, 0, 0f, 0f);
+                manager.DataTable.UpdateFromNativeSnapshot(snap);
+                UpdatePresentation(binders, animators);
+            }
+            bool shortHoldInToss = playerAnimator.GetInteger("State") == TossStateValue &&
+                                   AnimatorHasState(animators, 0, tossHash);
+
+            // Release tick: SimAnimId.Idle + ball.stateFrame = -1 (LaunchAttackServe)
+            snap.tick += 1;
+            ConfigureSlowMoProbeBall(ref snap, -1, 12f, 520f, Simulation.CourtGeometry.FloorY + 40f);
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            string shortReleaseSprite = (playerSr != null && playerSr.sprite != null) ? playerSr.sprite.name : "null";
+            bool shortHoldReleasedImmediately =
+                shortHoldInToss &&
+                playerBinder.IsTossReleaseActive &&
+                playerAnimator.GetInteger("State") == TossReleaseStateValue &&
+                AnimatorHasState(animators, 0, tossReleaseHash) &&
+                shortReleaseSprite == "TOSSING_13";
+            Check($"T-14 Short Toss hold (5 ticks = 0.083s < 0.36s) jumps immediately to KnightTossRelease (State=101, sprite={shortReleaseSprite}) on ball release",
+                shortHoldReleasedImmediately, ref pass, ref fail);
+
+            // 3. T-14 Jump & Move Interruption mid-TossRelease cancels immediately on exact tick
+            snap.tick += 1;
+            snap.entity0.isGrounded = 0;
+            snap.entity0.airborneState = (short)SimAirborneState.JumpUp;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Jumping, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool jumpCancelledTossRelease =
+                !playerBinder.IsTossReleaseActive &&
+                playerBinder.RemainingTossReleaseTicks == 0 &&
+                playerAnimator.GetInteger("State") == (int)CharacterState.Jump &&
+                AnimatorHasState(animators, 0, inAirHash);
+            Check("T-14 Jump interruption mid-KnightTossRelease cancels follow-through on exact tick into InAir (State=30)",
+                jumpCancelledTossRelease, ref pass, ref fail);
+
+            // 4. T-14 Long Hold (> 1.0s: 75 ticks = 1.25s) clamps on TOSSING_12 without looping, releases to KnightTossRelease, and recovers to Idle
+            snap.tick += 1;
+            snap.entity0.isGrounded = 1;
+            snap.entity0.airborneState = (short)SimAirborneState.Grounded;
+            ConfigureSlowMoProbeBall(ref snap, 0, 0f, 508f, Simulation.CourtGeometry.FloorY);
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+
+            bool heldFrame12PastPrep = true;
+            for (int t = 0; t < 75; t++)
+            {
+                snap.tick += 1;
+                SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Toss, 0, 0f, 0f);
+                manager.DataTable.UpdateFromNativeSnapshot(snap);
+                UpdatePresentation(binders, animators);
+                if (t >= 26 && playerSr != null && playerSr.sprite != null)
+                {
+                    heldFrame12PastPrep &= playerSr.sprite.name == "TOSSING_12";
+                }
+            }
+            string longHoldSprite = (playerSr != null && playerSr.sprite != null) ? playerSr.sprite.name : "null";
+
+            // Release after 1.25s hold
+            snap.tick += 1;
+            ConfigureSlowMoProbeBall(ref snap, -1, 12f, 520f, Simulation.CourtGeometry.FloorY + 40f);
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool longHoldEnteredRelease = playerBinder.IsTossReleaseActive &&
+                                          playerAnimator.GetInteger("State") == TossReleaseStateValue &&
+                                          AnimatorHasState(animators, 0, tossReleaseHash);
+
+            // Advance 25 ticks -> recovers cleanly to Idle (10)
+            for (int t = 0; t < CharacterAnimationBinder.TossReleaseHoldTicks; t++)
+            {
+                snap.tick += 1;
+                manager.DataTable.UpdateFromNativeSnapshot(snap);
+                UpdatePresentation(binders, animators);
+            }
+            bool longHoldRecoveredToIdle = !playerBinder.IsTossReleaseActive &&
+                                           playerAnimator.GetInteger("State") == (int)CharacterState.Idle;
+            Check($"T-14 Long Toss hold (75 ticks = 1.25s > 1.0s) clamps solidly on TOSSING_12 (actual={longHoldSprite}), enters KnightTossRelease on release, and recovers to Idle",
+                heldFrame12PastPrep && longHoldSprite == "TOSSING_12" && longHoldEnteredRelease && longHoldRecoveredToIdle,
+                ref pass, ref fail);
+
+            // 5. T-14 Match Reset cancellation (ball.stateFrame == 0 when Toss exits) & Move cancellation
+            snap.tick += 1;
+            ConfigureSlowMoProbeBall(ref snap, 0, 0f, 508f, Simulation.CourtGeometry.FloorY);
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Toss, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+
+            snap.tick += 1;
+            ConfigureSlowMoProbeBall(ref snap, 0, 0f, 508f, Simulation.CourtGeometry.FloorY);
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool resetSkippedRelease = !playerBinder.IsTossReleaseActive &&
+                                       playerAnimator.GetInteger("State") == (int)CharacterState.Idle &&
+                                       !AnimatorHasState(animators, 0, tossReleaseHash);
+            Check("T-14 Match reset (ball.stateFrame == 0) on Toss exit suppresses KnightTossRelease and goes straight to Idle",
+                resetSkippedRelease, ref pass, ref fail);
+
+            // 6. T-08 Landing Continuity: Fall -> Idle shows 3-tick crouch recovery, while Move immediately cancels
+            snap.tick += 1;
+            snap.entity0.isGrounded = 0;
+            snap.entity0.airborneState = (short)SimAirborneState.Fall;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Fall, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            playerBinder.LateUpdate();
+
+            // Land into Idle -> 3 ticks active, clears on 4th tick
+            snap.tick += 1;
+            snap.entity0.isGrounded = 1;
+            snap.entity0.airborneState = (short)SimAirborneState.Grounded;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            playerBinder.LateUpdate();
+            bool landTick1 = playerBinder.IsLandingRecoveryActive && playerBinder.RemainingLandingRecoveryTicks == 3;
+
+            snap.tick += 1;
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool landTick2 = playerBinder.IsLandingRecoveryActive && playerBinder.RemainingLandingRecoveryTicks == 2;
+
+            snap.tick += 1;
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool landTick3 = playerBinder.IsLandingRecoveryActive && playerBinder.RemainingLandingRecoveryTicks == 1;
+
+            snap.tick += 1;
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool landClearedAfter3 = !playerBinder.IsLandingRecoveryActive && playerBinder.RemainingLandingRecoveryTicks == 0;
+
+            // Land into Idle then immediately Move on next tick -> instant yield
+            snap.tick += 1;
+            snap.entity0.isGrounded = 0;
+            snap.entity0.airborneState = (short)SimAirborneState.Fall;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Fall, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+
+            snap.tick += 1;
+            snap.entity0.isGrounded = 1;
+            snap.entity0.airborneState = (short)SimAirborneState.Grounded;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Idle, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool landStartedBeforeMove = playerBinder.IsLandingRecoveryActive;
+
+            snap.tick += 1;
+            SetSyntheticCharacterPresentation(ref snap.entity0, (int)SimAnimId.Move, 0, 0f, 0f);
+            manager.DataTable.UpdateFromNativeSnapshot(snap);
+            UpdatePresentation(binders, animators);
+            bool moveCancelledLanding = !playerBinder.IsLandingRecoveryActive &&
+                                        playerBinder.RemainingLandingRecoveryTicks == 0 &&
+                                        AnimatorHasState(animators, 0, runHash);
+
+            Check("T-08 Landing continuity holds 3-tick (~0.05s) crouch pose on Fall->Idle and yields immediately to Move",
+                landTick1 && landTick2 && landTick3 && landClearedAfter3 && landStartedBeforeMove && moveCancelledLanding,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            playerBinder.SetJumpStatOverride(null);
+            manager.SetPaused(false);
         }
     }
 

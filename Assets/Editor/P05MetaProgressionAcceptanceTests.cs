@@ -488,6 +488,9 @@ public static class P05MetaProgressionAcceptanceTests
             RunEditGroup("M08", ref pass, ref fail, (ref int p, ref int f) => CheckM08_LobbyAudioButtonSfxAndSlideHooks(ref p, ref f));
             RunEditGroup("M09", ref pass, ref fail, (ref int p, ref int f) => CheckM09_RecruitTenAndBreakthroughStoneInventory(tempDir, ref p, ref f));
             RunEditGroup("M10", ref pass, ref fail, (ref int p, ref int f) => CheckM10_PersistentSettingsConfigAcrossLoadsRestartsAndSaveReset(tempDir, ref p, ref f));
+            RunEditGroup("M11", ref pass, ref fail, (ref int p, ref int f) => CheckM11_CorruptSaveBakRecoveryAndCrashEscrow(tempDir, ref p, ref f));
+            RunEditGroup("M12", ref pass, ref fail, (ref int p, ref int f) => CheckM12_Phase5UiUxTouchToggleEscapePriorityAndSettingsDiscard(tempDir, ref p, ref f));
+            RunEditGroup("M13", ref pass, ref fail, (ref int p, ref int f) => CheckM13_UiMotionSettleSafetyAndCharacterVisualIdentity(tempDir, ref p, ref f));
         }
         finally
         {
@@ -1063,6 +1066,59 @@ public static class P05MetaProgressionAcceptanceTests
             migratedS.jump == sBase.baseJump + 2 &&
             migSpent == 0 && migRem == 300 && migMaxPool == 300 && migCap == 200 &&
             diskAfterMigration.Contains($"\"saveVersion\": {PlayerSaveData.CurrentSaveVersion}"),
+            ref pass, ref fail);
+
+        // 4) Legacy saveVersion 1 character with valid upgraded stats reconstructs spent*Points without losing stats
+        string validV1Path = Path.Combine(tempDir, "m04_valid_v1_upgraded_migration.json");
+        int v1Atk = sBase.baseAttack + 20 + 4;
+        int v1Def = sBase.baseDefense + 10 + 2;
+        int v1Spd = sBase.baseSpeed + 0 + 1;
+        int v1Jmp = sBase.baseJump + 30 + 3;
+        string validV1Json =
+            "{\n" +
+            "  \"saveVersion\": 1,\n" +
+            "  \"accountLevel\": 3,\n" +
+            "  \"gold\": 4200,\n" +
+            "  \"upgradeExp\": 1800,\n" +
+            "  \"diamonds\": 15,\n" +
+            "  \"equippedCharacterId\": \"" + sBase.id + "\",\n" +
+            "  \"ownedCharacters\": [\n" +
+            "    {\n" +
+            "      \"characterId\": \"" + sBase.id + "\",\n" +
+            "      \"level\": 7,\n" +
+            "      \"attack\": " + v1Atk + ",\n" +
+            "      \"defense\": " + v1Def + ",\n" +
+            "      \"speed\": " + v1Spd + ",\n" +
+            "      \"jump\": " + v1Jmp + ",\n" +
+            "      \"breakthroughTier\": 1,\n" +
+            "      \"bonusAtkFromBt\": 4,\n" +
+            "      \"bonusDefFromBt\": 2,\n" +
+            "      \"bonusSpdFromBt\": 1,\n" +
+            "      \"bonusJmpFromBt\": 3\n" +
+            "    }\n" +
+            "  ]\n" +
+            "}";
+        File.WriteAllText(validV1Path, validV1Json);
+        var validV1Svc = new SpikeMetaDataService(null, validV1Path, enableDiskPersistence: true, randomSeed: 206);
+        validV1Svc.EnsureInitialized();
+        OwnedCharacterData validMigrated = validV1Svc.GetOwnedCharacter(sBase.id);
+        validV1Svc.GetCharacterUpgradePoolInfo(sBase.id, out int v1MigSpent, out int v1MigRem, out int v1MigMaxPool, out _);
+
+        Check("M04: Valid saveVersion=1 character with upgraded stats migrates spent*Points (20/10/0/30, total=60, level=7) cleanly without losing stats or BT bonuses",
+            validV1Svc.PlayerData.saveVersion == PlayerSaveData.CurrentSaveVersion &&
+            validMigrated != null &&
+            validMigrated.spentAtkPoints == 20 &&
+            validMigrated.spentDefPoints == 10 &&
+            validMigrated.spentSpdPoints == 0 &&
+            validMigrated.spentJmpPoints == 30 &&
+            validMigrated.SpentUpgradePoints == 60 &&
+            validMigrated.level == 7 &&
+            validMigrated.attack == v1Atk &&
+            validMigrated.defense == v1Def &&
+            validMigrated.speed == v1Spd &&
+            validMigrated.jump == v1Jmp &&
+            v1MigSpent == 60 &&
+            v1MigRem == v1MigMaxPool - 60,
             ref pass, ref fail);
     }
 
@@ -1701,6 +1757,553 @@ public static class P05MetaProgressionAcceptanceTests
             ref pass, ref fail);
     }
 
+    // -------------------------------------------------------------------------
+    // M11 — Corrupt JSON .bak Recovery, .corrupt Preservation & Stranded PvP Crash Escrow
+    // -------------------------------------------------------------------------
+    private static void CheckM11_CorruptSaveBakRecoveryAndCrashEscrow(string tempDir, ref int pass, ref int fail)
+    {
+        // 1) Corrupted primary player_data.json recovers intact progress from player_data.json.bak and preserves .corrupt
+        SpikeMetaDataService bakSvc = CreateIsolatedService(tempDir, "m11_player_data.json", seed: 1111);
+        string savePath = bakSvc.SaveFilePath;
+        OwnedCharacterData starter = bakSvc.GetEquippedOwnedCharacter();
+        string starterId = starter.characterId;
+        int baseAtk = starter.attack;
+
+        bakSvc.PlayerData.gold = 90000;
+        bakSvc.PlayerData.upgradeExp = 90000;
+        bakSvc.PlayerData.diamonds = 44;
+        bool committed = bakSvc.TryCommitUpgrade(starterId, 2, 0, 0, 1);
+        int expectedGold = bakSvc.PlayerData.gold;
+        int expectedAtk = bakSvc.GetOwnedCharacter(starterId).attack;
+        bakSvc.SavePlayerData(); // Rolls current upgraded progress into m11_player_data.json.bak
+
+        File.WriteAllText(savePath, "{ CORRUPTED_PRIMARY_JSON_PAYLOAD !!!");
+        var recoveredSvc = new SpikeMetaDataService(null, savePath, enableDiskPersistence: true, randomSeed: 1111);
+        recoveredSvc.EnsureInitialized();
+        OwnedCharacterData recoveredChar = recoveredSvc.GetOwnedCharacter(starterId);
+
+        bool playerBakRecovered =
+            committed &&
+            File.Exists(savePath + ".corrupt") &&
+            File.Exists(savePath + ".bak") &&
+            File.Exists(savePath) &&
+            recoveredSvc.PlayerData.gold == expectedGold &&
+            recoveredSvc.PlayerData.diamonds == 44 &&
+            recoveredChar != null &&
+            recoveredChar.attack == expectedAtk &&
+            recoveredChar.attack == baseAtk + 20 &&
+            recoveredChar.SpentUpgradePoints == 30;
+
+        Check("M11: Corrupted primary player_data.json preserves .corrupt, recovers intact player progress & upgrades from player_data.json.bak, and repairs primary file",
+            playerBakRecovered, ref pass, ref fail);
+
+        // 2) Corrupted settings_config.json recovers from settings_config.json.bak and preserves .corrupt
+        string settingsPath = Path.Combine(tempDir, "m11_settings_config.json");
+        var setSvc = new SpikeSettingsService(settingsPath, null, true);
+        setSvc.UpdateAll(bgmMuted: true, sfxMuted: false, bgmVolume01: 0.33f, sfxVolume01: 0.77f, useTouchControls: false, autoSave: true);
+        setSvc.Save(); // Rolls current settings into m11_settings_config.json.bak
+        File.WriteAllText(settingsPath, "<<<CORRUPT_SETTINGS>>>");
+
+        var recoveredSetSvc = new SpikeSettingsService(settingsPath, null, true);
+        bool settingsBakRecovered =
+            File.Exists(settingsPath + ".corrupt") &&
+            recoveredSetSvc.Current.bgmMuted &&
+            !recoveredSetSvc.Current.sfxMuted &&
+            Mathf.Abs(recoveredSetSvc.Current.bgmVolume - 0.33f) < 0.0001f &&
+            Mathf.Abs(recoveredSetSvc.Current.sfxVolume - 0.77f) < 0.0001f &&
+            !recoveredSetSvc.Current.useTouchControls;
+
+        Check("M11: Corrupted primary settings_config.json preserves .corrupt and recovers intact settings from settings_config.json.bak",
+            settingsBakRecovered, ref pass, ref fail);
+
+        // 3) Stranded PvP crash escrow recovery on cold startup (!SpikeMetaSession.IsMetaMatchActive) + English fusion errors
+        SpikeMetaSession.ClearActiveMatch(resetNativeStats: false);
+        SpikeMetaDataService escrowSvc = CreateIsolatedService(tempDir, "m11_crash_escrow.json", seed: 1112);
+        escrowSvc.PlayerData.diamonds = 12;
+        bool staked = escrowSvc.TryBeginPvPStake(6, out _); // Persists diamonds=6, activePvpEscrowDiamonds=6 without active MetaSession
+        var crashReloadSvc = new SpikeMetaDataService(null, escrowSvc.SaveFilePath, enableDiskPersistence: true, randomSeed: 1112);
+        crashReloadSvc.EnsureInitialized();
+
+        bool fuseErrOk = !crashReloadSvc.CanFuseStoneTierUp("", out _, out _, out _, out string emptyFuseReason) &&
+                         !string.IsNullOrEmpty(emptyFuseReason) &&
+                         emptyFuseReason.IndexOf("stone", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        Check("M11: Cold startup (!IsMetaMatchActive) recovers stranded activePvpEscrowDiamonds (6+6==12, escrow->0) and stone fusion errors are localized in English",
+            staked &&
+            crashReloadSvc.PlayerData.diamonds == 12 &&
+            crashReloadSvc.PlayerData.activePvpEscrowDiamonds == 0 &&
+            fuseErrOk,
+            ref pass, ref fail);
+    }
+
+    // -------------------------------------------------------------------------
+    // M12 — Phase 5 UI/UX: useTouchControls CanvasGroup, Escape Modal Priority & Settings CloseX Discard vs Save
+    // -------------------------------------------------------------------------
+    private static void CheckM12_Phase5UiUxTouchToggleEscapePriorityAndSettingsDiscard(string tempDir, ref int pass, ref int fail)
+    {
+        const BindingFlags staticFlags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
+        FieldInfo settingsSingletonField = typeof(SpikeSettingsService).GetField("sharedInstance", staticFlags);
+        FieldInfo metaSingletonField = typeof(SpikeMetaDataService).GetField("sharedInstance", staticFlags);
+        PropertyInfo routerInstanceProp = typeof(SpikeSceneRouter).GetProperty("Instance", staticFlags);
+        PropertyInfo modalsInstanceProp = typeof(SpikeSharedModalsPresenter).GetProperty("Instance", staticFlags);
+        PropertyInfo layoutInstanceProp = typeof(ActionButtonLayoutController).GetProperty("Instance", staticFlags);
+
+        object prevSettingsSingleton = settingsSingletonField?.GetValue(null);
+        object prevMetaSingleton = metaSingletonField?.GetValue(null);
+        object prevRouterInstance = routerInstanceProp?.GetValue(null);
+        object prevModalsInstance = modalsInstanceProp?.GetValue(null);
+        object prevLayoutInstance = layoutInstanceProp?.GetValue(null);
+
+        string isoSettingsPath = Path.Combine(tempDir, "m12_settings_config.json");
+        var isoSettingsSvc = new SpikeSettingsService(isoSettingsPath, null, true);
+        isoSettingsSvc.UpdateAll(bgmMuted: false, sfxMuted: false, bgmVolume01: 0.80f, sfxVolume01: 0.85f, useTouchControls: true, autoSave: true);
+
+        SpikeMetaDataService isoMetaSvc = CreateIsolatedService(tempDir, "m12_player_data.json", seed: 1212);
+        GameObject tempRoot = new GameObject("M12_UiUxTestRoot") { hideFlags = HideFlags.HideAndDontSave };
+
+        try
+        {
+            settingsSingletonField?.SetValue(null, isoSettingsSvc);
+            metaSingletonField?.SetValue(null, isoMetaSvc);
+            UIButtonInputTest.SetLayoutEditMode(false);
+
+            // (a) useTouchControls CanvasGroup visibility toggle without destroying UIButtonInputTest + "SERVE" label
+            var hudCanvasGo = new GameObject("HudCanvas", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+            hudCanvasGo.transform.SetParent(tempRoot.transform, false);
+            Canvas hudCanvas = hudCanvasGo.GetComponent<Canvas>();
+            hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            var hudRootGo = new GameObject("SpikeActionButtons", typeof(RectTransform), typeof(ActionButtonLayoutController));
+            hudRootGo.transform.SetParent(hudCanvasGo.transform, false);
+            ActionButtonLayoutController layoutCtrl = hudRootGo.GetComponent<ActionButtonLayoutController>();
+
+            var testButtons = new UIButtonInputTest[8];
+            for (int i = 0; i < 8; i++)
+            {
+                int btnId = SpikeInputAdapter.UiBump + i;
+                var btnGo = new GameObject("Action_" + btnId, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(UIButtonInputTest));
+                btnGo.transform.SetParent(hudRootGo.transform, false);
+                UIButtonInputTest btn = btnGo.GetComponent<UIButtonInputTest>();
+                btn.Configure(btnId, btnId != SpikeInputAdapter.UiSlide);
+                testButtons[i] = btn;
+            }
+
+            layoutCtrl.Configure(hudCanvas, testButtons, 1f, null, null);
+            bool initialVisible = layoutCtrl.AreTouchControlsVisible &&
+                                  layoutCtrl.MovementSliderRect != null &&
+                                  Mathf.Approximately(layoutCtrl.MovementSliderRect.GetComponent<CanvasGroup>().alpha, 1f);
+
+            isoSettingsSvc.UpdateAll(false, false, 0.80f, 0.85f, useTouchControls: false, autoSave: true);
+            bool hiddenWhenKeysOnly = !layoutCtrl.AreTouchControlsVisible;
+            bool allButtonsPreservedAndZeroAlpha = true;
+            for (int i = 0; i < testButtons.Length; i++)
+            {
+                CanvasGroup cg = testButtons[i] != null ? testButtons[i].GetComponent<CanvasGroup>() : null;
+                allButtonsPreservedAndZeroAlpha &= testButtons[i] != null &&
+                                                   testButtons[i].gameObject.activeSelf &&
+                                                   cg != null &&
+                                                   Mathf.Approximately(cg.alpha, 0f) &&
+                                                   !cg.interactable &&
+                                                   !cg.blocksRaycasts;
+            }
+            CanvasGroup sliderCg = layoutCtrl.MovementSliderRect != null ? layoutCtrl.MovementSliderRect.GetComponent<CanvasGroup>() : null;
+            bool sliderHiddenViaCg = sliderCg != null &&
+                                     layoutCtrl.MovementSliderRect.gameObject.activeSelf &&
+                                     Mathf.Approximately(sliderCg.alpha, 0f) &&
+                                     !sliderCg.interactable &&
+                                     !sliderCg.blocksRaycasts;
+
+            UIButtonInputTest.SetLayoutEditMode(true);
+            bool shownInCustomUiEdit = layoutCtrl.AreTouchControlsVisible &&
+                                       sliderCg != null &&
+                                       Mathf.Approximately(sliderCg.alpha, 1f) &&
+                                       sliderCg.interactable &&
+                                       sliderCg.blocksRaycasts;
+            UIButtonInputTest.SetLayoutEditMode(false);
+            bool rehiddenAfterEdit = !layoutCtrl.AreTouchControlsVisible &&
+                                     sliderCg != null &&
+                                     Mathf.Approximately(sliderCg.alpha, 0f);
+
+            isoSettingsSvc.UpdateAll(false, false, 0.80f, 0.85f, useTouchControls: true, autoSave: true);
+            bool restoredWhenTouchOn = layoutCtrl.AreTouchControlsVisible &&
+                                       sliderCg != null &&
+                                       Mathf.Approximately(sliderCg.alpha, 1f) &&
+                                       sliderCg.interactable &&
+                                       sliderCg.blocksRaycasts;
+
+            Check("M12a: useTouchControls toggles action buttons (2..9) & MovementSlider via CanvasGroup (alpha 0/1, interactable, blocksRaycasts) without destroying/deactivating UIButtonInputTest, restores in CUSTOM UI, and Serve label is 'SERVE'",
+                string.Equals(P02ActionButtonBootstrap.ServeButtonLabel, "SERVE", StringComparison.Ordinal) &&
+                initialVisible && hiddenWhenKeysOnly && allButtonsPreservedAndZeroAlpha && sliderHiddenViaCg &&
+                shownInCustomUiEdit && rehiddenAfterEdit && restoredWhenTouchOn,
+                ref pass, ref fail);
+
+            // (b) Scene-local modal Escape priority & MainMenu Exit Confirmation
+            var modalsGo = new GameObject("SharedModals", typeof(RectTransform), typeof(SpikeSharedModalsPresenter));
+            modalsGo.transform.SetParent(tempRoot.transform, false);
+            SpikeSharedModalsPresenter modals = modalsGo.GetComponent<SpikeSharedModalsPresenter>();
+
+            RectTransform setRoot = CreateMinimalRect("SettingsModalRoot", modalsGo.transform, active: false);
+            Button closeXBtn = CreateMinimalButton("BtnCloseX", setRoot);
+            Slider bgmSld = CreateMinimalSlider("BgmSlider", setRoot, 0.80f);
+            Slider sfxSld = CreateMinimalSlider("SfxSlider", setRoot, 0.85f);
+            Button bgmMuteBtn = CreateMinimalButton("BtnBgmMute", setRoot);
+            Button sfxMuteBtn = CreateMinimalButton("BtnSfxMute", setRoot);
+            Button inputBtn = CreateMinimalButton("BtnInputScheme", setRoot);
+            Text inputTxt = CreateMinimalText("InputSchemeTxt", inputBtn.transform);
+            Button saveBtn = CreateMinimalButton("BtnSaveAndClose", setRoot);
+
+            RectTransform warnRoot = CreateMinimalRect("WarningModalRoot", modalsGo.transform, active: false);
+            Button warnClose = CreateMinimalButton("BtnWarnClose", warnRoot);
+            RectTransform confRoot = CreateMinimalRect("ConfirmModalRoot", modalsGo.transform, active: false);
+            Text confTitle = CreateMinimalText("ConfirmTitle", confRoot);
+            Text confBody = CreateMinimalText("ConfirmBody", confRoot);
+            Button confCancel = CreateMinimalButton("BtnConfirmCancel", confRoot);
+            Button confAccept = CreateMinimalButton("BtnConfirmAccept", confRoot);
+            Text confAcceptLbl = CreateMinimalText("ConfirmAcceptLabel", confAccept.transform);
+            RectTransform lvRoot = CreateMinimalRect("LevelUpModalRoot", modalsGo.transform, active: false);
+            Text lvTitle = CreateMinimalText("LevelUpTitle", lvRoot);
+            Text lvBody = CreateMinimalText("LevelUpBody", lvRoot);
+            Button lvCont = CreateMinimalButton("BtnLevelUpCont", lvRoot);
+
+            modals.AssignEditorReferences(
+                setRoot, null, closeXBtn,
+                bgmSld, null, null, bgmMuteBtn, null, null, null,
+                sfxSld, null, null, sfxMuteBtn, null, null, null,
+                inputBtn, null, inputTxt, null, saveBtn,
+                warnRoot, null, null, null, warnClose, null, null,
+                confRoot, null, confTitle, confBody, confCancel, confAccept, confAcceptLbl,
+                lvRoot, null, lvTitle, lvBody, lvCont);
+
+            var routerGo = new GameObject("MetaRouter", typeof(SpikeSceneRouter));
+            routerGo.transform.SetParent(tempRoot.transform, false);
+            SpikeSceneRouter router = routerGo.GetComponent<SpikeSceneRouter>();
+            router.AssignEditorReferences("PVE CAMPAIGN", null, modals);
+
+            var pveGo = new GameObject("PvEPresenter", typeof(RectTransform), typeof(PvECampaignScenePresenter));
+            pveGo.transform.SetParent(tempRoot.transform, false);
+            PvECampaignScenePresenter pvePresenter = pveGo.GetComponent<PvECampaignScenePresenter>();
+            RectTransform oppModalRoot = CreateMinimalRect("OppDetailsModal", pveGo.transform, active: true);
+            pvePresenter.AssignEditorReferences(
+                router, null, null, Array.Empty<CampaignStageTileRefs>(),
+                null, null, null, null, null,
+                null, null, default, null, null, null, default, null, null,
+                null, null, null, null, null, null,
+                oppModalRoot, null, null, null, default, default, default, default, null, null, null);
+            oppModalRoot.gameObject.SetActive(true);
+            SpikeSceneRouter.RegisterEscapeHandler(pvePresenter);
+
+            var shopGo = new GameObject("ShopPresenter", typeof(RectTransform), typeof(ShopScoutingScenePresenter));
+            shopGo.transform.SetParent(tempRoot.transform, false);
+            ShopScoutingScenePresenter shopPresenter = shopGo.GetComponent<ShopScoutingScenePresenter>();
+            RectTransform infoModal = CreateMinimalRect("InfoModal", shopGo.transform, active: true);
+            RectTransform singleModal = CreateMinimalRect("SingleModal", shopGo.transform, active: false);
+            RectTransform tenModal = CreateMinimalRect("TenModal", shopGo.transform, active: true);
+            shopPresenter.AssignEditorReferences(
+                router, null, default, null, null, null, Array.Empty<FeaturedBannerThumbRefs>(),
+                default, null, null, null, null, null, null, null, null, null,
+                infoModal, null, null, null, null, null, null, null, null,
+                Array.Empty<ScoutingOddsRowRefs>(), Array.Empty<ScoutingPoolCardRefs>(),
+                singleModal, null, null, default, null, null, null, null,
+                tenModal, null, Array.Empty<TenPullCardRefs>(), null, null, null);
+            infoModal.gameObject.SetActive(true);
+            tenModal.gameObject.SetActive(true);
+            SpikeSceneRouter.RegisterEscapeHandler(shopPresenter);
+
+            PropertyInfo lastNavProp = typeof(SpikeSceneRouter).GetProperty("LastEditModeNavigatedScene", staticFlags);
+            lastNavProp?.SetValue(null, null);
+
+            bool esc1 = router.HandleEscapeKey() && !tenModal.gameObject.activeSelf && infoModal.gameObject.activeSelf && oppModalRoot.gameObject.activeSelf && SpikeSceneRouter.LastEditModeNavigatedScene == null;
+            bool esc2 = router.HandleEscapeKey() && !infoModal.gameObject.activeSelf && oppModalRoot.gameObject.activeSelf && SpikeSceneRouter.LastEditModeNavigatedScene == null;
+            bool esc3 = router.HandleEscapeKey() && !oppModalRoot.gameObject.activeSelf && SpikeSceneRouter.LastEditModeNavigatedScene == null;
+            bool esc4NavigatesBack = router.HandleEscapeKey() && !string.IsNullOrEmpty(SpikeSceneRouter.LastEditModeNavigatedScene);
+
+            router.AssignEditorReferences("HOME", null, modals);
+            bool escMainMenuPromptsExit = router.HandleEscapeKey() &&
+                                          confRoot.gameObject.activeSelf &&
+                                          confTitle.text == SpikeSceneRouter.ExitGameDialogTitle;
+            bool escMainMenuCancelsExit = router.HandleEscapeKey() && !confRoot.gameObject.activeSelf;
+
+            SpikeSceneRouter.QueuePendingAccountLevelUp(3, 1);
+            bool levelUpShownOnHub = router.TryShowQueuedAccountLevelUpModal() &&
+                                     lvRoot.gameObject.activeSelf &&
+                                     lvTitle.text.Contains("03");
+            bool escClosesLevelUp = router.HandleEscapeKey() && !lvRoot.gameObject.activeSelf;
+
+            Check("M12b: Escape closes topmost scene-local modals (TenResult -> InfoModal -> OppDetailsModal) before GoBack(), opens 'EXIT GAME?' confirm on MainMenu, and surfaces queued Account Level-Up modal",
+                esc1 && esc2 && esc3 && esc4NavigatesBack &&
+                escMainMenuPromptsExit && escMainMenuCancelsExit &&
+                levelUpShownOnHub && escClosesLevelUp,
+                ref pass, ref fail);
+
+            // (c) Settings CloseX discard vs Save commit
+            isoSettingsSvc.UpdateAll(bgmMuted: false, sfxMuted: false, bgmVolume01: 0.80f, sfxVolume01: 0.85f, useTouchControls: true, autoSave: true);
+            isoMetaSvc.UpdateSettings(false, false, 0.80f, 0.85f, true);
+
+            modals.OpenSettingsModal();
+            bgmSld.value = 0.25f;
+            bgmMuteBtn.onClick.Invoke();
+            inputBtn.onClick.Invoke();
+            closeXBtn.onClick.Invoke();
+
+            bool closeXDiscarded = !setRoot.gameObject.activeSelf &&
+                                   !isoSettingsSvc.Current.bgmMuted &&
+                                   Mathf.Abs(isoSettingsSvc.Current.bgmVolume - 0.80f) < 0.001f &&
+                                   isoSettingsSvc.Current.useTouchControls;
+
+            modals.OpenSettingsModal();
+            bool reopenedCleanState = !isoSettingsSvc.Current.bgmMuted &&
+                                      Mathf.Abs(bgmSld.value - 0.80f) < 0.001f &&
+                                      inputTxt.text == "TOUCH + KEYS";
+            bgmSld.value = 0.35f;
+            bgmMuteBtn.onClick.Invoke();
+            inputBtn.onClick.Invoke();
+            saveBtn.onClick.Invoke();
+
+            bool saveCommitted = !setRoot.gameObject.activeSelf &&
+                                 isoSettingsSvc.Current.bgmMuted &&
+                                 Mathf.Abs(isoSettingsSvc.Current.bgmVolume - 0.35f) < 0.001f &&
+                                 !isoSettingsSvc.Current.useTouchControls;
+
+            Check("M12c: Settings CloseX discards unsaved slider/mute/useTouchControls edits while SaveAndCloseBtn commits them cleanly",
+                closeXDiscarded && reopenedCleanState && saveCommitted,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            UIButtonInputTest.SetLayoutEditMode(false);
+            SpikeSceneRouter.ClearPendingAccountLevelUp();
+            if (tempRoot != null)
+            {
+                UnityEngine.Object.DestroyImmediate(tempRoot);
+            }
+            settingsSingletonField?.SetValue(null, prevSettingsSingleton);
+            metaSingletonField?.SetValue(null, prevMetaSingleton);
+            routerInstanceProp?.SetValue(null, prevRouterInstance);
+            modalsInstanceProp?.SetValue(null, prevModalsInstance);
+            layoutInstanceProp?.SetValue(null, prevLayoutInstance);
+            SpikeMetaAudioController.SyncVolumesFromSave();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // M13 — Phase 6 & 7: NightTicketUiMotion Settle Safety & CharacterVisualProfile Differentiation
+    // -------------------------------------------------------------------------
+    private static void CheckM13_UiMotionSettleSafetyAndCharacterVisualIdentity(string tempDir, ref int pass, ref int fail)
+    {
+        SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m13_visual_motion.json", seed: 1313);
+        GameObject probeRoot = new GameObject("M13_MotionProbeRoot") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            // (a) NightTicketUiMotion EditMode instant-settle safety, authoritative balance/bar values, and curve invariants
+            bool immediateInEditMode = !Application.isPlaying
+                ? NightTicketUiMotion.ShouldSettleImmediately()
+                : true;
+
+            Text goldTxt = CreateMinimalText("GoldText", probeRoot.transform);
+            Text diaTxt = CreateMinimalText("DiamondText", probeRoot.transform);
+            RectTransform barFill = CreateMinimalRect("StatBarFill", probeRoot.transform, active: true);
+            barFill.anchorMax = new Vector2(0.15f, 1f);
+
+            RectTransform cardRt = CreateMinimalRect("GachaCardProbe", probeRoot.transform, active: true);
+            CanvasGroup cardCg = cardRt.gameObject.AddComponent<CanvasGroup>();
+            cardCg.alpha = 0f;
+            cardRt.localScale = new Vector3(0.05f, 0.9f, 1f);
+
+            RectTransform starRt = CreateMinimalRect("VictoryStarProbe", probeRoot.transform, active: true);
+
+            RectTransform modalRoot = CreateMinimalRect("ModalRootProbe", probeRoot.transform, active: true);
+            RectTransform modalCard = CreateMinimalRect("ModalCardProbe", modalRoot, active: true);
+            MetaModalEntranceAnimator modalAnim = MetaModalEntranceAnimator.Attach(modalCard, new Vector2(0f, 12f));
+
+            bool prevForce = NightTicketUiMotion.ForceImmediateSettleForTests;
+            NightTicketUiMotion.ForceImmediateSettleForTests = true;
+            try
+            {
+                NightTicketUiMotion.RollCurrencyInt(goldTxt, 1000, 12500, MetaNumberFormatMode.CompactKiloMega);
+                NightTicketUiMotion.RollCurrencyInt(diaTxt, 2, 1234, MetaNumberFormatMode.ThousandsN0);
+                NightTicketUiMotion.TweenBarAnchorMaxX(barFill, 0.15f, 0.85f);
+                NightTicketUiMotion.PlayCardFlipReveal(cardRt, cardCg, delay: 0.18f);
+                NightTicketUiMotion.PlayStampScale(starRt, delay: 0.15f);
+                modalAnim.PlayEntrance();
+                MetaModalEntranceAnimator.CloseModal(modalRoot, modalAnim);
+            }
+            finally
+            {
+                NightTicketUiMotion.ForceImmediateSettleForTests = prevForce;
+            }
+
+            bool exactCurrencyAndBarSettle =
+                string.Equals(goldTxt.text, "12.5K", StringComparison.Ordinal) &&
+                string.Equals(diaTxt.text, 1234.ToString("N0"), StringComparison.Ordinal) &&
+                Mathf.Abs(barFill.anchorMax.x - 0.85f) < 0.0001f &&
+                (cardRt.localScale - Vector3.one).sqrMagnitude < 0.0001f &&
+                Mathf.Abs(cardCg.alpha - 1f) < 0.0001f &&
+                (starRt.localScale - Vector3.one).sqrMagnitude < 0.0001f &&
+                !modalRoot.gameObject.activeSelf &&
+                !modalAnim.IsClosing &&
+                (modalCard.localScale - Vector3.one).sqrMagnitude < 0.0001f;
+
+            bool curvesValid =
+                Mathf.Abs(NightTicketUiMotion.EvaluateEaseInQuad(0f) - 0f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateEaseInQuad(1f) - 1f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateEaseOutCubic(0f) - 0f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateEaseOutCubic(1f) - 1f) < 0.0001f &&
+                NightTicketUiMotion.EvaluateEaseOutBack(0.60f) > 1.0f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateEaseOutBack(1f) - 1f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateCardFlipScaleX(0f) - 0.05f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateCardFlipScaleX(0.72f) - 1.06f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateCardFlipScaleX(1f) - 1f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateStampBounce(0f, 1.85f, 0.94f) - 1.85f) < 0.0001f &&
+                Mathf.Abs(NightTicketUiMotion.EvaluateStampBounce(1f, 1.85f, 0.94f) - 1f) < 0.0001f;
+
+            Check("M13a: NightTicketUiMotion & MetaModalEntranceAnimator enforce EditMode instant-settle safety, exact authoritative currency/bar/scale/alpha values, and valid curve boundaries",
+                immediateInEditMode && exactCurrencyAndBarSettle && curvesValid,
+                ref pass, ref fail);
+
+            // (b) CharacterVisualProfile non-null & distinct poses/accents across WS vs MB vs Se, Featured Thumbs, 8 PvE Bosses, and 6 PvP Rivals
+            BaseDataRoot baseData = svc.BaseData;
+            List<CharacterBaseData> chars = baseData.characters;
+            bool allCharsNonNull = chars != null && chars.Count == 18;
+            CharacterBaseData sampleWs = null;
+            CharacterBaseData sampleMb = null;
+            CharacterBaseData sampleSe = null;
+
+            var distinctCatalogPoses = new HashSet<Sprite>();
+            var distinctCatalogPortraits = new HashSet<Sprite>();
+
+            if (chars != null)
+            {
+                for (int i = 0; i < chars.Count; i++)
+                {
+                    CharacterBaseData ch = chars[i];
+                    CharacterVisualProfile prof = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, ch);
+                    allCharsNonNull &= prof.fullPoseSprite != null &&
+                                       prof.portraitSprite != null &&
+                                       !string.IsNullOrEmpty(prof.classFullLabel) &&
+                                       !string.IsNullOrEmpty(prof.jerseyTag);
+                    if (prof.fullPoseSprite != null) distinctCatalogPoses.Add(prof.fullPoseSprite);
+                    if (prof.portraitSprite != null) distinctCatalogPortraits.Add(prof.portraitSprite);
+
+                    if (sampleWs == null && string.Equals(ch.DisplayClassCode, "WS", StringComparison.OrdinalIgnoreCase)) sampleWs = ch;
+                    else if (sampleMb == null && string.Equals(ch.DisplayClassCode, "MB", StringComparison.OrdinalIgnoreCase)) sampleMb = ch;
+                    else if (sampleSe == null && string.Equals(ch.DisplayClassCode, "Se", StringComparison.OrdinalIgnoreCase)) sampleSe = ch;
+                }
+            }
+
+            CharacterVisualProfile wsProf = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, sampleWs);
+            CharacterVisualProfile mbProf = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, sampleMb);
+            CharacterVisualProfile seProf = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, sampleSe);
+
+            bool roleClassesDistinct =
+                sampleWs != null && sampleMb != null && sampleSe != null &&
+                !ReferenceEquals(wsProf.fullPoseSprite, mbProf.fullPoseSprite) &&
+                !ReferenceEquals(wsProf.fullPoseSprite, seProf.fullPoseSprite) &&
+                !ReferenceEquals(mbProf.fullPoseSprite, seProf.fullPoseSprite) &&
+                !ReferenceEquals(wsProf.portraitSprite, mbProf.portraitSprite) &&
+                !ReferenceEquals(wsProf.portraitSprite, seProf.portraitSprite) &&
+                !ReferenceEquals(mbProf.portraitSprite, seProf.portraitSprite) &&
+                wsProf.spotlightAuraColor != mbProf.spotlightAuraColor &&
+                wsProf.spotlightAuraColor != seProf.spotlightAuraColor &&
+                !string.Equals(wsProf.classFullLabel, mbProf.classFullLabel, StringComparison.Ordinal) &&
+                !string.Equals(wsProf.classFullLabel, seProf.classFullLabel, StringComparison.Ordinal);
+
+            var featuredThumbPortraits = new HashSet<Sprite>();
+            if (chars != null && chars.Count >= 4)
+            {
+                for (int t = 0; t < 4; t++)
+                {
+                    CharacterBaseData tb = chars[chars.Count - 1 - t];
+                    CharacterVisualProfile tp = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, tb, slotSalt: t);
+                    if (tp.portraitSprite != null) featuredThumbPortraits.Add(tp.portraitSprite);
+                }
+            }
+
+            var stageBossSprites = new HashSet<Sprite>();
+            var stageBossAuras = new HashSet<Color32>();
+            bool allBossesValid = baseData.stages != null && baseData.stages.Count == 8;
+            if (baseData.stages != null)
+            {
+                for (int i = 0; i < baseData.stages.Count; i++)
+                {
+                    CharacterVisualProfile bp = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(baseData, baseData.stages[i]);
+                    allBossesValid &= bp.fullPoseSprite != null && !string.IsNullOrEmpty(bp.classFullLabel);
+                    if (bp.fullPoseSprite != null) stageBossSprites.Add(bp.fullPoseSprite);
+                    stageBossAuras.Add(bp.spotlightAuraColor);
+                }
+            }
+
+            var pvpRivalSprites = new HashSet<Sprite>();
+            var pvpRivalAuras = new HashSet<Color32>();
+            bool allRivalsValid = baseData.pvpRivals != null && baseData.pvpRivals.Count == 6;
+            if (baseData.pvpRivals != null)
+            {
+                for (int i = 0; i < baseData.pvpRivals.Count; i++)
+                {
+                    CharacterVisualProfile rp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, baseData.pvpRivals[i], i);
+                    allRivalsValid &= rp.fullPoseSprite != null && !string.IsNullOrEmpty(rp.classFullLabel);
+                    if (rp.fullPoseSprite != null) pvpRivalSprites.Add(rp.fullPoseSprite);
+                    pvpRivalAuras.Add(rp.spotlightAuraColor);
+                }
+            }
+
+            SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "S", out Color sAura, out bool sHigh, out bool sRank);
+            SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "A+", out _, out bool aPlusHigh, out bool aPlusSRank);
+            SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "D", out _, out bool dHigh, out _);
+
+            Check($"M13b: CharacterVisualProfile resolves non-null distinct poses/portraits/auras across WS/MB/Se (poses={distinctCatalogPoses.Count}, portraits={distinctCatalogPortraits.Count}, thumbs={featuredThumbPortraits.Count}/4), PvE Bosses ({stageBossSprites.Count}/8), PvP Rivals ({pvpRivalSprites.Count}/6), and High-Rarity Gacha feedback",
+                allCharsNonNull &&
+                roleClassesDistinct &&
+                distinctCatalogPoses.Count >= 6 &&
+                distinctCatalogPortraits.Count >= 5 &&
+                featuredThumbPortraits.Count == 4 &&
+                allBossesValid && stageBossSprites.Count == 8 && stageBossAuras.Count >= 6 &&
+                allRivalsValid && pvpRivalSprites.Count == 6 && pvpRivalAuras.Count == 6 &&
+                sHigh && sRank && sAura == SpikeMetaVisualFactory.HighRaritySolarGold &&
+                aPlusHigh && !aPlusSRank && !dHigh,
+                ref pass, ref fail);
+        }
+        finally
+        {
+            if (probeRoot != null)
+            {
+                UnityEngine.Object.DestroyImmediate(probeRoot);
+            }
+        }
+    }
+
+    private static RectTransform CreateMinimalRect(string name, Transform parent, bool active)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        go.SetActive(active);
+        return go.GetComponent<RectTransform>();
+    }
+
+    private static Button CreateMinimalButton(string name, Transform parent)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
+        return go.GetComponent<Button>();
+    }
+
+    private static Text CreateMinimalText(string name, Transform parent)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        go.transform.SetParent(parent, false);
+        return go.GetComponent<Text>();
+    }
+
+    private static Slider CreateMinimalSlider(string name, Transform parent, float initialVal)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Slider));
+        go.transform.SetParent(parent, false);
+        Slider s = go.GetComponent<Slider>();
+        s.minValue = 0f;
+        s.maxValue = 1f;
+        s.SetValueWithoutNotify(initialVal);
+        return s;
+    }
+
     private static int CountOverflowInBatch(BatchRecruitmentOutcome batch)
     {
         if (batch?.results == null) return 0;
@@ -1892,11 +2495,18 @@ public static class P05MetaProgressionAcceptanceTests
 
     private const string BackupCapturedSessionKey = "SpikeP05_BackupCaptured";
     private const string BackupExistedSessionKey = "SpikeP05_BackupExisted";
+    private const string SaveBakBackupExistedSessionKey = "SpikeP05_SaveBakBackupExisted";
     private const string SettingsBackupExistedSessionKey = "SpikeP05_SettingsBackupExisted";
+    private const string SettingsBakBackupExistedSessionKey = "SpikeP05_SettingsBakBackupExisted";
 
     private static string GetTempBackupFilePath()
     {
         return Path.Combine(Path.GetTempPath(), "SpikeMetaQa_RealPlayerSaveBackup.json");
+    }
+
+    private static string GetTempSaveBakBackupFilePath()
+    {
+        return Path.Combine(Path.GetTempPath(), "SpikeMetaQa_RealPlayerSaveBakBackup.json");
     }
 
     private static string GetTempSettingsBackupFilePath()
@@ -1904,22 +2514,37 @@ public static class P05MetaProgressionAcceptanceTests
         return Path.Combine(Path.GetTempPath(), "SpikeMetaQa_RealSettingsBackup.json");
     }
 
+    private static string GetTempSettingsBakBackupFilePath()
+    {
+        return Path.Combine(Path.GetTempPath(), "SpikeMetaQa_RealSettingsBakBackup.json");
+    }
+
     private static void BackupRealPlayerSaveAndResetSingleton()
     {
         _realSavePath = Path.Combine(Application.persistentDataPath, SpikeMetaDataService.PlayerSaveFileName);
         _realSaveExisted = File.Exists(_realSavePath);
         _realSaveBytes = _realSaveExisted ? File.ReadAllBytes(_realSavePath) : null;
+        string realSaveBakPath = _realSavePath + ".bak";
+        bool realSaveBakExisted = File.Exists(realSaveBakPath);
+        byte[] realSaveBakBytes = realSaveBakExisted ? File.ReadAllBytes(realSaveBakPath) : null;
 
         _realSettingsPath = Path.Combine(Application.persistentDataPath, SpikeSettingsService.SettingsFileName);
         _realSettingsExisted = File.Exists(_realSettingsPath);
         _realSettingsBytes = _realSettingsExisted ? File.ReadAllBytes(_realSettingsPath) : null;
+        string realSettingsBakPath = _realSettingsPath + ".bak";
+        bool realSettingsBakExisted = File.Exists(realSettingsBakPath);
+        byte[] realSettingsBakBytes = realSettingsBakExisted ? File.ReadAllBytes(realSettingsBakPath) : null;
         _backupCaptured = true;
 
         SessionState.SetBool(BackupCapturedSessionKey, true);
         SessionState.SetBool(BackupExistedSessionKey, _realSaveExisted);
+        SessionState.SetBool(SaveBakBackupExistedSessionKey, realSaveBakExisted);
         SessionState.SetBool(SettingsBackupExistedSessionKey, _realSettingsExisted);
+        SessionState.SetBool(SettingsBakBackupExistedSessionKey, realSettingsBakExisted);
         string tempBackupPath = GetTempBackupFilePath();
+        string tempSaveBakPath = GetTempSaveBakBackupFilePath();
         string tempSettingsBackupPath = GetTempSettingsBackupFilePath();
+        string tempSettingsBakPath = GetTempSettingsBakBackupFilePath();
         try
         {
             if (_realSaveExisted && _realSaveBytes != null)
@@ -1927,16 +2552,30 @@ public static class P05MetaProgressionAcceptanceTests
             else if (File.Exists(tempBackupPath))
                 File.Delete(tempBackupPath);
 
+            if (realSaveBakExisted && realSaveBakBytes != null)
+                File.WriteAllBytes(tempSaveBakPath, realSaveBakBytes);
+            else if (File.Exists(tempSaveBakPath))
+                File.Delete(tempSaveBakPath);
+
             if (_realSettingsExisted && _realSettingsBytes != null)
                 File.WriteAllBytes(tempSettingsBackupPath, _realSettingsBytes);
             else if (File.Exists(tempSettingsBackupPath))
                 File.Delete(tempSettingsBackupPath);
+
+            if (realSettingsBakExisted && realSettingsBakBytes != null)
+                File.WriteAllBytes(tempSettingsBakPath, realSettingsBakBytes);
+            else if (File.Exists(tempSettingsBakPath))
+                File.Delete(tempSettingsBakPath);
         }
         catch { }
 
         if (_realSaveExisted)
         {
             try { File.Delete(_realSavePath); } catch { }
+        }
+        if (realSaveBakExisted)
+        {
+            try { File.Delete(realSaveBakPath); } catch { }
         }
         ResetMetaServiceSingleton();
     }
@@ -1955,9 +2594,13 @@ public static class P05MetaProgressionAcceptanceTests
         if (captured)
         {
             bool existed = _backupCaptured ? _realSaveExisted : SessionState.GetBool(BackupExistedSessionKey, false);
+            bool saveBakExisted = SessionState.GetBool(SaveBakBackupExistedSessionKey, false);
             bool settingsExisted = _backupCaptured ? _realSettingsExisted : SessionState.GetBool(SettingsBackupExistedSessionKey, false);
+            bool settingsBakExisted = SessionState.GetBool(SettingsBakBackupExistedSessionKey, false);
             string tempBackupPath = GetTempBackupFilePath();
+            string tempSaveBakPath = GetTempSaveBakBackupFilePath();
             string tempSettingsBackupPath = GetTempSettingsBackupFilePath();
+            string tempSettingsBakPath = GetTempSettingsBakBackupFilePath();
             try
             {
                 byte[] bytesToRestore = _realSaveBytes;
@@ -1976,6 +2619,16 @@ public static class P05MetaProgressionAcceptanceTests
                     File.Delete(savePath);
                 }
 
+                string saveBakPath = savePath + ".bak";
+                if (saveBakExisted && File.Exists(tempSaveBakPath))
+                {
+                    File.WriteAllBytes(saveBakPath, File.ReadAllBytes(tempSaveBakPath));
+                }
+                else if (!saveBakExisted && File.Exists(saveBakPath))
+                {
+                    File.Delete(saveBakPath);
+                }
+
                 byte[] settingsBytesToRestore = _realSettingsBytes;
                 if (settingsBytesToRestore == null && settingsExisted && File.Exists(tempSettingsBackupPath))
                     settingsBytesToRestore = File.ReadAllBytes(tempSettingsBackupPath);
@@ -1988,10 +2641,24 @@ public static class P05MetaProgressionAcceptanceTests
                     File.WriteAllBytes(settingsPath, settingsBytesToRestore);
                 }
 
+                string settingsBakPath = settingsPath + ".bak";
+                if (settingsBakExisted && File.Exists(tempSettingsBakPath))
+                {
+                    File.WriteAllBytes(settingsBakPath, File.ReadAllBytes(tempSettingsBakPath));
+                }
+                else if (!settingsBakExisted && File.Exists(settingsBakPath))
+                {
+                    File.Delete(settingsBakPath);
+                }
+
                 if (File.Exists(tempBackupPath))
                     File.Delete(tempBackupPath);
+                if (File.Exists(tempSaveBakPath))
+                    File.Delete(tempSaveBakPath);
                 if (File.Exists(tempSettingsBackupPath))
                     File.Delete(tempSettingsBackupPath);
+                if (File.Exists(tempSettingsBakPath))
+                    File.Delete(tempSettingsBakPath);
             }
             catch (Exception ex)
             {
@@ -2004,7 +2671,9 @@ public static class P05MetaProgressionAcceptanceTests
                 _realSettingsBytes = null;
                 SessionState.SetBool(BackupCapturedSessionKey, false);
                 SessionState.SetBool(BackupExistedSessionKey, false);
+                SessionState.SetBool(SaveBakBackupExistedSessionKey, false);
                 SessionState.SetBool(SettingsBackupExistedSessionKey, false);
+                SessionState.SetBool(SettingsBakBackupExistedSessionKey, false);
                 ResetMetaServiceSingleton();
                 ResetSettingsServiceSingleton();
             }

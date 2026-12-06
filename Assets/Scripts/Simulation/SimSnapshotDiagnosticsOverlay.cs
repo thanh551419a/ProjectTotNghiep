@@ -1,9 +1,10 @@
-using System;
+using UnityEngine;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.IO;
 using System.Linq;
 using System.Text;
-using UnityEngine;
 using Native.Snapshot;
+#endif
 
 namespace Simulation
 {
@@ -13,14 +14,17 @@ namespace Simulation
     ///        tick-scoped intents, landing prediction).
     ///   F2 : dump the complete received snapshot of the current tick (raw native JSON +
     ///        flattened field list + validation report) to Application.persistentDataPath.
-    /// Read-only: never writes to the simulation.
+    /// Read-only: never writes to the simulation. Stripped in Release builds.
     /// </summary>
     public class SimSnapshotDiagnosticsOverlay : MonoBehaviour
     {
+#pragma warning disable 0414
         [SerializeField] private bool visible;
         [SerializeField] private KeyCode toggleKey = KeyCode.F1;
         [SerializeField] private KeyCode dumpKey = KeyCode.F2;
+#pragma warning restore 0414
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private SpikeSimulationManager manager;
         private Vector2 scroll;
         private string lastDumpPath;
@@ -37,10 +41,18 @@ namespace Simulation
             // Diagnostics-only JSON fetch: never part of the per-tick gameplay path unless the overlay is shown.
             if (visible && manager != null) manager.RefreshDiagnosticsSnapshot();
         }
+#else
+        private void Awake()
+        {
+            visible = false;
+            enabled = false;
+        }
+#endif
 
-        /// <summary>Writes the complete current snapshot to disk; returns the file path (or null).</summary>
+        /// <summary>Writes the complete current snapshot to disk in Editor/Development builds; returns null in Release builds.</summary>
         public string DumpCurrentSnapshot()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (manager == null) manager = GetComponent<SpikeSimulationManager>();
             if (manager != null) manager.RefreshDiagnosticsSnapshot();
             var snap = manager != null ? manager.DecodedSnapshot : null;
@@ -66,8 +78,12 @@ namespace Simulation
 
             Debug.Log($"[SimSnapshotDiagnostics] Dumped complete snapshot tick {snap.Tick} to {basePath}.json (+ .fields.txt)");
             return basePath + ".json";
+#else
+            return null;
+#endif
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void OnGUI()
         {
             if (!visible || manager == null) return;
@@ -137,5 +153,6 @@ namespace Simulation
             if (rich == null) rich = new GUIStyle(GUI.skin.label) { richText = true };
             return rich;
         }
+#endif
     }
 }

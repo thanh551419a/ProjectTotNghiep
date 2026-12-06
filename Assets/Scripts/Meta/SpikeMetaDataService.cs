@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using Spike.UI.Meta;
 
 namespace Spike.Meta
 {
@@ -69,6 +70,8 @@ namespace Spike.Meta
                 return playerData;
             }
         }
+
+        public PlayerSaveData CurrentSave => PlayerData;
 
         public string SaveFilePath => !string.IsNullOrEmpty(customSavePath)
             ? customSavePath
@@ -171,19 +174,19 @@ namespace Spike.Meta
         private void LoadOrCreatePlayerData()
         {
             string path = SaveFilePath;
+            bool recoveredFromBackup = false;
+
             if (persistToDisk && File.Exists(path))
             {
-                try
+                if (!TryParsePlayerSaveFile(path, out playerData))
                 {
-                    string raw = File.ReadAllText(path, Encoding.UTF8);
-                    if (!string.IsNullOrWhiteSpace(raw))
+                    PreserveCorruptSaveFile(path);
+                    string bakPath = path + ".bak";
+                    if (File.Exists(bakPath) && TryParsePlayerSaveFile(bakPath, out playerData))
                     {
-                        playerData = JsonUtility.FromJson<PlayerSaveData>(raw);
+                        recoveredFromBackup = true;
+                        Debug.LogWarning("[SpikeMetaDataService] Recovered player_data.json from .bak backup.");
                     }
-                }
-                catch
-                {
-                    playerData = null;
                 }
             }
 
@@ -197,14 +200,78 @@ namespace Spike.Meta
             else
             {
                 bool migrated = playerData.saveVersion < PlayerSaveData.CurrentSaveVersion;
+                bool recoveredEscrow = RecoverStrandedPvpEscrowOnStartup(playerData);
                 SanitizeLoadedPlayerData(playerData);
                 initialized = true;
-                if (migrated && persistToDisk)
+                if ((migrated || recoveredFromBackup || recoveredEscrow) && persistToDisk)
                 {
                     WritePlayerDataToDisk();
                     OnPlayerDataChanged?.Invoke();
                 }
             }
+        }
+
+        private static bool TryParsePlayerSaveFile(string filePath, out PlayerSaveData parsed)
+        {
+            parsed = null;
+            try
+            {
+                string raw = File.ReadAllText(filePath, Encoding.UTF8);
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return false;
+                }
+
+                string trimmed = raw.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+                if (!trimmed.StartsWith("{", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                parsed = JsonUtility.FromJson<PlayerSaveData>(raw);
+                return parsed != null;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeMetaDataService] Failed to parse save file '" + filePath + "': " + ex.Message);
+                parsed = null;
+                return false;
+            }
+        }
+
+        private static void PreserveCorruptSaveFile(string filePath)
+        {
+            try
+            {
+                if (File.Exists(filePath))
+                {
+                    string corruptPath = filePath + ".corrupt";
+                    File.Copy(filePath, corruptPath, overwrite: true);
+                    File.Delete(filePath);
+                    Debug.LogWarning("[SpikeMetaDataService] Preserved corrupted player_data.json as " + corruptPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeMetaDataService] Failed to preserve corrupted player_data.json: " + ex.Message);
+            }
+        }
+
+        private bool RecoverStrandedPvpEscrowOnStartup(PlayerSaveData save)
+        {
+            if (save == null || save.activePvpEscrowDiamonds <= 0 || SpikeMetaSession.IsMetaMatchActive)
+            {
+                return false;
+            }
+
+            int maxStake = baseData?.matchRules != null && baseData.matchRules.pvpMaxStake > 0
+                ? baseData.matchRules.pvpMaxStake
+                : 10;
+            int recoveredDiamonds = Mathf.Clamp(save.activePvpEscrowDiamonds, 0, maxStake);
+            save.diamonds = Mathf.Max(0, save.diamonds) + recoveredDiamonds;
+            save.activePvpEscrowDiamonds = 0;
+            Debug.LogWarning($"[SpikeMetaDataService] Recovered stranded PvP escrow ({recoveredDiamonds} Diamonds) on startup load.");
+            return true;
         }
 
         public PlayerSaveData BuildDefaultNewPlayerSave()
@@ -220,6 +287,7 @@ namespace Spike.Meta
                 bgmVolume = 0.80f,
                 sfxVolume = 0.85f,
                 useTouchControls = true,
+                hasCompletedTutorial = false,
                 activePvpEscrowDiamonds = 0,
                 ownedCharacters = new List<OwnedCharacterData>(),
                 breakthroughMaterials = new List<BreakthroughMaterialEntry>(),
@@ -264,6 +332,7 @@ namespace Spike.Meta
             if (save.gold < 0) save.gold = 0;
             if (save.upgradeExp < 0) save.upgradeExp = 0;
             if (save.diamonds < 0) save.diamonds = 0;
+            if (save.activePvpEscrowDiamonds < 0) save.activePvpEscrowDiamonds = 0;
             save.bgmVolume = Mathf.Clamp01(save.bgmVolume);
             save.sfxVolume = Mathf.Clamp01(save.sfxVolume);
             if (save.ownedCharacters == null) save.ownedCharacters = new List<OwnedCharacterData>();
@@ -305,14 +374,29 @@ namespace Spike.Meta
                 int rawSpentSpd = Mathf.Max(0, owned.spentSpdPoints);
                 int rawSpentJmp = Mathf.Max(0, owned.spentJmpPoints);
 
-                if (!isLegacySave &&
-                    rawSpentAtk == 0 && rawSpentDef == 0 && rawSpentSpd == 0 && rawSpentJmp == 0 &&
-                    owned.level > 1)
+                if (rawSpentAtk == 0 && rawSpentDef == 0 && rawSpentSpd == 0 && rawSpentJmp == 0 &&
+                    (owned.level > 1 || isLegacySave))
                 {
-                    rawSpentAtk = Mathf.Max(0, owned.attack - baseChar.baseAttack - owned.bonusAtkFromBt);
-                    rawSpentDef = Mathf.Max(0, owned.defense - baseChar.baseDefense - owned.bonusDefFromBt);
-                    rawSpentSpd = Mathf.Max(0, owned.speed - baseChar.baseSpeed - owned.bonusSpdFromBt);
-                    rawSpentJmp = Mathf.Max(0, owned.jump - baseChar.baseJump - owned.bonusJmpFromBt);
+                    int deltaAtk = Mathf.Max(0, owned.attack - baseChar.baseAttack - owned.bonusAtkFromBt);
+                    int deltaDef = Mathf.Max(0, owned.defense - baseChar.baseDefense - owned.bonusDefFromBt);
+                    int deltaSpd = Mathf.Max(0, owned.speed - baseChar.baseSpeed - owned.bonusSpdFromBt);
+                    int deltaJmp = Mathf.Max(0, owned.jump - baseChar.baseJump - owned.bonusJmpFromBt);
+
+                    // Reset over-cap/over-pool legacy v1 (+1 scheme) prototypes to base + BT, while preserving valid upgraded v1 characters.
+                    bool legacyOverCap = isLegacySave && (
+                        baseChar.baseAttack + deltaAtk > pointCap ||
+                        baseChar.baseDefense + deltaDef > pointCap ||
+                        baseChar.baseSpeed + deltaSpd > pointCap ||
+                        baseChar.baseJump + deltaJmp > pointCap ||
+                        deltaAtk + deltaDef + deltaSpd + deltaJmp > maxPool);
+
+                    if (!legacyOverCap)
+                    {
+                        rawSpentAtk = deltaAtk;
+                        rawSpentDef = deltaDef;
+                        rawSpentSpd = deltaSpd;
+                        rawSpentJmp = deltaJmp;
+                    }
                 }
 
                 int spentAtk = FloorToStepMultiple(Mathf.Min(rawSpentAtk, Mathf.Max(0, pointCap - baseChar.baseAttack)), stepPoints);
@@ -348,6 +432,18 @@ namespace Spike.Meta
 
             save.saveVersion = PlayerSaveData.CurrentSaveVersion;
             EnsureStageProgressEntries(save);
+            if (isLegacySave && !save.hasCompletedTutorial && save.stageProgress != null)
+            {
+                for (int i = 0; i < save.stageProgress.Count; i++)
+                {
+                    StageProgressData sp = save.stageProgress[i];
+                    if (sp != null && (sp.clearCount > 0 || sp.bestStars > 0))
+                    {
+                        save.hasCompletedTutorial = true;
+                        break;
+                    }
+                }
+            }
         }
 
         private int GetConfiguredStepPoints()
@@ -408,6 +504,8 @@ namespace Spike.Meta
             OnPlayerDataChanged?.Invoke();
         }
 
+        public void Save() => SavePlayerData();
+
         private void WritePlayerDataToDisk()
         {
             if (persistToDisk && playerData != null)
@@ -419,7 +517,20 @@ namespace Spike.Meta
                     if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                         Directory.CreateDirectory(dir);
                     string json = JsonUtility.ToJson(playerData, prettyPrint: true);
-                    File.WriteAllText(path, json, Encoding.UTF8);
+                    string tmpPath = path + ".tmp";
+                    string bakPath = path + ".bak";
+
+                    File.WriteAllText(tmpPath, json, Encoding.UTF8);
+                    if (File.Exists(path) && new FileInfo(path).Length > 0)
+                    {
+                        File.Copy(path, bakPath, overwrite: true);
+                    }
+                    File.Copy(tmpPath, path, overwrite: true);
+                    File.Delete(tmpPath);
+                    if (!File.Exists(bakPath))
+                    {
+                        File.Copy(path, bakPath, overwrite: true);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -1006,7 +1117,7 @@ namespace Spike.Meta
 
             if (string.IsNullOrWhiteSpace(sourceMaterialKey))
             {
-                blockReason = "Chưa chọn loại đá nguồn.";
+                blockReason = "No source stone selected.";
                 return false;
             }
 
@@ -1025,7 +1136,7 @@ namespace Spike.Meta
 
             if (!TryGetNextStoneRarity(srcRarity, out string nextRar))
             {
-                blockReason = $"Đá [{pos} - {srcRarity}] đã ở phẩm chất tối đa, không thể ghép cao hơn.";
+                blockReason = $"[{pos} - {srcRarity}] is already at maximum rarity and cannot be fused higher.";
                 return false;
             }
 
@@ -1036,7 +1147,7 @@ namespace Spike.Meta
 
             if (maxCraftableBatches <= 0)
             {
-                blockReason = $"Cần tối thiểu {StoneFusionCostPerUnit} viên [{pos} - {srcRarity}] để ghép thành 1 viên [{targetMaterialKey}] (Hiện có: {owned}/{StoneFusionCostPerUnit}).";
+                blockReason = $"Requires at least {StoneFusionCostPerUnit}x [{pos} - {srcRarity}] to fuse into 1x [{targetMaterialKey}] (Owned: {owned}/{StoneFusionCostPerUnit}).";
                 return false;
             }
 
@@ -1052,7 +1163,7 @@ namespace Spike.Meta
             if (batchCount <= 0)
             {
                 result.success = false;
-                result.errorMessage = "Số lần ghép phải lớn hơn 0.";
+                result.errorMessage = "Fusion batch count must be greater than 0.";
                 return false;
             }
 

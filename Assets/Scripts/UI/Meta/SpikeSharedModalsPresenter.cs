@@ -76,6 +76,18 @@ namespace Spike.UI.Meta
         private Action pendingConfirmAction;
 
         public RectTransform SettingsModalRoot => settingsModalRoot;
+        public RectTransform WarningModalRoot => warningModalRoot;
+        public RectTransform ConfirmModalRoot => confirmModalRoot;
+        public RectTransform LevelUpModalRoot => levelUpModalRoot;
+        public Text ConfirmTitleText => confirmTitleText;
+        public Text ConfirmBodyText => confirmBodyText;
+        public Text LevelUpTitleText => levelUpTitleText;
+        public Text LevelUpBodyText => levelUpBodyText;
+        public bool HasOpenModal =>
+            MetaModalEntranceAnimator.IsModalLogicallyOpen(confirmModalRoot, confirmModalAnimator) ||
+            MetaModalEntranceAnimator.IsModalLogicallyOpen(warningModalRoot, warningModalAnimator) ||
+            MetaModalEntranceAnimator.IsModalLogicallyOpen(levelUpModalRoot, levelUpModalAnimator) ||
+            MetaModalEntranceAnimator.IsModalLogicallyOpen(settingsModalRoot, settingsModalAnimator);
         public Button SettingsCloseXBtn => settingsCloseXBtn;
         public Slider BgmSlider => bgmSlider;
         public Button BgmMuteToggleBtn => bgmMuteToggleBtn;
@@ -143,11 +155,64 @@ namespace Spike.UI.Meta
             levelUpTitleText = lvTitle;
             levelUpBodyText = lvBody;
             levelUpContinueBtn = lvCont;
+            BindModalControls();
         }
 
         private void Awake()
         {
             Instance = this;
+            BindModalControls();
+        }
+
+        private void OnEnable()
+        {
+            Instance = this;
+            BindModalControls();
+        }
+
+        private void BindModalControls()
+        {
+            // CloseX on Settings ALWAYS discards/reverts unsaved changes (overriding any scene-serialized Save listener).
+            if (settingsCloseXBtn != null)
+            {
+                int persistentCount = settingsCloseXBtn.onClick.GetPersistentEventCount();
+                for (int i = 0; i < persistentCount; i++)
+                {
+                    settingsCloseXBtn.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
+                }
+                settingsCloseXBtn.onClick.RemoveListener(SaveAndCloseSettings);
+                settingsCloseXBtn.onClick.RemoveListener(DiscardAndCloseSettings);
+                settingsCloseXBtn.onClick.AddListener(DiscardAndCloseSettings);
+            }
+
+            BindRuntimeFallbackIfNoPersistent(saveAndCloseBtn, SaveAndCloseSettings);
+            BindRuntimeFallbackIfNoPersistent(inputToggleBtn, ToggleControlScheme);
+            BindRuntimeFallbackIfNoPersistent(bgmMuteToggleBtn, ToggleBgmMute);
+            BindRuntimeFallbackIfNoPersistent(sfxMuteToggleBtn, ToggleSfxMute);
+            BindRuntimeFallbackIfNoPersistent(resetSaveDataBtn, PromptResetSaveData);
+            BindRuntimeFallbackIfNoPersistent(warningCloseBtn, CloseWarningModal);
+            BindRuntimeFallbackIfNoPersistent(warningPrimaryBtn, ExecuteWarningPrimaryAction);
+            BindRuntimeFallbackIfNoPersistent(confirmCancelBtn, CloseConfirmModal);
+            BindRuntimeFallbackIfNoPersistent(confirmAcceptBtn, ExecuteConfirmAction);
+            BindRuntimeFallbackIfNoPersistent(levelUpContinueBtn, CloseLevelUpModal);
+
+            if (bgmSlider != null && bgmSlider.onValueChanged.GetPersistentEventCount() == 0)
+            {
+                bgmSlider.onValueChanged.RemoveListener(OnBgmSliderValueChanged);
+                bgmSlider.onValueChanged.AddListener(OnBgmSliderValueChanged);
+            }
+            if (sfxSlider != null && sfxSlider.onValueChanged.GetPersistentEventCount() == 0)
+            {
+                sfxSlider.onValueChanged.RemoveListener(OnSfxSliderValueChanged);
+                sfxSlider.onValueChanged.AddListener(OnSfxSliderValueChanged);
+            }
+        }
+
+        private static void BindRuntimeFallbackIfNoPersistent(Button btn, UnityEngine.Events.UnityAction action)
+        {
+            if (btn == null || action == null || btn.onClick.GetPersistentEventCount() > 0) return;
+            btn.onClick.RemoveListener(action);
+            btn.onClick.AddListener(action);
         }
 
         private void OnDestroy()
@@ -157,29 +222,53 @@ namespace Spike.UI.Meta
 
         public bool TryHandleEscapeClose()
         {
-            if (confirmModalRoot != null && confirmModalRoot.gameObject.activeSelf)
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(confirmModalRoot, confirmModalAnimator))
             {
                 CloseConfirmModal();
                 return true;
             }
-            if (warningModalRoot != null && warningModalRoot.gameObject.activeSelf)
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(warningModalRoot, warningModalAnimator))
             {
                 CloseWarningModal();
                 return true;
             }
-            if (levelUpModalRoot != null && levelUpModalRoot.gameObject.activeSelf)
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(levelUpModalRoot, levelUpModalAnimator))
             {
                 CloseLevelUpModal();
                 return true;
             }
-            if (settingsModalRoot != null && settingsModalRoot.gameObject.activeSelf)
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(settingsModalRoot, settingsModalAnimator))
             {
-                SpikeMetaAudioController.SyncVolumesFromSave();
-                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-                settingsModalRoot.gameObject.SetActive(false);
+                DiscardAndCloseSettings();
                 return true;
             }
             return false;
+        }
+
+        public void DiscardAndCloseSettings()
+        {
+            SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
+            PlayerSaveData p = SpikeMetaDataService.Instance.PlayerData;
+
+            isRefreshingSettingsUi = true;
+            try
+            {
+                pendingBgmMuted = cfg != null && cfg.bgmMuted;
+                pendingSfxMuted = cfg != null && cfg.sfxMuted;
+                if (bgmSlider != null) bgmSlider.SetValueWithoutNotify(cfg != null ? cfg.bgmVolume : p.bgmVolume);
+                if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(cfg != null ? cfg.sfxVolume : p.sfxVolume);
+                pendingTouchControls = cfg != null ? cfg.useTouchControls : p.useTouchControls;
+                RefreshAudioChannelVisuals();
+                RefreshControlToggleVisual();
+            }
+            finally
+            {
+                isRefreshingSettingsUi = false;
+            }
+
+            SpikeMetaAudioController.SyncVolumesFromSave();
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
+            MetaModalEntranceAnimator.CloseModal(settingsModalRoot, settingsModalAnimator);
         }
 
         public void OpenSettingsModal()
@@ -216,7 +305,7 @@ namespace Spike.UI.Meta
             SpikeMetaDataService.Instance.UpdateSettings(pendingBgmMuted, pendingSfxMuted, bgm, sfx, pendingTouchControls);
             SpikeMetaAudioController.SyncVolumesFromSave();
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
-            if (settingsModalRoot != null) settingsModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(settingsModalRoot, settingsModalAnimator);
         }
 
         public void OnBgmSliderValueChanged(float val)
@@ -358,7 +447,7 @@ namespace Spike.UI.Meta
         public void CloseWarningModal()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-            if (warningModalRoot != null) warningModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(warningModalRoot, warningModalAnimator);
         }
 
         public void ExecuteWarningPrimaryAction()
@@ -366,7 +455,7 @@ namespace Spike.UI.Meta
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
             Action act = pendingWarningAction;
             pendingWarningAction = null;
-            if (warningModalRoot != null) warningModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(warningModalRoot, warningModalAnimator);
             act?.Invoke();
         }
 
@@ -386,7 +475,7 @@ namespace Spike.UI.Meta
         public void CloseConfirmModal()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
-            if (confirmModalRoot != null) confirmModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(confirmModalRoot, confirmModalAnimator);
         }
 
         public void ExecuteConfirmAction()
@@ -394,7 +483,7 @@ namespace Spike.UI.Meta
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
             Action act = pendingConfirmAction;
             pendingConfirmAction = null;
-            if (confirmModalRoot != null) confirmModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(confirmModalRoot, confirmModalAnimator);
             act?.Invoke();
         }
 
@@ -402,20 +491,29 @@ namespace Spike.UI.Meta
         {
             if (levelUpModalRoot == null) return;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Victory);
-            if (levelUpTitleText != null) levelUpTitleText.text = $"LEVEL {newLevel:00}!";
+            if (levelUpTitleText != null) levelUpTitleText.text = $"LEVEL UP! LV.{newLevel:00}";
             if (levelUpBodyText != null)
             {
-                levelUpBodyText.text = $"<color=#67B7E8>+{diamondsEarned} ◆</color>";
+                levelUpBodyText.text = $"Coach Account reached <color=#F0B64C>LV.{newLevel}</color>!\nReward: <color=#E5A93C>+{diamondsEarned} ◆</color>";
             }
             levelUpModalRoot.SetAsLastSibling();
             levelUpModalRoot.gameObject.SetActive(true);
             levelUpModalAnimator?.PlayEntrance();
+
+            if (levelUpTitleText != null)
+            {
+                NightTicketUiMotion.PlayOvershootPop(levelUpTitleText.rectTransform, 0.72f, 1.24f, 0.28f);
+            }
+            if (levelUpBodyText != null)
+            {
+                NightTicketUiMotion.PlayPulseScale(levelUpBodyText.rectTransform, 1.08f, 0.24f, delay: 0.05f);
+            }
         }
 
         public void CloseLevelUpModal()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
-            if (levelUpModalRoot != null) levelUpModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(levelUpModalRoot, levelUpModalAnimator);
         }
     }
 }

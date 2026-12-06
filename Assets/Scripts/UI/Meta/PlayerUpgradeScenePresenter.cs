@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Spike.Meta;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,7 +14,7 @@ namespace Spike.UI.Meta
     //     + Right 52% Stat Stepper Console (-10/+10, Pool Ring, Upgrade, Breakthrough)
     // =========================================================================
     [DisallowMultipleComponent]
-    public sealed class PlayerUpgradeScenePresenter : MonoBehaviour
+    public sealed class PlayerUpgradeScenePresenter : MonoBehaviour, IMetaEscapeHandler
     {
         [Header("Scene & Stage Showcase")]
         [SerializeField] private SpikeSceneRouter router;
@@ -62,8 +63,13 @@ namespace Spike.UI.Meta
 
         private string selectedCharacterId;
         private readonly int[] pendingSteps = new int[4];
+        private readonly int[] committedStepsBuffer = new int[4];
+        private readonly float[] prevBarFillAnchors = new float[4];
         private readonly List<CharacterBaseData> ownedCatalogList = new List<CharacterBaseData>(18);
         private SpikeMetaDataService subscribedService;
+        private bool statMotionTargetsCached;
+        private readonly RectTransform[] cachedStatBarFillRects = new RectTransform[4];
+        private readonly RectTransform[] cachedStatValueRects = new RectTransform[4];
 
         public Button PrevAthleteBtn => prevAthleteBtn;
         public Button NextAthleteBtn => nextAthleteBtn;
@@ -74,6 +80,10 @@ namespace Spike.UI.Meta
         public Button OpenStoneVaultBtn => openStoneVaultBtn;
         public Button BreakthroughBtn => breakthroughBtn;
         public Button BtBonusCloseBtn => btBonusCloseBtn;
+        public Text StoneCountPillText => stoneCountPillText;
+        public Text UpgradeCostPreviewText => upgradeCostPreviewText;
+        public bool IsBreakthroughModalOpen =>
+            MetaModalEntranceAnimator.IsModalLogicallyOpen(btBonusModalRoot, btBonusModalAnimator);
 
         public void AssignEditorReferences(
             SpikeSceneRouter sceneRouter,
@@ -143,6 +153,7 @@ namespace Spike.UI.Meta
             btBonusTitleText = btMTitle;
             btBonusStatsText = btMStats;
             btBonusCloseBtn = btMClose;
+            statMotionTargetsCached = false;
         }
 
         public void AssignPoolRingAndStoneRefs(SerializedCircularPoolRing bioRing, Image crystalIcon)
@@ -153,6 +164,7 @@ namespace Spike.UI.Meta
 
         private void OnEnable()
         {
+            SpikeSceneRouter.RegisterEscapeHandler(this);
             subscribedService = SpikeMetaDataService.Instance;
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
@@ -168,11 +180,22 @@ namespace Spike.UI.Meta
 
         private void OnDisable()
         {
+            SpikeSceneRouter.UnregisterEscapeHandler(this);
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
             }
+        }
+
+        public bool TryHandleEscape()
+        {
+            if (MetaModalEntranceAnimator.IsModalLogicallyOpen(btBonusModalRoot, btBonusModalAnimator))
+            {
+                OnClickCloseBreakthroughModal();
+                return true;
+            }
+            return false;
         }
 
         private void ClearPendingSteps()
@@ -217,10 +240,12 @@ namespace Spike.UI.Meta
             Color stoneMineralColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, selectedBase.rarity);
 
             // 1. Left Character Showcase
-            stageRig.Bind(selectedBase.spritePose, $"#{selectedBase.jerseyNumber:00}", warmLighting: isOwned, mirrorX: false);
-            if (stageRig.characterImage != null)
+            CharacterVisualProfile selProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, selectedBase);
+            SpikeMetaVisualFactory.ApplyCharacterStageRigProfile(stageRig, in selProfile, showWatermark: true, dimmedLocked: !isOwned);
+
+            if (bioRarityBadge.background != null)
             {
-                stageRig.characterImage.color = isOwned ? Color.white : new Color(0.28f, 0.30f, 0.36f, 0.88f);
+                bioRarityBadge.Bind(svc.BaseData, selectedBase.rarity);
             }
 
             int maxPool = svc.GetMaxUpgradePointPool(selectedBase);
@@ -229,10 +254,11 @@ namespace Spike.UI.Meta
 
             bioPoolRing.BindPool(spentPts, maxPool, poolRarityColor, 0);
             int lv = owned != null ? owned.level : 1;
+            _ = lv;
             if (bioNameText != null) bioNameText.text = selectedBase.name;
             if (bioRoleHeightText != null)
             {
-                bioRoleHeightText.text = $"{selectedBase.DisplayClassCode}  ·  #{selectedBase.jerseyNumber:00}  ·  {selectedBase.HeightCm} CM";
+                bioRoleHeightText.text = $"{selProfile.classFullLabel}  ·  {selProfile.jerseyTag}  ·  {selectedBase.HeightCm} CM";
             }
             if (bioOvrBadgeText != null)
             {
@@ -311,9 +337,31 @@ namespace Spike.UI.Meta
                 }
                 else
                 {
-                    UpgradeCostConfig costCfg = svc.BaseData.upgradeCostConfig ?? new UpgradeCostConfig();
-                    costCfg.ComputeSingleStepCost(curStats[0], lv, out int nextG, out int nextE);
-                    upgradeCostPreviewText.text = $"+10  ·  <color=#E5A93C>{nextG}G</color> + <color=#9BA3B0>{nextE} EXP</color>";
+                    int bestIdx = -1;
+                    int lowestStat = int.MaxValue;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        if (canAdd[s] && curStats[s] < lowestStat)
+                        {
+                            lowestStat = curStats[s];
+                            bestIdx = s;
+                        }
+                    }
+
+                    if (bestIdx < 0)
+                    {
+                        upgradeCostPreviewText.text = "<color=#F2B84B>ALL STATS CAPPED</color>";
+                    }
+                    else
+                    {
+                        UpgradePreviewResult nextStepProbe = svc.PreviewUpgrade(
+                            selectedBase.id,
+                            bestIdx == 0 ? 1 : 0,
+                            bestIdx == 1 ? 1 : 0,
+                            bestIdx == 2 ? 1 : 0,
+                            bestIdx == 3 ? 1 : 0);
+                        upgradeCostPreviewText.text = $"+10  ·  <color=#E5A93C>{nextStepProbe.goldCost:N0}G</color> + <color=#9BA3B0>{nextStepProbe.upgradeExpCost:N0} EXP</color>";
+                    }
                 }
             }
 
@@ -349,7 +397,7 @@ namespace Spike.UI.Meta
             }
             if (stoneCountPillText != null)
             {
-                stoneCountPillText.text = $"{selectedBase.DisplayClassCode} · {selectedBase.rarity}  <color=#F2B84B>×{matCount}</color> <color=#9BA3B0>/ 1 ›</color>";
+                stoneCountPillText.text = $"STONE · {selectedBase.rarity}  <color=#F2B84B>×{matCount}</color> <color=#9BA3B0>/ 1 ›</color>";
             }
             if (btTierText != null)
             {
@@ -443,6 +491,23 @@ namespace Spike.UI.Meta
         public void OnClickCommitUpgrade()
         {
             SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            CharacterBaseData selBase = svc.BaseData.GetCharacter(selectedCharacterId);
+            OwnedCharacterData ownedBefore = svc.GetOwnedCharacter(selectedCharacterId);
+            svc.GetEffectiveStatCaps(selectedCharacterId, out int capAtk, out int capDef, out int capSpd, out int capJmp);
+
+            for (int i = 0; i < 4; i++)
+            {
+                committedStepsBuffer[i] = pendingSteps[i];
+            }
+
+            if (ownedBefore != null)
+            {
+                prevBarFillAnchors[0] = Mathf.Clamp01(ownedBefore.attack / (float)Mathf.Max(1, capAtk));
+                prevBarFillAnchors[1] = Mathf.Clamp01(ownedBefore.defense / (float)Mathf.Max(1, capDef));
+                prevBarFillAnchors[2] = Mathf.Clamp01(ownedBefore.speed / (float)Mathf.Max(1, capSpd));
+                prevBarFillAnchors[3] = Mathf.Clamp01(ownedBefore.jump / (float)Mathf.Max(1, capJmp));
+            }
+
             if (!svc.TryCommitUpgrade(
                     selectedCharacterId,
                     pendingSteps[0],
@@ -462,6 +527,97 @@ namespace Spike.UI.Meta
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.UpgradeCommit);
             ClearPendingSteps();
             Refresh();
+            PlayUpgradeCommitPolish(selBase);
+        }
+
+        private void PlayUpgradeCommitPolish(CharacterBaseData selBase)
+        {
+            CacheStatRowMotionTargetsIfNeeded();
+            for (int s = 0; s < 4 && s < statRows.Length; s++)
+            {
+                if (committedStepsBuffer[s] <= 0) continue;
+
+                RectTransform fillRt = cachedStatBarFillRects[s];
+                if (fillRt != null)
+                {
+                    float targetX = fillRt.anchorMax.x;
+                    NightTicketUiMotion.TweenBarAnchorMaxX(
+                        fillRt,
+                        prevBarFillAnchors[s],
+                        targetX,
+                        NightTicketUiMotion.UpgradeBarDuration);
+                }
+
+                RectTransform valRt = cachedStatValueRects[s] != null ? cachedStatValueRects[s] : statRows[s].root;
+                if (valRt != null)
+                {
+                    NightTicketUiMotion.PlayPulseScale(
+                        valRt,
+                        NightTicketUiMotion.UpgradeValuePopScale,
+                        NightTicketUiMotion.UpgradeBarDuration);
+                }
+            }
+
+            if (poolRemainingText != null)
+            {
+                NightTicketUiMotion.PlayPulseScale(
+                    poolRemainingText.rectTransform,
+                    NightTicketUiMotion.UpgradeValuePopScale,
+                    NightTicketUiMotion.UpgradeBarDuration);
+            }
+            if (bioOvrBadgeText != null && !string.IsNullOrEmpty(bioOvrBadgeText.text))
+            {
+                NightTicketUiMotion.PlayPulseScale(
+                    bioOvrBadgeText.rectTransform,
+                    NightTicketUiMotion.UpgradeValuePopScale,
+                    NightTicketUiMotion.UpgradeBarDuration);
+            }
+            if (stageRig.characterImage != null)
+            {
+                NightTicketUiMotion.PlayPulseScale(stageRig.characterImage.rectTransform, 1.035f, 0.20f);
+            }
+            _ = selBase;
+        }
+
+        private void CacheStatRowMotionTargetsIfNeeded()
+        {
+            if (statMotionTargetsCached || statRows == null) return;
+            statMotionTargetsCached = true;
+
+            FieldInfo[] fields = typeof(SerializedStatBarRow).GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            for (int s = 0; s < 4 && s < statRows.Length; s++)
+            {
+                object boxedRow = statRows[s];
+                RectTransform chosenFill = null;
+                RectTransform chosenValue = null;
+
+                for (int f = 0; f < fields.Length; f++)
+                {
+                    string fname = fields[f].Name;
+                    object val = fields[f].GetValue(boxedRow);
+                    if (val is Image img && img != null)
+                    {
+                        if (chosenFill == null &&
+                            fname.IndexOf("fill", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            fname.IndexOf("preview", StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            chosenFill = img.rectTransform;
+                        }
+                    }
+                    else if (val is Text txt && txt != null)
+                    {
+                        if (chosenValue == null &&
+                            (fname.IndexOf("val", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             fname.IndexOf("num", StringComparison.OrdinalIgnoreCase) >= 0))
+                        {
+                            chosenValue = txt.rectTransform;
+                        }
+                    }
+                }
+
+                cachedStatBarFillRects[s] = chosenFill;
+                cachedStatValueRects[s] = chosenValue;
+            }
         }
 
         public void OnClickOpenStoneVault()
@@ -497,14 +653,52 @@ namespace Spike.UI.Meta
                 btBonusModalRoot.SetAsLastSibling();
                 btBonusModalRoot.gameObject.SetActive(true);
                 btBonusModalAnimator?.PlayEntrance();
+
+                if (btBonusTitleText != null)
+                {
+                    NightTicketUiMotion.PlayOvershootPop(btBonusTitleText.rectTransform, 0.74f, 1.22f, 0.28f);
+                }
             }
             Refresh();
+
+            int newPipIdx = btRes.newTier - 1;
+            if (btPips != null && newPipIdx >= 0 && newPipIdx < btPips.Length && btPips[newPipIdx] != null)
+            {
+                NightTicketUiMotion.PlayStampScale(
+                    btPips[newPipIdx].rectTransform,
+                    NightTicketUiMotion.BreakthroughPipStartScale,
+                    0.95f,
+                    NightTicketUiMotion.BreakthroughPipDuration);
+            }
+            if (btTierText != null)
+            {
+                NightTicketUiMotion.PlayPulseScale(btTierText.rectTransform, 1.22f, 0.24f);
+            }
+            CharacterBaseData selBase = svc.BaseData.GetCharacter(selectedCharacterId);
+            CharacterVisualProfile profile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, selBase);
+            if (stageRig.radialHalo != null)
+            {
+                NightTicketUiMotion.PlayGraphicAuraPulse(
+                    stageRig.radialHalo,
+                    profile.spotlightAuraColor,
+                    0.22f,
+                    0.70f,
+                    profile.spotlightAuraColor.a,
+                    0.88f,
+                    1.22f,
+                    1f,
+                    0.42f);
+            }
+            if (stageRig.characterImage != null)
+            {
+                NightTicketUiMotion.PlayPulseScale(stageRig.characterImage.rectTransform, 1.05f, 0.28f);
+            }
         }
 
         public void OnClickCloseBreakthroughModal()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
-            if (btBonusModalRoot != null) btBonusModalRoot.gameObject.SetActive(false);
+            MetaModalEntranceAnimator.CloseModal(btBonusModalRoot, btBonusModalAnimator);
         }
     }
 }

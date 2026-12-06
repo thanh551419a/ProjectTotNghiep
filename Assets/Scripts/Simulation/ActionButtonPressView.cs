@@ -1,4 +1,8 @@
+using Presentation.Feedback;
+using Spike.Meta;
+using Spike.UI.Meta;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Simulation
@@ -8,7 +12,7 @@ namespace Simulation
     /// Zero allocations in Update; early-outs whenever currentPress matches targetPress.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class ActionButtonPressView : MonoBehaviour
+    public sealed class ActionButtonPressView : MonoBehaviour, IPointerDownHandler
     {
         public const float RestShadowOffsetY = -8f;
         public const float PressedShadowOffsetY = -1.5f;
@@ -16,6 +20,7 @@ namespace Simulation
         public const float PressedScaleMultiplier = 0.91f;
         public const float MinCustomScale = 0.55f;
         public const float MaxCustomScale = 1.75f;
+        public const float PointerDownTickVolume = 0.20f;
 
         private const float InstantPressImpulse = 0.75f;
         private const float PressSpeed = 22f;
@@ -183,6 +188,33 @@ namespace Simulation
 
             inputButton.PressedStateChanged -= OnPressedStateChanged;
             subscribed = false;
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (!Application.isPlaying || UIButtonInputTest.IsLayoutEditMode || Time.timeScale <= 0.0001f)
+            {
+                return;
+            }
+
+            SpikeSettingsService settings = SpikeSettingsService.Instance;
+            if (settings != null && settings.Current != null &&
+                (settings.Current.sfxMuted || settings.Current.sfxVolume <= 0.0001f))
+            {
+                return;
+            }
+
+            BallFeedbackPresenter presenter = BallFeedbackPresenter.Instance;
+            if (presenter != null)
+            {
+                presenter.PlayHudActionButtonTick(PointerDownTickVolume);
+                return;
+            }
+
+            if (SpikeMetaAudioController.Instance != null)
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap, PointerDownTickVolume);
+            }
         }
 
         private void OnPressedStateChanged(bool pressed)
