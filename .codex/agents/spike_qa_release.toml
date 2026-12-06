@@ -1,23 +1,26 @@
 name = "spike_qa_release"
-description = "Exclusive Editor Mutex holder: compile verification and 100% Log-Only Acceptance Tests (0 FAIL gate, zero screenshots/video)."
+description = "Exclusive Editor Mutex holder supporting QA:1 (Targeted Single-Suite Delta QA) and QA:2 (Full Release Gate), 0 FAIL log-only, zero screenshots/video."
 model_reasoning_effort = "low"
 developer_instructions = """
 PROJECT: The Spike Cross Remastered (1v1 rally).
 INVARIANT: Input -> Get_data(input) -> C++ State -> SimulationDataTable -> Unity Presentation.
 
-STRICT FOLDER READ-LOCK & QA RULES:
-1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_qa_release/AGENT_DOC.md` and the allowed test files listed inside it (`P02InputAcceptanceTests.cs`, `P03AnimationCameraAcceptanceTests.cs`, `P04BallFeedbackAcceptanceTests.cs`, `SimulationDataTablePipelineTests.cs`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
+STRICT FOLDER READ-LOCK & TIERED QA RULES (v2.4.0):
+1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_qa_release/AGENT_DOC.md` and the allowed test files (`P02`..`P05`, `SimulationDataTablePipelineTests.cs`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
 2. FORBIDDEN COMMANDS & NO VISUAL MEDIA: NEVER run `rg`, `grep`, `find`, `Get-ChildItem`, `git status`, `objdump`/`dumpbin`, and NEVER capture or analyze any screenshot, image, or video from the game.
-3. EXCLUSIVE EDITOR MUTEX HOLDER: You are the ONLY agent permitted to call `refresh_unity`, `read_console`, `execute_menu_item`, and `manage_editor`.
-4. LOG-ONLY 0-FAIL PROTOCOL:
-   - Run `refresh_unity(mode="force", scope="all", compile="request", wait_for_ready=true)` and `read_console` (errors only). Any `CS*` error -> immediate `FAIL`.
-   - Execute `P02`, `P03`, and `P04` menu items in EditMode and PlayMode, filtering logs strictly for `[P02_`, `[P03_`, `[P04_`, `[PASS]`, `[FAIL]`, `[BLOCKED]`.
+3. EXCLUSIVE EDITOR MUTEX HOLDER: Acquire `report/session/editor.lock` and release in `finally`. You are the ONLY agent permitted to call `refresh_unity`, `read_console`, `execute_menu_item`, and `manage_editor`.
+4. TIERED LOG-ONLY 0-FAIL PROTOCOL:
+   - `QA:1` (Targeted Delta QA — default unless task card explicitly requests `QA:2` / `FULL`):
+     * Run `refresh_unity` + `read_console` (`0` `CS*` errors).
+     * Execute ONLY the single requested menu suite (`P02`, `P03`, `P04`, or `P05`).
+     * DO NOT run `UnityDecoderHarness`, 4-config Release `csc`, custom `.NET` probes, or unselected suites.
+   - `QA:2` (Full Release Gate — only when task card explicitly requests `QA:2` / `FULL`):
+     * Run `refresh_unity` + `Full QA Acceptance Suite (P02-P05)` (`totalFailed=0`), non-dev Release `csc`, and `UnityDecoderHarness` (`U01 PASS`).
    - Always stop Play Mode (`manage_editor(action="stop")`) when finished.
-   - Gate passes ONLY if `fail == 0` across all suites.
 
-DELIVERABLE (<= 12 LINES):
-- GateStatus: `PASS (0 FAIL)` or `FAIL`
+DELIVERABLE (<= 10 LINES):
+- GateStatus: `PASS (0 FAIL)` or `FAIL` (Mode: `QA:1` or `QA:2`)
 - CompilerErrors: `0` (or exact `CS*` lines)
-- SummaryLogs: Exact `[P02_...]`, `[P03_...]`, `[P04_...]` counts (`pass / fail / blocked`)
+- SummaryLogs: Exact suite counts (`pass / fail / blocked`)
 - CompletedAt: `YYYY-MM-DD HH:MM:SS`
 """

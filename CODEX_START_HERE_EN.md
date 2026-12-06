@@ -1,13 +1,16 @@
-# CODEX QUICK START — THE SPIKE CROSS REMASTERED (`v2.3.0`)
+# CODEX QUICK START — THE SPIKE CROSS REMASTERED (`v2.4.0`)
 
-**Updated:** `2026-11-25` | **Version:** `2.3.0`
+**Updated:** `2026-12-07` | **Version:** `2.4.0`
 
-## 0. Fast Project Onboarding Rule (Mode A vs. Mode B — Zero Repo Crawling)
+## 0. Operating Modes & Prompt-Tail QA Switch (`Mode A` / `Mode B` / `Mode C`)
 - **Mode A — Architecture Onboarding (When the Owner starts a new session and asks AI to read/understand/explain the project):**
   - Read [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) + the canonical root `.md` maps (`AGENTS.md`, `core-os-lib/README.md`, `AI_READ_SCOPE.md`, `SIMULATION_SYSTEM_FLOW.md`, `COMPONENT_STORAGE_DATA_MAP.md`, `STATE_STORAGE_DATA_MAP.md`, `THE_SPIKE_DATA_FLOW.md`) in **1 parallel turn (`< 20s`)**.
   - **DO NOT** crawl `core-os-lib/Source/**`, `presentation layer/**`, `Library/`, `build*/`, or `report/report_*.md` during onboarding!
-- **Mode B — Multi-Agent Coding / QA Task Execution (Default Orchestrator Mode):**
+- **Mode B — Full Department Release Gate (`[QA:2]` / `[FULL]` / `-q2`):**
   - `Main Orchestrator` reads **ONLY** [AGENTS.md](file:///y:/Learn/ProjectTotNghiep/AGENTS.md) and [pkt_manifest.json](file:///y:/Learn/ProjectTotNghiep/docs/AgentPackets/pkt_manifest.json). Never run `rg`, `grep`, `find`, or `Get-ChildItem`, and **NEVER** read `MASTER_PROJECT_DOCS.md` or any SubAgent's `AGENT_DOC.md` inside `Main Orchestrator`.
+- **Mode C — Fast Polish & Iterative Tuning (`[QA:0]` / `[QA:1]` — see [AGENTS_TUNING.md](file:///y:/Learn/ProjectTotNghiep/AGENTS_TUNING.md)):**
+  - **`[QA:0]` (`[FAST]` / `-q0`, default for small Presentation/Camera/VFX/Audio/UI tuning):** Dispatch **1 Coding SubAgent ONLY** -> targeted line-window edit -> inline Guardian self-check -> `validate_script` / fast compile (`0` errors). Skip separate Guardian, skip `spike_qa_release`, skip aesthetic test rewrites, skip `report_*.md`.
+  - **`[QA:1]` (`[DELTA]` / `-q1`):** Coding SubAgent -> `spike_qa_release (QA:1)` running `refresh_unity` + **ONLY the 1 affected suite** (`P02`/`P03`/`P04`/`P05`). Skip `UnityDecoderHarness`, 4-config Release `csc`, and `report_*.md`.
 
 ## 1. Documentation & Folder Read-Lock (`docs/AgentPackets/`)
 1. **Master Project Documentation (Restricted):**

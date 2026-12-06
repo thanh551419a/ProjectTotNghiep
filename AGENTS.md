@@ -1,14 +1,19 @@
 <!-- SPIKE_CROSS_AI_TEAM_START -->
-# The Spike Cross Remastered — AI Orchestration & Department Rules (`v2.3.0`)
+# The Spike Cross Remastered — AI Orchestration & Department Rules (`v2.4.0`)
 
 These governance rules apply strictly to this workspace (`Y:\Learn\ProjectTotNghiep`).
 
-## 0. FAST PROJECT ONBOARDING RULE (MODE A vs. MODE B — ZERO REPO CRAWLING)
+## 0. OPERATING MODES & PROMPT-TAIL QA SWITCH (`MODE A` / `MODE B` / `MODE C`)
 - **Mode A — Project Onboarding / Architecture Study (When the Owner starts a new session and asks AI to read, understand, audit, or explain the project):**
   - Read [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) + the canonical root `.md` maps (`AGENTS.md`, `core-os-lib/README.md`, `AI_READ_SCOPE.md`, `SIMULATION_SYSTEM_FLOW.md`, `COMPONENT_STORAGE_DATA_MAP.md`, `STATE_STORAGE_DATA_MAP.md`, `THE_SPIKE_DATA_FLOW.md`) in **1 fast parallel batch (`< 20 seconds`)**.
   - **STRICT ZERO-CRAWL BAN:** Do **NOT** crawl `core-os-lib/Source/**`, `presentation layer/**`, `Library/`, `build*/`, or the 80+ historical `report/report_*.md` files during onboarding — 95–100% of the codebase, `36B/156B/4772B` ABI, system flow, extensibility hooks, conscious Phase-1 tech debt (`Bot.atk = 20`, separate `ballPositionPool`, etc.), and Owner workflow are already mapped in those `.md` files!
-- **Mode B — Department Coding / QA Execution (Default Multi-Agent Task Mode):**
-  - Follow Sections `1–5` below: `Main Orchestrator` reads **ONLY** `AGENTS.md` + `docs/AgentPackets/pkt_manifest.json` and dispatches isolated SubAgents reading **ONLY** their own `docs/AgentPackets/<agent>/AGENT_DOC.md` + owned source files.
+- **Mode B — Full Department Coding / Release Gate (`[QA:2]` / `[FULL]` / `-q2`):**
+  - Follow Sections `1–5` below in full (`Coding -> spike_unity_guardian -> spike_qa_release Full P02–P05 + Release csc + UnityDecoderHarness -> report/report_*.md`). Mandatory whenever touching C++ (`ALLOW`), ABI/Snapshot contracts, or preparing builds/commits.
+- **Mode C — Fast Polish & Iterative Tuning (`[QA:0]` / `[QA:1]` — Default for Small Presentation/UI Tweaks; see [AGENTS_TUNING.md](file:///y:/Learn/ProjectTotNghiep/AGENTS_TUNING.md)):**
+  - Parse the Owner's prompt-tail tag first (`[QA:0]`/`[FAST]`/`-q0`, `[QA:1]`/`[DELTA]`/`-q1`, `[QA:2]`/`[FULL]`/`-q2`):
+    1. **`[QA:0]` (`[FAST]` / `-q0` — Default for `<= 80`-line Camera/VFX/Audio/Anim/UI tuning with `cppAccess: NONE`):** Dispatch **1 owning Coding SubAgent ONLY** (targeted line-window read `<= 180` lines -> edit -> inline 4-point Guardian check -> `0` compiler errors via `validate_script` / fast `dotnet build`). Skip separate Analyst, skip separate Guardian, skip `spike_qa_release`, skip rewriting aesthetic tests, and skip `report/report_*.md`.
+    2. **`[QA:1]` (`[DELTA]` / `-q1` — Targeted Suite QA):** Coding SubAgent -> `spike_qa_release (QA:1)` running `refresh_unity` + `read_console` (`0` errors) + **ONLY the 1 affected suite** (`P02`, `P03`, `P04`, or `P05`). Skip `UnityDecoderHarness`, skip 4-config Release `csc`, and skip `report/report_*.md`.
+    3. **`[QA:2]` (`[FULL]` / `-q2`):** Executes full **Mode B** above.
 
 ## 1. ROLES & ROSTER (MAIN + `AgentThinking` C2C MCP + 7 SUBAGENTS)
 - **Main Orchestrator (Main Codex Session):** Pure coordinator and router (does NOT analyze code or own a documentation packet folder). Sends user requests to `AgentThinking` (ChatGPT Web via `c2c` MCP Call #1), reads **ONLY** `docs/AgentPackets/pkt_manifest.json` (never reads `MASTER_PROJECT_DOCS.md` or any SubAgent's `AGENT_DOC.md`), lazy-loads only the required SubAgents once per session (`report/session/loaded_agents.json`) with `fork_turns: "none"`, enforces `0 FAIL` log-only QA and Guardian gates, writes `report/report_<timestamp>.md`, and issues the Owner Game-Feel prompt.
@@ -61,9 +66,9 @@ These governance rules apply strictly to this workspace (`Y:\Learn\ProjectTotNgh
    - Never capture or analyze screenshots, images, or videos from the running game.
    - `spike_unity_guardian` rejects any patchwork code (polling in `Update`/`OnGUI`, SRP violations, upper-layer raw `isGrounded`/`posY` reads for animations/cooldowns, scattered magic numbers, runtime `Find`/`GetComponent`/`new Material` in hot loops, unguarded `UnityEngine` APIs in files shared with standalone `.NET` `UnityDecoderHarness` without `#if UNITY_5_3_OR_NEWER`, or writing Transforms outside `SimulationEntityReader`).
    - `spike_qa_release` verifies `0` compiler errors and `0 FAIL` across acceptance logs before Main may report to the Owner.
-5. **Mandatory Report (`report/*.md`) & Owner Game-Feel Prompt:**
-   - After `QA = 0 FAIL`, Main writes `report/report_<YYYYMMDD_HHMMSS>.md` (User request | `AgentThinking` Call #1 dispatch | Call #2/#3 search lookups | SubAgent `Before -> After`, test case, pass/fail, timestamp | QA certificate).
-   - For every task with `isGameFeel == true`, Main outputs the exact prompt to the Owner and pauses dependent tasks until the Owner confirms:
+5. **Report (`report/*.md` in `[QA:2]` Only) & Owner Game-Feel Prompt:**
+   - In **`[QA:2]` (`Full Release Gate`)**, after `QA = 0 FAIL`, Main writes `report/report_<YYYYMMDD_HHMMSS>.md` (skipped in `[QA:0]` and `[QA:1]` to keep tuning fast).
+   - For every task with `isGameFeel == true` (across all QA modes), Main outputs the exact prompt to the Owner and pauses dependent tasks until the Owner confirms:
      `I am <subagent_name>, I need you test <what changed>, happen when <in-game trigger>.`
 
 ## 5. OWNER DESIGN PRINCIPLES, WORKING STYLE & ACTIVE TECHNICAL CONTRACTS (`v2.3.0`)
