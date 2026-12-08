@@ -334,7 +334,9 @@ namespace Simulation
             }
 
             ulong currentTick = table.CurrentTick;
-            if (Application.isPlaying && currentTick == lastAppliedSnapshotTick)
+            Vector2 currentCourtOffset = CourtGeometry.WorldOffset;
+            bool courtOffsetChanged = (currentCourtOffset - lastAppliedCourtWorldOffset).sqrMagnitude > 1e-8f;
+            if (Application.isPlaying && currentTick == lastAppliedSnapshotTick && !courtOffsetChanged)
             {
                 // Skip duplicate LateUpdate work when OnSnapshotCommitted already applied this tick
                 // (unless Animator/Consumer changed a character's sprite or flipX between Update and LateUpdate).
@@ -350,6 +352,8 @@ namespace Simulation
             ConsumeTableState(currentTick);
         }
 
+        private Vector2 lastAppliedCourtWorldOffset;
+
         /// <summary>Reads the committed table record for this entity and applies it to the visual.</summary>
         public bool ConsumeTableState(ulong tick)
         {
@@ -361,6 +365,7 @@ namespace Simulation
             bool firstForTick = tick != lastConsumedTick;
             lastConsumedTick = tick;
             lastAppliedSnapshotTick = tick;
+            lastAppliedCourtWorldOffset = CourtGeometry.WorldOffset;
             LastRecord = record;
             LastAnchorWorld = AnchorWorld(record);
 
@@ -393,14 +398,16 @@ namespace Simulation
         {
             float cx = r.posX + r.sizeX * HalfMultiplier;
             float y = r.entityId == SimulationDataTable.ENTITY_BALL ? r.posY + r.sizeY * HalfMultiplier : r.posY;
-            var w = SimToWorld(cx, y);
+            Vector2 offset = CourtGeometry.WorldOffset;
+            var w = SimToWorld(cx, y, offsetX: offset.x, offsetY: offset.y);
             return new Vector3(w.x, w.y, DefaultWorldZ);
         }
 
         private void ApplyCharacter(in SimulationEntityRecord r)
         {
-            float rectMinX = (r.posX - COURT_NET_X) / PIXELS_PER_METER;
-            float rectMinY = (r.posY - COURT_FLOOR_Y) / PIXELS_PER_METER;
+            Vector2 courtOffset = CourtGeometry.WorldOffset;
+            float rectMinX = ((r.posX - COURT_NET_X) / PIXELS_PER_METER) + courtOffset.x;
+            float rectMinY = ((r.posY - COURT_FLOOR_Y) / PIXELS_PER_METER) + courtOffset.y;
             float rectWidth = r.sizeX / PIXELS_PER_METER;
             float rectHeight = r.sizeY / PIXELS_PER_METER;
             float rectCenterX = rectMinX + HalfMultiplier * rectWidth;

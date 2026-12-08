@@ -178,8 +178,8 @@ namespace Simulation
         private const float Stage1BallStrongSimY = 412f;
         private const float Stage1GhostBehindBallOffsetSimPx = 50f;
         private const float Stage1WideCamWorldX = -0.15f;
-        private const float Stage1WideCamWorldY = 3.56f;
-        private const float Stage1WideCamOrtho = 5.60f;
+        private const float Stage1WideCamWorldY = 3.96f;
+        private const float Stage1WideCamOrtho = 6.90f;
 
         // Stage 2 (Màn 3: Stationary Net Jump-Spike & 5 Backcourt Sweet-Spot Sets with Locked Camera)
         private const float Stage2PlayerAtk = 165f;
@@ -189,8 +189,8 @@ namespace Simulation
         private const float Stage2JumpStatDenominator = 200f;
         private const float Stage2BaseMaxLiftPx = 240f;
         private const float Stage2NetCamWorldX = -2.10f;
-        private const float Stage2NetCamWorldY = 3.06f;
-        private const float Stage2NetCamOrtho = 4.95f;
+        private const float Stage2NetCamWorldY = 3.35f;
+        private const float Stage2NetCamOrtho = 6.10f;
         private const float Stage2PhaseAPlayerStartSimX = 1120f;
         private const float Stage2PhaseABallSimX = 1275f;
         private const float Stage2PhaseATakeoffRingSimX = 1220f;
@@ -213,6 +213,7 @@ namespace Simulation
         private const int PostSuccessShortTicks = 35;
         private const int PostSuccessShankTicks = 40;
         private const int PostSuccessTrajectoryObserveTicks = 55;
+        private const int PostSuccessFinalStageSettleTicks = 85;
         private const int RetryRespawnDelayTicks = 35;
         private const int MaxMovingBallStallTicks = 260;
         private const int MaxStationaryPostStrikeTicks = 95;
@@ -2007,12 +2008,35 @@ namespace Simulation
             repCountedForCurrentBall = true;
             CompletedRepsInPhase = Mathf.Min(RequiredRepsInPhase, CompletedRepsInPhase + 1);
             waitingPostSuccessAdvance = true;
-            postSuccessDelayTicks = Mathf.Max(1, delayTicks);
+            int effectiveDelayTicks = delayTicks;
+            if (CompletedRepsInPhase >= RequiredRepsInPhase &&
+                IsFinalPhaseOfCurrentStage() &&
+                simManager != null &&
+                !simManager.ManualTickMode)
+            {
+                effectiveDelayTicks = Mathf.Max(delayTicks, PostSuccessFinalStageSettleTicks);
+            }
+            postSuccessDelayTicks = Mathf.Max(1, effectiveDelayTicks);
 
             ApplyCourtVisualGuideTarget(false, 0f, FloorSimY, TutorialGhostPose.StandReady, 0f, showFloorRing: false);
             SetContextualPrompt(TutorialActionPromptKind.None, TutorialWorldKeyTagKind.None, Vector3.zero);
             ShowToastFromSceneTemplate(sceneToastTemplate, fallbackFeedback, feedbackColor);
             RefreshChecklistAndProgressLabels();
+        }
+
+        public bool IsAwaitingFinalStageVictorySettle =>
+            IsActive &&
+            waitingPostSuccessAdvance &&
+            CompletedRepsInPhase >= RequiredRepsInPhase &&
+            IsFinalPhaseOfCurrentStage();
+
+        private bool IsFinalPhaseOfCurrentStage()
+        {
+            if (CurrentStageIndex == 0 || CurrentStageIndex == 1)
+            {
+                return CurrentPhaseIndex >= 2;
+            }
+            return CurrentPhaseIndex >= 1;
         }
 
         private void ScheduleRetryRespawn(int delayTicks, Text sceneToastTemplate, string fallbackFeedback, Color feedbackColor)

@@ -375,7 +375,7 @@ namespace Simulation
                     Transform ringTr = floorRingRenderer.transform;
                     ringTr.position = new Vector3(
                         CourtGeometry.ToWorldX(currentFloorRingSimX),
-                        floorRingWorldY,
+                        CourtGeometry.ToWorldY(CourtGeometry.FloorY) + floorRingWorldY,
                         0f);
                     ringTr.rotation = Quaternion.identity;
                     ringTr.localScale = baseFloorRingLocalScale;

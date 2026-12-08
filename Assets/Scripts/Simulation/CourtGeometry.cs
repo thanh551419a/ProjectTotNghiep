@@ -39,15 +39,29 @@ namespace Simulation
         public const float NetPosY = RectY;                                   // 265
         public const float BallSizePx = 0.21f * PixelsPerMeter;               // 16.8
 
-        /// <summary>Visual depth (world units) of the drawn court floor band around the floor line.</summary>
-        public const float CourtBandHalfDepth = 0.75f;
+        /// <summary>Visual depth (world units) of the drawn 2.5D court floor band around the floor line (2.70m total depth).</summary>
+        public const float CourtBandHalfDepth = 1.35f;
 
-        public static float ToWorldX(float simX) => (simX - NetX) / PixelsPerMeter;
-        public static float ToWorldY(float simY) => (simY - FloorY) / PixelsPerMeter;
+        /// <summary>
+        /// Scene-editable world offset driven by the active Court GameObject's Transform.position.
+        /// Dragging Court in Scene View / Inspector shifts the entire court, net, characters, ball, shadows, and guides together.
+        /// </summary>
+        public static Vector2 WorldOffset { get; set; } = Vector2.zero;
+
+#if UNITY_5_3_OR_NEWER
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetWorldOffsetOnSubsystemRegistration()
+        {
+            WorldOffset = Vector2.zero;
+        }
+#endif
+
+        public static float ToWorldX(float simX) => (simX - NetX) / PixelsPerMeter + WorldOffset.x;
+        public static float ToWorldY(float simY) => (simY - FloorY) / PixelsPerMeter + WorldOffset.y;
         public static float ToWorldLength(float px) => px / PixelsPerMeter;
         public static Vector2 ToWorld(float simX, float simY) => new Vector2(ToWorldX(simX), ToWorldY(simY));
 
-        /// <summary>World-space rectangle of the native BigRect play area.</summary>
+        /// <summary>World-space rectangle of the native BigRect play area (includes WorldOffset).</summary>
         public static Rect BigRectWorld =>
             Rect.MinMaxRect(ToWorldX(RectX), ToWorldY(RectY), ToWorldX(RectX + RectWidth), ToWorldY(RectY + RectHeight));
 
@@ -60,6 +74,22 @@ namespace Simulation
             {
                 Rect r = BigRectWorld;
                 return Rect.MinMaxRect(r.xMin, r.yMin - CourtBandHalfDepth, r.xMax, r.yMax);
+            }
+        }
+
+        /// <summary>
+        /// Baseline camera framing rectangle that follows WorldOffset.x horizontally but keeps vertical Y unshifted
+        /// so dragging Court up/down in Scene View visibly shifts the entire court + players + net inside Game View (100% WYSIWYG).
+        /// </summary>
+        public static Rect UnshiftedRequiredVisibleWorld
+        {
+            get
+            {
+                float xMin = ToWorldX(RectX);
+                float xMax = ToWorldX(RectX + RectWidth);
+                float yMin = ((RectY - FloorY) / PixelsPerMeter) - CourtBandHalfDepth;
+                float yMax = (RectY + RectHeight - FloorY) / PixelsPerMeter;
+                return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
             }
         }
     }

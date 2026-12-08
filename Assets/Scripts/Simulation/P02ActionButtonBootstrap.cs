@@ -795,6 +795,7 @@ namespace Simulation
         private static readonly Color UnhoveredOptionColor = new Color(0.90f, 0.90f, 0.94f, 0.92f);
         private static readonly Color CooldownDimColor = new Color(0.64f, 0.67f, 0.74f, 0.92f);
         private static readonly Color HoveredCooldownDimColor = new Color(0.78f, 0.80f, 0.86f, 0.96f);
+        private static readonly Color ResetLockedSpikeDimColor = new Color(0.55f, 0.58f, 0.65f, P02ActionButtonBootstrap.ServeUnavailableAlpha);
         private static readonly Color32 HoveredOutlineColor = new Color32(255, 228, 140, 240);
         private static readonly string[] CooldownTenthsLabels = BuildCooldownTenthsLabels();
 
@@ -817,7 +818,9 @@ namespace Simulation
         private Image primaryIconImage;
         private Image primaryOverlayImage;
         private UIButtonInputTest dedicatedSpike;
+        private Image dedicatedSpikeIconImage;
         private Text dedicatedSpikeLabel;
+        private bool lastDedicatedSpikeAvailable = true;
         private UIButtonInputTest serveButton;
         private Image serveImage;
         private Image serveIconImage;
@@ -872,6 +875,9 @@ namespace Simulation
             primaryIconImage = primIconTr != null ? primIconTr.GetComponent<Image>() : null;
             dedicatedSpike = FindById(allButtons, SpikeInputAdapter.UiDedicatedSpike);
             dedicatedSpikeLabel = P02ActionButtonBootstrap.FindMainLabel(dedicatedSpike);
+            Transform spikeIconTr = dedicatedSpike != null ? dedicatedSpike.transform.Find(P02ActionButtonBootstrap.ActionIconName) : null;
+            dedicatedSpikeIconImage = spikeIconTr != null ? spikeIconTr.GetComponent<Image>() : null;
+            lastDedicatedSpikeAvailable = true;
             serveButton = FindById(allButtons, SpikeInputAdapter.UiServe);
             serveImage = serveButton != null ? serveButton.GetComponent<Image>() : null;
             serveLabel = P02ActionButtonBootstrap.FindMainLabel(serveButton);
@@ -921,11 +927,12 @@ namespace Simulation
             BindTable();
             UpdatePrimaryLabel();
             UpdateDedicatedSpikeLabel();
-            RefreshCooldownAndHoverVisuals();
             UpdateServeAvailabilityVisual(force: true);
+            RefreshCooldownAndHoverVisuals();
         }
 
         public bool IsServeVisuallyAvailable => lastServeAvailable;
+        public bool IsDedicatedSpikeVisuallyAvailable => lastDedicatedSpikeAvailable;
 
         public bool TryGetCooldownVisual(int buttonId, out Image overlayImage, out Text timerText)
         {
@@ -962,8 +969,8 @@ namespace Simulation
             ShowSelector((adapter != null && adapter.SelectorOpen) || UIButtonInputTest.IsLayoutEditMode);
             UpdatePrimaryLabel();
             UpdateDedicatedSpikeLabel();
-            RefreshCooldownAndHoverVisuals();
             UpdateServeAvailabilityVisual(force: true);
+            RefreshCooldownAndHoverVisuals();
         }
 
         private void OnDisable()
@@ -1049,24 +1056,24 @@ namespace Simulation
         {
             UpdatePrimaryLabel();
             UpdateDedicatedSpikeLabel();
-            RefreshCooldownAndHoverVisuals();
             UpdateServeAvailabilityVisual(force: false);
+            RefreshCooldownAndHoverVisuals();
         }
 
         private void UpdateServeAvailabilityVisual(bool force)
         {
+            SimulationEntityRecord ball = default;
+            bool hasBallGameplayState = !UIButtonInputTest.IsLayoutEditMode &&
+                                        table != null &&
+                                        table.IsInitialized &&
+                                        table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out ball) &&
+                                        ball.hasBallGameplayState;
+            bool serveAvailable = !hasBallGameplayState || ball.stateFrame == 0;
+            bool spikeAvailable = !hasBallGameplayState || ball.stateFrame != 0 || (adapter != null && adapter.SelectorOpen);
+
+            UpdateDedicatedSpikeAvailabilityVisual(spikeAvailable, force);
+
             if (serveButton == null) return;
-
-            bool serveAvailable = true;
-            if (!UIButtonInputTest.IsLayoutEditMode &&
-                table != null &&
-                table.IsInitialized &&
-                table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball) &&
-                ball.hasBallGameplayState)
-            {
-                serveAvailable = ball.stateFrame == 0;
-            }
-
             if (!force && serveAvailable == lastServeAvailable) return;
             lastServeAvailable = serveAvailable;
 
@@ -1088,6 +1095,27 @@ namespace Simulation
                 Color lblCol = P02ActionButtonBootstrap.GetMainLabelColor();
                 lblCol.a *= alpha;
                 serveLabel.color = lblCol;
+            }
+        }
+
+        private void UpdateDedicatedSpikeAvailabilityVisual(bool spikeAvailable, bool force)
+        {
+            if (dedicatedSpike == null) return;
+            if (!force && spikeAvailable == lastDedicatedSpikeAvailable) return;
+            lastDedicatedSpikeAvailable = spikeAvailable;
+
+            float alpha = spikeAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+            if (dedicatedSpikeIconImage != null)
+            {
+                Color iconCol = P02ActionButtonBootstrap.GetActionIconTint(SpikeInputAdapter.UiDedicatedSpike, false);
+                iconCol.a *= alpha;
+                dedicatedSpikeIconImage.color = iconCol;
+            }
+            if (dedicatedSpikeLabel != null)
+            {
+                Color lblCol = P02ActionButtonBootstrap.GetMainLabelColor();
+                lblCol.a *= alpha;
+                dedicatedSpikeLabel.color = lblCol;
             }
         }
 
@@ -1186,6 +1214,10 @@ namespace Simulation
                             ? (isHovered ? HoveredCooldownDimColor : CooldownDimColor)
                             : (isHovered ? HoveredOptionColor : UnhoveredOptionColor);
                     }
+                    else if (slot.buttonId == SpikeInputAdapter.UiDedicatedSpike && !lastDedicatedSpikeAvailable)
+                    {
+                        targetColor = ResetLockedSpikeDimColor;
+                    }
                     else
                     {
                         targetColor = onCooldown ? CooldownDimColor : StandardReadyColor;
@@ -1206,10 +1238,8 @@ namespace Simulation
             {
                 if (options[i] != null) options[i].gameObject.SetActive(effectiveVisible);
             }
-            if (effectiveVisible)
-            {
-                RefreshCooldownAndHoverVisuals();
-            }
+            UpdateServeAvailabilityVisual(force: true);
+            RefreshCooldownAndHoverVisuals();
         }
     }
 }

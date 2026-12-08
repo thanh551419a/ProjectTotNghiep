@@ -38,10 +38,11 @@ namespace Simulation
                 sr.enabled = false;
                 return;
             }
-            float heightM = Mathf.Max(0f, CourtGeometry.ToWorldY(b.posY));
+            float floorWorldY = CourtGeometry.ToWorldY(CourtGeometry.FloorY);
+            float heightM = Mathf.Max(0f, CourtGeometry.ToWorldY(b.posY) - floorWorldY);
             float k = 1f / (1f + heightM * 0.25f);
             sr.enabled = !(b.hasBallGameplayState && b.stateFrame > 0 && b.posY < CourtGeometry.FloorY);
-            transform.position = new Vector3(CourtGeometry.ToWorldX(b.posX + b.sizeX * 0.5f), 0f, 0f);
+            transform.position = new Vector3(CourtGeometry.ToWorldX(b.posX + b.sizeX * 0.5f), floorWorldY, 0f);
             transform.localScale = new Vector3(baseWidth * k, baseHeight * k, 1f);
             sr.color = new Color(0f, 0f, 0f, maxAlpha * k);
         }

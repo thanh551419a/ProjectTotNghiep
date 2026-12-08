@@ -109,9 +109,12 @@ namespace Presentation.CameraSystem
         [SerializeField] private Color backgroundColor = new Color(0.08f, 0.07f, 0.06f, 1f);
         [Tooltip("Fit the court automatically until either orthographic size is edited.")]
         [SerializeField] private bool autoFitCourt = true;
-        [Tooltip("Scale multiplier applied to full-court orthographic fit when autoFitCourt is enabled (0.585659 = 5.798m ceiling framing for 9.20m toss apex + 25px top margin).")]
+        [Tooltip("Scale multiplier applied to full-court orthographic fit when autoFitCourt is enabled (0.585659 baseline * courtFramingScale).")]
         [Range(0.2f, 1f)]
         [SerializeField] private float autoFitViewScale = DefaultAutoFitViewScale;
+        [Tooltip("Overall camera framing expansion multiplier applied to base court orthographic size (1.174 with 1.35m floor half-depth = 7.20m rally / 5.76m prep framing matching The Spike Cross).")]
+        [Range(0.80f, 1.80f)]
+        [SerializeField] private float courtFramingScale = DefaultCourtFramingScale;
         [Tooltip("Orthographic half-height in world units. Edit this or Camera Size to set a manual zoom.")]
         [Min(0.01f)]
         [SerializeField] private float targetOrthographicSize = DefaultCourtVCamOrthoSize;
@@ -204,12 +207,15 @@ namespace Presentation.CameraSystem
         private const int VCamActiveBallZoomPriority = 20;
         private const int VCamInactiveBallZoomPriority = 5;
         private const float DefaultAutoFitViewScale = 0.585659f;
+        private const float DefaultCourtFramingScale = 1.174f;
         private const float LegacyAutoFitViewScaleHalf = 0.50f;
         private const float LegacyAutoFitViewScaleMid = 0.625f;
         private const float LegacyAutoFitViewScaleThreeQuarter = 0.75f;
         private const float FullCourtFramingMinViewScale = 0.99f;
         private const float MinFloorLockedAutoFitAspect = 16.0f / 9.0f;
-        private const float DefaultCourtVCamOrthoSize = 5.798023f;
+        private const float DefaultCourtVCamOrthoSize = 7.204845f;
+        private const float LegacyCourtVCamOrthoSize = 5.798023f;
+        private const float LegacyCourtVCamOrthoSizeSmall = 4.95f;
         private const float DefaultMaxTossApexMeters = 9.20f;
         private const float DefaultMaxCameraTopMarginSimPx = 25.0f;
         private const float DefaultAttackServeBallHeightSimPx = 28.8f;
@@ -339,7 +345,12 @@ namespace Presentation.CameraSystem
             get => maxCameraTopMarginSimPx;
             set => maxCameraTopMarginSimPx = Mathf.Max(0f, value);
         }
-        public float CeilingLockedMaxOrthographicSize => ComputeCeilingLockedMaxHalfHeight(CourtGeometry.RequiredVisibleWorld.yMin);
+        public float CeilingLockedMaxOrthographicSize => ComputeCeilingLockedMaxHalfHeight(CourtGeometry.UnshiftedRequiredVisibleWorld.yMin);
+        public float CourtFramingScale
+        {
+            get => courtFramingScale;
+            set => courtFramingScale = Mathf.Clamp(value, 0.80f, 1.80f);
+        }
 
         private Camera cam;
         private float cameraZ;
@@ -488,6 +499,16 @@ namespace Presentation.CameraSystem
             {
                 autoFitViewScale = DefaultAutoFitViewScale;
             }
+            if (courtFramingScale < 0.80f)
+            {
+                courtFramingScale = DefaultCourtFramingScale;
+            }
+            if (autoFitCourt &&
+                (Mathf.Abs(targetOrthographicSize - LegacyCourtVCamOrthoSize) < 0.02f ||
+                 Mathf.Abs(targetOrthographicSize - LegacyCourtVCamOrthoSizeSmall) < 0.02f))
+            {
+                targetOrthographicSize = DefaultCourtVCamOrthoSize;
+            }
         }
 
         private float ComputeCeilingLockedMaxHalfHeight(float courtYMin)
@@ -496,7 +517,10 @@ namespace Presentation.CameraSystem
             float nearFactor = Mathf.Max(0.2f, 2f * (1f - nearY));
             float targetMaxCamTopWorldY = Mathf.Max(1f, maxTossApexMeters) +
                                           (Mathf.Max(0f, maxCameraTopMarginSimPx) / CourtGeometry.PixelsPerMeter);
-            return Mathf.Max(0.5f, (targetMaxCamTopWorldY - courtYMin) / nearFactor);
+            float framingScale = courtFramingScale >= 0.80f
+                ? Mathf.Clamp(courtFramingScale, 0.80f, 1.80f)
+                : DefaultCourtFramingScale;
+            return Mathf.Max(0.5f, ((targetMaxCamTopWorldY - courtYMin) / nearFactor) * framingScale);
         }
 
         private void UpgradeLegacyBlueBackgroundColorIfNeeded()
@@ -583,6 +607,9 @@ namespace Presentation.CameraSystem
             attackNormalOrthoRatio = Mathf.Clamp(attackNormalOrthoRatio, 0.5f, 1.5f);
             lastActZoomSmoothTime = Mathf.Max(0.01f, lastActZoomSmoothTime);
             postSlowMoReattachDuration = Mathf.Max(0.05f, postSlowMoReattachDuration);
+            courtFramingScale = courtFramingScale < 0.80f
+                ? DefaultCourtFramingScale
+                : Mathf.Clamp(courtFramingScale, 0.80f, 1.80f);
             maxTossApexMeters = Mathf.Max(1f, maxTossApexMeters);
             maxCameraTopMarginSimPx = Mathf.Max(0f, maxCameraTopMarginSimPx);
             if (cam == null) cam = GetComponent<Camera>();
@@ -849,7 +876,7 @@ namespace Presentation.CameraSystem
             float aspect = cam.aspect;
             if (aspect <= 0f || float.IsNaN(aspect) || float.IsInfinity(aspect)) return;
 
-            Rect court = CourtGeometry.RequiredVisibleWorld;
+            Rect court = CourtGeometry.UnshiftedRequiredVisibleWorld;
             Rect required = Rect.MinMaxRect(
                 court.xMin - horizontalMargin,
                 court.yMin - verticalMargin,
@@ -875,8 +902,9 @@ namespace Presentation.CameraSystem
             }
             else LastCharacterWorldSize = Vector2.zero;
 
-            // Automatic framing applies autoFitViewScale and caps the largest camera view so camTopY sits maxCameraTopMarginSimPx above maxTossApexMeters.
-            float fitHalfHeight = Mathf.Max(courtHalfHeight * autoFitViewScale, characterHalfHeight);
+            // Automatic framing applies autoFitViewScale * courtFramingScale and scales ceiling framing proportionally.
+            float framingScale = Mathf.Clamp(courtFramingScale, 0.80f, 1.80f);
+            float fitHalfHeight = Mathf.Max(courtHalfHeight * autoFitViewScale * framingScale, characterHalfHeight);
             if (capMaxOrthoToTossApex)
             {
                 float ceilingLockedMaxHalfHeight = ComputeCeilingLockedMaxHalfHeight(court.yMin);

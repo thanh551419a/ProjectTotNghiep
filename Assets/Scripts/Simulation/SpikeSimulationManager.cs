@@ -227,6 +227,9 @@ namespace Simulation
         private const float DefaultDirectOpponentDefense = 85.0f;
         private const float DefaultDirectOpponentSpeed = 85.0f;
         private const float DefaultDirectOpponentJump = 90.0f;
+        public const int DefaultMatchEndResultDelayTicks = 78;
+        public const float DefaultExhibitionEndDelaySeconds = 1.15f;
+        private const int MatchEndPreResetSafetyBallStateFrame = 5;
 
         public enum RunState { Starting, Running, Failed, Stopped }
 
@@ -252,6 +255,12 @@ namespace Simulation
         [SerializeField] private bool showPreMatchStartScreen = false;
         [Tooltip("Maximum consecutive rejected snapshots before the simulation is stopped.")]
         [SerializeField] private int maxConsecutiveRejects = 30;
+
+        [Header("Match-End Post-Point Settle Delay")]
+        [Tooltip("Post-winning-point simulation ticks (78 ticks = 1.30s @ 60 Hz) kept live before freezing and opening the PvE/PvP result modal.")]
+        [SerializeField, Min(0)] private int matchEndResultDelayTicks = DefaultMatchEndResultDelayTicks;
+        [Tooltip("Post-winning-point wall-clock settle seconds (1.15s) kept at Time.timeScale = 1f before freezing Exhibition match end.")]
+        [SerializeField, Min(0f)] private float exhibitionEndDelaySeconds = DefaultExhibitionEndDelaySeconds;
 
         [Header("Upper-Layer Input Trace (Bug Diagnostics)")]
         [SerializeField, HideInInspector] private bool showInputTraceHud = false;
@@ -294,6 +303,12 @@ namespace Simulation
         private bool isPaused;
         private bool isMetaResultActive;
         private bool isExhibitionResultActive;
+        private bool isPendingMetaMatchEnd;
+        private int pendingMetaMatchEndTicks;
+        private int pendingMetaLeftScore;
+        private int pendingMetaRightScore;
+        private bool isPendingExhibitionEnd;
+        private float pendingExhibitionEndRemainingSeconds;
         private bool hasActiveSelfTestComponent;
         private bool manualTickMode;
         private bool fallbackBgmMuted;
@@ -728,6 +743,7 @@ namespace Simulation
             StopInteractiveTutorial(restoreNormalMatch: false);
             SpikeNativeBridge.SetTutorialMode(false, false, false);
             isPaused = false;
+            ClearPendingMatchEndSettleState();
             isMetaResultActive = false;
             isExhibitionResultActive = false;
             SetGameplayHudRaycastBlocked(false);
@@ -746,6 +762,7 @@ namespace Simulation
             {
                 UIButtonInputTest.SetLayoutEditMode(false);
             }
+            ClearPendingMatchEndSettleState();
             isMetaResultActive = false;
             isExhibitionResultActive = false;
             SetPaused(false);
@@ -774,8 +791,19 @@ namespace Simulation
             SpikeNativeBridge.SetTutorialMode(false, false, false);
         }
 
+        private void ClearPendingMatchEndSettleState()
+        {
+            isPendingMetaMatchEnd = false;
+            pendingMetaMatchEndTicks = 0;
+            pendingMetaLeftScore = 0;
+            pendingMetaRightScore = 0;
+            isPendingExhibitionEnd = false;
+            pendingExhibitionEndRemainingSeconds = 0f;
+        }
+
         public void EnterMetaMatchResultFreeze()
         {
+            ClearPendingMatchEndSettleState();
             isPaused = false;
             isExhibitionResultActive = false;
             isMetaResultActive = true;
@@ -789,6 +817,7 @@ namespace Simulation
 
         public void ExitMetaMatchResultFreeze()
         {
+            ClearPendingMatchEndSettleState();
             isMetaResultActive = false;
             SetGameplayHudRaycastBlocked(false);
             SyncUnityTimeScaleWithPauseState();
@@ -796,6 +825,7 @@ namespace Simulation
 
         public void EnterExhibitionMatchResultFreeze()
         {
+            ClearPendingMatchEndSettleState();
             isPaused = false;
             isExhibitionResultActive = true;
             if (inputAdapter != null)
@@ -808,6 +838,7 @@ namespace Simulation
 
         public void ExitExhibitionMatchResultFreeze()
         {
+            ClearPendingMatchEndSettleState();
             isExhibitionResultActive = false;
             SetGameplayHudRaycastBlocked(false);
             SyncUnityTimeScaleWithPauseState();
@@ -815,6 +846,7 @@ namespace Simulation
 
         public void RestartActiveMetaMatchInPlace()
         {
+            ClearPendingMatchEndSettleState();
             isPaused = false;
             isMetaResultActive = false;
             isExhibitionResultActive = false;
@@ -1268,13 +1300,18 @@ namespace Simulation
             SimulationEntityRecord opponentBefore = default;
             bool hadPlayerBefore = inputTraceEnvEnabled && dataTable.TryGetEntity(0, out playerBefore);
             bool hadOpponentBefore = inputTraceEnvEnabled && dataTable.TryGetEntity(3, out opponentBefore);
-            NativeSimInput input = inputAdapter.BuildInput();
+            bool suppressInputsForMatchEndSettle =
+                isPendingMetaMatchEnd ||
+                isPendingExhibitionEnd ||
+                (interactiveTutorialDirector != null && interactiveTutorialDirector.IsAwaitingFinalStageVictorySettle);
+            NativeSimInput input = suppressInputsForMatchEndSettle ? default : inputAdapter.BuildInput();
             string sourceTrace = shouldBuildTraceSummary ? inputAdapter.BuildTraceSummary() : null;
             NativeSimData snap;
             string abiMethod = "Sim_CheckAndResetMatch";
             try
             {
-                if (SpikeMetaSession.IsMetaMatchActive &&
+                if (!isPendingMetaMatchEnd &&
+                    SpikeMetaSession.IsMetaMatchActive &&
                     SpikeMetaSession.Mode != MetaMatchMode.Tutorial &&
                     !IsInteractiveTutorialActive)
                 {
@@ -1336,26 +1373,81 @@ namespace Simulation
             };
             OnTick?.Invoke(lastTick);
             bool skipSettlementForTutorial = SpikeMetaSession.Mode == MetaMatchMode.Tutorial || IsInteractiveTutorialActive;
-            if (committed && !skipSettlementForTutorial && SpikeMetaSession.IsMetaMatchActive && !SpikeMetaSession.MatchSettled && dataTable != null && dataTable.IsInitialized)
+            if (committed && !skipSettlementForTutorial && SpikeMetaSession.IsMetaMatchActive && !SpikeMetaSession.MatchSettled && !isMetaResultActive && dataTable != null && dataTable.IsInitialized)
             {
                 var matchRec = dataTable.MatchRecord;
                 int targetScore = Mathf.Max(1, SpikeMetaSession.TargetScore);
-                if (matchRec.leftScore >= targetScore || matchRec.rightScore >= targetScore)
+                if (!isPendingMetaMatchEnd)
                 {
-                    SpikeMetaSession.SettleActiveMatch(SpikeMetaDataService.Instance, matchRec.leftScore, matchRec.rightScore);
-                    EnterMetaMatchResultFreeze();
-                    Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
+                    if (matchRec.leftScore >= targetScore || matchRec.rightScore >= targetScore)
+                    {
+                        if (ManualTickMode || matchEndResultDelayTicks <= 0)
+                        {
+                            SpikeMetaSession.SettleActiveMatch(SpikeMetaDataService.Instance, matchRec.leftScore, matchRec.rightScore);
+                            EnterMetaMatchResultFreeze();
+                            Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
+                        }
+                        else
+                        {
+                            isPendingMetaMatchEnd = true;
+                            pendingMetaMatchEndTicks = matchEndResultDelayTicks;
+                            pendingMetaLeftScore = matchRec.leftScore;
+                            pendingMetaRightScore = matchRec.rightScore;
+                            if (inputAdapter != null)
+                            {
+                                inputAdapter.ClearInjected();
+                            }
+                            SetGameplayHudRaycastBlocked(true);
+                            if (IsNearOrAtCppRallyResetAfterPoint())
+                            {
+                                CompletePendingMetaMatchEnd();
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if (matchRec.leftScore >= targetScore || matchRec.rightScore >= targetScore)
+                    {
+                        pendingMetaLeftScore = matchRec.leftScore;
+                        pendingMetaRightScore = matchRec.rightScore;
+                    }
+                    pendingMetaMatchEndTicks--;
+                    if (pendingMetaMatchEndTicks <= 0 || IsNearOrAtCppRallyResetAfterPoint(allowZeroStateFrame: true))
+                    {
+                        CompletePendingMetaMatchEnd();
+                    }
                 }
             }
             else if (committed && !skipSettlementForTutorial && !SpikeMetaSession.IsMetaMatchActive && !isExhibitionResultActive && dataTable != null && dataTable.IsInitialized)
             {
                 var matchRec = dataTable.MatchRecord;
-                if (matchRec.finished || matchRec.leftScore >= ExhibitionTargetScore || matchRec.rightScore >= ExhibitionTargetScore)
+                if (!isPendingExhibitionEnd)
                 {
-                    if (!IsAutomatedTestActive())
+                    if (matchRec.finished || matchRec.leftScore >= ExhibitionTargetScore || matchRec.rightScore >= ExhibitionTargetScore)
                     {
-                        EnterExhibitionMatchResultFreeze();
+                        if (!IsAutomatedTestActive())
+                        {
+                            if (!ManualTickMode && exhibitionEndDelaySeconds > 0.001f && !IsNearOrAtCppRallyResetAfterPoint())
+                            {
+                                isPendingExhibitionEnd = true;
+                                pendingExhibitionEndRemainingSeconds = exhibitionEndDelaySeconds;
+                                if (inputAdapter != null)
+                                {
+                                    inputAdapter.ClearInjected();
+                                }
+                                SetGameplayHudRaycastBlocked(true);
+                            }
+                            else
+                            {
+                                EnterExhibitionMatchResultFreeze();
+                            }
+                        }
                     }
+                }
+                else if (IsNearOrAtCppRallyResetAfterPoint(allowZeroStateFrame: true))
+                {
+                    EnterExhibitionMatchResultFreeze();
                 }
             }
             if (inputTraceEnvEnabled)
@@ -1406,6 +1498,34 @@ namespace Simulation
             return $"id={entity.entityId},pos=({entity.posX:F2},{entity.posY:F2}),grounded={entity.isGrounded},jumpFrames={entity.jumpRemainingFrames},moveX={entity.moveX:F2},intent={entity.finalIntent},action={entity.actionStatus}";
         }
 
+        private bool IsNearOrAtCppRallyResetAfterPoint(bool allowZeroStateFrame = false)
+        {
+            if (dataTable == null || !dataTable.IsInitialized)
+            {
+                return false;
+            }
+            if (!dataTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord endBall) ||
+                !endBall.hasBallGameplayState)
+            {
+                return false;
+            }
+            if (endBall.stateFrame > 0 && endBall.stateFrame <= MatchEndPreResetSafetyBallStateFrame)
+            {
+                return true;
+            }
+            return allowZeroStateFrame && endBall.stateFrame == 0;
+        }
+
+        private void CompletePendingMetaMatchEnd()
+        {
+            int finalLeft = pendingMetaLeftScore;
+            int finalRight = pendingMetaRightScore;
+            ClearPendingMatchEndSettleState();
+            SpikeMetaSession.SettleActiveMatch(SpikeMetaDataService.Instance, finalLeft, finalRight);
+            EnterMetaMatchResultFreeze();
+            Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
+        }
+
         /// <summary>Restarts the match: native Sim_Reset + empty table (tick restarts from 0).</summary>
         public void ResetMatch()
         {
@@ -1415,6 +1535,7 @@ namespace Simulation
             }
             SpikeNativeBridge.SetTutorialMode(false, false, false);
             Spike.UI.Meta.SpikeMatchResultOverlay.DismissIfPresent();
+            ClearPendingMatchEndSettleState();
             isMetaResultActive = false;
             isExhibitionResultActive = false;
             if (!isTutorialActive && !tutorialPendingAutoOpen)
@@ -1426,6 +1547,7 @@ namespace Simulation
             {
                 Time.timeScale = 1f;
             }
+            Presentation.Character.CharacterAnimationBinder.ResetAllActiveVisualStatesImmediate();
             if (!nativeInitialized) return;
             SpikeNativeBridge.Sim_Reset();
             ApplyMatchStatsToNative();
@@ -1433,6 +1555,7 @@ namespace Simulation
             SyncDefaultAttackServeMaxCWithCurrentReality();
             PushInspectorAttackServeConfigToCppRamIfChanged();
             dataTable.ResetTable();
+            Presentation.Character.CharacterAnimationBinder.ResetAllActiveVisualStatesImmediate();
             hudSnapshotReady = false;
             inputAdapter.ClearInjected();
             consecutiveRejects = 0;
@@ -1480,6 +1603,16 @@ namespace Simulation
 
             SyncUnityTimeScaleWithPauseState();
 
+            if (isPendingExhibitionEnd && !isPaused)
+            {
+                float dt = Time.unscaledDeltaTime > 0.0001f ? Mathf.Min(0.1f, Time.unscaledDeltaTime) : Time.deltaTime;
+                pendingExhibitionEndRemainingSeconds -= dt;
+                if (pendingExhibitionEndRemainingSeconds <= 0f)
+                {
+                    EnterExhibitionMatchResultFreeze();
+                }
+            }
+
             if (isMetaResultActive)
             {
                 return;
@@ -1493,6 +1626,11 @@ namespace Simulation
                     StartMatch();
                 }
 #endif
+                return;
+            }
+
+            if (isPendingMetaMatchEnd || isPendingExhibitionEnd)
+            {
                 return;
             }
 

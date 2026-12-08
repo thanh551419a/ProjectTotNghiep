@@ -15,6 +15,142 @@ namespace Simulation
     ///   BigRect edges (x = 10 / 2730) and the BigRect play-area outline (2720 x 1000).
     /// Building is idempotent: previously generated children are removed first.
     /// </summary>
+    [ExecuteAlways]
+    public sealed class CourtTrapezoidMesh : MonoBehaviour
+    {
+        [SerializeField] private Vector2 localNearLeft;
+        [SerializeField] private Vector2 localNearRight;
+        [SerializeField] private Vector2 localFarRight;
+        [SerializeField] private Vector2 localFarLeft;
+        [SerializeField] private Color vertexTint = Color.white;
+        [SerializeField] private Material fallbackMaterial;
+        [SerializeField] private int sortingOrder = CourtLineRenderer.SortCourt;
+
+        private Mesh runtimeMesh;
+
+        public Color VertexTint
+        {
+            get => vertexTint;
+            set
+            {
+                vertexTint = value;
+                RebuildMesh();
+            }
+        }
+
+        public void Configure(
+            Vector2 nearLeft,
+            Vector2 nearRight,
+            Vector2 farRight,
+            Vector2 farLeft,
+            Color color,
+            Material mat,
+            int order)
+        {
+            localNearLeft = nearLeft;
+            localNearRight = nearRight;
+            localFarRight = farRight;
+            localFarLeft = farLeft;
+            vertexTint = color;
+            fallbackMaterial = mat;
+            sortingOrder = order;
+            EnsureRendered(mat);
+            RebuildMesh();
+        }
+
+        private void OnEnable()
+        {
+            EnsureRendered(fallbackMaterial);
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            EnsureRendered(fallbackMaterial);
+            RebuildMesh();
+        }
+#endif
+
+        public void EnsureRendered(Material resolvedMat)
+        {
+            gameObject.hideFlags = HideFlags.None;
+            MeshFilter mf = GetComponent<MeshFilter>();
+            if (mf == null) mf = gameObject.AddComponent<MeshFilter>();
+            MeshRenderer mr = GetComponent<MeshRenderer>();
+            if (mr == null) mr = gameObject.AddComponent<MeshRenderer>();
+
+            if (resolvedMat != null && fallbackMaterial == null && (resolvedMat.hideFlags & HideFlags.DontSave) == 0)
+            {
+                fallbackMaterial = resolvedMat;
+            }
+            if (mr.sharedMaterial == null)
+            {
+                mr.sharedMaterial = LineGeometry.ResolveMaterial(fallbackMaterial != null ? fallbackMaterial : resolvedMat);
+            }
+            mr.sortingOrder = sortingOrder;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            if (mf.sharedMesh == null || runtimeMesh == null)
+            {
+                RebuildMesh();
+            }
+        }
+
+        public void RebuildMesh()
+        {
+            MeshFilter mf = GetComponent<MeshFilter>();
+            if (mf == null) mf = gameObject.AddComponent<MeshFilter>();
+            MeshRenderer mr = GetComponent<MeshRenderer>();
+            if (mr == null) mr = gameObject.AddComponent<MeshRenderer>();
+
+            if (runtimeMesh == null)
+            {
+                runtimeMesh = new Mesh
+                {
+                    name = gameObject.name + "_TrapezoidMesh",
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+            }
+
+            runtimeMesh.Clear();
+            runtimeMesh.vertices = new[]
+            {
+                new Vector3(localNearLeft.x, localNearLeft.y, 0f),
+                new Vector3(localNearRight.x, localNearRight.y, 0f),
+                new Vector3(localFarRight.x, localFarRight.y, 0f),
+                new Vector3(localFarLeft.x, localFarLeft.y, 0f)
+            };
+            runtimeMesh.colors = new[] { vertexTint, vertexTint, vertexTint, vertexTint };
+            runtimeMesh.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, 1f)
+            };
+            runtimeMesh.triangles = new[] { 0, 3, 2, 0, 2, 1 };
+            runtimeMesh.RecalculateBounds();
+            mf.sharedMesh = runtimeMesh;
+            mr.sortingOrder = sortingOrder;
+            if (vertexTint.a <= 0.001f)
+            {
+                mr.enabled = false;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (runtimeMesh != null)
+            {
+                if (Application.isPlaying) Destroy(runtimeMesh);
+                else DestroyImmediate(runtimeMesh);
+                runtimeMesh = null;
+            }
+        }
+    }
+
+    [ExecuteAlways]
     [DefaultExecutionOrder(-50)]
     public class CourtLineRenderer : MonoBehaviour
     {
@@ -28,6 +164,10 @@ namespace Simulation
         [SerializeField] private Sprite arenaBackgroundSprite;
         [SerializeField] private SpriteRenderer externalStageBackgroundRenderer;
         [SerializeField] private bool autoFitExternalBackgroundToArena = true;
+        [Tooltip("When enabled, manual Scene View / Inspector edits to Court and any child court lines under Court/Generated are preserved across Edit Mode and Play Mode instead of being overwritten.")]
+        [SerializeField] private bool preserveSceneTransforms = true;
+        [SerializeField, HideInInspector] private Vector3 lastEditorCourtPosition;
+        [SerializeField, HideInInspector] private bool hasLastEditorCourtPosition;
         [SerializeField] private float lineWidth = 0.14f;
         [SerializeField] private float perspectiveTaper = 0.065f;
         [SerializeField] private Color lineColor = new Color(0.97f, 0.98f, 0.99f, 1f);
@@ -52,6 +192,7 @@ namespace Simulation
         private static Sprite cachedArenaBackgroundSprite;
         private static Material cachedSpriteMaterial;
         private static SpriteRenderer cachedArenaBackgroundRenderer;
+        private static CourtLineRenderer activeOffsetOwner;
         private static Rect cachedArenaBackgroundWorldBounds = new Rect(
             -BackgroundTargetWidthWorld * 0.5f,
             BackgroundBottomWorldY,
@@ -81,6 +222,8 @@ namespace Simulation
         private float netRippleHitWorldY;
         private float netRippleDirectionSign = 1f;
         private readonly Vector3[] centreLineScratchPts = new Vector3[5];
+        private readonly Vector3[] centreLineRestLocalPts = new Vector3[5];
+        private bool hasCentreLineRestLocalPts;
         private bool isBuilt;
 
         public IReadOnlyList<Segment> Segments => segments;
@@ -101,6 +244,18 @@ namespace Simulation
             set => autoFitExternalBackgroundToArena = value;
         }
 
+        public bool PreserveSceneTransforms
+        {
+            get => preserveSceneTransforms;
+            set => preserveSceneTransforms = value;
+        }
+
+        public Material LineMaterial
+        {
+            get => lineMaterial;
+            set => lineMaterial = value;
+        }
+
         public static Material GetOrCreateUnlit2DSpriteMaterial(Material fallbackLineMaterial = null)
         {
             return ResolveUnlitSpriteMaterial(fallbackLineMaterial);
@@ -110,8 +265,8 @@ namespace Simulation
         {
             if (sr == null) return;
 
-            float xRectL = CourtGeometry.ToWorldX(CourtGeometry.RectX);
-            float xRectR = CourtGeometry.ToWorldX(CourtGeometry.RectX + CourtGeometry.RectWidth);
+            float xRectL = (CourtGeometry.RectX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xRectR = (CourtGeometry.RectX + CourtGeometry.RectWidth - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
             float targetWidth = Mathf.Max(BackgroundTargetWidthWorld, xRectR - xRectL);
             float targetHeight = BackgroundTargetHeightWorld;
             float centerX = (xRectL + xRectR) * 0.5f;
@@ -145,41 +300,357 @@ namespace Simulation
             cachedArenaBackgroundRenderer = null;
             cachedSpriteMaterial = null;
             cachedArenaBackgroundSprite = null;
+            activeOffsetOwner = null;
             cachedArenaBackgroundWorldBounds = DefaultArenaBackgroundWorldBounds;
         }
 
+        private bool IsSceneCourtAnchorCandidate()
+        {
+            return gameObject.scene.IsValid() && (gameObject.hideFlags & HideFlags.DontSave) == 0;
+        }
+
+        private void SyncCourtGeometryWorldOffset()
+        {
+            if (!IsSceneCourtAnchorCandidate())
+            {
+                return;
+            }
+            activeOffsetOwner = this;
+            Vector3 pos = transform.position;
+            CourtGeometry.WorldOffset = new Vector2(pos.x, pos.y);
+        }
+
 #if UNITY_EDITOR
-        private void Reset()
+        private void SyncEditModeSceneSiblingsWithCourtMove()
+        {
+            if (Application.isPlaying || !IsSceneCourtAnchorCandidate() || !gameObject.scene.isLoaded)
+            {
+                return;
+            }
+
+            Vector3 currentPos = transform.position;
+            if (!hasLastEditorCourtPosition)
+            {
+                lastEditorCourtPosition = currentPos;
+                hasLastEditorCourtPosition = true;
+                return;
+            }
+
+            Vector3 delta = currentPos - lastEditorCourtPosition;
+            if (delta.sqrMagnitude <= 1e-8f)
+            {
+                return;
+            }
+
+            lastEditorCourtPosition = currentPos;
+            Vector3 delta2D = new Vector3(delta.x, delta.y, 0f);
+            UnityEngine.SceneManagement.Scene activeScene = gameObject.scene;
+            GameObject[] roots = activeScene.GetRootGameObjects();
+            for (int r = 0; r < roots.Length; r++)
+            {
+                GameObject rootGo = roots[r];
+                if (rootGo == null) continue;
+
+                SimulationEntityReader[] readers = rootGo.GetComponentsInChildren<SimulationEntityReader>(true);
+                for (int i = 0; i < readers.Length; i++)
+                {
+                    SimulationEntityReader reader = readers[i];
+                    if (reader == null || reader.transform.IsChildOf(transform)) continue;
+                    reader.transform.position += delta2D;
+                    UnityEditor.EditorUtility.SetDirty(reader.transform);
+                }
+
+                BallShadowView[] shadows = rootGo.GetComponentsInChildren<BallShadowView>(true);
+                for (int i = 0; i < shadows.Length; i++)
+                {
+                    BallShadowView shadow = shadows[i];
+                    if (shadow == null || shadow.transform.IsChildOf(transform)) continue;
+                    shadow.transform.position += delta2D;
+                    UnityEditor.EditorUtility.SetDirty(shadow.transform);
+                }
+
+                TutorialCourtVisualGuides[] guides = rootGo.GetComponentsInChildren<TutorialCourtVisualGuides>(true);
+                for (int i = 0; i < guides.Length; i++)
+                {
+                    TutorialCourtVisualGuides guide = guides[i];
+                    if (guide == null) continue;
+                    guide.ApplyEditModePreviewNow();
+                }
+            }
+
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+#endif
+
+#if UNITY_EDITOR
+        private const string EditorUrpSpriteUnlitMatPath = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat";
+
+        private void EnsureEditorDefaultAssetsLoaded()
         {
             if (arenaBackgroundSprite == null)
             {
                 arenaBackgroundSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundAssetPath);
             }
+            if (lineMaterial == null)
+            {
+                lineMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(EditorUrpSpriteUnlitMatPath);
+            }
+        }
+
+        private void Reset()
+        {
+            EnsureEditorDefaultAssetsLoaded();
         }
 
         private void OnValidate()
         {
-            if (arenaBackgroundSprite == null)
-            {
-                arenaBackgroundSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundAssetPath);
-            }
+            EnsureEditorDefaultAssetsLoaded();
         }
 #endif
 
-        private void Awake()
+        [ContextMenu("Reset Court Lines To Default Geometry")]
+        public void RebuildDefaultCourtLinesInScene()
         {
-            if (Application.isPlaying && isBuilt && root != null && arenaBackgroundRenderer != null)
+#if UNITY_EDITOR
+            EnsureEditorDefaultAssetsLoaded();
+#endif
+            TryAutoLinkExternalStageBackground();
+            Build();
+            preserveSceneTransforms = true;
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+            if (gameObject.scene.IsValid())
             {
-                EnsureArenaBackgroundOverscan();
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
+        }
+
+        private void TryAutoLinkExternalStageBackground()
+        {
+            if (externalStageBackgroundRenderer != null || !gameObject.scene.IsValid() || !gameObject.scene.isLoaded)
+            {
+                return;
+            }
+
+            GameObject[] roots = gameObject.scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                GameObject rootGo = roots[i];
+                if (rootGo == null) continue;
+                GameplayStageBackgroundController bgCtrl = rootGo.GetComponent<GameplayStageBackgroundController>();
+                if (bgCtrl != null)
+                {
+                    SpriteRenderer targetSr = bgCtrl.TargetBackgroundRenderer != null
+                        ? bgCtrl.TargetBackgroundRenderer
+                        : rootGo.GetComponent<SpriteRenderer>();
+                    if (targetSr != null)
+                    {
+                        externalStageBackgroundRenderer = targetSr;
+                        return;
+                    }
+                }
+                if (string.Equals(rootGo.name, "StageBackground", System.StringComparison.Ordinal))
+                {
+                    SpriteRenderer stageSr = rootGo.GetComponent<SpriteRenderer>();
+                    if (stageSr != null)
+                    {
+                        externalStageBackgroundRenderer = stageSr;
+                        return;
+                    }
+                }
+            }
+        }
+
+        private Transform FindExistingGeneratedRoot()
+        {
+            if (root != null) return root;
+            root = transform.Find("Generated");
+            return root;
+        }
+
+        public bool HasExistingCourtLineChildren()
+        {
+            Transform gen = FindExistingGeneratedRoot();
+            return gen != null &&
+                   gen.Find("NearSideLine") != null &&
+                   gen.Find("LeftEndLine") != null &&
+                   gen.Find("CentreLine") != null;
+        }
+
+        private void RehydrateExistingHierarchy()
+        {
+            Transform gen = FindExistingGeneratedRoot();
+            if (gen == null)
+            {
+                return;
+            }
+
+            gameObject.hideFlags = HideFlags.None;
+            gen.gameObject.hideFlags = HideFlags.None;
+            Material mat = LineGeometry.ResolveMaterial(lineMaterial);
+
+            if (externalStageBackgroundRenderer != null)
+            {
+                Transform dupBg = gen.Find("ArenaBackground");
+                if (dupBg != null && dupBg != externalStageBackgroundRenderer.transform)
+                {
+                    if (Application.isPlaying) Destroy(dupBg.gameObject);
+                    else DestroyImmediate(dupBg.gameObject);
+                }
+                Transform dupBackdrop = gen.Find("Backdrop");
+                if (dupBackdrop != null)
+                {
+                    if (Application.isPlaying) Destroy(dupBackdrop.gameObject);
+                    else DestroyImmediate(dupBackdrop.gameObject);
+                }
+            }
+
+            CourtTrapezoidMesh[] trapezoids = gen.GetComponentsInChildren<CourtTrapezoidMesh>(true);
+            for (int i = 0; i < trapezoids.Length; i++)
+            {
+                if (trapezoids[i] != null)
+                {
+                    trapezoids[i].EnsureRendered(mat);
+                }
+            }
+
+            SpriteRenderer[] sprites = gen.GetComponentsInChildren<SpriteRenderer>(true);
+            for (int i = 0; i < sprites.Length; i++)
+            {
+                SpriteRenderer sr = sprites[i];
+                if (sr == null) continue;
+                sr.gameObject.hideFlags = HideFlags.None;
+                string objName = sr.gameObject.name;
+                if (objName == "ArenaBackground" || objName == "Backdrop")
+                {
+                    continue;
+                }
+                if (sr.sprite == null)
+                {
+                    sr.sprite = LineGeometry.WhiteSprite;
+                }
+                if (sr.sharedMaterial == null)
+                {
+                    sr.sharedMaterial = mat;
+                }
+            }
+
+            segments.Clear();
+            LineRendererCount = 0;
+            centreLineRenderer = null;
+            hasCentreLineRestLocalPts = false;
+
+            LineRenderer[] lines = gen.GetComponentsInChildren<LineRenderer>(true);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                LineRenderer lr = lines[i];
+                if (lr == null) continue;
+                lr.gameObject.hideFlags = HideFlags.None;
+                lr.useWorldSpace = false;
+                if (lr.sharedMaterial == null)
+                {
+                    lr.sharedMaterial = mat;
+                }
+                LineRendererCount++;
+
+                int ptCount = lr.positionCount;
+                if (ptCount >= 2)
+                {
+                    Vector3 p0 = lr.transform.localPosition + lr.GetPosition(0);
+                    Vector3 pLast = lr.transform.localPosition + lr.GetPosition(ptCount - 1);
+                    segments.Add(new Segment
+                    {
+                        name = lr.gameObject.name,
+                        a = new Vector2(p0.x, p0.y),
+                        b = new Vector2(pLast.x, pLast.y)
+                    });
+                }
+
+                if (lr.gameObject.name == "CentreLine")
+                {
+                    centreLineRenderer = lr;
+                    if (lr.positionCount == centreLineRestLocalPts.Length)
+                    {
+                        lr.GetPositions(centreLineRestLocalPts);
+                        hasCentreLineRestLocalPts = true;
+                    }
+                }
+            }
+
+            cachedNetRestX = 0f;
+            cachedBandHalfDepth = CourtGeometry.CourtBandHalfDepth;
+            float xRectL = (CourtGeometry.RectX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xRectR = (CourtGeometry.RectX + CourtGeometry.RectWidth - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            UpdateCachedArenaBackgroundBounds(xRectL, xRectR);
+            bool hasBg = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: false);
+            SyncBackdropEnabledForCustomBackground(hasBg);
+            isBuilt = true;
+        }
+
+        private void EnsureInitializedRespectingSceneEdits()
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                EnsureEditorDefaultAssetsLoaded();
+            }
+#endif
+            TryAutoLinkExternalStageBackground();
+            if (preserveSceneTransforms && HasExistingCourtLineChildren())
+            {
+                RehydrateExistingHierarchy();
                 return;
             }
             Build();
         }
 
-        private void Start() => EnsureArenaBackgroundOverscan();
+        private void Awake()
+        {
+            SyncCourtGeometryWorldOffset();
+#if UNITY_EDITOR
+            if (!Application.isPlaying && !hasLastEditorCourtPosition && IsSceneCourtAnchorCandidate())
+            {
+                lastEditorCourtPosition = transform.position;
+                hasLastEditorCourtPosition = true;
+            }
+#endif
+            EnsureInitializedRespectingSceneEdits();
+        }
+
+        private void OnEnable()
+        {
+            SyncCourtGeometryWorldOffset();
+#if UNITY_EDITOR
+            if (!Application.isPlaying && !hasLastEditorCourtPosition && IsSceneCourtAnchorCandidate())
+            {
+                lastEditorCourtPosition = transform.position;
+                hasLastEditorCourtPosition = true;
+            }
+#endif
+            EnsureInitializedRespectingSceneEdits();
+        }
+
+        private void Start()
+        {
+            SyncCourtGeometryWorldOffset();
+            EnsureArenaBackgroundOverscan();
+        }
+
+        private void Update()
+        {
+            SyncCourtGeometryWorldOffset();
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                SyncEditModeSceneSiblingsWithCourtMove();
+            }
+#endif
+        }
 
         private void LateUpdate()
         {
+            SyncCourtGeometryWorldOffset();
             if (!Application.isPlaying || netRippleElapsed < 0f) return;
             if (Time.timeScale <= 0.0001f) return;
             AdvanceNetRipple(Time.deltaTime);
@@ -187,6 +658,11 @@ namespace Simulation
 
         private void OnDisable()
         {
+            if (activeOffsetOwner == this)
+            {
+                activeOffsetOwner = null;
+                CourtGeometry.WorldOffset = Vector2.zero;
+            }
             if (netRippleElapsed >= 0f || Mathf.Abs(CurrentNetRippleOffsetMeters) > 0.00001f)
             {
                 ResetNetRippleToRest();
@@ -232,8 +708,15 @@ namespace Simulation
             {
                 for (int i = 0; i < centreLineScratchPts.Length; i++)
                 {
-                    float t = i / (float)(centreLineScratchPts.Length - 1);
-                    centreLineScratchPts[i] = new Vector3(cachedNetRestX, Mathf.Lerp(-cachedBandHalfDepth, cachedBandHalfDepth, t), 0f);
+                    if (hasCentreLineRestLocalPts)
+                    {
+                        centreLineScratchPts[i] = centreLineRestLocalPts[i];
+                    }
+                    else
+                    {
+                        float t = i / (float)(centreLineScratchPts.Length - 1);
+                        centreLineScratchPts[i] = new Vector3(0f, Mathf.Lerp(-cachedBandHalfDepth, cachedBandHalfDepth, t), 0f);
+                    }
                 }
                 centreLineRenderer.SetPositions(centreLineScratchPts);
             }
@@ -253,10 +736,13 @@ namespace Simulation
                 {
                     float t = i / (float)(centreLineScratchPts.Length - 1);
                     float arch = Mathf.Sin(Mathf.PI * t);
+                    Vector3 restPt = hasCentreLineRestLocalPts
+                        ? centreLineRestLocalPts[i]
+                        : new Vector3(0f, Mathf.Lerp(-cachedBandHalfDepth, cachedBandHalfDepth, t), 0f);
                     centreLineScratchPts[i] = new Vector3(
-                        cachedNetRestX + signedOffset * 0.35f * arch,
-                        Mathf.Lerp(-cachedBandHalfDepth, cachedBandHalfDepth, t),
-                        0f);
+                        restPt.x + signedOffset * 0.35f * arch,
+                        restPt.y,
+                        restPt.z);
                 }
                 centreLineRenderer.SetPositions(centreLineScratchPts);
             }
@@ -264,6 +750,11 @@ namespace Simulation
 
         private void OnDestroy()
         {
+            if (activeOffsetOwner == this)
+            {
+                activeOffsetOwner = null;
+                CourtGeometry.WorldOffset = Vector2.zero;
+            }
             if (cachedArenaBackgroundRenderer == arenaBackgroundRenderer)
             {
                 cachedArenaBackgroundRenderer = null;
@@ -284,9 +775,11 @@ namespace Simulation
                 root = existing != null ? existing : new GameObject("Generated").transform;
                 root.SetParent(transform, false);
             }
+            root.gameObject.hideFlags = HideFlags.None;
             arenaBackgroundRenderer = null;
             backdropRenderer = null;
             centreLineRenderer = null;
+            hasCentreLineRestLocalPts = false;
             netRippleElapsed = -1f;
             CurrentNetRippleOffsetMeters = 0f;
             isBuilt = false;
@@ -295,24 +788,29 @@ namespace Simulation
             segments.Clear();
             LineRendererCount = 0;
 
-            transform.position = Vector3.zero;
-            transform.rotation = Quaternion.identity;
-            transform.localScale = Vector3.one;
+            root.localPosition = Vector3.zero;
+            root.localRotation = Quaternion.identity;
+            root.localScale = Vector3.one;
+            SyncCourtGeometryWorldOffset();
 
+            TryAutoLinkExternalStageBackground();
             Material mat = LineGeometry.ResolveMaterial(lineMaterial);
             float d = CourtGeometry.CourtBandHalfDepth;
-            float xRectL = CourtGeometry.ToWorldX(CourtGeometry.RectX);
-            float xRectR = CourtGeometry.ToWorldX(CourtGeometry.RectX + CourtGeometry.RectWidth);
-            float yTop = CourtGeometry.ToWorldY(CourtGeometry.RectY + CourtGeometry.RectHeight);
-            float xEndL = CourtGeometry.ToWorldX(CourtGeometry.Left9mX);
-            float xEndR = CourtGeometry.ToWorldX(CourtGeometry.Right9mX);
-            float x3L = CourtGeometry.ToWorldX(CourtGeometry.Left3mX);
-            float x3R = CourtGeometry.ToWorldX(CourtGeometry.Right3mX);
-            float xNet = CourtGeometry.ToWorldX(CourtGeometry.NetX);
+            float xRectL = (CourtGeometry.RectX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xRectR = (CourtGeometry.RectX + CourtGeometry.RectWidth - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float yTop = (CourtGeometry.RectY + CourtGeometry.RectHeight - CourtGeometry.FloorY) / CourtGeometry.PixelsPerMeter;
+            float xEndL = (CourtGeometry.Left9mX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xEndR = (CourtGeometry.Right9mX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float x3L = (CourtGeometry.Left3mX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float x3R = (CourtGeometry.Right3mX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xNet = 0f;
 
-            // Backdrop fallback + Full 5440x2720 Gymnasium Arena Background Sprite (overscanned 48m x 24m at 2:1 aspect)
-            SpriteRenderer backdropSr = BuildBackdrop(mat, new Rect(xRectL - 40f, -30f, (xRectR - xRectL) + 80f, yTop + 60f));
-            bool hasCustomBackground = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: true);
+            // Backdrop fallback + Full 5440x2720 Gymnasium Arena Background Sprite (skipped under Court when StageBackground exists in scene!)
+            bool hasExternalStageBg = externalStageBackgroundRenderer != null;
+            SpriteRenderer backdropSr = hasExternalStageBg
+                ? null
+                : BuildBackdrop(mat, new Rect(xRectL - 40f, -30f, (xRectR - xRectL) + 80f, yTop + 60f));
+            bool hasCustomBackground = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: !hasExternalStageBg);
             if (backdropSr != null)
             {
                 backdropSr.enabled = !hasCustomBackground;
@@ -344,10 +842,9 @@ namespace Simulation
             {
                 freeZoneSr.enabled = false;
             }
-            BuildTrapezoidFloorQuad("CourtFloor", mat, activeCourtColor, xEndNearL, xEndNearR, xEndFarL, xEndFarR, -d, d, SortCourt);
-            BuildTrapezoidFloorQuad("FrontZoneFloor", mat, activeFrontColor, x3NearL, x3NearR, x3FarL, x3FarR, -d, d, SortFrontZone);
+            BuildTrapezoidFloorQuad(root, "CourtFloor", mat, activeCourtColor, xEndNearL, xEndNearR, xEndFarL, xEndFarR, -d, d, SortCourt);
+            BuildTrapezoidFloorQuad(root, "FrontZoneFloor", mat, activeFrontColor, x3NearL, x3NearR, x3FarL, x3FarR, -d, d, SortFrontZone);
             BuildHardwoodFloorDetailing(mat, xEndL, xEndR, x3L, x3R, xNet, d, hasCustomBackground);
-            BuildChampionshipCourtMarkings(mat, xEndNearL, xEndNearR, xEndFarL, xEndFarR, x3NearL, x3NearR, x3FarL, x3FarR, xNet, d);
 
             float sideW = Mathf.Max(lineWidth, DefaultSidelineWidth);
             float farSideW = Mathf.Max(lineWidth * 0.9f, DefaultFarSidelineWidth);
@@ -360,47 +857,69 @@ namespace Simulation
             AddLine("FreeZoneNearEdge", activeOutlineColor, 0.02f, SortOutline, false, new Vector2(xRectL, -d), new Vector2(xRectR, -d));
             AddLine("FreeZoneFarEdge", activeOutlineColor, 0.02f, SortOutline, false, new Vector2(xRectL, d), new Vector2(xRectR, d));
 
-            // 2.5D Trapezoid Court boundary & zone lines (matching The Spike Cross perspective foreshortening)
-            AddTrapezoidCourtLine("NearSideLine", activeLineColor, sideW, SortLines,
+            // 2.5D Trapezoid Court boundary & zone lines (each centered on its own local midpoint for direct Scene View gizmo manipulation!)
+            Transform nearLineTr = AddTrapezoidCourtLine("NearSideLine", activeLineColor, sideW, SortLines,
                 new Vector2(xEndNearL - cornerPadX, -d), new Vector2(xEndNearR + cornerPadX, -d),
                 new Vector2(xEndL, -d), new Vector2(xEndR, -d));
-            AddTrapezoidCourtLine("FarSideLine", activeLineColor, farSideW, SortLines,
+            Transform farLineTr = AddTrapezoidCourtLine("FarSideLine", activeLineColor, farSideW, SortLines,
                 new Vector2(xEndFarL - cornerPadX * 0.9f, d), new Vector2(xEndFarR + cornerPadX * 0.9f, d),
                 new Vector2(xEndL, d), new Vector2(xEndR, d));
-            AddTrapezoidCourtLine("LeftEndLine", activeLineColor, sideW, SortLines,
+            Transform leftEndTr = AddTrapezoidCourtLine("LeftEndLine", activeLineColor, sideW, SortLines,
                 new Vector2(xEndNearL, -d), new Vector2(xEndFarL, d),
                 new Vector2(xEndL, -d), new Vector2(xEndL, d));
-            AddTrapezoidCourtLine("RightEndLine", activeLineColor, sideW, SortLines,
+            Transform rightEndTr = AddTrapezoidCourtLine("RightEndLine", activeLineColor, sideW, SortLines,
                 new Vector2(xEndNearR, -d), new Vector2(xEndFarR, d),
                 new Vector2(xEndR, -d), new Vector2(xEndR, d));
             // Attack (3 m) lines (angled in 2.5D trapezoid) and vertical centre line under the net
-            AddTrapezoidCourtLine("LeftAttackLine", activeLineColor, attackW, SortLines,
+            Transform leftAtkTr = AddTrapezoidCourtLine("LeftAttackLine", activeLineColor, attackW, SortLines,
                 new Vector2(x3NearL, -d), new Vector2(x3FarL, d),
                 new Vector2(x3L, -d), new Vector2(x3L, d));
-            AddTrapezoidCourtLine("RightAttackLine", activeLineColor, attackW, SortLines,
+            Transform rightAtkTr = AddTrapezoidCourtLine("RightAttackLine", activeLineColor, attackW, SortLines,
                 new Vector2(x3NearR, -d), new Vector2(x3FarR, d),
                 new Vector2(x3R, -d), new Vector2(x3R, d));
             cachedNetRestX = xNet;
             cachedBandHalfDepth = d;
-            AddTrapezoidCourtLine("CentreLine", activeLineColor, attackW, SortLines,
+            Transform centreTr = AddTrapezoidCourtLine("CentreLine", activeLineColor, attackW, SortLines,
                 new Vector2(xNet, -d), new Vector2(xNet, d),
                 new Vector2(xNet, -d), new Vector2(xNet, d));
-            if (root != null)
+
+            BuildChampionshipCourtMarkings(
+                mat,
+                nearLineTr,
+                farLineTr,
+                leftEndTr,
+                rightEndTr,
+                leftAtkTr,
+                rightAtkTr,
+                centreTr,
+                xEndNearL,
+                xEndNearR,
+                xEndFarL,
+                xEndFarR,
+                x3NearL,
+                x3NearR,
+                x3FarL,
+                x3FarR,
+                xNet,
+                d);
+
+            if (centreTr != null)
             {
-                Transform centreTr = root.Find("CentreLine");
-                if (centreTr != null)
+                centreLineRenderer = centreTr.GetComponent<LineRenderer>();
+                if (centreLineRenderer != null)
                 {
-                    centreLineRenderer = centreTr.GetComponent<LineRenderer>();
-                    if (centreLineRenderer != null)
+                    float midX = centreTr.localPosition.x;
+                    float midY = centreTr.localPosition.y;
+                    centreLineRenderer.positionCount = centreLineScratchPts.Length;
+                    for (int i = 0; i < centreLineScratchPts.Length; i++)
                     {
-                        centreLineRenderer.positionCount = centreLineScratchPts.Length;
-                        for (int i = 0; i < centreLineScratchPts.Length; i++)
-                        {
-                            float t = i / (float)(centreLineScratchPts.Length - 1);
-                            centreLineScratchPts[i] = new Vector3(xNet, Mathf.Lerp(-d, d, t), 0f);
-                        }
-                        centreLineRenderer.SetPositions(centreLineScratchPts);
+                        float t = i / (float)(centreLineScratchPts.Length - 1);
+                        Vector3 localPt = new Vector3(xNet - midX, Mathf.Lerp(-d, d, t) - midY, 0f);
+                        centreLineScratchPts[i] = localPt;
+                        centreLineRestLocalPts[i] = localPt;
                     }
+                    hasCentreLineRestLocalPts = true;
+                    centreLineRenderer.SetPositions(centreLineScratchPts);
                 }
             }
 
@@ -460,8 +979,15 @@ namespace Simulation
 
         public void EnsureArenaBackgroundOverscan()
         {
-            float xRectL = CourtGeometry.ToWorldX(CourtGeometry.RectX);
-            float xRectR = CourtGeometry.ToWorldX(CourtGeometry.RectX + CourtGeometry.RectWidth);
+            TryAutoLinkExternalStageBackground();
+            if (preserveSceneTransforms && HasExistingCourtLineChildren())
+            {
+                RehydrateExistingHierarchy();
+                return;
+            }
+
+            float xRectL = (CourtGeometry.RectX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xRectR = (CourtGeometry.RectX + CourtGeometry.RectWidth - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
 
             if (!Application.isPlaying)
             {
@@ -479,7 +1005,7 @@ namespace Simulation
                 return;
             }
 
-            if (!isBuilt || root == null)
+            if (!isBuilt || root == null || Mathf.Abs(cachedBandHalfDepth - CourtGeometry.CourtBandHalfDepth) > 0.001f)
             {
                 Build();
                 return;
@@ -781,6 +1307,7 @@ namespace Simulation
         }
 
         private void BuildTrapezoidFloorQuad(
+            Transform parent,
             string name,
             Material mat,
             Color color,
@@ -792,41 +1319,48 @@ namespace Simulation
             float yFar,
             int sortingOrder)
         {
+            Transform targetParent = parent != null ? parent : root;
             var go = new GameObject(name);
-            go.transform.SetParent(root, false);
-            var mf = go.AddComponent<MeshFilter>();
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.sortingOrder = sortingOrder;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            if (color.a <= MinVisibleColorAlpha)
-            {
-                mr.enabled = false;
-            }
+            go.hideFlags = HideFlags.None;
+            go.transform.SetParent(targetParent, false);
 
-            var mesh = new Mesh { name = name + "_TrapezoidMesh", hideFlags = HideFlags.DontSave };
-            mesh.vertices = new[]
+            Vector2 originOffset;
+            if (targetParent != root)
             {
-                new Vector3(xNearL, yNear, 0f),
-                new Vector3(xNearR, yNear, 0f),
-                new Vector3(xFarR, yFar, 0f),
-                new Vector3(xFarL, yFar, 0f)
-            };
-            mesh.colors = new[] { color, color, color, color };
-            mesh.uv = new[]
+                Vector3 parentLocal = targetParent.localPosition;
+                originOffset = new Vector2(parentLocal.x, parentLocal.y);
+                go.transform.localPosition = Vector3.zero;
+            }
+            else
             {
-                new Vector2(0f, 0f),
-                new Vector2(1f, 0f),
-                new Vector2(1f, 1f),
-                new Vector2(0f, 1f)
-            };
-            mesh.triangles = new[] { 0, 3, 2, 0, 2, 1 };
-            mf.sharedMesh = mesh;
+                float midX = 0.25f * (xNearL + xNearR + xFarL + xFarR);
+                float midY = 0.5f * (yNear + yFar);
+                originOffset = new Vector2(midX, midY);
+                go.transform.localPosition = new Vector3(midX, midY, 0f);
+            }
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+
+            var trap = go.AddComponent<CourtTrapezoidMesh>();
+            trap.Configure(
+                new Vector2(xNearL - originOffset.x, yNear - originOffset.y),
+                new Vector2(xNearR - originOffset.x, yNear - originOffset.y),
+                new Vector2(xFarR - originOffset.x, yFar - originOffset.y),
+                new Vector2(xFarL - originOffset.x, yFar - originOffset.y),
+                color,
+                mat,
+                sortingOrder);
         }
 
         private void BuildChampionshipCourtMarkings(
             Material mat,
+            Transform nearLineTr,
+            Transform farLineTr,
+            Transform leftEndTr,
+            Transform rightEndTr,
+            Transform leftAtkTr,
+            Transform rightAtkTr,
+            Transform centreTr,
             float xEndNearL,
             float xEndNearR,
             float xEndFarL,
@@ -841,20 +1375,20 @@ namespace Simulation
             Color lineShadow = new Color(0.12f, 0.16f, 0.10f, 0.28f);
             float pad = 0.11f;
 
-            // Subtle crisp underlay beneath the trapezoid sidelines & angled endlines/attack lines
-            BuildTrapezoidFloorQuad("NearSideLineShadow", mat, lineShadow,
+            // Subtle crisp underlay parented directly under each court line so moving/rotating/scaling a line in Scene View moves its shadow too!
+            BuildTrapezoidFloorQuad(nearLineTr, "Shadow", mat, lineShadow,
                 xEndNearL - pad, xEndNearR + pad, xEndNearL - pad, xEndNearR + pad, -d - pad, -d + pad, SortLines - 2);
-            BuildTrapezoidFloorQuad("FarSideLineShadow", mat, lineShadow,
+            BuildTrapezoidFloorQuad(farLineTr, "Shadow", mat, lineShadow,
                 xEndFarL - pad, xEndFarR + pad, xEndFarL - pad, xEndFarR + pad, d - pad, d + pad, SortLines - 2);
-            BuildTrapezoidFloorQuad("LeftEndLineShadow", mat, lineShadow,
+            BuildTrapezoidFloorQuad(leftEndTr, "Shadow", mat, lineShadow,
                 xEndNearL - pad, xEndNearL + pad, xEndFarL - pad, xEndFarL + pad, -d - pad, d + pad, SortLines - 2);
-            BuildTrapezoidFloorQuad("RightEndLineShadow", mat, lineShadow,
+            BuildTrapezoidFloorQuad(rightEndTr, "Shadow", mat, lineShadow,
                 xEndNearR - pad, xEndNearR + pad, xEndFarR - pad, xEndFarR + pad, -d - pad, d + pad, SortLines - 2);
-            BuildTrapezoidFloorQuad("LeftAttackLineShadow", mat, lineShadow,
+            BuildTrapezoidFloorQuad(leftAtkTr, "Shadow", mat, lineShadow,
                 x3NearL - pad * 0.85f, x3NearL + pad * 0.85f, x3FarL - pad * 0.85f, x3FarL + pad * 0.85f, -d, d, SortLines - 2);
-            BuildTrapezoidFloorQuad("RightAttackLineShadow", mat, lineShadow,
+            BuildTrapezoidFloorQuad(rightAtkTr, "Shadow", mat, lineShadow,
                 x3NearR - pad * 0.85f, x3NearR + pad * 0.85f, x3FarR - pad * 0.85f, x3FarR + pad * 0.85f, -d, d, SortLines - 2);
-            BuildTrapezoidFloorQuad("CentreLineShadow", mat, lineShadow,
+            BuildTrapezoidFloorQuad(centreTr, "Shadow", mat, lineShadow,
                 xNet - pad * 0.85f, xNet + pad * 0.85f, xNet - pad * 0.85f, xNet + pad * 0.85f, -d, d, SortLines - 2);
 
             // Soft horizontal ground shadows at the front (blue) and back (grey) net posts, matching The Spike Cross
@@ -996,7 +1530,7 @@ namespace Simulation
             LineGeometry.Quad(root, "RightTeamBanner", mat, rightBanner, Rect.MinMaxRect(rightBx - 0.40f, bannerBottom, rightBx + 0.40f, bannerTop), SortBackground + 45);
         }
 
-        private void AddTrapezoidCourtLine(
+        private Transform AddTrapezoidCourtLine(
             string name,
             Color color,
             float width,
@@ -1006,10 +1540,19 @@ namespace Simulation
             Vector2 canonicalA,
             Vector2 canonicalB)
         {
-            var p3 = new[] { new Vector3(visualA.x, visualA.y, 0f), new Vector3(visualB.x, visualB.y, 0f) };
+            Vector2 mid = (visualA + visualB) * 0.5f;
+            var p3 = new[]
+            {
+                new Vector3(visualA.x - mid.x, visualA.y - mid.y, 0f),
+                new Vector3(visualB.x - mid.x, visualB.y - mid.y, 0f)
+            };
             var lr = LineGeometry.Line(root, name, LineGeometry.ResolveMaterial(lineMaterial), color, width, order, false, p3);
             if (lr != null)
             {
+                lr.gameObject.hideFlags = HideFlags.None;
+                lr.transform.localPosition = new Vector3(mid.x, mid.y, 0f);
+                lr.transform.localRotation = Quaternion.identity;
+                lr.transform.localScale = Vector3.one;
                 lr.useWorldSpace = false;
                 if (color.a <= MinVisibleColorAlpha)
                 {
@@ -1018,15 +1561,32 @@ namespace Simulation
             }
             LineRendererCount++;
             segments.Add(new Segment { name = name, a = canonicalA, b = canonicalB });
+            return lr != null ? lr.transform : null;
         }
 
         private void AddLine(string name, Color color, float width, int order, bool loop, params Vector2[] pts)
         {
+            Vector2 min = pts.Length > 0 ? pts[0] : Vector2.zero;
+            Vector2 max = min;
+            for (int i = 1; i < pts.Length; i++)
+            {
+                min = Vector2.Min(min, pts[i]);
+                max = Vector2.Max(max, pts[i]);
+            }
+            Vector2 mid = (min + max) * 0.5f;
+
             var p3 = new Vector3[pts.Length];
-            for (int i = 0; i < pts.Length; i++) p3[i] = pts[i];
+            for (int i = 0; i < pts.Length; i++)
+            {
+                p3[i] = new Vector3(pts[i].x - mid.x, pts[i].y - mid.y, 0f);
+            }
             var lr = LineGeometry.Line(root, name, LineGeometry.ResolveMaterial(lineMaterial), color, width, order, loop, p3);
             if (lr != null)
             {
+                lr.gameObject.hideFlags = HideFlags.None;
+                lr.transform.localPosition = new Vector3(mid.x, mid.y, 0f);
+                lr.transform.localRotation = Quaternion.identity;
+                lr.transform.localScale = Vector3.one;
                 lr.useWorldSpace = false;
                 if (color.a <= MinVisibleColorAlpha)
                 {

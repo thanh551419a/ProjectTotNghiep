@@ -25,6 +25,7 @@ namespace Simulation
 
         private Transform root;
         private Vector2 builtSize = new Vector2(-1f, -1f);
+        private float builtBandHalfDepth = -1f;
         private LineRenderer[] meshVerticalRenderers;
         private float[] meshVerticalBaseX;
         private readonly Vector3[] meshVerticalScratchPts = new Vector3[NetRippleVerticalPointCount];
@@ -47,7 +48,12 @@ namespace Simulation
 
         public void SetSize(float widthWorld, float heightWorld)
         {
-            if (Mathf.Approximately(builtSize.x, widthWorld) && Mathf.Approximately(builtSize.y, heightWorld)) return;
+            if (Mathf.Approximately(builtSize.x, widthWorld) &&
+                Mathf.Approximately(builtSize.y, heightWorld) &&
+                Mathf.Abs(builtBandHalfDepth - CourtGeometry.CourtBandHalfDepth) <= 0.001f)
+            {
+                return;
+            }
             Build(widthWorld, heightWorld);
         }
 
@@ -223,6 +229,7 @@ namespace Simulation
             }
             LineGeometry.ClearChildren(root);
             builtSize = new Vector2(w, h);
+            builtBandHalfDepth = CourtGeometry.CourtBandHalfDepth;
             rippleElapsed = -1f;
             CurrentNetRippleOffsetMeters = 0f;
 

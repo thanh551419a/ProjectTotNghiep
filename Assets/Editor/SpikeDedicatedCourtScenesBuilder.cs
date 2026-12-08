@@ -88,6 +88,106 @@ public static class SpikeDedicatedCourtScenesBuilder
         BuildOrUpdateDedicatedCourtScenes();
     }
 
+    [MenuItem("Spike/Scenes/Bake Editable Court Lines Into Gameplay & Tutorial Scenes")]
+    public static void BakeCourtLinesIntoExistingDedicatedScenes()
+    {
+        string previousActiveScenePath = SceneManager.GetActiveScene().path;
+        Material urpUnlitSpriteMat = AssetDatabase.LoadAssetAtPath<Material>(UrpPackageSpriteUnlitMatPath);
+        int bakedCount = 0;
+
+        for (int i = 0; i < AllGeneratedCourtScenePaths.Length; i++)
+        {
+            string scenePath = AllGeneratedCourtScenePaths[i];
+            if (!File.Exists(scenePath))
+            {
+                Debug.LogWarning("[SpikeDedicatedCourtScenesBuilder] Scene not found on disk, skipping: " + scenePath);
+                continue;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            if (BakeEditableCourtLinesIntoLoadedScene(scene, urpUnlitSpriteMat))
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene, scenePath))
+                {
+                    throw new InvalidOperationException("[SpikeDedicatedCourtScenesBuilder] Failed to save baked court lines into: " + scenePath);
+                }
+                bakedCount++;
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        string sceneToRestore = !string.IsNullOrEmpty(previousActiveScenePath) && File.Exists(previousActiveScenePath)
+            ? previousActiveScenePath
+            : (File.Exists(GameplayStageScenePath) ? GameplayStageScenePath : TutorialStage1ScenePath);
+        if (File.Exists(sceneToRestore))
+        {
+            EditorSceneManager.OpenScene(sceneToRestore, OpenSceneMode.Single);
+        }
+
+        Debug.Log($"[SpikeDedicatedCourtScenesBuilder] PASS: Non-destructively baked scene-editable Court Lines (preserveSceneTransforms=true) into {bakedCount}/{AllGeneratedCourtScenePaths.Length} dedicated scenes (activeScene={sceneToRestore}).");
+    }
+
+    private static bool BakeEditableCourtLinesIntoLoadedScene(Scene scene, Material urpUnlitSpriteMat)
+    {
+        CourtLineRenderer courtLineRenderer = FindComponentInScene<CourtLineRenderer>(scene);
+        if (courtLineRenderer == null)
+        {
+            Debug.LogWarning("[SpikeDedicatedCourtScenesBuilder] CourtLineRenderer not found in scene: " + scene.path);
+            return false;
+        }
+
+        GameObject stageBgGo = null;
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i] != null &&
+                (string.Equals(roots[i].name, "StageBackground", StringComparison.Ordinal) ||
+                 roots[i].GetComponent<GameplayStageBackgroundController>() != null))
+            {
+                stageBgGo = roots[i];
+                break;
+            }
+        }
+
+        if (stageBgGo != null)
+        {
+            SpriteRenderer stageBgSr = stageBgGo.GetComponent<SpriteRenderer>();
+            if (stageBgSr != null)
+            {
+                courtLineRenderer.ExternalStageBackgroundRenderer = stageBgSr;
+            }
+        }
+
+        if (urpUnlitSpriteMat != null)
+        {
+            courtLineRenderer.LineMaterial = urpUnlitSpriteMat;
+        }
+
+        courtLineRenderer.RebuildDefaultCourtLinesInScene();
+        courtLineRenderer.PreserveSceneTransforms = true;
+        RemoveDuplicateGeneratedArenaBackgroundIfPresent(courtLineRenderer);
+
+        Transform gen = courtLineRenderer.transform.Find("Generated");
+        if (gen != null)
+        {
+            foreach (Transform t in gen.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != null)
+                {
+                    t.gameObject.hideFlags = HideFlags.None;
+                    EditorUtility.SetDirty(t.gameObject);
+                }
+            }
+        }
+
+        EditorUtility.SetDirty(courtLineRenderer);
+        EditorUtility.SetDirty(courtLineRenderer.gameObject);
+        return true;
+    }
+
     public static void BuildDedicatedCourtScenesFromCli()
     {
         BuildOrUpdateDedicatedCourtScenes();
@@ -190,6 +290,11 @@ public static class SpikeDedicatedCourtScenesBuilder
 
         courtLineRenderer.ExternalStageBackgroundRenderer = stageBgRenderer;
         courtLineRenderer.AutoFitExternalBackgroundToArena = true;
+        if (urpUnlitSpriteMat != null)
+        {
+            courtLineRenderer.LineMaterial = urpUnlitSpriteMat;
+        }
+        BakeEditableCourtLinesIntoLoadedScene(scene, urpUnlitSpriteMat);
         EditorUtility.SetDirty(courtLineRenderer);
 
         GameplayStageBackgroundController bgController = stageBgGo.GetComponent<GameplayStageBackgroundController>();

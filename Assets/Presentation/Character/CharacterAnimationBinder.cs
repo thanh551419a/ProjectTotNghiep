@@ -54,6 +54,15 @@ namespace Presentation.Character
         public const float DefaultSlowMoAnimatorSpeedScale = 1f / SlowMoSpeedDivisor;
         private const float LegacySlowMoAnimatorSpeedScaleSix = 1f / 6f;
 
+        // Authoritative 20-frame KnightSpike*.anim base clip durations (verified in Assets/Animation/Sprites/KnightSpike*.anim)
+        public const int SpikeClipFrameCount = 20;
+        public const float SpikeClipBaseDurationSec = 20f / 40f;       // 0.5000f (40 FPS)
+        public const float SpikeLightClipBaseDurationSec = 20f / 44f;  // 0.45454547f (44 FPS)
+        public const float SpikeMediumClipBaseDurationSec = 20f / 48f; // 0.41666666f (48 FPS)
+        public const float SpikeStrongClipBaseDurationSec = 20f / 56f; // 0.35714287f (56 FPS)
+        private const float MinTotalSpikeWallCooldownSec = 0.08f;
+        private const float MinSpikeCooldownDurationScale = 0.35f;
+
         private const float CooldownRemainResetEpsilonMs = 0.0001f;
 #if UNITY_EDITOR
         private const float DiagSimFloorY = 265f;
@@ -92,6 +101,8 @@ namespace Presentation.Character
         private static Sprite[] cachedFallSprites;
         private static bool fallSpritesAttempted;
         private static Sprite cachedShockwaveRingSprite;
+        private static readonly System.Collections.Generic.List<CharacterAnimationBinder> ActiveBinders =
+            new System.Collections.Generic.List<CharacterAnimationBinder>(8);
 
         private static bool slowMoAccessorsInitialized;
         private static Func<SimulationDataTable, int> getSlowMoFromTable;
@@ -108,6 +119,8 @@ namespace Presentation.Character
         [Tooltip("Animator and character VFX playback speed multiplier while lower-layer slow-motion (slowMoFramesRemaining > 0) is active (1/10 = 0.10).")]
         [Range(0.01f, 1f)]
         [SerializeField] private float slowMoAnimatorSpeedScale = DefaultSlowMoAnimatorSpeedScale;
+        [Tooltip("Wall-clock duration scale for Spike animations across their full cooldown + slow-motion freeze window (1.0 = 100% of wall-clock cooldown).")]
+        [SerializeField, Range(0.35f, 2.0f)] private float spikeCooldownAnimDurationScale = 1.0f;
         [Tooltip("Editor-only diagnostic logs ([SPIKE_M_DIAG][ANIM] for SpikeLight/SpikeMedium/SpikeStrong) for Player (entityId = 0).")]
         [SerializeField] private bool logSpikeMDiagnostics = true;
 
@@ -116,6 +129,12 @@ namespace Presentation.Character
 
         private static readonly int OnTheGroundHash =
             Animator.StringToHash("OnTheGround");
+
+        private static readonly int IdleShortHash =
+            Animator.StringToHash("KnightIdle");
+
+        private static readonly int FallbackIdleShortHash =
+            Animator.StringToHash("Idle");
 
         private static readonly int BumpShortHash =
             Animator.StringToHash("KnightBump");
@@ -163,6 +182,10 @@ namespace Presentation.Character
         private int visualHoldTicks;
         private int tossReleaseHoldTicks;
         private int landingRecoveryTicks;
+        private float activeSpikeSimCooldownSec;
+        private int activeSpikeExpectedSlowMoFrames;
+        private int activeSpikeConsumedSlowMoFrames;
+        private int activeSpikeLastSlowMoFrames;
         private float? jumpStatOverride;
         private float cachedResolvedJumpStat = BaseJumpStat;
         private float cachedExpectedJumpAscentSec = BaseJumpAscentSeconds;
@@ -220,6 +243,7 @@ namespace Presentation.Character
         public int CurrentSlowMoFramesRemaining { get; private set; }
         public float AppliedAnimatorSpeed { get; private set; } = 1.0f;
         public float SlowMoAnimatorSpeedScale => slowMoAnimatorSpeedScale;
+        public float SpikeCooldownAnimDurationScale => spikeCooldownAnimDurationScale;
         public float NormalAnimatorSpeed => normalAnimatorSpeed;
         public bool LogSpikeMDiagnostics => logSpikeMDiagnostics;
 
@@ -243,6 +267,10 @@ namespace Presentation.Character
                 characterView =
                     GetComponent<CharacterView>();
             }
+            if (characterView != null && characterView.Animator == null)
+            {
+                characterView.InitializeComponents();
+            }
 
             UpgradeLegacySlowMoSpeedScaleIfNeeded();
             EnsureVisualPoolsInitialized();
@@ -251,9 +279,17 @@ namespace Presentation.Character
 
         private void OnEnable()
         {
+            if (!ActiveBinders.Contains(this))
+            {
+                ActiveBinders.Add(this);
+            }
             if (characterView == null)
             {
                 characterView = GetComponent<CharacterView>();
+            }
+            if (characterView != null && characterView.Animator == null)
+            {
+                characterView.InitializeComponents();
             }
             UpgradeLegacySlowMoSpeedScaleIfNeeded();
             EnsureVisualPoolsInitialized();
@@ -270,6 +306,7 @@ namespace Presentation.Character
 
         private void OnDisable()
         {
+            ActiveBinders.Remove(this);
             if (dataTable != null)
             {
                 dataTable.OnSnapshotCommitted -= OnSnapshotCommitted;
@@ -282,6 +319,35 @@ namespace Presentation.Character
         private static void ResetStaticSpriteCaches()
         {
             fallSpritesAttempted = false;
+            ActiveBinders.Clear();
+        }
+
+        public static void ResetAllActiveVisualStatesImmediate()
+        {
+            for (int i = ActiveBinders.Count - 1; i >= 0; i--)
+            {
+                CharacterAnimationBinder binder = ActiveBinders[i];
+                if (binder == null)
+                {
+                    ActiveBinders.RemoveAt(i);
+                    continue;
+                }
+                binder.ResetVisualStateImmediate();
+            }
+        }
+
+        public void ResetVisualStateImmediate()
+        {
+            if (characterView == null)
+            {
+                characterView = GetComponent<CharacterView>();
+            }
+            if (characterView != null && characterView.Animator == null)
+            {
+                characterView.InitializeComponents();
+            }
+            EnsureVisualPoolsInitialized();
+            ResetTrackingState();
         }
 
         public static float ComputeExpectedJumpAscentSeconds(float jumpStat)
@@ -306,6 +372,7 @@ namespace Presentation.Character
             latestAnim = SimAnimId.None;
             previousAnim = SimAnimId.None;
             previousCooldownRemainMs = 0f;
+            _ = pendingTossStart;
             pendingActionStart = false;
             pendingTossStart = false;
             pendingTossReleaseStart = false;
@@ -315,6 +382,10 @@ namespace Presentation.Character
             visualHoldTicks = 0;
             tossReleaseHoldTicks = 0;
             landingRecoveryTicks = 0;
+            activeSpikeSimCooldownSec = 0f;
+            activeSpikeExpectedSlowMoFrames = 0;
+            activeSpikeConsumedSlowMoFrames = 0;
+            activeSpikeLastSlowMoFrames = 0;
             activeJumpIsBoomJump = false;
             cachedResolvedJumpStat = jumpStatOverride.HasValue && jumpStatOverride.Value > 0f ? jumpStatOverride.Value : MinJumpStat;
             cachedExpectedJumpAscentSec = ComputeExpectedJumpAscentSeconds(cachedResolvedJumpStat);
@@ -323,15 +394,49 @@ namespace Presentation.Character
             shockwaveTimer = 0f;
             afterimageSpawnCooldown = 0f;
             IsSlowMotionActive = false;
+            IsSlowMoTickFrozen = false;
             CurrentSlowMoFramesRemaining = 0;
             AppliedAnimatorSpeed = normalAnimatorSpeed;
-            if (characterView != null && characterView.Animator != null)
+            HideAllVfxRenderers();
+
+            bool snappedAnimatorToIdle = false;
+            if (characterView == null)
             {
-                characterView.Animator.speed = normalAnimatorSpeed;
+                characterView = GetComponent<CharacterView>();
             }
-            for (int i = 0; i < afterimageTimers.Length; i++)
+            if (characterView != null)
             {
-                afterimageTimers[i] = 0f;
+                if (characterView.Animator == null)
+                {
+                    characterView.InitializeComponents();
+                }
+                Animator animator = characterView.Animator;
+                if (animator != null)
+                {
+                    animator.speed = normalAnimatorSpeed;
+                    if (animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+                    {
+                        animator.SetBool(OnTheGroundHash, true);
+                        animator.SetInteger(StateHash, (int)CharacterState.Idle);
+                        if (animator.HasState(0, IdleShortHash))
+                        {
+                            animator.Play(IdleShortHash, 0, 0f);
+                        }
+                        else if (animator.HasState(0, FallbackIdleShortHash))
+                        {
+                            animator.Play(FallbackIdleShortHash, 0, 0f);
+                        }
+                        animator.Update(0f);
+                        boundOnTheGround = true;
+                        boundState = CharacterState.Idle;
+                        snappedAnimatorToIdle = true;
+                    }
+                }
+            }
+            if (!snappedAnimatorToIdle)
+            {
+                boundOnTheGround = false;
+                boundState = (CharacterState)(-1);
             }
         }
 
@@ -669,13 +774,33 @@ namespace Presentation.Character
                 if (dataTable.IsInitialized && TryResolveEntityId(out int entityId))
                 {
                     SimAnimId initialAnim = dataTable.GetEntityAnim(entityId);
-                    dataTable.TryGetEntityCooldown(entityId, out _, out float initialCdRemainMs, out _);
+                    dataTable.TryGetEntityCooldown(entityId, out _, out float initialCdRemainMs, out float initialCdDurationMs);
                     latestAnim = initialAnim;
                     previousAnim = initialAnim;
                     previousCooldownRemainMs = initialCdRemainMs;
                     CurrentAirborneState = ResolveAirborneStateFromAnim(initialAnim);
-                    activeAcceptedAction = MapAnimIdToOneShotState(initialAnim);
-                    pendingTossStart = initialAnim == SimAnimId.Toss;
+                    CharacterState initialMapped = MapAnimIdToOneShotState(initialAnim);
+                    if (IsSpikeVariant(initialMapped) && IsBallInPreServeResetState())
+                    {
+                        initialMapped = CharacterState.None;
+                    }
+                    activeAcceptedAction = initialMapped;
+                    if (IsSpikeVariant(activeAcceptedAction))
+                    {
+                        int initialSlowMo = Mathf.Max((int)dataTable.SlowMoFramesRemaining, ReadSlowMoFramesRemaining(dataTable));
+                        float initialTCd = initialCdDurationMs > 1f
+                            ? (initialCdDurationMs * 0.001f)
+                            : GetSpikeClipBaseDurationSeconds(activeAcceptedAction);
+                        visualHoldState = activeAcceptedAction;
+                        visualHoldTicks = initialCdDurationMs > 1f
+                            ? Mathf.Max(GetOneShotHoldTicks(activeAcceptedAction), Mathf.CeilToInt(initialTCd * 60f))
+                            : GetOneShotHoldTicks(activeAcceptedAction);
+                        activeSpikeSimCooldownSec = initialTCd;
+                        activeSpikeExpectedSlowMoFrames = initialSlowMo;
+                        activeSpikeConsumedSlowMoFrames = initialSlowMo > 0 ? 1 : 0;
+                        activeSpikeLastSlowMoFrames = initialSlowMo;
+                    }
+                    pendingTossStart = false;
                     RefreshExpectedJumpAscentSeconds(entityId);
                     hasPreviousSnapshot = true;
                     lastCommittedTick = dataTable.CurrentTick;
@@ -734,7 +859,9 @@ namespace Presentation.Character
             }
 
             SimAnimId anim = dataTable.GetEntityAnim(entityId);
-            dataTable.TryGetEntityCooldown(entityId, out _, out float cdRemainMs, out _);
+            dataTable.TryGetEntityCooldown(entityId, out _, out float cdRemainMs, out float cdDurationMs);
+            int currentSlowMo = Mathf.Max((int)dataTable.SlowMoFramesRemaining, ReadSlowMoFramesRemaining(dataTable));
+            bool isCurrentSlowMoTickFrozen = currentSlowMo > 0 && (currentSlowMo % SlowMoSpeedDivisor) != 0;
             latestAnim = anim;
 
             // 1. Authoritative Toss Prep+Hold -> Release+Recovery handshake (T-14)
@@ -757,7 +884,7 @@ namespace Presentation.Character
 
             if (anim == SimAnimId.Toss && (!hasPreviousSnapshot || previousAnim != SimAnimId.Toss))
             {
-                pendingTossStart = true;
+                pendingTossStart = false;
                 tossReleaseHoldTicks = 0;
                 pendingTossReleaseStart = false;
                 landingRecoveryTicks = 0;
@@ -835,7 +962,7 @@ namespace Presentation.Character
                     visualHoldTicks = 0;
                     visualHoldState = CharacterState.None;
                 }
-                else
+                else if (!(isCurrentSlowMoTickFrozen && IsSpikeVariant(visualHoldState)))
                 {
                     visualHoldTicks--;
                     if (visualHoldTicks == 0)
@@ -851,7 +978,18 @@ namespace Presentation.Character
             bool didCooldownResetOneShot = false;
 #endif
 
+            bool ballInPreServeReset = IsBallInPreServeResetState();
+            if (ballInPreServeReset && visualHoldTicks > 0 && IsSpikeVariant(visualHoldState))
+            {
+                visualHoldTicks = 0;
+                visualHoldState = CharacterState.None;
+            }
+
             CharacterState mappedAction = MapAnimIdToOneShotState(anim);
+            if (ballInPreServeReset && IsSpikeVariant(mappedAction))
+            {
+                mappedAction = CharacterState.None;
+            }
             activeAcceptedAction = mappedAction;
 
             if (IsOneShotAction(mappedAction))
@@ -869,11 +1007,58 @@ namespace Presentation.Character
                         pendingActionStart = true;
                     }
                     visualHoldState = mappedAction;
-                    visualHoldTicks = GetOneShotHoldTicks(mappedAction);
+                    if (IsSpikeVariant(mappedAction))
+                    {
+                        float tCd = cdDurationMs > 1f
+                            ? (cdDurationMs * 0.001f)
+                            : GetSpikeClipBaseDurationSeconds(mappedAction);
+                        visualHoldTicks = cdDurationMs > 1f
+                            ? Mathf.Max(GetOneShotHoldTicks(mappedAction), Mathf.CeilToInt(tCd * 60f))
+                            : GetOneShotHoldTicks(mappedAction);
+                        activeSpikeSimCooldownSec = tCd;
+                        activeSpikeExpectedSlowMoFrames = 0;
+                        activeSpikeConsumedSlowMoFrames = 0;
+                        activeSpikeLastSlowMoFrames = 0;
+                    }
+                    else
+                    {
+                        visualHoldTicks = GetOneShotHoldTicks(mappedAction);
+                        activeSpikeSimCooldownSec = 0f;
+                        activeSpikeExpectedSlowMoFrames = 0;
+                        activeSpikeConsumedSlowMoFrames = 0;
+                        activeSpikeLastSlowMoFrames = 0;
+                    }
                     tossReleaseHoldTicks = 0;
                     pendingTossReleaseStart = false;
                     landingRecoveryTicks = 0;
                 }
+            }
+
+            if (TryResolveActiveSpikeState(out CharacterState activeSpikeState))
+            {
+                if (activeSpikeSimCooldownSec <= 0.001f)
+                {
+                    activeSpikeSimCooldownSec = cdDurationMs > 1f
+                        ? (cdDurationMs * 0.001f)
+                        : GetSpikeClipBaseDurationSeconds(activeSpikeState);
+                }
+
+                if (currentSlowMo > 0)
+                {
+                    if (activeSpikeExpectedSlowMoFrames == 0 || currentSlowMo > activeSpikeLastSlowMoFrames)
+                    {
+                        activeSpikeExpectedSlowMoFrames = activeSpikeConsumedSlowMoFrames + currentSlowMo;
+                    }
+                    activeSpikeConsumedSlowMoFrames++;
+                }
+                activeSpikeLastSlowMoFrames = currentSlowMo;
+            }
+            else
+            {
+                activeSpikeSimCooldownSec = 0f;
+                activeSpikeExpectedSlowMoFrames = 0;
+                activeSpikeConsumedSlowMoFrames = 0;
+                activeSpikeLastSlowMoFrames = 0;
             }
 
             // 3. Landing continuity: brief 3-tick (~0.05s) crouch recovery ONLY when landing into Idle
@@ -1082,26 +1267,55 @@ namespace Presentation.Character
         {
             UpgradeLegacySlowMoSpeedScaleIfNeeded();
             SimulationDataTable table = dataTable != null ? dataTable : SimulationDataTable.Instance;
-            int slowFrames = ReadSlowMoFramesRemaining(table);
+            int slowFrames = table != null
+                ? Mathf.Max((int)table.SlowMoFramesRemaining, ReadSlowMoFramesRemaining(table))
+                : ReadSlowMoFramesRemaining(null);
             CurrentSlowMoFramesRemaining = slowFrames;
             IsSlowMotionActive = slowFrames > 0;
             IsSlowMoTickFrozen = slowFrames > 0 && (slowFrames % SlowMoSpeedDivisor) != 0;
             IsPausedWithSimulation = IsSimulationLayerPaused();
 
-            bool isJumpAscentVisual =
-                latestAnim == SimAnimId.Jumping &&
-                !IsOneShotAction(activeAcceptedAction) &&
-                !(visualHoldTicks > 0 && IsOneShotAction(visualHoldState));
-            float baseSpeed = normalAnimatorSpeed;
-            if (isJumpAscentVisual)
+            float targetSpeed;
+            if (TryResolveActiveSpikeState(out CharacterState spikeState))
             {
-                float ascentSec = cachedExpectedJumpAscentSec > 0.01f ? cachedExpectedJumpAscentSec : BaseJumpAscentSeconds;
-                baseSpeed *= (JumpBaseClipDurationSeconds / ascentSec);
+                if (activeSpikeExpectedSlowMoFrames == 0 && slowFrames > 0)
+                {
+                    activeSpikeExpectedSlowMoFrames = slowFrames;
+                }
+
+                int effectiveFreezeFrames = slowFrames > 0
+                    ? Mathf.Max(activeSpikeExpectedSlowMoFrames, activeSpikeConsumedSlowMoFrames)
+                    : activeSpikeConsumedSlowMoFrames;
+                float effectiveFreezeSec = effectiveFreezeFrames > 0
+                    ? (effectiveFreezeFrames * (SlowMoSpeedDivisor - 1f) / SlowMoSpeedDivisor) / 60f
+                    : 0f;
+                float simCooldownSec = activeSpikeSimCooldownSec > 0.001f
+                    ? activeSpikeSimCooldownSec
+                    : GetSpikeClipBaseDurationSeconds(spikeState);
+                float totalWallCooldownSec = Mathf.Max(
+                    MinTotalSpikeWallCooldownSec,
+                    (simCooldownSec + effectiveFreezeSec) * Mathf.Max(MinSpikeCooldownDurationScale, spikeCooldownAnimDurationScale));
+                float spikeSpeed = normalAnimatorSpeed * (GetSpikeClipBaseDurationSeconds(spikeState) / totalWallCooldownSec);
+                targetSpeed = IsPausedWithSimulation ? 0f : spikeSpeed;
+            }
+            else
+            {
+                bool isJumpAscentVisual =
+                    latestAnim == SimAnimId.Jumping &&
+                    !IsOneShotAction(activeAcceptedAction) &&
+                    !(visualHoldTicks > 0 && IsOneShotAction(visualHoldState));
+                float baseSpeed = normalAnimatorSpeed;
+                if (isJumpAscentVisual)
+                {
+                    float ascentSec = cachedExpectedJumpAscentSec > 0.01f ? cachedExpectedJumpAscentSec : BaseJumpAscentSeconds;
+                    baseSpeed *= (JumpBaseClipDurationSeconds / ascentSec);
+                }
+
+                targetSpeed = IsPausedWithSimulation
+                    ? 0f
+                    : (IsSlowMotionActive ? (baseSpeed * slowMoAnimatorSpeedScale) : baseSpeed);
             }
 
-            float targetSpeed = IsPausedWithSimulation
-                ? 0f
-                : (IsSlowMotionActive ? (baseSpeed * slowMoAnimatorSpeedScale) : baseSpeed);
             AppliedAnimatorSpeed = targetSpeed;
 
             if (characterView != null && characterView.Animator != null)
@@ -1270,10 +1484,64 @@ namespace Presentation.Character
                    state == CharacterState.SpikeMedium || state == CharacterState.SpikeStrong;
         }
 
-        private static bool IsSpikeAction(CharacterState state)
+        public static bool IsSpikeVariant(CharacterState state)
         {
             return state == CharacterState.Spike || state == CharacterState.SpikeLight ||
                    state == CharacterState.SpikeMedium || state == CharacterState.SpikeStrong;
+        }
+
+        public static float GetSpikeClipBaseDurationSeconds(CharacterState state)
+        {
+            switch (state)
+            {
+                case CharacterState.Spike: return SpikeClipBaseDurationSec;
+                case CharacterState.SpikeLight: return SpikeLightClipBaseDurationSec;
+                case CharacterState.SpikeMedium: return SpikeMediumClipBaseDurationSec;
+                case CharacterState.SpikeStrong: return SpikeStrongClipBaseDurationSec;
+                default: return SpikeClipBaseDurationSec;
+            }
+        }
+
+        private bool IsBallInPreServeResetState()
+        {
+            if (Simulation.SpikeInputAdapter.IsAnyInjectionExclusiveActive ||
+                (Simulation.SpikeSimulationManager.Instance != null && Simulation.SpikeSimulationManager.Instance.ManualTickMode))
+            {
+                return false;
+            }
+            return dataTable != null &&
+                   dataTable.IsInitialized &&
+                   dataTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ballRec) &&
+                   ballRec.hasBallGameplayState &&
+                   ballRec.stateFrame == 0;
+        }
+
+        private bool TryResolveActiveSpikeState(out CharacterState spikeState)
+        {
+            if (latestAnim != SimAnimId.Toss && !IsBallInPreServeResetState())
+            {
+                if (IsOneShotAction(activeAcceptedAction))
+                {
+                    if (IsSpikeVariant(activeAcceptedAction))
+                    {
+                        spikeState = activeAcceptedAction;
+                        return true;
+                    }
+                }
+                else if (visualHoldTicks > 0 && IsSpikeVariant(visualHoldState))
+                {
+                    spikeState = visualHoldState;
+                    return true;
+                }
+            }
+
+            spikeState = CharacterState.None;
+            return false;
+        }
+
+        private static bool IsSpikeAction(CharacterState state)
+        {
+            return IsSpikeVariant(state);
         }
 
         private static int GetActionShortNameHash(CharacterState state)
@@ -1300,6 +1568,11 @@ namespace Presentation.Character
                 BindDataTable(false, false);
             }
 
+            if (characterView != null && characterView.Animator == null)
+            {
+                characterView.InitializeComponents();
+            }
+
             if (dataTable == null ||
                 !dataTable.IsInitialized ||
                 characterView == null ||
@@ -1313,8 +1586,8 @@ namespace Presentation.Character
             CharacterState state;
             if (latestAnim == SimAnimId.Toss)
             {
-                // Held (non one-shot) attack-serve toss prep+hold: sim-driven, wins over stale visual holds.
-                state = CharacterState.Toss;
+                // Hold-Bump trajectory aiming (PrepareAttackServe, stateFrame == 0): keep character visually in Idle until release!
+                state = CharacterState.Idle;
             }
             else if (IsOneShotAction(activeAcceptedAction))
             {
@@ -1326,7 +1599,7 @@ namespace Presentation.Character
             }
             else if (tossReleaseHoldTicks > 0 && latestAnim == SimAnimId.Idle)
             {
-                // Authoritative attack-serve release follow-through (TOSSING_13..32); yields immediately on Move/Jump/Action/Reset.
+                // Authoritative attack-serve release toss animation (TOSSING_13..32); yields immediately on Move/Jump/Action/Reset.
                 state = CharacterState.TossRelease;
             }
             else
@@ -1345,6 +1618,11 @@ namespace Presentation.Character
                         state = CharacterState.Idle;
                         break;
                 }
+            }
+
+            if (IsSpikeVariant(state) && IsBallInPreServeResetState())
+            {
+                state = CharacterState.Idle;
             }
 
             bool stateChanged = state != boundState;
@@ -1373,11 +1651,7 @@ namespace Presentation.Character
 #if UNITY_EDITOR
             bool didPlayOneShotClip = false;
 #endif
-            if (state == CharacterState.Toss && (stateChanged || pendingTossStart))
-            {
-                characterView.Animator.Play(TossShortHash, 0, 0f);
-            }
-            else if (state == CharacterState.TossRelease && (stateChanged || pendingTossReleaseStart))
+            if (state == CharacterState.TossRelease && (stateChanged || pendingTossReleaseStart))
             {
                 characterView.Animator.Play(TossReleaseShortHash, 0, 0f);
             }
@@ -1421,6 +1695,7 @@ namespace Presentation.Character
             }
 #endif
 
+            _ = pendingTossStart;
             pendingActionStart = false;
             pendingTossStart = false;
             pendingTossReleaseStart = false;
