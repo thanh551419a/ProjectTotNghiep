@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using System.Text;
+using Native;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Spike.Meta
 {
@@ -16,6 +18,7 @@ namespace Spike.Meta
         public float bgmVolume = 0.80f;
         public float sfxVolume = 0.85f;
         public bool useTouchControls = true;
+        public bool enableSpikeAssist = true;
 
         public float EffectiveBgmVolume => bgmMuted ? 0f : Mathf.Clamp01(bgmVolume);
         public float EffectiveSfxVolume => sfxMuted ? 0f : Mathf.Clamp01(sfxVolume);
@@ -29,7 +32,8 @@ namespace Spike.Meta
                 sfxMuted = sfxMuted,
                 bgmVolume = bgmVolume,
                 sfxVolume = sfxVolume,
-                useTouchControls = useTouchControls
+                useTouchControls = useTouchControls,
+                enableSpikeAssist = enableSpikeAssist
             };
         }
 
@@ -60,6 +64,7 @@ namespace Spike.Meta
                 {
                     sharedInstance = new SpikeSettingsService();
                     sharedInstance.EnsureInitialized();
+                    sharedInstance.ApplyNativeSpikeAssist();
                 }
 
                 return sharedInstance;
@@ -69,7 +74,21 @@ namespace Spike.Meta
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticSingleton()
         {
+            SceneManager.sceneLoaded -= OnRuntimeSceneLoaded;
             sharedInstance = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void ApplySavedSpikeAssistAfterSceneLoad()
+        {
+            SceneManager.sceneLoaded -= OnRuntimeSceneLoaded;
+            SceneManager.sceneLoaded += OnRuntimeSceneLoaded;
+            Instance.ApplyNativeSpikeAssist();
+        }
+
+        private static void OnRuntimeSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            Instance.ApplyNativeSpikeAssist();
         }
 
         private readonly string customSavePath;
@@ -164,6 +183,27 @@ namespace Spike.Meta
             finally
             {
                 isInitializing = false;
+                if (initialized && settingsData != null)
+                {
+                    SyncNativeSpikeAssistIfPrimary();
+                }
+            }
+        }
+
+        public void ApplyNativeSpikeAssist()
+        {
+            SpikeSettingsData active = isQaOverrideActive && qaOverrideData != null ? qaOverrideData : settingsData;
+            if (active != null)
+            {
+                SpikeNativeBridge.SetSpikeAssistEnabled(active.enableSpikeAssist);
+            }
+        }
+
+        private void SyncNativeSpikeAssistIfPrimary()
+        {
+            if (ReferenceEquals(this, sharedInstance) || (sharedInstance == null && string.IsNullOrEmpty(customSavePath)))
+            {
+                ApplyNativeSpikeAssist();
             }
         }
 
@@ -260,7 +300,34 @@ namespace Spike.Meta
             NotifySettingsChanged();
         }
 
+        public void SetSpikeAssistEnabled(bool enabled, bool autoSave = true)
+        {
+            EnsureInitialized();
+            settingsData.enableSpikeAssist = enabled;
+            settingsData.Sanitize();
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            SyncNativeSpikeAssistIfPrimary();
+            NotifySettingsChanged();
+        }
+
         public void UpdateAll(bool bgmMuted, bool sfxMuted, float bgmVolume01, float sfxVolume01, bool useTouchControls, bool autoSave = true)
+        {
+            EnsureInitialized();
+            UpdateAll(bgmMuted, sfxMuted, bgmVolume01, sfxVolume01, useTouchControls, settingsData.enableSpikeAssist, autoSave);
+        }
+
+        public void UpdateAll(
+            bool bgmMuted,
+            bool sfxMuted,
+            float bgmVolume01,
+            float sfxVolume01,
+            bool useTouchControls,
+            bool enableSpikeAssist,
+            bool autoSave = true)
         {
             EnsureInitialized();
             settingsData.bgmMuted = bgmMuted;
@@ -268,12 +335,14 @@ namespace Spike.Meta
             settingsData.bgmVolume = Mathf.Clamp01(float.IsNaN(bgmVolume01) ? 0f : bgmVolume01);
             settingsData.sfxVolume = Mathf.Clamp01(float.IsNaN(sfxVolume01) ? 0f : sfxVolume01);
             settingsData.useTouchControls = useTouchControls;
+            settingsData.enableSpikeAssist = enableSpikeAssist;
             settingsData.Sanitize();
             if (autoSave)
             {
                 WriteSettingsToDisk();
             }
 
+            SyncNativeSpikeAssistIfPrimary();
             NotifySettingsChanged();
         }
 
@@ -297,6 +366,7 @@ namespace Spike.Meta
                 }
             }
 
+            SyncNativeSpikeAssistIfPrimary();
             NotifySettingsChanged();
         }
 
@@ -317,11 +387,13 @@ namespace Spike.Meta
                     sfxMuted = false,
                     bgmVolume = 0.80f,
                     sfxVolume = 1.00f,
-                    useTouchControls = settingsData != null ? settingsData.useTouchControls : true
+                    useTouchControls = settingsData != null ? settingsData.useTouchControls : true,
+                    enableSpikeAssist = settingsData != null ? settingsData.enableSpikeAssist : true
                 };
             }
 
             isQaOverrideActive = true;
+            SyncNativeSpikeAssistIfPrimary();
             NotifySettingsChanged();
         }
 
@@ -330,6 +402,7 @@ namespace Spike.Meta
             EnsureInitialized();
             isQaOverrideActive = false;
             qaOverrideData = null;
+            SyncNativeSpikeAssistIfPrimary();
             NotifySettingsChanged();
         }
 
@@ -436,7 +509,15 @@ namespace Spike.Meta
                 }
 
                 parsed = JsonUtility.FromJson<SpikeSettingsData>(json);
-                return parsed != null;
+                if (parsed == null)
+                {
+                    return false;
+                }
+                if (json.IndexOf("\"enableSpikeAssist\"", StringComparison.Ordinal) < 0)
+                {
+                    parsed.enableSpikeAssist = true;
+                }
+                return true;
             }
             catch (Exception ex)
             {
@@ -480,6 +561,10 @@ namespace Spike.Meta
                             SpikeSettingsData parsed = JsonUtility.FromJson<SpikeSettingsData>(json);
                             if (parsed != null)
                             {
+                                if (json.IndexOf("\"enableSpikeAssist\"", StringComparison.Ordinal) < 0)
+                                {
+                                    parsed.enableSpikeAssist = true;
+                                }
                                 parsed.Sanitize();
                                 return parsed;
                             }

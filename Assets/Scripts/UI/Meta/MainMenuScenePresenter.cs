@@ -15,6 +15,10 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class MainMenuScenePresenter : MonoBehaviour
     {
+        public const string InteractiveTutorialButtonName = "Btn_InteractiveTutorial";
+        public const string InteractiveTutorialButtonLabel = "🎓  HUẤN LUYỆN / TUTORIAL";
+        private static readonly Vector3[] SharedWorldCorners = new Vector3[4];
+
         [Header("Core Scene Refs")]
         [SerializeField] private SpikeSceneRouter router;
         [SerializeField] private Image arenaBackdropImage;
@@ -54,6 +58,10 @@ namespace Spike.UI.Meta
 
         private SpikeMetaDataService subscribedService;
         private string lastBoundEquippedCharacterId;
+        private RectTransform interactiveTutorialBtnRoot;
+        private Button interactiveTutorialBtn;
+        private Image interactiveTutorialBtnBg;
+        private GameObject interactiveTutorialNewBadgeObj;
 
         public Button FeaturedPosterBtn => featuredPosterBtn;
         public Button ManageEquippedBtn => manageEquippedBtn;
@@ -63,6 +71,7 @@ namespace Spike.UI.Meta
         public Button ShopScoutingBtn => shopScoutingBtn;
         public Button PlayerManagementBtn => playerManagementBtn;
         public Button InventoryVaultBtn => inventoryVaultBtn;
+        public Button InteractiveTutorialBtn => interactiveTutorialBtn;
 
         public void AssignEditorReferences(
             SpikeSceneRouter sceneRouter,
@@ -261,6 +270,257 @@ namespace Spike.UI.Meta
                     if (playLblTxt != null) playLblTxt.text = "PvE";
                 }
             }
+
+            // 4. Tutorial is now the first 3 PvE Campaign stages (hide any legacy MainMenu tutorial button without spawning one)
+            HideLegacyInteractiveTutorialButtonIfPresent();
+        }
+
+        private void HideLegacyInteractiveTutorialButtonIfPresent()
+        {
+            if (interactiveTutorialBtn != null && interactiveTutorialBtn.gameObject.activeSelf)
+            {
+                interactiveTutorialBtn.gameObject.SetActive(false);
+            }
+            if (interactiveTutorialBtnRoot != null && interactiveTutorialBtnRoot.gameObject.activeSelf)
+            {
+                interactiveTutorialBtnRoot.gameObject.SetActive(false);
+            }
+
+            RectTransform hostRt = ResolveMainMenuOverlayHost();
+            if (hostRt != null)
+            {
+                Transform existing = hostRt.Find(InteractiveTutorialButtonName);
+                if (existing != null && existing.gameObject.activeSelf)
+                {
+                    existing.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void EnsureInteractiveTutorialButton()
+        {
+            if (interactiveTutorialBtn != null && interactiveTutorialBtnRoot != null) return;
+
+            RectTransform hostRt = ResolveMainMenuOverlayHost();
+            if (hostRt == null) return;
+
+            Transform existing = hostRt.Find(InteractiveTutorialButtonName);
+            if (existing != null)
+            {
+                interactiveTutorialBtnRoot = existing as RectTransform;
+                interactiveTutorialBtn = existing.GetComponent<Button>();
+                interactiveTutorialBtnBg = existing.GetComponent<Image>();
+                Transform badgeTr = existing.Find("Badge_TutorialNew");
+                if (badgeTr != null) interactiveTutorialNewBadgeObj = badgeTr.gameObject;
+                if (interactiveTutorialBtn != null)
+                {
+                    interactiveTutorialBtn.onClick.RemoveListener(OnClickInteractiveTutorial);
+                    interactiveTutorialBtn.onClick.AddListener(OnClickInteractiveTutorial);
+                }
+                return;
+            }
+
+            Font resolvedFont = ResolveMenuFont();
+            var btnGo = new GameObject(
+                InteractiveTutorialButtonName,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Button),
+                typeof(LayoutElement));
+            btnGo.layer = hostRt.gameObject.layer;
+
+            interactiveTutorialBtnRoot = btnGo.GetComponent<RectTransform>();
+            interactiveTutorialBtnRoot.SetParent(hostRt, false);
+            interactiveTutorialBtnRoot.anchorMin = new Vector2(1f, 0f);
+            interactiveTutorialBtnRoot.anchorMax = new Vector2(1f, 0f);
+            interactiveTutorialBtnRoot.pivot = new Vector2(1f, 0f);
+            interactiveTutorialBtnRoot.sizeDelta = new Vector2(304f, 56f);
+            interactiveTutorialBtnRoot.anchoredPosition = ComputeTutorialButtonBottomRightOffset(hostRt);
+
+            LayoutElement le = btnGo.GetComponent<LayoutElement>();
+            le.ignoreLayout = true;
+
+            interactiveTutorialBtnBg = btnGo.GetComponent<Image>();
+            interactiveTutorialBtnBg.sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+            interactiveTutorialBtnBg.type = Image.Type.Sliced;
+            interactiveTutorialBtnBg.pixelsPerUnitMultiplier = 1.65f;
+            interactiveTutorialBtnBg.color = Color.white;
+            interactiveTutorialBtnBg.raycastTarget = true;
+
+            Outline outline = btnGo.GetComponent<Outline>();
+            outline.effectColor = SpikeMetaVisualFactory.HairlineGoldSubtle;
+            outline.effectDistance = new Vector2(1f, -1f);
+
+            interactiveTutorialBtn = btnGo.GetComponent<Button>();
+            interactiveTutorialBtn.targetGraphic = interactiveTutorialBtnBg;
+            interactiveTutorialBtn.onClick.AddListener(OnClickInteractiveTutorial);
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            lblGo.layer = btnGo.layer;
+            RectTransform lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.SetParent(interactiveTutorialBtnRoot, false);
+            lblRt.anchorMin = Vector2.zero;
+            lblRt.anchorMax = Vector2.one;
+            lblRt.offsetMin = new Vector2(14f, 4f);
+            lblRt.offsetMax = new Vector2(-14f, -4f);
+
+            Text lbl = lblGo.GetComponent<Text>();
+            lbl.font = resolvedFont;
+            lbl.fontStyle = FontStyle.Bold;
+            lbl.fontSize = 18;
+            lbl.resizeTextForBestFit = true;
+            lbl.resizeTextMinSize = 13;
+            lbl.resizeTextMaxSize = 18;
+            lbl.alignment = TextAnchor.MiddleCenter;
+            lbl.color = SpikeMetaVisualFactory.TextPrimary;
+            lbl.text = InteractiveTutorialButtonLabel;
+            lbl.raycastTarget = false;
+
+            // Top-Right Gold "NEW" Badge when tutorial not yet completed
+            var badgeGo = new GameObject("Badge_TutorialNew", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            badgeGo.layer = btnGo.layer;
+            RectTransform badgeRt = badgeGo.GetComponent<RectTransform>();
+            badgeRt.SetParent(interactiveTutorialBtnRoot, false);
+            badgeRt.anchorMin = new Vector2(1f, 1f);
+            badgeRt.anchorMax = new Vector2(1f, 1f);
+            badgeRt.pivot = new Vector2(1f, 0.5f);
+            badgeRt.anchoredPosition = new Vector2(-8f, 2f);
+            badgeRt.sizeDelta = new Vector2(58f, 22f);
+
+            Image badgeImg = badgeGo.GetComponent<Image>();
+            badgeImg.sprite = SpikeMetaVisualFactory.GetFiniGoldPatchSprite();
+            badgeImg.type = Image.Type.Sliced;
+            badgeImg.color = Color.white;
+            badgeImg.raycastTarget = false;
+
+            var badgeTxtGo = new GameObject("NewText", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            badgeTxtGo.layer = btnGo.layer;
+            RectTransform badgeTxtRt = badgeTxtGo.GetComponent<RectTransform>();
+            badgeTxtRt.SetParent(badgeRt, false);
+            badgeTxtRt.anchorMin = Vector2.zero;
+            badgeTxtRt.anchorMax = Vector2.one;
+            badgeTxtRt.offsetMin = Vector2.zero;
+            badgeTxtRt.offsetMax = Vector2.zero;
+
+            Text badgeTxt = badgeTxtGo.GetComponent<Text>();
+            badgeTxt.font = resolvedFont;
+            badgeTxt.fontStyle = FontStyle.Bold;
+            badgeTxt.fontSize = 13;
+            badgeTxt.alignment = TextAnchor.MiddleCenter;
+            badgeTxt.color = SpikeMetaVisualFactory.TicketInk;
+            badgeTxt.text = "NEW";
+            badgeTxt.raycastTarget = false;
+
+            interactiveTutorialNewBadgeObj = badgeGo;
+        }
+
+        private void RefreshInteractiveTutorialButtonVisual(SpikeMetaDataService svc)
+        {
+            if (interactiveTutorialBtnRoot == null) return;
+            bool showNew = svc != null && svc.CurrentSave != null && !svc.CurrentSave.hasCompletedTutorial;
+            if (interactiveTutorialNewBadgeObj != null && interactiveTutorialNewBadgeObj.activeSelf != showNew)
+            {
+                interactiveTutorialNewBadgeObj.SetActive(showNew);
+            }
+            if (interactiveTutorialBtnBg != null)
+            {
+                interactiveTutorialBtnBg.sprite = showNew
+                    ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
+                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+            }
+        }
+
+        private RectTransform ResolveMainMenuOverlayHost()
+        {
+            if (playPvETicketBtn != null && featuredPosterBtn != null)
+            {
+                var ancestors = new HashSet<Transform>();
+                Transform cur = featuredPosterBtn.transform.parent;
+                while (cur != null)
+                {
+                    ancestors.Add(cur);
+                    cur = cur.parent;
+                }
+                Transform probe = playPvETicketBtn.transform.parent;
+                while (probe != null)
+                {
+                    if (ancestors.Contains(probe) && probe is RectTransform commonRt)
+                    {
+                        return commonRt;
+                    }
+                    probe = probe.parent;
+                }
+            }
+            if (playPvETicketBtn != null && playPvETicketBtn.transform.parent is RectTransform pRt)
+            {
+                if (pRt.parent is RectTransform gpRt && gpRt.GetComponent<Canvas>() == null)
+                {
+                    return gpRt;
+                }
+                return pRt;
+            }
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            if (parentCanvas != null) return parentCanvas.transform as RectTransform;
+            return transform as RectTransform;
+        }
+
+        private Vector2 ComputeTutorialButtonBottomRightOffset(RectTransform hostRt)
+        {
+            const float DefaultRightInset = -44f;
+            const float DefaultBottomOffset = 284f;
+            if (hostRt == null || hostRt.rect.height <= 100f)
+            {
+                return new Vector2(DefaultRightInset, DefaultBottomOffset);
+            }
+
+            float hostBottomY = hostRt.rect.yMin;
+            float hostRightX = hostRt.rect.xMax;
+            float maxClusterTopFromBottom = 0f;
+            float rightMostEdgeFromRight = DefaultRightInset;
+            bool measuredAny = false;
+
+            Button[] clusterButtons = { playPvETicketBtn, playPvPCardBtn, stageChipBtn };
+            for (int i = 0; i < clusterButtons.Length; i++)
+            {
+                if (clusterButtons[i] == null) continue;
+                RectTransform rt = clusterButtons[i].transform as RectTransform;
+                if (rt == null || rt.rect.height <= 1f) continue;
+
+                rt.GetWorldCorners(SharedWorldCorners);
+                for (int c = 0; c < 4; c++)
+                {
+                    Vector3 local = hostRt.InverseTransformPoint(SharedWorldCorners[c]);
+                    float fromBottom = local.y - hostBottomY;
+                    if (fromBottom > maxClusterTopFromBottom)
+                    {
+                        maxClusterTopFromBottom = fromBottom;
+                    }
+                    float fromRight = local.x - hostRightX;
+                    if (!measuredAny || fromRight > rightMostEdgeFromRight)
+                    {
+                        rightMostEdgeFromRight = fromRight;
+                    }
+                }
+                measuredAny = true;
+            }
+
+            if (!measuredAny)
+            {
+                return new Vector2(DefaultRightInset, DefaultBottomOffset);
+            }
+
+            float resolvedX = Mathf.Clamp(rightMostEdgeFromRight, -80f, -24f);
+            float resolvedY = Mathf.Clamp(maxClusterTopFromBottom + 16f, 256f, 430f);
+            return new Vector2(resolvedX, resolvedY);
+        }
+
+        private Font ResolveMenuFont()
+        {
+            if (equippedNameText != null && equippedNameText.font != null) return equippedNameText.font;
+            if (playPvEStageSubText != null && playPvEStageSubText.font != null) return playPvEStageSubText.font;
+            return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
 
         private static CharacterBaseData FindFeaturedBannerCharacter(SpikeMetaDataService svc)
@@ -332,6 +592,12 @@ namespace Spike.UI.Meta
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             if (router != null) router.OpenInventoryVault();
             else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, true, true);
+        }
+
+        public void OnClickInteractiveTutorial()
+        {
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
+            SpikeMetaSession.LaunchInteractiveTutorial(0, MetaReturnPanel.Home);
         }
 
         public void OnClickRequestExitGame()

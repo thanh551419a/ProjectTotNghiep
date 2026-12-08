@@ -667,6 +667,32 @@ namespace Native
         private delegate void Del_Sim_SetFloat(float value);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void Del_Sim_SetInt(int value);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void Del_Sim_SetTutorialMode(int enabled, int disableBot, int freezeScoreAndAutoReset);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int Del_Sim_SetTutorialBallStationary(float ballPosX, float ballPosY, int touchTeam);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int Del_Sim_LaunchTutorialBall(
+            float startPosX,
+            float startPosY,
+            float targetPosX,
+            float targetPosY,
+            float apexC,
+            float speedAbsPxPerTick,
+            int touchTeam,
+            int lastActionCode);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int Del_Sim_SetEntityPosition(uint entityId, float posX, float posY);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int Del_Sim_SetCharacterStaminaPercent(uint entityId, float staminaPercent);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate void Del_Sim_SetInput(uint entityId, uint buttonMask, float moveAxisX);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -757,9 +783,22 @@ namespace Native
         private static Del_Sim_GetAttackServeConfigPtr fn_Sim_GetAttackServeConfigPtr;
         private static Del_Sim_Float fn_Sim_GetMultiplierReality;
         private static Del_Sim_SetFloat fn_Sim_SetMultiplierReality;
+        private static Del_Sim_SetInt fn_Sim_SetSpikeAssistEnabled;
+        private static Del_Sim_Int fn_Sim_GetSpikeAssistEnabled;
+        private static Del_Sim_SetTutorialMode fn_Sim_SetTutorialMode;
+        private static Del_Sim_Int fn_Sim_GetTutorialMode;
+        private static Del_Sim_SetTutorialBallStationary fn_Sim_SetTutorialBallStationary;
+        private static Del_Sim_LaunchTutorialBall fn_Sim_LaunchTutorialBall;
+        private static Del_Sim_SetEntityPosition fn_Sim_SetEntityPosition;
+        private static Del_Sim_SetCharacterStaminaPercent fn_Sim_SetCharacterStaminaPercent;
 
         public static string ActiveShadowDllPath => activeShadowDllPath;
         private static bool nativeSpikeHeightExportMissing;
+        private static bool localSpikeAssistEnabled = true;
+        private static bool hasLocalSpikeAssistOverride;
+        private static bool localTutorialModeEnabled;
+        private static bool localTutorialDisableBot = true;
+        private static bool localTutorialFreezeScoreAndAutoReset = true;
 
         public static bool ConsumeHotReloadedFlag()
         {
@@ -783,6 +822,11 @@ namespace Native
             hasUserAttackServeConfigOverride = false;
             hasLoggedAttackServeRamConfig = false;
             nativeSpikeHeightExportMissing = false;
+            localSpikeAssistEnabled = true;
+            hasLocalSpikeAssistOverride = false;
+            localTutorialModeEnabled = false;
+            localTutorialDisableBot = true;
+            localTutorialFreezeScoreAndAutoReset = true;
             RamStatsMirror.Clear();
         }
 #endif
@@ -918,6 +962,14 @@ namespace Native
                 fn_Sim_GetAttackServeConfigPtr = BindExport<Del_Sim_GetAttackServeConfigPtr>(newHandle, nameof(Sim_GetAttackServeConfigPtr), required: false);
                 fn_Sim_GetMultiplierReality = BindExport<Del_Sim_Float>(newHandle, nameof(Sim_GetMultiplierReality), required: false);
                 fn_Sim_SetMultiplierReality = BindExport<Del_Sim_SetFloat>(newHandle, nameof(Sim_SetMultiplierReality), required: false);
+                fn_Sim_SetSpikeAssistEnabled = BindExport<Del_Sim_SetInt>(newHandle, nameof(Sim_SetSpikeAssistEnabled), required: false);
+                fn_Sim_GetSpikeAssistEnabled = BindExport<Del_Sim_Int>(newHandle, nameof(Sim_GetSpikeAssistEnabled), required: false);
+                fn_Sim_SetTutorialMode = BindExport<Del_Sim_SetTutorialMode>(newHandle, nameof(Sim_SetTutorialMode), required: false);
+                fn_Sim_GetTutorialMode = BindExport<Del_Sim_Int>(newHandle, nameof(Sim_GetTutorialMode), required: false);
+                fn_Sim_SetTutorialBallStationary = BindExport<Del_Sim_SetTutorialBallStationary>(newHandle, nameof(Sim_SetTutorialBallStationary), required: false);
+                fn_Sim_LaunchTutorialBall = BindExport<Del_Sim_LaunchTutorialBall>(newHandle, nameof(Sim_LaunchTutorialBall), required: false);
+                fn_Sim_SetEntityPosition = BindExport<Del_Sim_SetEntityPosition>(newHandle, nameof(Sim_SetEntityPosition), required: false);
+                fn_Sim_SetCharacterStaminaPercent = BindExport<Del_Sim_SetCharacterStaminaPercent>(newHandle, nameof(Sim_SetCharacterStaminaPercent), required: false);
 
                 if (fn_Sim_GetAttackServeConfigPtr != null)
                 {
@@ -951,6 +1003,28 @@ namespace Native
                             catch { }
                         }
                     }
+                    if (hasLocalSpikeAssistOverride && fn_Sim_SetSpikeAssistEnabled != null)
+                    {
+                        try { fn_Sim_SetSpikeAssistEnabled(localSpikeAssistEnabled ? 1 : 0); } catch { }
+                    }
+                    if (fn_Sim_SetTutorialMode != null)
+                    {
+                        try
+                        {
+                            if (localTutorialModeEnabled)
+                            {
+                                fn_Sim_SetTutorialMode(
+                                    1,
+                                    localTutorialDisableBot ? 1 : 0,
+                                    localTutorialFreezeScoreAndAutoReset ? 1 : 0);
+                            }
+                            else
+                            {
+                                fn_Sim_SetTutorialMode(0, 0, 0);
+                            }
+                        }
+                        catch { }
+                    }
                     if (fn_Sim_GetAttackServeConfigPtr != null)
                     {
                         try
@@ -979,10 +1053,21 @@ namespace Native
         {
             lastConfigJsonPath = configJsonPath;
             RamStatsMirror.Clear();
+            localTutorialModeEnabled = false;
+            localTutorialDisableBot = true;
+            localTutorialFreezeScoreAndAutoReset = true;
             EnsureNativeLibraryLoaded(checkDiskTimestamp: true);
             bool initialized = fn_Sim_Initialize != null
                 ? fn_Sim_Initialize(configJsonPath)
                 : PInvoke_Sim_Initialize(configJsonPath);
+            if (initialized)
+            {
+                ResetNativeTutorialModeQuietly();
+            }
+            if (initialized && hasLocalSpikeAssistOverride)
+            {
+                SetSpikeAssistEnabled(localSpikeAssistEnabled);
+            }
             if (initialized && !hasUserAttackServeConfigOverride)
             {
                 TryReadAttackServeConfigFromRam(out _);
@@ -1059,7 +1144,11 @@ namespace Native
         public static void Sim_Shutdown()
         {
             RamStatsMirror.Clear();
+            localTutorialModeEnabled = false;
+            localTutorialDisableBot = true;
+            localTutorialFreezeScoreAndAutoReset = true;
             EnsureNativeLibraryLoaded();
+            ResetNativeTutorialModeQuietly();
             if (fn_Sim_Shutdown != null) { fn_Sim_Shutdown(); return; }
             PInvoke_Sim_Shutdown();
         }
@@ -1706,6 +1795,367 @@ namespace Native
             }
             catch (DllNotFoundException)
             {
+            }
+        }
+
+        // ==============================================================
+        // SPIKE ASSIST TOGGLE API (WorldImpact Assist Control)
+        // ==============================================================
+        [DllImport(DLL_NAME, EntryPoint = "Sim_SetSpikeAssistEnabled", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void PInvoke_Sim_SetSpikeAssistEnabled(int enabled);
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_GetSpikeAssistEnabled", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_GetSpikeAssistEnabled();
+
+        public static void Sim_SetSpikeAssistEnabled(int enabled)
+        {
+            int normalized = enabled != 0 ? 1 : 0;
+            localSpikeAssistEnabled = normalized != 0;
+            hasLocalSpikeAssistOverride = true;
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_SetSpikeAssistEnabled != null)
+            {
+                fn_Sim_SetSpikeAssistEnabled(normalized);
+                return;
+            }
+            if (hotModuleHandle != IntPtr.Zero) return;
+            PInvoke_Sim_SetSpikeAssistEnabled(normalized);
+        }
+
+        public static int Sim_GetSpikeAssistEnabled()
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_GetSpikeAssistEnabled != null)
+            {
+                int val = fn_Sim_GetSpikeAssistEnabled();
+                localSpikeAssistEnabled = val != 0;
+                return localSpikeAssistEnabled ? 1 : 0;
+            }
+            if (hotModuleHandle != IntPtr.Zero) return localSpikeAssistEnabled ? 1 : 0;
+            int nativeVal = PInvoke_Sim_GetSpikeAssistEnabled();
+            localSpikeAssistEnabled = nativeVal != 0;
+            return localSpikeAssistEnabled ? 1 : 0;
+        }
+
+        public static void SetSpikeAssistEnabled(bool enabled)
+        {
+            localSpikeAssistEnabled = enabled;
+            hasLocalSpikeAssistOverride = true;
+            try
+            {
+                Sim_SetSpikeAssistEnabled(enabled ? 1 : 0);
+            }
+            catch (EntryPointNotFoundException)
+            {
+            }
+            catch (DllNotFoundException)
+            {
+            }
+        }
+
+        public static bool GetSpikeAssistEnabled()
+        {
+            try
+            {
+                return Sim_GetSpikeAssistEnabled() != 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return localSpikeAssistEnabled;
+            }
+            catch (DllNotFoundException)
+            {
+                return localSpikeAssistEnabled;
+            }
+        }
+
+        // ==============================================================
+        // INTERACTIVE TUTORIAL & STAMINA CONTROL C-ABI
+        // ==============================================================
+        [DllImport(DLL_NAME, EntryPoint = "Sim_SetTutorialMode", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void PInvoke_Sim_SetTutorialMode(int enabled, int disableBot, int freezeScoreAndAutoReset);
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_GetTutorialMode", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_GetTutorialMode();
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_SetTutorialBallStationary", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_SetTutorialBallStationary(float ballPosX, float ballPosY, int touchTeam);
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_LaunchTutorialBall", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_LaunchTutorialBall(
+            float startPosX,
+            float startPosY,
+            float targetPosX,
+            float targetPosY,
+            float apexC,
+            float speedAbsPxPerTick,
+            int touchTeam,
+            int lastActionCode);
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_SetEntityPosition", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_SetEntityPosition(uint entityId, float posX, float posY);
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_SetCharacterStaminaPercent", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_SetCharacterStaminaPercent(uint entityId, float staminaPercent);
+
+        private static void ResetNativeTutorialModeQuietly()
+        {
+            try
+            {
+                if (fn_Sim_SetTutorialMode != null)
+                {
+                    fn_Sim_SetTutorialMode(0, 0, 0);
+                    return;
+                }
+                if (hotModuleHandle != IntPtr.Zero) return;
+                PInvoke_Sim_SetTutorialMode(0, 0, 0);
+            }
+            catch (EntryPointNotFoundException)
+            {
+            }
+            catch (DllNotFoundException)
+            {
+            }
+        }
+
+        public static void Sim_SetTutorialMode(int enabled, int disableBot, int freezeScoreAndAutoReset)
+        {
+            int normEnabled = enabled != 0 ? 1 : 0;
+            int normDisableBot = (normEnabled != 0 && disableBot != 0) ? 1 : 0;
+            int normFreeze = (normEnabled != 0 && freezeScoreAndAutoReset != 0) ? 1 : 0;
+            localTutorialModeEnabled = normEnabled != 0;
+            localTutorialDisableBot = normDisableBot != 0;
+            localTutorialFreezeScoreAndAutoReset = normFreeze != 0;
+
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_SetTutorialMode != null)
+            {
+                fn_Sim_SetTutorialMode(normEnabled, normDisableBot, normFreeze);
+                return;
+            }
+            if (hotModuleHandle != IntPtr.Zero) return;
+            PInvoke_Sim_SetTutorialMode(normEnabled, normDisableBot, normFreeze);
+        }
+
+        public static int Sim_GetTutorialMode()
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_GetTutorialMode != null)
+            {
+                int val = fn_Sim_GetTutorialMode();
+                localTutorialModeEnabled = val != 0;
+                return localTutorialModeEnabled ? 1 : 0;
+            }
+            if (hotModuleHandle != IntPtr.Zero) return localTutorialModeEnabled ? 1 : 0;
+            int nativeVal = PInvoke_Sim_GetTutorialMode();
+            localTutorialModeEnabled = nativeVal != 0;
+            return localTutorialModeEnabled ? 1 : 0;
+        }
+
+        public static int Sim_SetTutorialBallStationary(float ballPosX, float ballPosY, int touchTeam)
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_SetTutorialBallStationary != null)
+            {
+                return fn_Sim_SetTutorialBallStationary(ballPosX, ballPosY, touchTeam);
+            }
+            if (hotModuleHandle != IntPtr.Zero) return SIM_ERR_NOT_INITIALIZED;
+            return PInvoke_Sim_SetTutorialBallStationary(ballPosX, ballPosY, touchTeam);
+        }
+
+        public static int Sim_LaunchTutorialBall(
+            float startPosX,
+            float startPosY,
+            float targetPosX,
+            float targetPosY,
+            float apexC,
+            float speedAbsPxPerTick,
+            int touchTeam,
+            int lastActionCode)
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_LaunchTutorialBall != null)
+            {
+                return fn_Sim_LaunchTutorialBall(
+                    startPosX,
+                    startPosY,
+                    targetPosX,
+                    targetPosY,
+                    apexC,
+                    speedAbsPxPerTick,
+                    touchTeam,
+                    lastActionCode);
+            }
+            if (hotModuleHandle != IntPtr.Zero) return SIM_ERR_NOT_INITIALIZED;
+            return PInvoke_Sim_LaunchTutorialBall(
+                startPosX,
+                startPosY,
+                targetPosX,
+                targetPosY,
+                apexC,
+                speedAbsPxPerTick,
+                touchTeam,
+                lastActionCode);
+        }
+
+        public static int Sim_SetEntityPosition(uint entityId, float posX, float posY)
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_SetEntityPosition != null)
+            {
+                return fn_Sim_SetEntityPosition(entityId, posX, posY);
+            }
+            if (hotModuleHandle != IntPtr.Zero) return SIM_ERR_NOT_INITIALIZED;
+            return PInvoke_Sim_SetEntityPosition(entityId, posX, posY);
+        }
+
+        public static int Sim_SetCharacterStaminaPercent(uint entityId, float staminaPercent)
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_SetCharacterStaminaPercent != null)
+            {
+                return fn_Sim_SetCharacterStaminaPercent(entityId, staminaPercent);
+            }
+            if (hotModuleHandle != IntPtr.Zero) return SIM_ERR_NOT_INITIALIZED;
+            return PInvoke_Sim_SetCharacterStaminaPercent(entityId, staminaPercent);
+        }
+
+        public static void SetTutorialMode(bool enabled, bool disableBot = true, bool freezeScoreAndAutoReset = true)
+        {
+            localTutorialModeEnabled = enabled;
+            localTutorialDisableBot = enabled && disableBot;
+            localTutorialFreezeScoreAndAutoReset = enabled && freezeScoreAndAutoReset;
+            try
+            {
+                Sim_SetTutorialMode(
+                    enabled ? 1 : 0,
+                    localTutorialDisableBot ? 1 : 0,
+                    localTutorialFreezeScoreAndAutoReset ? 1 : 0);
+            }
+            catch (EntryPointNotFoundException)
+            {
+            }
+            catch (DllNotFoundException)
+            {
+            }
+        }
+
+        public static bool GetTutorialMode()
+        {
+            try
+            {
+                return Sim_GetTutorialMode() != 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return localTutorialModeEnabled;
+            }
+            catch (DllNotFoundException)
+            {
+                return localTutorialModeEnabled;
+            }
+        }
+
+        public static bool TrySetTutorialBallStationary(float ballPosX, float ballPosY, int touchTeam = 0)
+        {
+            if (float.IsNaN(ballPosX) || float.IsInfinity(ballPosX) ||
+                float.IsNaN(ballPosY) || float.IsInfinity(ballPosY))
+            {
+                return false;
+            }
+            try
+            {
+                return Sim_SetTutorialBallStationary(ballPosX, ballPosY, touchTeam) >= 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return false;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+        }
+
+        public static bool TryLaunchTutorialBall(
+            float startPosX,
+            float startPosY,
+            float targetPosX,
+            float targetPosY,
+            float apexC,
+            float speedAbsPxPerTick,
+            int touchTeam,
+            int lastActionCode = 5)
+        {
+            if (float.IsNaN(startPosX) || float.IsInfinity(startPosX) ||
+                float.IsNaN(startPosY) || float.IsInfinity(startPosY) ||
+                float.IsNaN(targetPosX) || float.IsInfinity(targetPosX) ||
+                float.IsNaN(targetPosY) || float.IsInfinity(targetPosY) ||
+                float.IsNaN(apexC) || float.IsInfinity(apexC) ||
+                float.IsNaN(speedAbsPxPerTick) || float.IsInfinity(speedAbsPxPerTick))
+            {
+                return false;
+            }
+            try
+            {
+                return Sim_LaunchTutorialBall(
+                    startPosX,
+                    startPosY,
+                    targetPosX,
+                    targetPosY,
+                    apexC,
+                    speedAbsPxPerTick,
+                    touchTeam,
+                    lastActionCode) >= 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return false;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+        }
+
+        public static bool TrySetEntityPosition(uint entityId, float posX, float posY)
+        {
+            if (float.IsNaN(posX) || float.IsInfinity(posX) ||
+                float.IsNaN(posY) || float.IsInfinity(posY))
+            {
+                return false;
+            }
+            try
+            {
+                return Sim_SetEntityPosition(entityId, posX, posY) >= 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return false;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+        }
+
+        public static bool TrySetCharacterStaminaPercent(uint entityId, float staminaPercent)
+        {
+            if (float.IsNaN(staminaPercent) || float.IsInfinity(staminaPercent))
+            {
+                return false;
+            }
+            try
+            {
+                return Sim_SetCharacterStaminaPercent(entityId, staminaPercent) >= 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return false;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
             }
         }
     }

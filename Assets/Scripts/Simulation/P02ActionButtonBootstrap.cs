@@ -89,7 +89,7 @@ namespace Simulation
             var activeScene = SceneManager.GetActiveScene();
             if (IsMetaMenuScene(activeScene)) return;
             if (EnsureButtons(activeScene, out var error)) return;
-            if (activeScene.name != GameplaySceneName &&
+            if (!Spike.Meta.SpikeMetaSession.IsCourtSceneName(activeScene.name) &&
                 activeScene.path != FallbackGameplayScenePath &&
                 UnityEngine.Object.FindAnyObjectByType<SpikeSimulationManager>() == null)
             {
@@ -115,6 +115,8 @@ namespace Simulation
         public static bool IsMetaMenuScene(Scene scene)
         {
             if (!scene.IsValid()) return false;
+            if (Spike.Meta.SpikeMetaSession.IsCourtSceneName(scene.name))
+                return false;
             if (Spike.Meta.SpikeMetaSession.IsMetaSceneName(scene.name))
                 return true;
             if (!string.IsNullOrEmpty(scene.path))

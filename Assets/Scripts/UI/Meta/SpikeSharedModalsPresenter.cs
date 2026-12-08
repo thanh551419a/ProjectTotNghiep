@@ -1,4 +1,5 @@
 using System;
+using Native;
 using Spike.Meta;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,7 +9,11 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class SpikeSharedModalsPresenter : MonoBehaviour
     {
+        public const string SpikeAssistRowObjectName = "Row_SpikeAssist";
+        public const string SpikeAssistLabelText = "HỖ TRỢ ĐẬP BÓNG (SPIKE ASSIST)";
         private const float SliderAutoUnmuteThreshold = 0.005f;
+        private const float SpikeAssistExtraModalHeight = 60f;
+        private const float SpikeAssistRowHeight = 48f;
         private static readonly Color ToggleOnColor = new Color(0.063f, 0.725f, 0.506f, 1f);
         private static readonly Color ToggleOnSurface = new Color(0.063f, 0.725f, 0.506f, 0.22f);
         private static readonly Color ToggleOffColor = new Color(0.937f, 0.267f, 0.267f, 1f);
@@ -71,9 +76,18 @@ namespace Spike.UI.Meta
         private bool pendingBgmMuted;
         private bool pendingSfxMuted;
         private bool pendingTouchControls = true;
+        private bool pendingSpikeAssist = true;
         private bool isRefreshingSettingsUi;
         private Action pendingWarningAction;
         private Action pendingConfirmAction;
+
+        private RectTransform spikeAssistRowRoot;
+        private Button spikeAssistToggleBtn;
+        private Image spikeAssistRowBg;
+        private Image spikeAssistBoxBorder;
+        private Image spikeAssistBoxFill;
+        private Text spikeAssistTickText;
+        private Text spikeAssistStateText;
 
         public RectTransform SettingsModalRoot => settingsModalRoot;
         public RectTransform WarningModalRoot => warningModalRoot;
@@ -94,6 +108,8 @@ namespace Spike.UI.Meta
         public Slider SfxSlider => sfxSlider;
         public Button SfxMuteToggleBtn => sfxMuteToggleBtn;
         public Button InputToggleBtn => inputToggleBtn;
+        public Button SpikeAssistToggleBtn => spikeAssistToggleBtn;
+        public bool PendingSpikeAssist => pendingSpikeAssist;
         public Button ResetSaveDataBtn => resetSaveDataBtn;
         public Button SaveAndCloseBtn => saveAndCloseBtn;
         public Button WarningCloseBtn => warningCloseBtn;
@@ -206,6 +222,8 @@ namespace Spike.UI.Meta
                 sfxSlider.onValueChanged.RemoveListener(OnSfxSliderValueChanged);
                 sfxSlider.onValueChanged.AddListener(OnSfxSliderValueChanged);
             }
+
+            EnsureSpikeAssistCheckboxRow();
         }
 
         private static void BindRuntimeFallbackIfNoPersistent(Button btn, UnityEngine.Events.UnityAction action)
@@ -247,8 +265,10 @@ namespace Spike.UI.Meta
 
         public void DiscardAndCloseSettings()
         {
+            EnsureSpikeAssistCheckboxRow();
             SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
             PlayerSaveData p = SpikeMetaDataService.Instance.PlayerData;
+            bool committedSpikeAssist = cfg == null || cfg.enableSpikeAssist;
 
             isRefreshingSettingsUi = true;
             try
@@ -258,14 +278,17 @@ namespace Spike.UI.Meta
                 if (bgmSlider != null) bgmSlider.SetValueWithoutNotify(cfg != null ? cfg.bgmVolume : p.bgmVolume);
                 if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(cfg != null ? cfg.sfxVolume : p.sfxVolume);
                 pendingTouchControls = cfg != null ? cfg.useTouchControls : p.useTouchControls;
+                pendingSpikeAssist = committedSpikeAssist;
                 RefreshAudioChannelVisuals();
                 RefreshControlToggleVisual();
+                RefreshSpikeAssistVisual();
             }
             finally
             {
                 isRefreshingSettingsUi = false;
             }
 
+            SpikeNativeBridge.SetSpikeAssistEnabled(committedSpikeAssist);
             SpikeMetaAudioController.SyncVolumesFromSave();
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
             MetaModalEntranceAnimator.CloseModal(settingsModalRoot, settingsModalAnimator);
@@ -274,6 +297,7 @@ namespace Spike.UI.Meta
         public void OpenSettingsModal()
         {
             if (settingsModalRoot == null) return;
+            EnsureSpikeAssistCheckboxRow();
             SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
             PlayerSaveData p = SpikeMetaDataService.Instance.PlayerData;
 
@@ -285,8 +309,10 @@ namespace Spike.UI.Meta
                 if (bgmSlider != null) bgmSlider.SetValueWithoutNotify(cfg != null ? cfg.bgmVolume : p.bgmVolume);
                 if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(cfg != null ? cfg.sfxVolume : p.sfxVolume);
                 pendingTouchControls = cfg != null ? cfg.useTouchControls : p.useTouchControls;
+                pendingSpikeAssist = cfg == null || cfg.enableSpikeAssist;
                 RefreshAudioChannelVisuals();
                 RefreshControlToggleVisual();
+                RefreshSpikeAssistVisual();
             }
             finally
             {
@@ -302,7 +328,14 @@ namespace Spike.UI.Meta
         {
             float bgm = bgmSlider != null ? bgmSlider.value : 0.80f;
             float sfx = sfxSlider != null ? sfxSlider.value : 0.85f;
-            SpikeMetaDataService.Instance.UpdateSettings(pendingBgmMuted, pendingSfxMuted, bgm, sfx, pendingTouchControls);
+            SpikeMetaDataService.Instance.UpdateSettings(
+                pendingBgmMuted,
+                pendingSfxMuted,
+                bgm,
+                sfx,
+                pendingTouchControls,
+                pendingSpikeAssist);
+            SpikeNativeBridge.SetSpikeAssistEnabled(pendingSpikeAssist);
             SpikeMetaAudioController.SyncVolumesFromSave();
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
             MetaModalEntranceAnimator.CloseModal(settingsModalRoot, settingsModalAnimator);
@@ -351,6 +384,15 @@ namespace Spike.UI.Meta
             RefreshControlToggleVisual();
         }
 
+        public void ToggleSpikeAssist()
+        {
+            if (isRefreshingSettingsUi) return;
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            pendingSpikeAssist = !pendingSpikeAssist;
+            SpikeNativeBridge.SetSpikeAssistEnabled(pendingSpikeAssist);
+            RefreshSpikeAssistVisual();
+        }
+
         public void PromptResetSaveData()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
@@ -370,7 +412,8 @@ namespace Spike.UI.Meta
                             preservedCfg.sfxMuted,
                             preservedCfg.bgmVolume,
                             preservedCfg.sfxVolume,
-                            preservedCfg.useTouchControls);
+                            preservedCfg.useTouchControls,
+                            preservedCfg.enableSpikeAssist);
                     }
                     SpikeMetaSession.SelectedCharacterId = svc.PlayerData.equippedCharacterId;
                     SpikeMetaSession.SelectedStageId = null;
@@ -422,6 +465,460 @@ namespace Spike.UI.Meta
             {
                 touchToggleBg.color = pendingTouchControls ? SpikeMetaVisualFactory.PanelCharcoal : SpikeMetaVisualFactory.PanelCharcoalLight;
             }
+        }
+
+        private void RefreshSpikeAssistVisual()
+        {
+            ApplySpikeAssistCheckboxVisual(
+                spikeAssistRowBg,
+                spikeAssistBoxBorder,
+                spikeAssistBoxFill,
+                spikeAssistTickText,
+                spikeAssistStateText,
+                pendingSpikeAssist);
+        }
+
+        internal static void ApplySpikeAssistCheckboxVisual(
+            Image rowBg,
+            Image boxBorder,
+            Image boxFill,
+            Text tickText,
+            Text stateText,
+            bool enabled)
+        {
+            if (rowBg != null)
+            {
+                rowBg.color = enabled
+                    ? new Color(0.085f, 0.098f, 0.122f, 0.92f)
+                    : SpikeMetaVisualFactory.PanelCharcoalDeep;
+            }
+            if (boxBorder != null)
+            {
+                boxBorder.color = enabled ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.HairlineStrong;
+            }
+            if (boxFill != null)
+            {
+                boxFill.color = enabled
+                    ? SpikeMetaVisualFactory.Gold
+                    : new Color32(14, 17, 22, 245);
+            }
+            if (tickText != null)
+            {
+                tickText.text = enabled ? "✓" : string.Empty;
+                tickText.enabled = enabled;
+                tickText.color = SpikeMetaVisualFactory.TicketInk;
+            }
+            if (stateText != null)
+            {
+                stateText.text = enabled ? "ON" : "OFF";
+                stateText.color = enabled ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextMuted;
+            }
+        }
+
+        private void EnsureSpikeAssistCheckboxRow()
+        {
+            if (settingsModalRoot == null) return;
+            if (spikeAssistToggleBtn != null && spikeAssistRowRoot != null) return;
+
+            Transform existing = FindDescendantByName(settingsModalRoot, SpikeAssistRowObjectName);
+            if (existing != null)
+            {
+                spikeAssistRowRoot = existing as RectTransform;
+                spikeAssistToggleBtn = existing.GetComponent<Button>();
+                spikeAssistRowBg = existing.GetComponent<Image>();
+                Transform boxTr = existing.Find("CheckboxSquare");
+                if (boxTr != null)
+                {
+                    spikeAssistBoxBorder = boxTr.GetComponent<Image>();
+                    Transform fillTr = boxTr.Find("CheckboxFill");
+                    if (fillTr != null) spikeAssistBoxFill = fillTr.GetComponent<Image>();
+                    Transform tickTr = boxTr.Find("CheckboxTick");
+                    if (tickTr != null) spikeAssistTickText = tickTr.GetComponent<Text>();
+                }
+                Transform stTr = existing.Find("StateLabel");
+                if (stTr != null) spikeAssistStateText = stTr.GetComponent<Text>();
+                if (spikeAssistToggleBtn != null)
+                {
+                    spikeAssistToggleBtn.onClick.RemoveListener(ToggleSpikeAssist);
+                    spikeAssistToggleBtn.onClick.AddListener(ToggleSpikeAssist);
+                }
+                RefreshSpikeAssistVisual();
+                return;
+            }
+
+            RectTransform referenceCtrlRt = inputToggleBtn != null
+                ? inputToggleBtn.transform as RectTransform
+                : (sfxSlider != null ? sfxSlider.transform as RectTransform : null);
+            RectTransform cardRt = ResolveModalCardRect(settingsModalRoot, referenceCtrlRt);
+            VerticalLayoutGroup vlg = referenceCtrlRt != null ? referenceCtrlRt.GetComponentInParent<VerticalLayoutGroup>() : null;
+            if (vlg != null && !vlg.transform.IsChildOf(settingsModalRoot))
+            {
+                vlg = null;
+            }
+
+            if (vlg != null)
+            {
+                RectTransform vlgRt = vlg.transform as RectTransform;
+                RectTransform ctrlItem = FindDirectChildContaining(vlgRt, referenceCtrlRt);
+                if (cardRt != null && cardRt != settingsModalRoot)
+                {
+                    cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + SpikeAssistRowHeight + Mathf.Max(8f, vlg.spacing));
+                }
+
+                spikeAssistRowRoot = BuildCheckboxRowWidgets(
+                    SpikeAssistRowObjectName,
+                    vlgRt,
+                    ResolveReferenceFont(),
+                    ToggleSpikeAssist,
+                    out spikeAssistToggleBtn,
+                    out spikeAssistRowBg,
+                    out spikeAssistBoxBorder,
+                    out spikeAssistBoxFill,
+                    out spikeAssistTickText,
+                    out spikeAssistStateText);
+                spikeAssistRowRoot.sizeDelta = new Vector2(
+                    ctrlItem != null ? ctrlItem.sizeDelta.x : 0f,
+                    SpikeAssistRowHeight);
+                LayoutElement le = spikeAssistRowRoot.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = SpikeAssistRowHeight;
+                le.preferredHeight = SpikeAssistRowHeight;
+                if (ctrlItem != null)
+                {
+                    spikeAssistRowRoot.SetSiblingIndex(ctrlItem.GetSiblingIndex() + 1);
+                }
+            }
+            else if (cardRt != null && cardRt != settingsModalRoot && referenceCtrlRt != null)
+            {
+                RectTransform footerRefRt = saveAndCloseBtn != null
+                    ? saveAndCloseBtn.transform as RectTransform
+                    : (resetSaveDataBtn != null ? resetSaveDataBtn.transform as RectTransform : null);
+
+                OpenVerticalSlotAndPlaceRow(
+                    cardRt,
+                    referenceCtrlRt,
+                    footerRefRt,
+                    SpikeAssistExtraModalHeight,
+                    SpikeAssistRowHeight,
+                    SpikeAssistRowObjectName,
+                    ResolveReferenceFont(),
+                    ToggleSpikeAssist,
+                    out spikeAssistRowRoot,
+                    out spikeAssistToggleBtn,
+                    out spikeAssistRowBg,
+                    out spikeAssistBoxBorder,
+                    out spikeAssistBoxFill,
+                    out spikeAssistTickText,
+                    out spikeAssistStateText);
+            }
+            else
+            {
+                spikeAssistRowRoot = BuildCheckboxRowWidgets(
+                    SpikeAssistRowObjectName,
+                    settingsModalRoot,
+                    ResolveReferenceFont(),
+                    ToggleSpikeAssist,
+                    out spikeAssistToggleBtn,
+                    out spikeAssistRowBg,
+                    out spikeAssistBoxBorder,
+                    out spikeAssistBoxFill,
+                    out spikeAssistTickText,
+                    out spikeAssistStateText);
+                spikeAssistRowRoot.anchorMin = new Vector2(0.5f, 0.5f);
+                spikeAssistRowRoot.anchorMax = new Vector2(0.5f, 0.5f);
+                spikeAssistRowRoot.sizeDelta = new Vector2(520f, SpikeAssistRowHeight);
+            }
+
+            RefreshSpikeAssistVisual();
+        }
+
+        internal static void OpenVerticalSlotAndPlaceRow(
+            RectTransform cardRt,
+            RectTransform aboveControlRt,
+            RectTransform belowFooterRt,
+            float extraCardHeight,
+            float rowHeight,
+            string rowName,
+            Font font,
+            UnityEngine.Events.UnityAction onToggle,
+            out RectTransform rowRoot,
+            out Button toggleBtn,
+            out Image rowBg,
+            out Image boxBorder,
+            out Image boxFill,
+            out Text tickText,
+            out Text stateText)
+        {
+            float oldCardH = cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y);
+            RectTransform aboveItem = FindDirectChildContaining(cardRt, aboveControlRt);
+            RectTransform belowItem = belowFooterRt != null ? FindDirectChildContaining(cardRt, belowFooterRt) : null;
+
+            float aboveCenterOld = aboveItem != null ? ComputeChildLocalCenterY(cardRt, aboveItem, oldCardH) : 0f;
+            float aboveHeight = aboveItem != null ? ResolveRectHeight(aboveItem, 48f) : 48f;
+            float belowCenterOld = belowItem != null ? ComputeChildLocalCenterY(cardRt, belowItem, oldCardH) : (-oldCardH * 0.5f + 56f);
+            float belowHeight = belowItem != null ? ResolveRectHeight(belowItem, 58f) : 58f;
+
+            int childCount = cardRt.childCount;
+            var children = new RectTransform[childCount];
+            var childOldCenters = new float[childCount];
+            for (int i = 0; i < childCount; i++)
+            {
+                RectTransform ch = cardRt.GetChild(i) as RectTransform;
+                children[i] = ch;
+                childOldCenters[i] = ch != null ? ComputeChildLocalCenterY(cardRt, ch, oldCardH) : 0f;
+            }
+
+            cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + extraCardHeight);
+            float halfShift = extraCardHeight * 0.5f;
+            float splitY = aboveCenterOld - 6f;
+
+            for (int i = 0; i < childCount; i++)
+            {
+                RectTransform ch = children[i];
+                if (ch == null) continue;
+                if (ch.anchorMin.y <= 0.05f && ch.anchorMax.y >= 0.95f) continue;
+
+                float anchorMidY = (ch.anchorMin.y + ch.anchorMax.y) * 0.5f;
+                bool isTopAnchored = anchorMidY >= 0.80f;
+                bool isBottomAnchored = anchorMidY <= 0.20f;
+                if (!isTopAnchored && !isBottomAnchored)
+                {
+                    float delta = childOldCenters[i] >= splitY ? halfShift : -halfShift;
+                    ch.anchoredPosition = new Vector2(ch.anchoredPosition.x, ch.anchoredPosition.y + delta);
+                }
+            }
+
+            float newAboveBottom = (aboveCenterOld + halfShift) - aboveHeight * 0.5f;
+            float newBelowTop = (belowCenterOld - halfShift) + belowHeight * 0.5f;
+            float desiredCenterY = newAboveBottom - 10f - rowHeight * 0.5f;
+            float minCenterY = newBelowTop + 10f + rowHeight * 0.5f;
+            if (desiredCenterY < minCenterY)
+            {
+                desiredCenterY = (newAboveBottom + newBelowTop) * 0.5f;
+            }
+
+            rowRoot = BuildCheckboxRowWidgets(
+                rowName,
+                cardRt,
+                font,
+                onToggle,
+                out toggleBtn,
+                out rowBg,
+                out boxBorder,
+                out boxFill,
+                out tickText,
+                out stateText);
+
+            rowRoot.anchorMin = new Vector2(0f, 0.5f);
+            rowRoot.anchorMax = new Vector2(1f, 0.5f);
+            rowRoot.pivot = new Vector2(0.5f, 0.5f);
+            rowRoot.offsetMin = new Vector2(32f, desiredCenterY - rowHeight * 0.5f);
+            rowRoot.offsetMax = new Vector2(-32f, desiredCenterY + rowHeight * 0.5f);
+        }
+
+        internal static RectTransform BuildCheckboxRowWidgets(
+            string rowName,
+            Transform parent,
+            Font font,
+            UnityEngine.Events.UnityAction onToggle,
+            out Button toggleBtn,
+            out Image rowBg,
+            out Image boxBorder,
+            out Image boxFill,
+            out Text tickText,
+            out Text stateText)
+        {
+            Font resolvedFont = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Sprite white = SpikeMetaVisualFactory.GetWhiteSprite();
+
+            var rowGo = new GameObject(rowName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline), typeof(Button));
+            rowGo.layer = parent.gameObject.layer;
+            RectTransform rowRt = rowGo.GetComponent<RectTransform>();
+            rowRt.SetParent(parent, false);
+
+            rowBg = rowGo.GetComponent<Image>();
+            rowBg.sprite = white;
+            rowBg.color = new Color(0.085f, 0.098f, 0.122f, 0.92f);
+            rowBg.raycastTarget = true;
+
+            Outline rowOutline = rowGo.GetComponent<Outline>();
+            rowOutline.effectColor = SpikeMetaVisualFactory.HairlineSoft;
+            rowOutline.effectDistance = new Vector2(1f, -1f);
+
+            toggleBtn = rowGo.GetComponent<Button>();
+            toggleBtn.targetGraphic = rowBg;
+            if (onToggle != null)
+            {
+                toggleBtn.onClick.AddListener(onToggle);
+            }
+
+            var lblGo = new GameObject("Label_SpikeAssist", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            lblGo.layer = rowGo.layer;
+            RectTransform lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.SetParent(rowRt, false);
+            lblRt.anchorMin = new Vector2(0f, 0f);
+            lblRt.anchorMax = new Vector2(1f, 1f);
+            lblRt.offsetMin = new Vector2(16f, 4f);
+            lblRt.offsetMax = new Vector2(-116f, -4f);
+
+            Text lbl = lblGo.GetComponent<Text>();
+            lbl.font = resolvedFont;
+            lbl.fontStyle = FontStyle.Bold;
+            lbl.fontSize = 20;
+            lbl.resizeTextForBestFit = true;
+            lbl.resizeTextMinSize = 13;
+            lbl.resizeTextMaxSize = 20;
+            lbl.alignment = TextAnchor.MiddleLeft;
+            lbl.color = SpikeMetaVisualFactory.TextPrimary;
+            lbl.text = SpikeAssistLabelText;
+            lbl.raycastTarget = false;
+
+            var stGo = new GameObject("StateLabel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            stGo.layer = rowGo.layer;
+            RectTransform stRt = stGo.GetComponent<RectTransform>();
+            stRt.SetParent(rowRt, false);
+            stRt.anchorMin = new Vector2(1f, 0.5f);
+            stRt.anchorMax = new Vector2(1f, 0.5f);
+            stRt.pivot = new Vector2(1f, 0.5f);
+            stRt.anchoredPosition = new Vector2(-56f, 0f);
+            stRt.sizeDelta = new Vector2(52f, 32f);
+
+            stateText = stGo.GetComponent<Text>();
+            stateText.font = resolvedFont;
+            stateText.fontStyle = FontStyle.Bold;
+            stateText.fontSize = 18;
+            stateText.alignment = TextAnchor.MiddleRight;
+            stateText.color = SpikeMetaVisualFactory.Gold;
+            stateText.text = "ON";
+            stateText.raycastTarget = false;
+
+            var boxGo = new GameObject("CheckboxSquare", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            boxGo.layer = rowGo.layer;
+            RectTransform boxRt = boxGo.GetComponent<RectTransform>();
+            boxRt.SetParent(rowRt, false);
+            boxRt.anchorMin = new Vector2(1f, 0.5f);
+            boxRt.anchorMax = new Vector2(1f, 0.5f);
+            boxRt.pivot = new Vector2(1f, 0.5f);
+            boxRt.anchoredPosition = new Vector2(-14f, 0f);
+            boxRt.sizeDelta = new Vector2(32f, 32f);
+
+            boxBorder = boxGo.GetComponent<Image>();
+            boxBorder.sprite = white;
+            boxBorder.color = SpikeMetaVisualFactory.Gold;
+            boxBorder.raycastTarget = false;
+
+            var fillGo = new GameObject("CheckboxFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            fillGo.layer = rowGo.layer;
+            RectTransform fillRt = fillGo.GetComponent<RectTransform>();
+            fillRt.SetParent(boxRt, false);
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = new Vector2(2f, 2f);
+            fillRt.offsetMax = new Vector2(-2f, -2f);
+
+            boxFill = fillGo.GetComponent<Image>();
+            boxFill.sprite = white;
+            boxFill.color = SpikeMetaVisualFactory.Gold;
+            boxFill.raycastTarget = false;
+
+            var tickGo = new GameObject("CheckboxTick", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            tickGo.layer = rowGo.layer;
+            RectTransform tickRt = tickGo.GetComponent<RectTransform>();
+            tickRt.SetParent(boxRt, false);
+            tickRt.anchorMin = Vector2.zero;
+            tickRt.anchorMax = Vector2.one;
+            tickRt.offsetMin = Vector2.zero;
+            tickRt.offsetMax = Vector2.zero;
+
+            tickText = tickGo.GetComponent<Text>();
+            tickText.font = resolvedFont;
+            tickText.fontStyle = FontStyle.Bold;
+            tickText.fontSize = 23;
+            tickText.alignment = TextAnchor.MiddleCenter;
+            tickText.color = SpikeMetaVisualFactory.TicketInk;
+            tickText.text = "✓";
+            tickText.raycastTarget = false;
+
+            return rowRt;
+        }
+
+        internal static RectTransform ResolveModalCardRect(RectTransform modalRoot, RectTransform descendantControl)
+        {
+            if (modalRoot == null) return null;
+            if (descendantControl != null && descendantControl.IsChildOf(modalRoot))
+            {
+                Transform cur = descendantControl.parent;
+                RectTransform bestCard = null;
+                while (cur != null && cur != modalRoot)
+                {
+                    if (cur is RectTransform rt)
+                    {
+                        bool isFullStretch = rt.anchorMin.y <= 0.05f && rt.anchorMax.y >= 0.95f &&
+                                             rt.anchorMin.x <= 0.05f && rt.anchorMax.x >= 0.95f;
+                        float h = rt.rect.height > 1f ? rt.rect.height : rt.sizeDelta.y;
+                        if (!isFullStretch && h > 160f)
+                        {
+                            bestCard = rt;
+                        }
+                    }
+                    cur = cur.parent;
+                }
+                if (bestCard != null) return bestCard;
+            }
+            return modalRoot;
+        }
+
+        internal static RectTransform FindDirectChildContaining(RectTransform container, RectTransform target)
+        {
+            if (container == null || target == null || !target.IsChildOf(container) || target == container)
+            {
+                return null;
+            }
+            Transform cur = target;
+            while (cur.parent != null && cur.parent != container)
+            {
+                cur = cur.parent;
+            }
+            return cur.parent == container ? cur as RectTransform : null;
+        }
+
+        internal static Transform FindDescendantByName(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform ch = root.GetChild(i);
+                if (string.Equals(ch.name, targetName, StringComparison.Ordinal))
+                {
+                    return ch;
+                }
+                Transform nested = FindDescendantByName(ch, targetName);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
+        private static float ComputeChildLocalCenterY(RectTransform parent, RectTransform child, float parentHeight)
+        {
+            float anchorRefY = ((child.anchorMin.y + child.anchorMax.y) * 0.5f - parent.pivot.y) * parentHeight;
+            float h = ResolveRectHeight(child, 48f);
+            float pivotToCenterY = (0.5f - child.pivot.y) * h;
+            return anchorRefY + child.anchoredPosition.y + pivotToCenterY;
+        }
+
+        private static float ResolveRectHeight(RectTransform rt, float fallback)
+        {
+            if (rt == null) return fallback;
+            if (rt.rect.height > 1f) return rt.rect.height;
+            if (rt.sizeDelta.y > 1f) return rt.sizeDelta.y;
+            return fallback;
+        }
+
+        private Font ResolveReferenceFont()
+        {
+            if (touchToggleText != null && touchToggleText.font != null) return touchToggleText.font;
+            if (bgmPctText != null && bgmPctText.font != null) return bgmPctText.font;
+            if (warningTitleText != null && warningTitleText.font != null) return warningTitleText.font;
+            return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
 
         public void ShowResourceWarning(string title, string body, string primaryActionLabel = null, Action onPrimaryAction = null)

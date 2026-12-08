@@ -8,7 +8,8 @@ namespace Spike.Meta
     {
         None = 0,
         PvE = 1,
-        PvP = 2
+        PvP = 2,
+        Tutorial = 3
     }
 
     public enum MetaReturnPanel
@@ -31,7 +32,16 @@ namespace Spike.Meta
         public const string PlayerManagementSceneName = "PlayerManagement";
         public const string PlayerUpgradeSceneName = "PlayerUpgrade";
         public const string InventoryVaultSceneName = "InventoryVault";
-        public const string GameplaySceneName = "New Scene";
+        public const string LegacyGameplaySceneName = "New Scene";
+        public const string LegacyCourtSceneName = "New Scene";
+        public const string SharedGameplayStageSceneName = "GameplayStage";
+        public const string GameplaySceneName = SharedGameplayStageSceneName;
+        public const string TutorialStage1SceneName = "TutorialStage1";
+        public const string TutorialStage2SceneName = "TutorialStage2";
+        public const string TutorialStage3SceneName = "TutorialStage3";
+        public const string TutorialPvEStage1Id = "stage_tut_01";
+        public const string TutorialPvEStage2Id = "stage_tut_02";
+        public const string TutorialPvEStage3Id = "stage_tut_03";
         public const string DefaultEnvironment = "Gym";
         public const int DefaultTargetScore = 11;
 
@@ -48,6 +58,10 @@ namespace Spike.Meta
 
         public static MetaMatchMode Mode { get; private set; } = MetaMatchMode.None;
         public static bool IsMetaMatchActive => Mode != MetaMatchMode.None;
+        public static int TutorialInitialStageIndex { get; private set; }
+        public static bool IsActiveStageTutorial { get; private set; }
+        public static int ActiveTutorialStageIndex { get; private set; } = -1;
+        public static string ActiveCourtSceneName { get; private set; } = SharedGameplayStageSceneName;
 
         public static string StageId { get; private set; }
         public static int PvpStake { get; private set; }
@@ -75,6 +89,11 @@ namespace Spike.Meta
         public static PvPSettlementResult LastPvPSettlement { get; private set; }
 
         public static MetaReturnPanel PendingReturnPanel { get; set; } = MetaReturnPanel.Home;
+        public static MetaReturnPanel ReturnPanelOnExit
+        {
+            get => PendingReturnPanel;
+            set => PendingReturnPanel = value;
+        }
         public static string PendingInspectCharacterId { get; set; }
         public static bool PendingOpenSettingsModal { get; set; }
         public static string SelectedCharacterId { get; set; }
@@ -86,6 +105,10 @@ namespace Spike.Meta
         private static void ResetRuntimeSession()
         {
             Mode = MetaMatchMode.None;
+            TutorialInitialStageIndex = 0;
+            IsActiveStageTutorial = false;
+            ActiveTutorialStageIndex = -1;
+            ActiveCourtSceneName = SharedGameplayStageSceneName;
             StageId = null;
             PvpStake = 0;
             PvpRival = null;
@@ -123,6 +146,75 @@ namespace Spike.Meta
                     return true;
             }
             return false;
+        }
+
+        public static string GetTutorialStageSceneName(int stageIndex)
+        {
+            if (stageIndex <= 0) return TutorialStage1SceneName;
+            if (stageIndex == 1) return TutorialStage2SceneName;
+            return TutorialStage3SceneName;
+        }
+
+        public static string GetTutorialPvEStageId(int tutorialStageIndex)
+        {
+            if (tutorialStageIndex <= 0) return TutorialPvEStage1Id;
+            if (tutorialStageIndex == 1) return TutorialPvEStage2Id;
+            return TutorialPvEStage3Id;
+        }
+
+        public static bool TryGetTutorialStageIndexFromSceneName(string sceneName, out int stageIndex)
+        {
+            if (!string.IsNullOrWhiteSpace(sceneName))
+            {
+                if (string.Equals(sceneName, TutorialStage1SceneName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    stageIndex = 0;
+                    return true;
+                }
+                if (string.Equals(sceneName, TutorialStage2SceneName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    stageIndex = 1;
+                    return true;
+                }
+                if (string.Equals(sceneName, TutorialStage3SceneName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    stageIndex = 2;
+                    return true;
+                }
+            }
+
+            stageIndex = -1;
+            return false;
+        }
+
+        public static bool IsTutorialStageSceneName(string sceneName)
+        {
+            return TryGetTutorialStageIndexFromSceneName(sceneName, out _);
+        }
+
+        public static bool IsCourtSceneName(string sceneName)
+        {
+            if (string.IsNullOrWhiteSpace(sceneName)) return false;
+            return string.Equals(sceneName, LegacyCourtSceneName, System.StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(sceneName, SharedGameplayStageSceneName, System.StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(sceneName, GameplaySceneName, System.StringComparison.OrdinalIgnoreCase) ||
+                   IsTutorialStageSceneName(sceneName);
+        }
+
+        public static string ResolveLoadableCourtSceneName(string preferredCourtSceneName)
+        {
+            if (!string.IsNullOrWhiteSpace(preferredCourtSceneName) &&
+                Application.CanStreamedLevelBeLoaded(preferredCourtSceneName))
+            {
+                return preferredCourtSceneName;
+            }
+
+            if (Application.CanStreamedLevelBeLoaded(GameplaySceneName))
+            {
+                return GameplaySceneName;
+            }
+
+            return LegacyCourtSceneName;
         }
 
         public static string GetSceneNameForReturnPanel(MetaReturnPanel panel)
@@ -168,6 +260,12 @@ namespace Spike.Meta
             PopulateEquippedPlayerFromService(service);
             Mode = MetaMatchMode.PvE;
             StageId = stage.id;
+            IsActiveStageTutorial = stage.isTutorialStage;
+            ActiveTutorialStageIndex = stage.isTutorialStage ? Mathf.Clamp(stage.tutorialStageIndex, 0, 2) : -1;
+            TutorialInitialStageIndex = stage.isTutorialStage ? ActiveTutorialStageIndex : 0;
+            ActiveCourtSceneName = !string.IsNullOrWhiteSpace(stage.sceneName)
+                ? stage.sceneName
+                : (stage.isTutorialStage ? GetTutorialStageSceneName(ActiveTutorialStageIndex) : SharedGameplayStageSceneName);
             PvpStake = 0;
             PvpRival = null;
             OpponentName = stage.opponentName;
@@ -217,6 +315,10 @@ namespace Spike.Meta
 
             Mode = MetaMatchMode.PvP;
             StageId = null;
+            IsActiveStageTutorial = false;
+            ActiveTutorialStageIndex = -1;
+            TutorialInitialStageIndex = 0;
+            ActiveCourtSceneName = SharedGameplayStageSceneName;
             PvpStake = stakeDiamonds;
             PvpRival = rival;
             OpponentName = rival.name;
@@ -249,9 +351,66 @@ namespace Spike.Meta
                 : new CharacterSimStats(132f, 118f, 128f, 134f);
         }
 
+        public static void ConfigureTutorialMatch(int initialStageIndex = 0, MetaReturnPanel returnPanel = MetaReturnPanel.Home)
+        {
+            ClearActiveMatch(resetNativeStats: true);
+            int clampedIndex = Mathf.Clamp(initialStageIndex, 0, 2);
+            string tutStageId = GetTutorialPvEStageId(clampedIndex);
+
+            SpikeMetaDataService svc = SpikeMetaDataService.Instance;
+            if (svc != null)
+            {
+                svc.EnsureInitialized();
+                StageProgressData prog = svc.GetStageProgress(tutStageId);
+                if (prog != null && !prog.unlocked)
+                {
+                    prog.unlocked = true;
+                }
+                if (ConfigurePvEMatch(svc, tutStageId, out _))
+                {
+                    ReturnPanelOnExit = returnPanel;
+                    return;
+                }
+                PopulateEquippedPlayerFromService(svc);
+            }
+
+            Mode = MetaMatchMode.PvE;
+            StageId = tutStageId;
+            IsActiveStageTutorial = true;
+            ActiveTutorialStageIndex = clampedIndex;
+            TutorialInitialStageIndex = clampedIndex;
+            ActiveCourtSceneName = GetTutorialStageSceneName(clampedIndex);
+            ReturnPanelOnExit = returnPanel;
+            PvpStake = 0;
+            PvpRival = null;
+            OpponentName = "COACH TANAKA";
+            OpponentClass = "Se";
+            OpponentRarity = "C";
+            OpponentJerseyNumber = 20;
+            Environment = DefaultEnvironment;
+            TargetScore = DefaultTargetScore;
+            MatchSettled = false;
+            LastPvESettlement = null;
+            LastPvPSettlement = null;
+        }
+
+        public static void LaunchInteractiveTutorial(int initialStageIndex = 0, MetaReturnPanel returnPanel = MetaReturnPanel.Home)
+        {
+            ConfigureTutorialMatch(initialStageIndex, returnPanel);
+            LoadGameplayScene();
+        }
+
+        public static void LoadTutorialStageScene(int stageIndex)
+        {
+            MetaReturnPanel preservedReturnPanel = ReturnPanelOnExit;
+            ConfigureTutorialMatch(stageIndex, preservedReturnPanel);
+            LoadGameplayScene();
+        }
+
         public static bool ApplySessionStatsToNative()
         {
             if (!IsMetaMatchActive) return false;
+            if (Mode == MetaMatchMode.Tutorial || (Mode == MetaMatchMode.PvE && IsActiveStageTutorial)) return true;
             bool okPlayer = SpikeNativeBridge.TrySetCharacterStats(
                 SpikeNativeBridge.PLAYER_ENTITY_ID,
                 PlayerStats.attack,
@@ -270,6 +429,12 @@ namespace Spike.Meta
         public static void SettleActiveMatch(SpikeMetaDataService service, int playerScore, int opponentScore)
         {
             if (!IsMetaMatchActive || MatchSettled) return;
+            if (Mode == MetaMatchMode.Tutorial)
+            {
+                LastPvESettlement = null;
+                LastPvPSettlement = null;
+                return;
+            }
             if (service == null) service = SpikeMetaDataService.Instance;
 
             MatchSettled = true;
@@ -310,12 +475,18 @@ namespace Spike.Meta
             }
 
             Mode = MetaMatchMode.None;
+            TutorialInitialStageIndex = 0;
+            IsActiveStageTutorial = false;
+            ActiveTutorialStageIndex = -1;
+            ActiveCourtSceneName = SharedGameplayStageSceneName;
             StageId = null;
             PvpStake = 0;
             PvpRival = null;
             MatchSettled = false;
             LastPvESettlement = null;
             LastPvPSettlement = null;
+            SpikeNativeBridge.SetTutorialMode(false, false, false);
+            SpikeSettingsService.Instance?.ApplyNativeSpikeAssist();
             if (resetNativeStats)
             {
                 SpikeNativeBridge.TryResetCharacterStats();
@@ -333,12 +504,17 @@ namespace Spike.Meta
 
         public static void LoadGameplayScene()
         {
-            if (CustomSceneLoader != null && CustomSceneLoader(GameplaySceneName, true))
+            string targetCourtScene = (Mode == MetaMatchMode.PvE && !string.IsNullOrWhiteSpace(ActiveCourtSceneName))
+                ? ActiveCourtSceneName
+                : GameplaySceneName;
+            if (CustomSceneLoader != null && CustomSceneLoader(targetCourtScene, true))
             {
                 return;
             }
+
+            string resolvedScene = ResolveLoadableCourtSceneName(targetCourtScene);
             Time.timeScale = 1f;
-            SceneManager.LoadScene(GameplaySceneName);
+            SceneManager.LoadScene(resolvedScene);
         }
 
         public static void ReturnToMainMenu(MetaReturnPanel targetPanel, string inspectCharacterId = null)

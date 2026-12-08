@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "baseUrl": "https://your-vps-domain.com",
+  "startMatchPath": "/api/matches/start",
+  "rallyLogPathTemplate": "/api/matches/{match_id}/rallies",
+  "gameId": "the_spike_cross"
+}

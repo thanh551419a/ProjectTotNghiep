@@ -12,9 +12,9 @@ namespace Spike.Meta
         public int saveVersion = CurrentSaveVersion;
         public int accountLevel = 1;
         public int accountExp = 0;
-        public int gold = 1500;
-        public int upgradeExp = 600;
-        public int diamonds = 8;
+        public int gold = SpikeMetaDataService.NewPlayerStarterGold;
+        public int upgradeExp = SpikeMetaDataService.NewPlayerStarterUpgradeExp;
+        public int diamonds = SpikeMetaDataService.NewPlayerStarterDiamonds;
         public string equippedCharacterId = "char_k_tanaka";
         public float bgmVolume = 0.80f;
         public float sfxVolume = 0.85f;

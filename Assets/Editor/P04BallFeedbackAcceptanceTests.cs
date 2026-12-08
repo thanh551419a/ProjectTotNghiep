@@ -15,6 +15,7 @@ public static class P04BallFeedbackAcceptanceTests
 {
     private const string QaStageKey = "SpikeQaAcceptanceStage";
     private static bool _qaPumpRunning;
+    private static bool _suppressBatchPlayModeEscalation;
     private static uint _mainThreadId;
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
@@ -105,7 +106,15 @@ public static class P04BallFeedbackAcceptanceTests
             SimulationDataTablePipelineTests.RunAllTests();
             P02InputAcceptanceTests.RunAll();
             P03AnimationCameraAcceptanceTests.RunAll();
-            RunAll();
+            _suppressBatchPlayModeEscalation = true;
+            try
+            {
+                RunAll();
+            }
+            finally
+            {
+                _suppressBatchPlayModeEscalation = false;
+            }
         }
         finally
         {
@@ -198,11 +207,57 @@ public static class P04BallFeedbackAcceptanceTests
                 EditorApplication.Exit(totalFailed > 0 ? 1 : 0);
             }
         }
+        else if (stage == 41 && EditorApplication.isPlaying)
+        {
+            SpikeSimulationManager manager = SpikeSimulationManager.Instance;
+            if (manager != null && manager.State == SpikeSimulationManager.RunState.Running &&
+                manager.DataTable != null && manager.InputAdapter != null)
+            {
+                SessionState.SetInt(QaStageKey, 42);
+                try { RunAll(); }
+                catch (Exception ex)
+                {
+                    SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + 1);
+                    Debug.LogError("[SPIKE_QA_P04_EX] " + ex.Message);
+                    SessionState.SetInt(QaStageKey, 43);
+                    EditorApplication.isPlaying = false;
+                }
+
+                for (int step = 0; step < 12000 && SessionState.GetInt(QaStageKey, 0) == 42; step++)
+                {
+                    EditorApplication.Step();
+                }
+            }
+        }
+        else if (stage == 43 && !EditorApplication.isPlaying)
+        {
+            SessionState.SetInt(QaStageKey, 0);
+            SpikePlayModeStartSceneBootstrap.RestoreAfterAutomatedQa();
+            int totalFailed = SessionState.GetInt("SpikeQaFailed", 0);
+            Debug.Log($"[SPIKE_QA_P04_DELTA_COMPLETE] P04 EditMode and PlayMode completed and PlayMode stopped (totalFailed={totalFailed}).");
+            if (Application.isBatchMode)
+            {
+                _qaPumpRunning = false;
+                EditorApplication.Exit(totalFailed > 0 ? 1 : 0);
+            }
+        }
     }
 
     [MenuItem("Spike/Run P04 Ball Feedback Acceptance Tests")]
     public static void RunAll()
     {
+        if (Application.isBatchMode && !Application.isPlaying &&
+            !_suppressBatchPlayModeEscalation && SessionState.GetInt(QaStageKey, 0) == 0)
+        {
+            Application.runInBackground = true;
+            EnsureQaMainThreadWakePump();
+            SessionState.SetInt("SpikeQaFailed", 0);
+            SessionState.SetInt(QaStageKey, 41);
+            SpikePlayModeStartSceneBootstrap.SuspendForAutomatedQa();
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Resources/New Scene.unity");
+            EditorApplication.isPlaying = true;
+            return;
+        }
         int pass = 0;
         int fail = 0;
         int blocked = 0;
@@ -2029,9 +2084,15 @@ public static class P04BallFeedbackAcceptanceTests
                 SessionState.SetInt(QaStageKey, 3);
                 EditorApplication.isPlaying = false;
             }
+            else if (SessionState.GetInt(QaStageKey, 0) == 42)
+            {
+                if (fail > 0) SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + fail);
+                SessionState.SetInt(QaStageKey, 43);
+                EditorApplication.isPlaying = false;
+            }
         }
 
-        if (fail > 0) SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + fail);
+        if (fail > 0 && SessionState.GetInt(QaStageKey, 0) != 43) SessionState.SetInt("SpikeQaFailed", SessionState.GetInt("SpikeQaFailed", 0) + fail);
         Debug.Log($"[P04_PLAYMODE_SUMMARY] pass={pass},fail={fail},blocked={blocked}; inputAdapter -> native Get_data -> committed snapshot -> feedback consumer");
         if (fail > 0) Debug.LogError($"[P04_TEST] PlayMode acceptance has {fail} failure(s).");
         if (blocked > 0) Debug.LogWarning($"[P04_TEST] PlayMode acceptance has {blocked} blocked check(s); no runtime PASS is claimed for them.");

@@ -25,6 +25,8 @@ namespace Spike.UI.Meta
         public const string PvpForfeitWarningMessage = "Forfeit Match? Leaving now forfeits your staked Diamonds.";
         private const string PvpForfeitConfirmLabel = "FORFEIT & LEAVE";
         private const string PvpForfeitStayLabel = "STAY";
+        public const string PauseInteractiveTutorialButtonName = "Btn_PauseInteractiveTutorial";
+        public const string PauseInteractiveTutorialLabel = "🎯  TẬP TUTORIAL TƯƠNG TÁC (3 MÀN)";
         private static readonly Vector2 PvpForfeitCardSize = new Vector2(640f, 340f);
         private static readonly Color PauseModalDimColor = new Color(0.02f, 0.03f, 0.05f, 0.88f);
 
@@ -155,6 +157,8 @@ namespace Spike.UI.Meta
         private string activeCompletedStageId;
         private bool teamHeadersInitialized;
         private bool lastMetaMatchActive;
+        private bool lastTutorialHeaderActive;
+        private bool lastTutorialStatusActive;
         private string lastRawPlayerName;
         private string lastRawOpponentName;
         private int lastPointBannerScorer = int.MinValue;
@@ -170,6 +174,17 @@ namespace Spike.UI.Meta
         private Text pvpForfeitBodyText;
         private Button pvpForfeitStayBtn;
         private Button pvpForfeitConfirmBtn;
+        private RectTransform pauseSpikeAssistRowRoot;
+        private Button pauseSpikeAssistToggleBtn;
+        private Image pauseSpikeAssistRowBg;
+        private Image pauseSpikeAssistBoxBorder;
+        private Image pauseSpikeAssistBoxFill;
+        private Text pauseSpikeAssistTickText;
+        private Text pauseSpikeAssistStateText;
+        private RectTransform pauseInteractiveTutorialBtnRoot;
+        private Button pauseInteractiveTutorialBtn;
+        private Image pauseInteractiveTutorialBtnBg;
+        private Text pauseInteractiveTutorialBtnLabel;
         private bool victoryPolishCached;
         private readonly RectTransform[] cachedVictoryStarRects = new RectTransform[3];
         private RectTransform cachedVictoryTitleBannerRect;
@@ -219,6 +234,7 @@ namespace Spike.UI.Meta
         public Button PauseSfxMuteBtn => pauseSfxMuteBtn;
         public Button PauseResumeBtn => pauseResumeBtn;
         public Button PauseGuideBtn => pauseGuideBtn;
+        public Button PauseInteractiveTutorialBtn => pauseInteractiveTutorialBtn;
         public Button PauseCustomHudBtn => pauseCustomHudBtn;
         public Button PauseRestartBtn => pauseRestartBtn;
         public Button PauseMainMenuBtn => pauseMainMenuBtn;
@@ -447,7 +463,10 @@ namespace Spike.UI.Meta
                     if (shouldShowPause)
                     {
                         pauseModalRoot.gameObject.SetActive(true);
+                        EnsurePauseSpikeAssistCheckboxRow();
+                        HideLegacyPauseInteractiveTutorialButtonIfPresent();
                         SyncPauseMixerControls(mgr);
+                        SyncPauseSpikeAssistVisual();
                         SyncPauseActionButtons();
                         pauseModalAnimator?.PlayEntrance();
                     }
@@ -511,14 +530,25 @@ namespace Spike.UI.Meta
             }
         }
 
+        private bool IsInteractiveTutorialMode(SpikeSimulationManager mgr = null)
+        {
+            SpikeSimulationManager resolved = mgr ?? ResolveManager();
+            return (SpikeMetaSession.Mode == MetaMatchMode.PvE && SpikeMetaSession.IsActiveStageTutorial) ||
+                   SpikeMetaSession.Mode == MetaMatchMode.Tutorial ||
+                   (resolved != null && resolved.IsInteractiveTutorialActive);
+        }
+
         public void RefreshTeamHeaders()
         {
+            SpikeSimulationManager mgr = ResolveManager();
+            bool isTutorial = IsInteractiveTutorialMode(mgr);
             bool isMeta = SpikeMetaSession.IsMetaMatchActive;
             string rawPlayer = isMeta ? SpikeMetaSession.PlayerName : null;
-            string rawOpponent = isMeta ? SpikeMetaSession.OpponentName : null;
+            string rawOpponent = isTutorial ? "TUTORIAL" : (isMeta ? SpikeMetaSession.OpponentName : null);
 
             if (teamHeadersInitialized &&
                 isMeta == lastMetaMatchActive &&
+                isTutorial == lastTutorialHeaderActive &&
                 string.Equals(rawPlayer, lastRawPlayerName, StringComparison.Ordinal) &&
                 string.Equals(rawOpponent, lastRawOpponentName, StringComparison.Ordinal))
             {
@@ -527,11 +557,14 @@ namespace Spike.UI.Meta
 
             teamHeadersInitialized = true;
             lastMetaMatchActive = isMeta;
+            lastTutorialHeaderActive = isTutorial;
             lastRawPlayerName = rawPlayer;
             lastRawOpponentName = rawOpponent;
 
             string leftDisplay = isMeta ? ShortName(rawPlayer, "YOU") : "YOU";
-            string rightDisplay = isMeta ? ShortName(rawOpponent, "RIVAL") : "CPU";
+            string rightDisplay = isTutorial
+                ? "TUTORIAL"
+                : (isMeta ? ShortName(rawOpponent, "RIVAL") : "CPU");
 
             if (leftTeamLabel != null && !string.Equals(leftTeamLabel.text, leftDisplay, StringComparison.Ordinal))
             {
@@ -612,16 +645,23 @@ namespace Spike.UI.Meta
                 if (rightServeBadge != null && rightServeBadge.activeSelf != rightServing) rightServeBadge.SetActive(rightServing);
             }
 
+            bool isTutorial = IsInteractiveTutorialMode();
             bool statusChanged = match.touchCount != lastTouchCount ||
                                  ballState != lastBallStateFrame ||
-                                 match.finished != lastFinished;
+                                 match.finished != lastFinished ||
+                                 isTutorial != lastTutorialStatusActive;
             lastTouchCount = match.touchCount;
             lastBallStateFrame = ballState;
             lastFinished = match.finished;
+            lastTutorialStatusActive = isTutorial;
 
             if (statusChanged && rallyStatusText != null)
             {
-                if (match.finished)
+                if (isTutorial)
+                {
+                    rallyStatusText.text = "<color=#F0B64C>TUTORIAL</color>";
+                }
+                else if (match.finished)
                 {
                     rallyStatusText.text = match.matchWinner == 0
                         ? "<color=#63D297>VICTORY!</color>"
@@ -686,7 +726,7 @@ namespace Spike.UI.Meta
 
             if (exhibitionReplayBtn != null)
             {
-                bool showReplay = match.finished && !SpikeMetaSession.IsMetaMatchActive;
+                bool showReplay = match.finished && !SpikeMetaSession.IsMetaMatchActive && !isTutorial;
                 if (exhibitionReplayBtn.gameObject.activeSelf != showReplay)
                 {
                     exhibitionReplayBtn.gameObject.SetActive(showReplay);
@@ -1061,10 +1101,27 @@ namespace Spike.UI.Meta
 
         private void SyncPauseActionButtons()
         {
+            bool lockRestartForPvp = IsActivePvpMatch;
+            if (pauseInteractiveTutorialBtn != null)
+            {
+                pauseInteractiveTutorialBtn.interactable = !lockRestartForPvp;
+                if (pauseInteractiveTutorialBtnBg != null)
+                {
+                    pauseInteractiveTutorialBtnBg.color = lockRestartForPvp
+                        ? SpikeMetaVisualFactory.DisabledSurface
+                        : new Color(0.085f, 0.098f, 0.122f, 0.96f);
+                }
+                if (pauseInteractiveTutorialBtnLabel != null)
+                {
+                    pauseInteractiveTutorialBtnLabel.color = lockRestartForPvp
+                        ? SpikeMetaVisualFactory.TextMuted
+                        : SpikeMetaVisualFactory.Gold;
+                }
+            }
+
             if (pauseRestartBtn == null) return;
             CachePauseRestartVisualsIfNeeded();
 
-            bool lockRestartForPvp = IsActivePvpMatch;
             pauseRestartBtn.interactable = !lockRestartForPvp;
 
             if (cachedPauseRestartBg != null)
@@ -1119,12 +1176,412 @@ namespace Spike.UI.Meta
             }
         }
 
+        private void EnsurePauseSpikeAssistCheckboxRow()
+        {
+            if (pauseModalRoot == null) return;
+            if (pauseSpikeAssistToggleBtn != null && pauseSpikeAssistRowRoot != null) return;
+
+            Transform existing = SpikeSharedModalsPresenter.FindDescendantByName(
+                pauseModalRoot,
+                SpikeSharedModalsPresenter.SpikeAssistRowObjectName);
+            if (existing != null)
+            {
+                pauseSpikeAssistRowRoot = existing as RectTransform;
+                pauseSpikeAssistToggleBtn = existing.GetComponent<Button>();
+                pauseSpikeAssistRowBg = existing.GetComponent<Image>();
+                Transform boxTr = existing.Find("CheckboxSquare");
+                if (boxTr != null)
+                {
+                    pauseSpikeAssistBoxBorder = boxTr.GetComponent<Image>();
+                    Transform fillTr = boxTr.Find("CheckboxFill");
+                    if (fillTr != null) pauseSpikeAssistBoxFill = fillTr.GetComponent<Image>();
+                    Transform tickTr = boxTr.Find("CheckboxTick");
+                    if (tickTr != null) pauseSpikeAssistTickText = tickTr.GetComponent<Text>();
+                }
+                Transform stTr = existing.Find("StateLabel");
+                if (stTr != null) pauseSpikeAssistStateText = stTr.GetComponent<Text>();
+                if (pauseSpikeAssistToggleBtn != null)
+                {
+                    pauseSpikeAssistToggleBtn.onClick.RemoveListener(OnClickTogglePauseSpikeAssist);
+                    pauseSpikeAssistToggleBtn.onClick.AddListener(OnClickTogglePauseSpikeAssist);
+                }
+                SyncPauseSpikeAssistVisual();
+                return;
+            }
+
+            RectTransform refAbove = pauseSfxSlider != null
+                ? pauseSfxSlider.transform as RectTransform
+                : (pauseBgmSlider != null ? pauseBgmSlider.transform as RectTransform : null);
+            RectTransform refBelow = pauseResumeBtn != null
+                ? pauseResumeBtn.transform as RectTransform
+                : (pauseRestartBtn != null ? pauseRestartBtn.transform as RectTransform : null);
+            RectTransform cardRt = SpikeSharedModalsPresenter.ResolveModalCardRect(pauseModalRoot, refAbove);
+            Font font = pauseBgmPctText != null && pauseBgmPctText.font != null
+                ? pauseBgmPctText.font
+                : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            VerticalLayoutGroup vlg = refAbove != null ? refAbove.GetComponentInParent<VerticalLayoutGroup>() : null;
+            if (vlg != null && !vlg.transform.IsChildOf(pauseModalRoot))
+            {
+                vlg = null;
+            }
+
+            if (vlg != null)
+            {
+                RectTransform vlgRt = vlg.transform as RectTransform;
+                RectTransform sfxItem = SpikeSharedModalsPresenter.FindDirectChildContaining(vlgRt, refAbove);
+                if (cardRt != null && cardRt != pauseModalRoot)
+                {
+                    cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + 46f + Mathf.Max(8f, vlg.spacing));
+                }
+                pauseSpikeAssistRowRoot = SpikeSharedModalsPresenter.BuildCheckboxRowWidgets(
+                    SpikeSharedModalsPresenter.SpikeAssistRowObjectName,
+                    vlgRt,
+                    font,
+                    OnClickTogglePauseSpikeAssist,
+                    out pauseSpikeAssistToggleBtn,
+                    out pauseSpikeAssistRowBg,
+                    out pauseSpikeAssistBoxBorder,
+                    out pauseSpikeAssistBoxFill,
+                    out pauseSpikeAssistTickText,
+                    out pauseSpikeAssistStateText);
+                pauseSpikeAssistRowRoot.sizeDelta = new Vector2(sfxItem != null ? sfxItem.sizeDelta.x : 0f, 46f);
+                LayoutElement le = pauseSpikeAssistRowRoot.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = 46f;
+                le.preferredHeight = 46f;
+                if (sfxItem != null)
+                {
+                    pauseSpikeAssistRowRoot.SetSiblingIndex(sfxItem.GetSiblingIndex() + 1);
+                }
+            }
+            else if (cardRt != null && cardRt != pauseModalRoot && refAbove != null)
+            {
+                SpikeSharedModalsPresenter.OpenVerticalSlotAndPlaceRow(
+                    cardRt,
+                    refAbove,
+                    refBelow,
+                    56f,
+                    46f,
+                    SpikeSharedModalsPresenter.SpikeAssistRowObjectName,
+                    font,
+                    OnClickTogglePauseSpikeAssist,
+                    out pauseSpikeAssistRowRoot,
+                    out pauseSpikeAssistToggleBtn,
+                    out pauseSpikeAssistRowBg,
+                    out pauseSpikeAssistBoxBorder,
+                    out pauseSpikeAssistBoxFill,
+                    out pauseSpikeAssistTickText,
+                    out pauseSpikeAssistStateText);
+            }
+
+            SyncPauseSpikeAssistVisual();
+        }
+
+        private void SyncPauseSpikeAssistVisual()
+        {
+            SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
+            bool enabled = cfg == null || cfg.enableSpikeAssist;
+            SpikeSharedModalsPresenter.ApplySpikeAssistCheckboxVisual(
+                pauseSpikeAssistRowBg,
+                pauseSpikeAssistBoxBorder,
+                pauseSpikeAssistBoxFill,
+                pauseSpikeAssistTickText,
+                pauseSpikeAssistStateText,
+                enabled);
+        }
+
+        public void OnClickTogglePauseSpikeAssist()
+        {
+            SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
+            bool next = !(cfg == null || cfg.enableSpikeAssist);
+            SpikeSettingsService.Instance.SetSpikeAssistEnabled(next, autoSave: true);
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            SyncPauseSpikeAssistVisual();
+        }
+
+        private void HideLegacyPauseInteractiveTutorialButtonIfPresent()
+        {
+            if (pauseInteractiveTutorialBtnRoot != null && pauseInteractiveTutorialBtnRoot.gameObject.activeSelf)
+            {
+                pauseInteractiveTutorialBtnRoot.gameObject.SetActive(false);
+            }
+            if (pauseInteractiveTutorialBtn != null && pauseInteractiveTutorialBtn.gameObject.activeSelf)
+            {
+                pauseInteractiveTutorialBtn.gameObject.SetActive(false);
+            }
+            if (pauseModalRoot != null)
+            {
+                Transform existing = SpikeSharedModalsPresenter.FindDescendantByName(
+                    pauseModalRoot,
+                    PauseInteractiveTutorialButtonName);
+                if (existing != null && existing.gameObject.activeSelf)
+                {
+                    existing.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void EnsurePauseInteractiveTutorialButton()
+        {
+            if (pauseModalRoot == null) return;
+            if (pauseInteractiveTutorialBtn != null && pauseInteractiveTutorialBtnRoot != null) return;
+
+            Transform existing = SpikeSharedModalsPresenter.FindDescendantByName(
+                pauseModalRoot,
+                PauseInteractiveTutorialButtonName);
+            if (existing != null)
+            {
+                pauseInteractiveTutorialBtnRoot = existing as RectTransform;
+                pauseInteractiveTutorialBtn = existing.GetComponent<Button>();
+                pauseInteractiveTutorialBtnBg = existing.GetComponent<Image>();
+                pauseInteractiveTutorialBtnLabel = existing.GetComponentInChildren<Text>(true);
+                if (pauseInteractiveTutorialBtn != null)
+                {
+                    pauseInteractiveTutorialBtn.onClick.RemoveListener(OnClickStartInteractiveTutorialFromPause);
+                    pauseInteractiveTutorialBtn.onClick.AddListener(OnClickStartInteractiveTutorialFromPause);
+                }
+                return;
+            }
+
+            RectTransform guideRt = pauseGuideBtn != null
+                ? pauseGuideBtn.transform as RectTransform
+                : (pauseResumeBtn != null ? pauseResumeBtn.transform as RectTransform : null);
+            if (guideRt == null) return;
+
+            RectTransform cardRt = SpikeSharedModalsPresenter.ResolveModalCardRect(pauseModalRoot, guideRt);
+            Font font = pauseBgmPctText != null && pauseBgmPctText.font != null
+                ? pauseBgmPctText.font
+                : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            VerticalLayoutGroup vlg = guideRt.GetComponentInParent<VerticalLayoutGroup>();
+            if (vlg != null && !vlg.transform.IsChildOf(pauseModalRoot))
+            {
+                vlg = null;
+            }
+
+            const float BtnHeight = 48f;
+            if (vlg != null)
+            {
+                RectTransform vlgRt = vlg.transform as RectTransform;
+                RectTransform guideItem = SpikeSharedModalsPresenter.FindDirectChildContaining(vlgRt, guideRt);
+                if (cardRt != null && cardRt != pauseModalRoot)
+                {
+                    cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + BtnHeight + Mathf.Max(8f, vlg.spacing));
+                }
+                pauseInteractiveTutorialBtnRoot = BuildPauseInteractiveTutorialButtonWidgets(
+                    vlgRt,
+                    font,
+                    out pauseInteractiveTutorialBtn,
+                    out pauseInteractiveTutorialBtnBg,
+                    out pauseInteractiveTutorialBtnLabel);
+                pauseInteractiveTutorialBtnRoot.sizeDelta = new Vector2(guideItem != null ? guideItem.sizeDelta.x : 0f, BtnHeight);
+                LayoutElement le = pauseInteractiveTutorialBtnRoot.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = BtnHeight;
+                le.preferredHeight = BtnHeight;
+                if (guideItem != null)
+                {
+                    pauseInteractiveTutorialBtnRoot.SetSiblingIndex(guideItem.GetSiblingIndex() + 1);
+                }
+            }
+            else if (cardRt != null && cardRt != pauseModalRoot)
+            {
+                RectTransform belowRef = ResolveNextPauseButtonRowBelow(cardRt, guideRt);
+                const float ExtraCardH = 58f;
+                float oldCardH = cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y);
+                RectTransform aboveItem = SpikeSharedModalsPresenter.FindDirectChildContaining(cardRt, guideRt);
+                RectTransform belowItem = belowRef != null ? SpikeSharedModalsPresenter.FindDirectChildContaining(cardRt, belowRef) : null;
+
+                float aboveCenterOld = aboveItem != null ? ComputeLocalCenterY(cardRt, aboveItem, oldCardH) : 0f;
+                float aboveH = aboveItem != null && aboveItem.rect.height > 1f ? aboveItem.rect.height : (aboveItem != null && aboveItem.sizeDelta.y > 1f ? aboveItem.sizeDelta.y : 52f);
+                float belowCenterOld = belowItem != null ? ComputeLocalCenterY(cardRt, belowItem, oldCardH) : (-oldCardH * 0.5f + 56f);
+                float belowH = belowItem != null && belowItem.rect.height > 1f ? belowItem.rect.height : (belowItem != null && belowItem.sizeDelta.y > 1f ? belowItem.sizeDelta.y : 52f);
+
+                int childCount = cardRt.childCount;
+                var children = new RectTransform[childCount];
+                var oldCenters = new float[childCount];
+                for (int i = 0; i < childCount; i++)
+                {
+                    RectTransform ch = cardRt.GetChild(i) as RectTransform;
+                    children[i] = ch;
+                    oldCenters[i] = ch != null ? ComputeLocalCenterY(cardRt, ch, oldCardH) : 0f;
+                }
+
+                cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + ExtraCardH);
+                float halfShift = ExtraCardH * 0.5f;
+                float splitY = aboveCenterOld - 16f;
+
+                for (int i = 0; i < childCount; i++)
+                {
+                    RectTransform ch = children[i];
+                    if (ch == null) continue;
+                    if (ch.anchorMin.y <= 0.05f && ch.anchorMax.y >= 0.95f) continue;
+
+                    float anchorMidY = (ch.anchorMin.y + ch.anchorMax.y) * 0.5f;
+                    bool isTopAnchored = anchorMidY >= 0.80f;
+                    bool isBottomAnchored = anchorMidY <= 0.20f;
+                    if (!isTopAnchored && !isBottomAnchored)
+                    {
+                        float delta = oldCenters[i] >= splitY ? halfShift : -halfShift;
+                        ch.anchoredPosition = new Vector2(ch.anchoredPosition.x, ch.anchoredPosition.y + delta);
+                    }
+                }
+
+                float newAboveBottom = (aboveCenterOld + halfShift) - aboveH * 0.5f;
+                float newBelowTop = (belowCenterOld - halfShift) + belowH * 0.5f;
+                float desiredCenterY = (newAboveBottom + newBelowTop) * 0.5f;
+
+                pauseInteractiveTutorialBtnRoot = BuildPauseInteractiveTutorialButtonWidgets(
+                    cardRt,
+                    font,
+                    out pauseInteractiveTutorialBtn,
+                    out pauseInteractiveTutorialBtnBg,
+                    out pauseInteractiveTutorialBtnLabel);
+                pauseInteractiveTutorialBtnRoot.anchorMin = new Vector2(0f, 0.5f);
+                pauseInteractiveTutorialBtnRoot.anchorMax = new Vector2(1f, 0.5f);
+                pauseInteractiveTutorialBtnRoot.pivot = new Vector2(0.5f, 0.5f);
+                pauseInteractiveTutorialBtnRoot.offsetMin = new Vector2(32f, desiredCenterY - BtnHeight * 0.5f);
+                pauseInteractiveTutorialBtnRoot.offsetMax = new Vector2(-32f, desiredCenterY + BtnHeight * 0.5f);
+            }
+        }
+
+        private RectTransform ResolveNextPauseButtonRowBelow(RectTransform cardRt, RectTransform guideRt)
+        {
+            float cardH = cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y);
+            RectTransform guideItem = SpikeSharedModalsPresenter.FindDirectChildContaining(cardRt, guideRt);
+            float guideY = guideItem != null ? ComputeLocalCenterY(cardRt, guideItem, cardH) : 0f;
+
+            Button[] candidates = { pauseCustomHudBtn, pauseRestartBtn, pauseMainMenuBtn };
+            RectTransform bestBelow = null;
+            float bestY = float.NegativeInfinity;
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                if (candidates[i] == null) continue;
+                RectTransform candRt = candidates[i].transform as RectTransform;
+                RectTransform candItem = SpikeSharedModalsPresenter.FindDirectChildContaining(cardRt, candRt);
+                if (candItem == null || candItem == guideItem) continue;
+                float y = ComputeLocalCenterY(cardRt, candItem, cardH);
+                if (y < guideY - 18f && y > bestY)
+                {
+                    bestY = y;
+                    bestBelow = candRt;
+                }
+            }
+            return bestBelow;
+        }
+
+        private static float ComputeLocalCenterY(RectTransform parent, RectTransform child, float parentHeight)
+        {
+            float anchorRefY = ((child.anchorMin.y + child.anchorMax.y) * 0.5f - parent.pivot.y) * parentHeight;
+            float h = child.rect.height > 1f ? child.rect.height : (child.sizeDelta.y > 1f ? child.sizeDelta.y : 48f);
+            float pivotToCenterY = (0.5f - child.pivot.y) * h;
+            return anchorRefY + child.anchoredPosition.y + pivotToCenterY;
+        }
+
+        private RectTransform BuildPauseInteractiveTutorialButtonWidgets(
+            Transform parent,
+            Font font,
+            out Button btn,
+            out Image bg,
+            out Text lbl)
+        {
+            var go = new GameObject(
+                PauseInteractiveTutorialButtonName,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(Outline),
+                typeof(Button));
+            go.layer = parent.gameObject.layer;
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+
+            bg = go.GetComponent<Image>();
+            bg.sprite = SpikeMetaVisualFactory.GetWhiteSprite();
+            bg.color = new Color(0.085f, 0.098f, 0.122f, 0.96f);
+            bg.raycastTarget = true;
+
+            Outline outline = go.GetComponent<Outline>();
+            outline.effectColor = SpikeMetaVisualFactory.Gold;
+            outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+            btn = go.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.onClick.AddListener(OnClickStartInteractiveTutorialFromPause);
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            lblGo.layer = go.layer;
+            RectTransform lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.SetParent(rt, false);
+            lblRt.anchorMin = Vector2.zero;
+            lblRt.anchorMax = Vector2.one;
+            lblRt.offsetMin = new Vector2(14f, 4f);
+            lblRt.offsetMax = new Vector2(-14f, -4f);
+
+            lbl = lblGo.GetComponent<Text>();
+            lbl.font = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            lbl.fontStyle = FontStyle.Bold;
+            lbl.fontSize = 20;
+            lbl.resizeTextForBestFit = true;
+            lbl.resizeTextMinSize = 14;
+            lbl.resizeTextMaxSize = 20;
+            lbl.alignment = TextAnchor.MiddleCenter;
+            lbl.color = SpikeMetaVisualFactory.Gold;
+            lbl.text = PauseInteractiveTutorialLabel;
+            lbl.raycastTarget = false;
+
+            return rt;
+        }
+
+        private void ClosePauseModalForLiveGameplay(SpikeSimulationManager mgr)
+        {
+            HidePvpForfeitConfirmInline();
+            if (mgr != null && mgr.IsPaused)
+            {
+                mgr.SetPaused(false);
+            }
+            wasPausedLastFrame = false;
+            if (pauseModalRoot != null && pauseModalRoot.gameObject.activeSelf)
+            {
+                pauseModalAnimator?.CancelCloseAndSnap();
+                pauseModalRoot.gameObject.SetActive(false);
+            }
+            if (pauseBtnLabel != null)
+            {
+                pauseBtnLabel.text = "❚❚";
+            }
+        }
+
+        public void OnClickStartInteractiveTutorialFromPause()
+        {
+            if (IsActivePvpMatch)
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Error);
+                SyncPauseActionButtons();
+                return;
+            }
+
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
+            HideAllMatchResultPanels();
+            SpikeSimulationManager mgr = ResolveManager();
+            ClosePauseModalForLiveGameplay(mgr);
+            mgr?.StartInteractiveTutorial(0);
+            teamHeadersInitialized = false;
+            RefreshTeamHeaders();
+        }
+
         // =====================================================================
         // PERSISTENT INSPECTOR UNITYEVENTS — TOP BAR & PAUSE MENU
         // =====================================================================
         public void OnClickOpenGuide()
         {
-            ResolveManager()?.OpenTutorial();
+            SpikeSimulationManager mgr = ResolveManager();
+            if (IsInteractiveTutorialMode(mgr))
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+                ClosePauseModalForLiveGameplay(mgr);
+                return;
+            }
+            mgr?.OpenTutorial();
         }
 
         public void OnClickToggleBgmMute()
@@ -1205,7 +1662,14 @@ namespace Spike.UI.Meta
 
         public void OnClickOpenGuideFromPause()
         {
-            ResolveManager()?.OpenTutorial();
+            SpikeSimulationManager mgr = ResolveManager();
+            if (IsInteractiveTutorialMode(mgr))
+            {
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+                ClosePauseModalForLiveGameplay(mgr);
+                return;
+            }
+            mgr?.OpenTutorial();
         }
 
         public void OnClickOpenCustomHud()
@@ -1227,6 +1691,15 @@ namespace Spike.UI.Meta
             {
                 HidePvpForfeitConfirmInline();
                 HideAllMatchResultPanels();
+                if (IsInteractiveTutorialMode(mgr))
+                {
+                    ClosePauseModalForLiveGameplay(mgr);
+                    int tutIdx = SpikeMetaSession.ActiveTutorialStageIndex >= 0
+                        ? SpikeMetaSession.ActiveTutorialStageIndex
+                        : SpikeMetaSession.TutorialInitialStageIndex;
+                    mgr.StartInteractiveTutorial(tutIdx);
+                    return;
+                }
                 mgr.SetPaused(false);
                 mgr.StartMatch();
             }
@@ -1465,7 +1938,7 @@ namespace Spike.UI.Meta
             {
                 pveVictoryStageText.text = stage != null
                     ? $"STAGE {stage.stageNumber:00}  •  {stage.title.ToUpperInvariant()}"
-                    : "PvE CAMPAIGN MATCH";
+                    : (IsInteractiveTutorialMode() ? "TUTORIAL" : "PvE CAMPAIGN MATCH");
             }
             if (pveVictoryScoreText != null)
             {
@@ -1626,7 +2099,7 @@ namespace Spike.UI.Meta
             {
                 pveDefeatStageText.text = stage != null
                     ? $"STAGE {stage.stageNumber:00}  •  {stage.title.ToUpperInvariant()}"
-                    : "PvE CAMPAIGN MATCH";
+                    : (IsInteractiveTutorialMode() ? "TUTORIAL" : "PvE CAMPAIGN MATCH");
             }
             if (pveDefeatScoreText != null)
             {
@@ -1712,19 +2185,26 @@ namespace Spike.UI.Meta
             }
 
             SpikeSimulationManager mgr = ResolveManager();
-            if (mgr != null)
+            string desiredScene = SpikeMetaSession.ResolveLoadableCourtSceneName(SpikeMetaSession.ActiveCourtSceneName);
+            string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            bool shouldLoadCourtScene =
+                !string.Equals(desiredScene, currentScene, StringComparison.OrdinalIgnoreCase) ||
+                SpikeMetaSession.IsActiveStageTutorial ||
+                SpikeMetaSession.IsTutorialStageSceneName(currentScene);
+
+            if (shouldLoadCourtScene || mgr == null)
             {
-                SpikeSceneSlideTransition.PlayShutterWipe(LoadingCourtCaption, true, () =>
-                {
-                    HideAllMatchResultPanels();
-                    mgr.RestartActiveMetaMatchInPlace();
-                });
-            }
-            else
-            {
+                if (mgr != null) mgr.ExitMetaMatchResultFreeze();
                 HideAllMatchResultPanels();
                 SpikeMetaSession.LoadGameplayScene();
+                return;
             }
+
+            SpikeSceneSlideTransition.PlayShutterWipe(LoadingCourtCaption, true, () =>
+            {
+                HideAllMatchResultPanels();
+                mgr.RestartActiveMetaMatchInPlace();
+            });
         }
 
         public void OnClickResultNextStage()
@@ -1739,19 +2219,26 @@ namespace Spike.UI.Meta
             }
 
             SpikeSimulationManager mgr = ResolveManager();
-            if (mgr != null)
+            string desiredScene = SpikeMetaSession.ResolveLoadableCourtSceneName(SpikeMetaSession.ActiveCourtSceneName);
+            string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            bool shouldLoadCourtScene =
+                !string.Equals(desiredScene, currentScene, StringComparison.OrdinalIgnoreCase) ||
+                SpikeMetaSession.IsActiveStageTutorial ||
+                SpikeMetaSession.IsTutorialStageSceneName(currentScene);
+
+            if (shouldLoadCourtScene || mgr == null)
             {
-                SpikeSceneSlideTransition.PlayShutterWipe(LoadingCourtCaption, true, () =>
-                {
-                    HideAllMatchResultPanels();
-                    mgr.RestartActiveMetaMatchInPlace();
-                });
-            }
-            else
-            {
+                if (mgr != null) mgr.ExitMetaMatchResultFreeze();
                 HideAllMatchResultPanels();
                 SpikeMetaSession.LoadGameplayScene();
+                return;
             }
+
+            SpikeSceneSlideTransition.PlayShutterWipe(LoadingCourtCaption, true, () =>
+            {
+                HideAllMatchResultPanels();
+                mgr.RestartActiveMetaMatchInPlace();
+            });
         }
 
         private void ReturnFromResultToPanel(MetaReturnPanel panel)

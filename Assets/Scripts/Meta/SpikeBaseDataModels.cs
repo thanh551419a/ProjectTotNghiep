@@ -263,6 +263,10 @@ namespace Spike.Meta
         public int upgradeExpReward = 120;
         public int accountExpReward = 180;
         public int firstThreeStarDiamonds = 1;
+        public bool isTutorialStage;
+        public int tutorialStageIndex = -1;
+        public string sceneName;
+        public bool autoThreeStars;
 
         public CharacterRoleClass OpponentRoleClass => CharacterRoleClassUtility.Parse(opponentClass);
         public string DisplayOpponentClassCode => CharacterRoleClassUtility.ToDisplayCode(OpponentRoleClass);

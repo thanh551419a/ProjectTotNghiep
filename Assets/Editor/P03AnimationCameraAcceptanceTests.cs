@@ -528,40 +528,62 @@ public static class P03AnimationCameraAcceptanceTests
                 }
             }
 
-            // Deterministic check of the 0.4s zoom-in window (with stationary X/Y freeze) and configurable return speed back to baseOrthoSize.
+            // Deterministic check of stationary X/Y slow-mo camera trigger and no-zoom maxScale preservation (when enableSlowMoCameraZoom == false).
             if (Application.isPlaying && table != null && table.IsInitialized && table.CurrentTick <= 1 && SpikeSimulationManager.Instance != null)
             {
                 SpikeSimulationManager.Instance.StepOnce();
             }
-            for (int clearStep = 0; clearStep < 40; clearStep++) follow.SimulateSlowMoCameraStep(1f / 60f);
+            var slowMoZoomProp = serialized.FindProperty("enableSlowMoCameraZoom");
+            bool slowMoZoomEnabled = slowMoZoomProp != null && slowMoZoomProp.boolValue;
+            for (int clearStep = 0; clearStep < 80; clearStep++) follow.SimulateSlowMoCameraStep(1f / 60f);
             float baseOrtho = camera.orthographicSize;
             int triggersBefore = follow.SlowMoZoomTriggerCount;
+            int freezesBefore = follow.SlowMoFreezeCount;
             follow.TriggerSlowMotionCameraZoom(0.40f);
+            bool frozeOnTrigger = follow.IsSlowMoCameraFrozen && follow.SlowMoFreezeCount == freezesBefore + 1;
             Vector3 triggerFrozenAnchor = follow.SlowMoFrozenPosition;
             float maxTriggerFreezeDrift = 0f;
             bool stayedFrozenDuringHold = follow.IsSlowMoCameraFrozen;
             for (int step = 0; step < 12; step++)
             {
-                follow.SimulateSlowMoCameraStep(1f / 60f); // 0.20s into 0.40s zoom window
-                stayedFrozenDuringHold &= follow.IsSlowMoCameraFrozen;
-                maxTriggerFreezeDrift = Mathf.Max(maxTriggerFreezeDrift, Vector2.Distance(follow.transform.position, triggerFrozenAnchor));
+                follow.SimulateSlowMoCameraStep(1f / 60f); // 0.20s into 0.40s window
+                if (slowMoZoomEnabled)
+                {
+                    stayedFrozenDuringHold &= follow.IsSlowMoCameraFrozen;
+                    maxTriggerFreezeDrift = Mathf.Max(maxTriggerFreezeDrift, Vector2.Distance(follow.transform.position, triggerFrozenAnchor));
+                }
+                else if (follow.IsSlowMoCameraFrozen)
+                {
+                    maxTriggerFreezeDrift = Mathf.Max(maxTriggerFreezeDrift, Vector2.Distance(follow.transform.position, triggerFrozenAnchor));
+                }
             }
             float midZoomOrtho = camera.orthographicSize;
             bool cmRigReady = follow.IsCinemachineRigInitialized &&
                               follow.CourtVCamTransform != null &&
                               follow.BallZoomVCamTransform != null &&
-                              follow.BallZoomVCamPriority > follow.CourtVCamPriority;
-            bool zoomedDuring04s = follow.IsSlowMoZoomActive &&
-                                   stayedFrozenDuringHold &&
-                                   maxTriggerFreezeDrift <= 1e-4f &&
-                                   cmRigReady &&
-                                   follow.SlowMoZoomTriggerCount == triggersBefore + 1 &&
-                                   midZoomOrtho < baseOrtho - 0.25f &&
-                                   follow.LastVisibleRect.xMin >= court.xMin - 0.05f &&
-                                   follow.LastVisibleRect.xMax <= court.xMax + 0.05f;
+                              (slowMoZoomEnabled
+                                  ? follow.BallZoomVCamPriority > follow.CourtVCamPriority
+                                  : follow.CourtVCamPriority > follow.BallZoomVCamPriority);
+            bool activeWindowOk = slowMoZoomEnabled
+                ? (follow.IsSlowMoZoomActive &&
+                   stayedFrozenDuringHold &&
+                   maxTriggerFreezeDrift <= 1e-4f &&
+                   cmRigReady &&
+                   follow.SlowMoZoomTriggerCount == triggersBefore + 1 &&
+                   midZoomOrtho < baseOrtho - 0.25f &&
+                   follow.LastVisibleRect.xMin >= court.xMin - 0.05f &&
+                   follow.LastVisibleRect.xMax <= court.xMax + 0.05f)
+                : (!follow.IsSlowMoZoomActive &&
+                   frozeOnTrigger &&
+                   maxTriggerFreezeDrift <= 1e-4f &&
+                   cmRigReady &&
+                   follow.SlowMoZoomTriggerCount == triggersBefore &&
+                   Mathf.Abs(midZoomOrtho - baseOrtho) < 0.01f &&
+                   follow.LastVisibleRect.xMin >= court.xMin - 0.05f &&
+                   follow.LastVisibleRect.xMax <= court.xMax + 0.05f);
             for (int step = 0; step < 12; step++)
             {
-                follow.SimulateSlowMoCameraStep(1f / 60f); // reaches t = 0.40s (end of zoom hold)
+                follow.SimulateSlowMoCameraStep(1f / 60f); // reaches t = 0.40s
                 if (follow.IsSlowMoCameraFrozen)
                     maxTriggerFreezeDrift = Mathf.Max(maxTriggerFreezeDrift, Vector2.Distance(follow.transform.position, triggerFrozenAnchor));
             }
@@ -572,7 +594,7 @@ public static class P03AnimationCameraAcceptanceTests
             float maxReturnPosStep = 0f;
             bool monotonicZoomOut = true;
             float midReturnOrtho = endHoldOrtho;
-            for (int step = 0; step < 48; step++) // +0.80s smooth Cinemachine EaseInOut zoom-out + 0.35s quintic reattach phase
+            for (int step = 0; step < 48; step++) // +0.80s post-window recovery / 0.35s quintic reattach phase
             {
                 follow.SimulateSlowMoCameraStep(1f / 60f);
                 float curOrtho = camera.orthographicSize;
@@ -591,14 +613,14 @@ public static class P03AnimationCameraAcceptanceTests
                                     !follow.IsPostSlowMoReattaching &&
                                     maxTriggerFreezeDrift <= 1e-4f &&
                                     cmReturnedPriority &&
-                                    monotonicZoomOut &&
-                                    midReturnOrtho > endHoldOrtho + 0.05f &&
-                                    midReturnOrtho < baseOrtho - 0.05f &&
+                                    (slowMoZoomEnabled
+                                        ? (monotonicZoomOut && midReturnOrtho > endHoldOrtho + 0.05f && midReturnOrtho < baseOrtho - 0.05f)
+                                        : (Mathf.Abs(endHoldOrtho - baseOrtho) < 0.01f && Mathf.Abs(midReturnOrtho - baseOrtho) < 0.01f)) &&
                                     maxReturnOrthoStep <= 0.25f &&
                                     maxReturnPosStep <= 0.40f &&
                                     Mathf.Abs(finalReturnOrtho - baseOrtho) < 0.01f;
-            Check($"Cinemachine Dual-VCam (CM_CourtVCam <-> CM_BallZoomVCam) holds stationary X/Y freeze (drift={maxTriggerFreezeDrift:F5}m) + zoom-in during 0.4s window (base={baseOrtho:F2} -> mid={midZoomOrtho:F2}) and blends out via EaseInOut S-curve (midReturn={midReturnOrtho:F2}, final={finalReturnOrtho:F2}, maxStep={maxReturnOrthoStep:F3})",
-                zoomedDuring04s && returnedAfter04s, ref pass, ref fail);
+            Check($"Cinemachine Dual-VCam (enableSlowMoCameraZoom={slowMoZoomEnabled}) preserves stationary freeze trigger & ortho contract (drift={maxTriggerFreezeDrift:F5}m, base={baseOrtho:F2}, mid={midZoomOrtho:F2}, final={finalReturnOrtho:F2}, maxStep={maxReturnOrthoStep:F3})",
+                activeWindowOk && returnedAfter04s, ref pass, ref fail);
 
             CheckSlowMoFreezeAndSmoothReattachContracts(ref pass, ref fail);
             CheckArenaClearColorRotatedFrustumAndLandingSideContracts(follow, camera, ref pass, ref fail);
@@ -927,12 +949,17 @@ public static class P03AnimationCameraAcceptanceTests
                 manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
                 for (int clearStep = 0; clearStep < 50; clearStep++) follow.SimulateSlowMoCameraStep(1f / 60f);
 
+                FieldInfo enableZoomFieldPlay = typeof(CameraFollow).GetField(
+                    "enableSlowMoCameraZoom",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                bool playSlowMoZoomEnabled = enableZoomFieldPlay != null && (bool)enableZoomFieldPlay.GetValue(follow);
                 float basePlayOrtho = follow.BaseOrthographicSize > 0.01f ? follow.BaseOrthographicSize : playCam.orthographicSize;
                 int slowTriggersBefore = follow.SlowMoZoomTriggerCount;
+                int slowFreezesBefore = follow.SlowMoFreezeCount;
                 specialSnap.tick += 1;
                 bool headerInjected = TrySetSnapshotReservedHeader(ref specialSnap, 30);
                 manager.DataTable.UpdateFromNativeSnapshot(specialSnap);
-                if (!headerInjected || !follow.IsSlowMoZoomActive)
+                if (!headerInjected || (!follow.IsSlowMoCameraFrozen && !follow.IsSlowMoZoomActive))
                 {
                     follow.TriggerSlowMotionCameraZoom(0.40f);
                 }
@@ -940,7 +967,7 @@ public static class P03AnimationCameraAcceptanceTests
                 Vector3 playFrozenAnchor = follow.SlowMoFrozenPosition;
                 float maxPlayFreezeDrift = 0f;
                 bool playStayedFrozen = follow.IsSlowMoCameraFrozen;
-                for (int step = 0; step < 15; step++) // 0.25s into 0.40s zoom window while ball streaks across court
+                for (int step = 0; step < 15; step++) // 0.25s into slow-mo window while ball streaks across court
                 {
                     specialSnap.tick += 1;
                     TrySetSnapshotReservedHeader(ref specialSnap, 29 - step);
@@ -970,14 +997,16 @@ public static class P03AnimationCameraAcceptanceTests
                 bool playReattachEngaged = !follow.IsSlowMoCameraFrozen && follow.IsPostSlowMoReattaching;
                 float playExitJump = Vector2.Distance(follow.transform.position, playFrozenAnchor);
 
-                for (int step = 0; step < 56; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // +0.93s -> past 0.35s quintic reattach + C1 ortho return
+                for (int step = 0; step < 56; step++) follow.SimulateSlowMoCameraStep(1f / 60f); // +0.93s -> past 0.35s quintic reattach
                 float restoredPlayOrtho = playCam.orthographicSize;
                 follow.ApplyFramingNow();
-                Check($"lower-layer 0.5s slow-mo event (slowMoFramesRemaining=30) freezes camera X/Y (drift={maxPlayFreezeDrift:F5}m) while zooming ortho (base={basePlayOrtho:F2} -> zoomed={zoomedPlayOrtho:F2}), smoothly reattaches on expiry (exitJump={playExitJump:F4}m), and restores normal size (restored={restoredPlayOrtho:F2})",
-                    follow.SlowMoZoomTriggerCount > slowTriggersBefore &&
+                bool playTriggerAndOrthoOk = playSlowMoZoomEnabled
+                    ? (follow.SlowMoZoomTriggerCount > slowTriggersBefore && zoomedPlayOrtho < basePlayOrtho - 0.25f)
+                    : (follow.SlowMoFreezeCount > slowFreezesBefore && !follow.IsSlowMoZoomActive && Mathf.Abs(zoomedPlayOrtho - basePlayOrtho) < 0.02f);
+                Check($"lower-layer 0.5s slow-mo event (slowMoFramesRemaining=30, enableSlowMoCameraZoom={playSlowMoZoomEnabled}) freezes camera X/Y (drift={maxPlayFreezeDrift:F5}m), keeps ortho contract (base={basePlayOrtho:F2} -> mid={zoomedPlayOrtho:F2}), smoothly reattaches on expiry (exitJump={playExitJump:F4}m), and restores normal size (restored={restoredPlayOrtho:F2})",
+                    playTriggerAndOrthoOk &&
                     playStayedFrozen &&
                     maxPlayFreezeDrift <= 1e-4f &&
-                    zoomedPlayOrtho < basePlayOrtho - 0.25f &&
                     playReattachEngaged &&
                     playExitJump <= 0.15f &&
                     Mathf.Abs(restoredPlayOrtho - basePlayOrtho) < 0.02f,
@@ -1113,12 +1142,17 @@ public static class P03AnimationCameraAcceptanceTests
                 minSlowMoOrtho = Mathf.Min(minSlowMoOrtho, probeCam.orthographicSize);
             }
 
-            Check($"JumpSpike Slow-Motion stationary freeze locks cam.transform.position and Dual-VCam X/Y at SlowMoFrozenPosition (camDrift={maxCamXYDrift:F6}m, courtVCamDrift={maxCourtVCamXYDrift:F6}m, ballVCamDrift={maxBallVCamXYDrift:F6}m <= 1e-4m) while ball flies 980px->2060px and ortho zooms ({baseProbeOrtho:F2} -> {minSlowMoOrtho:F2})",
+            FieldInfo probeZoomEnabledField = typeof(CameraFollow).GetField("enableSlowMoCameraZoom", flags);
+            bool probeSlowMoZoomEnabled = probeZoomEnabledField != null && (bool)probeZoomEnabledField.GetValue(probeFollow);
+            bool probeSlowMoOrthoOk = probeSlowMoZoomEnabled
+                ? minSlowMoOrtho < baseProbeOrtho - 0.25f
+                : (!probeFollow.IsSlowMoZoomActive && Mathf.Abs(minSlowMoOrtho - baseProbeOrtho) < 0.02f);
+            Check($"JumpSpike Slow-Motion stationary freeze locks cam.transform.position and Dual-VCam X/Y at SlowMoFrozenPosition (camDrift={maxCamXYDrift:F6}m, courtVCamDrift={maxCourtVCamXYDrift:F6}m, ballVCamDrift={maxBallVCamXYDrift:F6}m <= 1e-4m) while ball flies 980px->2060px and preserves ortho contract (enableSlowMoCameraZoom={probeSlowMoZoomEnabled}: {baseProbeOrtho:F2} -> {minSlowMoOrtho:F2})",
                 allSlowMoFramesFrozen &&
                 maxCamXYDrift <= 1e-4f &&
                 maxCourtVCamXYDrift <= 1e-4f &&
                 maxBallVCamXYDrift <= 1e-4f &&
-                minSlowMoOrtho < baseProbeOrtho - 0.25f,
+                probeSlowMoOrthoOk,
                 ref pass, ref fail);
 
             // -----------------------------------------------------------------

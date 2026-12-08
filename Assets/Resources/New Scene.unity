@@ -5828,8 +5828,8 @@ MonoBehaviour:
   fastTrailDuration: 0.5
   minimumTrailSpeed: 0.5
   impactColor: {r: 0.88, g: 0.97, b: 1, a: 0.46}
-  groundSonicWaveMaxRadius: 3.45
-  jumpSpikeGroundSonicWaveMaxRadius: 3.45
+  groundSonicWaveMaxRadius: 13.8
+  jumpSpikeGroundSonicWaveMaxRadius: 13.8
   groundSonicWaveDuration: 0.58
   groundSonicWavePeakAlpha: 0.62
   slowMoTriggerChancePercent: 100

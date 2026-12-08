@@ -66,8 +66,13 @@ namespace Presentation.Feedback
         private const int SpikeLightningVertexCount = 7;
         private const float GroundCrossRingDuration = 0.58f;
         private const float GroundExplosionDuration = 0.58f;
-        private const float GroundSonicWaveStartRadius = 1.35f;
-        private const float SingleBoomRingVideoTargetMaxRadius = 3.45f;
+        private const float GroundSonicWaveStartRadius = 5.40f;
+        private const float SingleBoomRingVideoTargetMaxRadius = 13.80f;
+        private const float BoomJumpRingStartRadius = 5.40f;
+        private const float BoomJumpRingMaxRadius = 13.80f;
+        public const float BoomJumpMinJumpStat = 170.0f;
+        private const float BoomJumpMinJumpStatThreshold = 169.99f;
+        private const float DefaultFallbackCharacterJumpStat = 100.0f;
         private const float BoomJumpRingDuration = 0.52f;
         private const float GroundSonicWaveStagger = 0.09f;
         private const float GroundSonicWaveSingleLifetime = 0.40f;
@@ -86,8 +91,11 @@ namespace Presentation.Feedback
         private const float DefaultGroundTiltPercent = DefaultGroundTiltAngleDeg / 90.0f;
         private const float DefaultGroundTiltDuration = 0.90f;
         private const float GroundTiltHoldPlateauFraction = 0.25f;
-        private const float GroundExplosionStartScale = 1.26f;
-        private const float GroundExplosionEndScale = 3.45f;
+        private const float GroundExplosionStartScale = 5.04f;
+        private const float GroundExplosionEndScale = 13.80f;
+        private const float GroundFloorGlowStartScale = 4.60f;
+        private const float GroundVStreakStartScale = 6.00f;
+        private const float GroundVStreakEndScale = 10.20f;
         private const float SpikeSpeedPopupDuration = 2.35f;
         private const float SimSpeedPopupDurationSeconds = 2.35f;
         private const float SimSpeedPopupPhase1Duration = 0.10f;
@@ -124,8 +132,8 @@ namespace Presentation.Feedback
         private const float XSlashEndScale = 1.05f;
         private const float OriginPuffStartScale = 0.30f;
         private const float OriginPuffEndScale = 0.92f;
-        private const float GroundRingStartScale = 1.14f;
-        private const float GroundRingEndScale = 4.56f;
+        private const float GroundRingStartScale = 4.56f;
+        private const float GroundRingEndScale = 18.24f;
         private const float PointScoreRingStartScale = 0.45f;
         private const float PointScoreRingEndScale = 2.35f;
         private const int PointScoreParticleCount = 14;
@@ -227,6 +235,45 @@ namespace Presentation.Feedback
         public const int VictoryConfettiParticleCount = 40;
         private const int SoftPuffParticleTextureSize = 64;
 
+        // Spike Assist 2-Phase Shrinking Sweet-Spot Target Ring (The Spike Cross cue) constants
+        public const string SpikeAssistTargetRingRootName = "P04_SpikeAssistTargetRingRoot";
+        public const string SpikeAssistInnerRingName = "TargetInnerRing";
+        public const string SpikeAssistOuterRingName = "TargetOuterShrinkingRing";
+        public const string SpikeAssistGuideRingName = "JumpTimingGuideRing";
+        private const int SpikeAssistRingTextureSize = 128;
+        private const float SpikeAssistTargetRingWorldZ = -0.25f;
+        private const float SpikeAssistInnerRingWorldScale = 0.44f; // 0.86f ring centerline * 0.44f = ~0.378m diameter framing 0.36m ball
+        private const float SpikeAssistOuterMaxScaleMultiplier = 3.25f;
+        private const float SpikeAssistOuterOverflowMaxAddition = 0.25f;
+        private const float SpikeAssistJumpGuideScaleMultiplier = 1.75f;
+        private const float SpikeAssistMinBallSpeedSim = 0.05f;
+        private const float SpikeAssistSimMinY = 265.0f;
+        private const float SpikeAssistSimMinXLeft = 10.0f;
+        private const float SpikeAssistSimNetX = 1370.0f;
+        private const float SpikeAssistFallbackCharWidthSim = 40.0f;
+        private const float SpikeAssistFallbackCharHeightSim = 160.0f;
+        private const float SpikeAssistFallbackBallHalfSim = 14.4f;
+        private const float SpikeAssistMaxJumpHeightAt200Px = 320.0f;
+        private const float SpikeAssistMaxRefJumpStat = 200.0f;
+        private const float SpikeAssistMinJumpStat = 100.0f;
+        private const float SpikeAssistBaseJumpStat = 170.0f;
+        private const float SpikeAssistStaminaMinJumpMultiplier = 0.75f;
+        private const float SpikeAssistMinSpikeHeightRatio = 0.80f;
+        private const float SpikeAssistTargetJumpRatio = 0.90f;
+        private const float SpikeAssistSpikeHeightPercentChange = 56.0f;
+        private const float SpikeAssistSweetDxPx = 60.0f;
+        private const float SpikeAssistSweetDyPx = 26.0f;
+        private const float SpikeAssistPhase2MinCenterSimX = SpikeAssistSimMinXLeft + 30.0f; // 40.0f
+        private const float SpikeAssistPhase2MaxCenterSimX = SpikeAssistSimNetX + 12.0f;     // 1382.0f
+        private const float SpikeAssistPhase1MinCenterSimX = SpikeAssistSimMinXLeft;         // 10.0f
+        private const float SpikeAssistPhase1MaxCenterSimX = 1365.0f;
+        private const float SpikeAssistPhase1StandingHandRatio = 0.55f;
+        private const float SpikeAssistMinDisplayTicksRemaining = -2.5f;
+        private const float SpikeAssistPhase2MaxValidTicks = 110.0f;
+        private const float SpikeAssistPhase2MaxPreviewTicks = 75.0f;
+        private const float SpikeAssistPhase1MaxValidTicks = 75.0f;
+        private const float SpikeAssistPhase1MaxPreviewTicks = 55.0f;
+
         [Header("Trail (Input in C++ Sim Units: px & v0 Index)")]
         [Tooltip("Base trail width in C++ Sim pixels (px). Unity converts px -> meters via / CourtGeometry.PixelsPerMeter (80).")]
         [SerializeField, Min(0.1f)] private float trailBaseWidth = DefaultSimTrailBaseWidthPx;
@@ -248,6 +295,7 @@ namespace Presentation.Feedback
         [SerializeField] private Color impactColor = new Color(0.88f, 0.97f, 1.00f, 0.46f);
         [SerializeField, Min(0.2f)] private float groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
         [SerializeField, Min(0.2f)] private float jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
+        [SerializeField, HideInInspector] private bool migratedGroundBoom4xScale;
         [SerializeField, Min(0.1f)] private float groundSonicWaveDuration = 0.58f;
         [SerializeField, Range(0.05f, 0.85f)] private float groundSonicWavePeakAlpha = 0.62f;
         [SerializeField, Range(0f, 100f)] private float slowMoTriggerChancePercent = 100f;
@@ -318,6 +366,10 @@ namespace Presentation.Feedback
         [SerializeField, Min(0.10f)] private float flightSonicRingMajorStartScale = DefaultFlightSonicRingMajorStartScale;
         [SerializeField, Min(0.10f)] private float flightSonicRingMajorEndScale = DefaultFlightSonicRingMajorEndScale;
         [SerializeField, Range(0.25f, 1.50f)] private float secondFlightSonicRingScaleMultiplier = DefaultSecondFlightSonicRingScaleMultiplier;
+
+        [Header("Spike Assist 2-Phase Shrinking Target Ring")]
+        [Tooltip("Display The Spike Cross-style 2-phase shrinking target ring (Phase 1 incoming receive + Phase 2 high-ball spike sweet spot) when Spike Assist is enabled.")]
+        [SerializeField] private bool enableSpikeAssistTargetRing = true;
 
         private const string BoomJumpResourcePath = "Audio/BoomJump";
         private const string BoomJumpRelativeWavPath = "/Resources/Audio/BoomJump.wav";
@@ -503,6 +555,12 @@ namespace Presentation.Feedback
         private int lastLoggedAttackServeDotCount = -1;
 
         private static readonly int ServeActionStatusId = ResolveServeActionStatusId();
+        private static bool metaJumpResolverInitialized;
+        private static System.Reflection.PropertyInfo cachedMetaServiceInstanceProp;
+        private static System.Reflection.MethodInfo cachedMetaActiveCharacterGetter;
+        private static System.Reflection.PropertyInfo cachedMetaActiveCharacterProp;
+        private static System.Reflection.FieldInfo cachedMetaCharacterJumpField;
+        private static System.Reflection.PropertyInfo cachedMetaCharacterJumpProp;
         private static bool targetScoreResolverInitialized;
         private static Func<int> cachedSessionTargetScoreGetter;
         private static System.Reflection.PropertyInfo cachedSessionActiveContextProp;
@@ -558,6 +616,29 @@ namespace Presentation.Feedback
         private ParticleSystem courtDustParticles;
         private ParticleSystem netCordSparkParticles;
         private ParticleSystem victoryConfettiParticles;
+        private static readonly int SpikeAssistShaderColorPropId = Shader.PropertyToID("_Color");
+        private SpriteRenderer cachedSpikeAssistBallSpriteRenderer;
+        private bool hasCachedSpikeAssistBallSpriteRenderer;
+        private GameObject spikeAssistTargetRingRootObject;
+        private Transform spikeAssistTargetRingRootTransform;
+        private Transform spikeAssistInnerRingTransform;
+        private SpriteRenderer spikeAssistInnerRingRenderer;
+        private Transform spikeAssistOuterRingTransform;
+        private SpriteRenderer spikeAssistOuterRingRenderer;
+        private Transform spikeAssistGuideRingTransform;
+        private SpriteRenderer spikeAssistGuideRingRenderer;
+        private MaterialPropertyBlock spikeAssistInnerRingMpb;
+        private MaterialPropertyBlock spikeAssistOuterRingMpb;
+        private MaterialPropertyBlock spikeAssistGuideRingMpb;
+        private Texture2D spikeAssistHollowRingTexture;
+        private Sprite spikeAssistHollowRingSprite;
+        private Texture2D spikeAssistGuideRingTexture;
+        private Sprite spikeAssistGuideRingSprite;
+        private bool isSpikeAssistTargetRingVisible;
+        private int activeSpikeAssistRingPhase;
+        private float currentSpikeAssistOuterToInnerScaleRatio = 1f;
+        private Vector2 currentSpikeAssistTargetSimCenter;
+        private Vector3 cachedSpikeAssistTargetWorldPos;
 
         private int activeSpikeTier;
         private float midAirBurstTimer;
@@ -853,6 +934,40 @@ namespace Presentation.Feedback
         public ParticleSystem CourtDustParticles => courtDustParticles;
         public ParticleSystem NetCordSparkParticles => netCordSparkParticles;
         public ParticleSystem VictoryConfettiParticles => victoryConfettiParticles;
+        public bool EnableSpikeAssistTargetRing
+        {
+            get => enableSpikeAssistTargetRing;
+            set
+            {
+                enableSpikeAssistTargetRing = value;
+                if (!value) HideSpikeAssistTargetRing();
+            }
+        }
+        public Transform SpikeAssistTargetRingRoot => spikeAssistTargetRingRootTransform;
+        public bool IsSpikeAssistTargetRingVisible
+        {
+            get
+            {
+                if (isSpikeAssistTargetRingVisible && (!enableSpikeAssistTargetRing || !SpikeNativeBridge.GetSpikeAssistEnabled()))
+                {
+                    HideSpikeAssistTargetRing();
+                }
+                return isSpikeAssistTargetRingVisible;
+            }
+        }
+        public int ActiveSpikeAssistRingPhase
+        {
+            get
+            {
+                if (isSpikeAssistTargetRingVisible && (!enableSpikeAssistTargetRing || !SpikeNativeBridge.GetSpikeAssistEnabled()))
+                {
+                    HideSpikeAssistTargetRing();
+                }
+                return activeSpikeAssistRingPhase;
+            }
+        }
+        public float CurrentSpikeAssistOuterToInnerScaleRatio => IsSpikeAssistTargetRingVisible ? currentSpikeAssistOuterToInnerScaleRatio : 1f;
+        public Vector2 CurrentSpikeAssistTargetSimCenter => IsSpikeAssistTargetRingVisible ? currentSpikeAssistTargetSimCenter : Vector2.zero;
 
         public static float GetSpikeTierTrailWidthMultiplier(int spikeTier)
         {
@@ -1176,11 +1291,22 @@ namespace Presentation.Feedback
 
         private void UpgradeLegacyGroundSonicRadius()
         {
-            // Enforce single Boom Ring court-relative radius (3.45m = 51% of half-court width matching Qo0kCZF0NWA)
-            if (groundSonicWaveMaxRadius <= 2.0f || Mathf.Abs(groundSonicWaveMaxRadius - 5.55f) < 0.05f || groundSonicWaveMaxRadius > 4.5f)
-                groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
-            if (jumpSpikeGroundSonicWaveMaxRadius <= 2.0f || Mathf.Abs(jumpSpikeGroundSonicWaveMaxRadius - 9.75f) < 0.05f || jumpSpikeGroundSonicWaveMaxRadius > 4.5f)
-                jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
+            // One-time migration to 4x Boom Ring radius (13.80m = 3.45m * 4f) without clamping custom values > 4.5m back down
+            if (!migratedGroundBoom4xScale)
+            {
+                if (groundSonicWaveMaxRadius <= 5.6f || Mathf.Abs(groundSonicWaveMaxRadius - 9.75f) < 0.05f)
+                    groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
+                if (jumpSpikeGroundSonicWaveMaxRadius <= 5.6f || Mathf.Abs(jumpSpikeGroundSonicWaveMaxRadius - 9.75f) < 0.05f)
+                    jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
+                migratedGroundBoom4xScale = true;
+            }
+            else
+            {
+                if (groundSonicWaveMaxRadius <= 2.0f)
+                    groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
+                if (jumpSpikeGroundSonicWaveMaxRadius <= 2.0f)
+                    jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
+            }
             // Enforce 20.0 deg screen/object tilt (20 / 90 = 0.2222f) and longer 0.90s sustain duration
             if (jumpSpikeGroundTiltPercent < 0.21f)
                 jumpSpikeGroundTiltPercent = DefaultGroundTiltPercent;
@@ -1336,6 +1462,11 @@ namespace Presentation.Feedback
             DestroyOwned(powerClimaxRingTexture);
             DestroyOwned(softPuffParticleMaterial);
             DestroyOwned(softPuffParticleTexture);
+            DestroyOwned(spikeAssistHollowRingSprite);
+            DestroyOwned(spikeAssistHollowRingTexture);
+            DestroyOwned(spikeAssistGuideRingSprite);
+            DestroyOwned(spikeAssistGuideRingTexture);
+            DestroyOwned(spikeAssistTargetRingRootObject);
             DestroyOwned(attackServeTrajectoryRootObject);
             DestroyOwned(strikeExplosionWorldRootObject);
         }
@@ -1607,6 +1738,18 @@ namespace Presentation.Feedback
                     {
                         RenderAttackServeTrajectoryPreviewDots();
                     }
+                }
+            }
+
+            if (isSpikeAssistTargetRingVisible)
+            {
+                if (!enableSpikeAssistTargetRing || !SpikeNativeBridge.GetSpikeAssistEnabled())
+                {
+                    HideSpikeAssistTargetRing();
+                }
+                else
+                {
+                    AnchorSpikeAssistTargetRingRootWorldTransform();
                 }
             }
 
@@ -1905,6 +2048,7 @@ namespace Presentation.Feedback
             }
 
             UpdateAttackServeTrajectoryPreviewState(boundTable, ball);
+            UpdateSpikeAssistTargetRingState(boundTable, ball);
             if (!wasAttackServePreviewActive && isAttackServePreviewActive &&
                 (lastTossSoundTick == 0ul || tick >= lastTossSoundTick + MinTicksBetweenTossSfx))
             {
@@ -2349,8 +2493,118 @@ namespace Presentation.Feedback
             return acceptedTouchEntity;
         }
 
+        private static float ResolveCharacterJumpStat(uint entityId)
+        {
+            if (SpikeNativeBridge.TryGetCharacterStats(entityId, out _, out _, out _, out float jumpStat) &&
+                jumpStat > 0.01f)
+            {
+                return jumpStat;
+            }
+
+            if (entityId == 0u && TryResolveMetaActivePlayerJumpStat(out float metaJumpStat) && metaJumpStat > 0.01f)
+            {
+                return metaJumpStat;
+            }
+
+            return DefaultFallbackCharacterJumpStat;
+        }
+
+        private static bool TryResolveMetaActivePlayerJumpStat(out float jumpStat)
+        {
+            jumpStat = 0f;
+            if (!metaJumpResolverInitialized)
+            {
+                metaJumpResolverInitialized = true;
+                Type serviceType = typeof(Spike.Meta.SpikeMetaDataService);
+                const System.Reflection.BindingFlags staticFlags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+                const System.Reflection.BindingFlags instFlags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+                cachedMetaServiceInstanceProp = serviceType.GetProperty("Instance", staticFlags) ??
+                                                serviceType.GetProperty("Current", staticFlags);
+
+                string[] methodCandidates =
+                {
+                    "GetActivePlayerEffectiveStats",
+                    "GetActiveCharacterEffectiveStats",
+                    "GetActivePlayerStats",
+                    "GetActiveCharacterStats",
+                    "GetSelectedCharacterStats",
+                    "GetActivePlayerCharacter",
+                    "GetActiveCharacter",
+                    "GetSelectedCharacter",
+                    "GetActiveSpiker"
+                };
+                for (int i = 0; i < methodCandidates.Length; i++)
+                {
+                    System.Reflection.MethodInfo m = serviceType.GetMethod(methodCandidates[i], instFlags, null, Type.EmptyTypes, null);
+                    if (m != null && m.ReturnType != typeof(void))
+                    {
+                        cachedMetaActiveCharacterGetter = m;
+                        break;
+                    }
+                }
+
+                if (cachedMetaActiveCharacterGetter == null)
+                {
+                    string[] propCandidates = { "ActiveCharacter", "SelectedCharacter", "ActivePlayer", "ActiveSpiker" };
+                    for (int i = 0; i < propCandidates.Length; i++)
+                    {
+                        System.Reflection.PropertyInfo p = serviceType.GetProperty(propCandidates[i], instFlags);
+                        if (p != null)
+                        {
+                            cachedMetaActiveCharacterProp = p;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (cachedMetaServiceInstanceProp == null) return false;
+            object serviceInstance = cachedMetaServiceInstanceProp.GetValue(null);
+            if (serviceInstance == null) return false;
+
+            object charOrStats = cachedMetaActiveCharacterGetter != null
+                ? cachedMetaActiveCharacterGetter.Invoke(serviceInstance, null)
+                : (cachedMetaActiveCharacterProp != null ? cachedMetaActiveCharacterProp.GetValue(serviceInstance) : null);
+            if (charOrStats == null) return false;
+
+            if (cachedMetaCharacterJumpField == null && cachedMetaCharacterJumpProp == null)
+            {
+                Type targetType = charOrStats.GetType();
+                const System.Reflection.BindingFlags memberFlags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+                string[] jumpNames = { "jump", "Jump", "effectiveJump", "EffectiveJump", "jumpStat", "JumpStat" };
+                for (int i = 0; i < jumpNames.Length; i++)
+                {
+                    cachedMetaCharacterJumpField = targetType.GetField(jumpNames[i], memberFlags);
+                    if (cachedMetaCharacterJumpField != null) break;
+                    cachedMetaCharacterJumpProp = targetType.GetProperty(jumpNames[i], memberFlags);
+                    if (cachedMetaCharacterJumpProp != null) break;
+                }
+            }
+
+            object rawVal = cachedMetaCharacterJumpField != null
+                ? cachedMetaCharacterJumpField.GetValue(charOrStats)
+                : (cachedMetaCharacterJumpProp != null ? cachedMetaCharacterJumpProp.GetValue(charOrStats) : null);
+            if (rawVal is float fVal)
+            {
+                jumpStat = fVal;
+                return jumpStat > 0.01f;
+            }
+            if (rawVal is int iVal)
+            {
+                jumpStat = iVal;
+                return jumpStat > 0.01f;
+            }
+            return false;
+        }
+
         private void EmitCharacterBoomJump(SimulationEntityRecord character)
         {
+            float jumpStat = ResolveCharacterJumpStat(character.entityId);
+            if (jumpStat < BoomJumpMinJumpStatThreshold)
+            {
+                return;
+            }
+
             Vector3 charAnchor = SimulationEntityReader.AnchorWorld(character);
             boomJumpWorldPos = new Vector3(charAnchor.x, CourtGeometry.ToWorldY(CourtGeometry.FloorY) + 0.02f, 0f);
             BoomJumpEventCount++;
@@ -4708,7 +4962,7 @@ namespace Presentation.Feedback
                 // Soft circular white floor glow pad (P04_GroundGoldenCrossRing) & V-shaped golden-yellow rebound flash (P04_GroundExplosionBurst)
                 float normalizedImpactElapsed = localProgress;
                 float centerFade = Mathf.Pow(Mathf.Clamp01(1f - normalizedImpactElapsed), 1.25f);
-                float floorGlowScale = Mathf.Lerp(1.15f, activeGroundSonicMaxRadius * 0.45f, normalizedImpactElapsed);
+                float floorGlowScale = Mathf.Lerp(GroundFloorGlowStartScale, activeGroundSonicMaxRadius * 0.45f, normalizedImpactElapsed);
                 if (groundCrossRingRenderer != null && groundCrossRingTransform != null)
                 {
                     groundCrossRingRenderer.enabled = anyWaveActive;
@@ -4722,7 +4976,7 @@ namespace Presentation.Feedback
                 }
                 if (groundExplosionBurstRenderer != null && groundExplosionBurstTransform != null)
                 {
-                    float vStreakScale = Mathf.Lerp(1.50f, 2.55f, Mathf.Sqrt(normalizedImpactElapsed));
+                    float vStreakScale = Mathf.Lerp(GroundVStreakStartScale, GroundVStreakEndScale, Mathf.Sqrt(normalizedImpactElapsed));
                     groundExplosionBurstRenderer.enabled = anyWaveActive;
                     groundExplosionBurstTransform.position = LastImpactWorldPosition + new Vector3(0f, 0.22f, 0f);
                     groundExplosionBurstTransform.localRotation = Quaternion.identity;
@@ -4744,13 +4998,13 @@ namespace Presentation.Feedback
                 }
             }
 
-            // Single Boom Jump Ring on the floor under a jumping character (matching Qo0kCZF0NWA Boom Jump)
+            // Single Boom Jump Ring on the floor under a jumping character (4x scaled Boom Jump when jump >= 170)
             if (boomJumpRingTimer > 0f)
             {
                 boomJumpRingTimer = Mathf.Max(0f, boomJumpRingTimer - dt);
                 float progress = 1f - (boomJumpRingTimer / BoomJumpRingDuration);
                 float expandCurve = 1f - Mathf.Pow(1f - progress, 2.15f);
-                float radius = Mathf.Lerp(GroundSonicWaveStartRadius, SingleBoomRingVideoTargetMaxRadius, expandCurve);
+                float radius = Mathf.Lerp(BoomJumpRingStartRadius, BoomJumpRingMaxRadius, expandCurve);
                 float alpha = Mathf.Pow(Mathf.Clamp01(1f - progress), 1.05f) * 0.95f;
                 if (boomJumpRingRenderer != null && boomJumpRingTransform != null)
                 {
@@ -4861,6 +5115,7 @@ namespace Presentation.Feedback
             }
             SetSpikePopupEnabled(false);
             HideAttackServeTrajectoryPreviewDots();
+            HideSpikeAssistTargetRing();
             DisableAllStrikeExplosionsAndFlightRings();
             ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
         }
@@ -7329,6 +7584,510 @@ namespace Presentation.Feedback
                 victoryConfettiParticles.Emit(emit, 1);
             }
             VictoryConfettiBurstCount++;
+        }
+
+        private void EnsureSpikeAssistTargetRingHierarchy()
+        {
+            Transform expectedParent = transform.parent;
+            if (spikeAssistTargetRingRootObject != null &&
+                spikeAssistTargetRingRootTransform != null &&
+                spikeAssistTargetRingRootTransform.parent == expectedParent &&
+                spikeAssistHollowRingSprite != null &&
+                spikeAssistGuideRingSprite != null &&
+                spikeAssistInnerRingMpb != null &&
+                spikeAssistOuterRingMpb != null &&
+                spikeAssistGuideRingMpb != null &&
+                spikeAssistGuideRingRenderer != null &&
+                spikeAssistInnerRingRenderer != null &&
+                spikeAssistOuterRingRenderer != null)
+            {
+                return;
+            }
+
+            if (spikeAssistTargetRingRootTransform == null)
+            {
+                Transform existingRoot = expectedParent != null
+                    ? expectedParent.Find(SpikeAssistTargetRingRootName)
+                    : transform.Find(SpikeAssistTargetRingRootName);
+                spikeAssistTargetRingRootObject = existingRoot != null
+                    ? existingRoot.gameObject
+                    : new GameObject(SpikeAssistTargetRingRootName);
+                spikeAssistTargetRingRootTransform = spikeAssistTargetRingRootObject.transform;
+                if (expectedParent != null)
+                {
+                    spikeAssistTargetRingRootTransform.SetParent(expectedParent, false);
+                }
+                else if (gameObject.scene.IsValid() && spikeAssistTargetRingRootObject.scene != gameObject.scene)
+                {
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(spikeAssistTargetRingRootObject, gameObject.scene);
+                }
+                if ((gameObject.hideFlags & HideFlags.HideAndDontSave) != 0)
+                {
+                    spikeAssistTargetRingRootObject.hideFlags = HideFlags.HideAndDontSave;
+                }
+            }
+            else if (spikeAssistTargetRingRootTransform.parent != expectedParent && expectedParent != null)
+            {
+                spikeAssistTargetRingRootTransform.SetParent(expectedParent, false);
+            }
+
+            if (spikeAssistHollowRingSprite == null)
+            {
+                spikeAssistHollowRingSprite = CreateSpikeAssistHollowRingSprite();
+            }
+            if (spikeAssistGuideRingSprite == null)
+            {
+                spikeAssistGuideRingSprite = CreateSpikeAssistGuideRingSprite();
+            }
+
+            if (spikeAssistInnerRingMpb == null) spikeAssistInnerRingMpb = new MaterialPropertyBlock();
+            if (spikeAssistOuterRingMpb == null) spikeAssistOuterRingMpb = new MaterialPropertyBlock();
+            if (spikeAssistGuideRingMpb == null) spikeAssistGuideRingMpb = new MaterialPropertyBlock();
+
+            if (!hasCachedSpikeAssistBallSpriteRenderer)
+            {
+                hasCachedSpikeAssistBallSpriteRenderer = true;
+                cachedSpikeAssistBallSpriteRenderer = GetComponent<SpriteRenderer>();
+            }
+            SpriteRenderer ballSprite = cachedSpikeAssistBallSpriteRenderer;
+            int sortingLayerId = ballSprite != null ? ballSprite.sortingLayerID : (trail != null ? trail.sortingLayerID : 0);
+            int ballOrder = ballSprite != null ? ballSprite.sortingOrder : (trail != null ? trail.sortingOrder + 1 : 2);
+            int guideOrder = ballOrder - 1;
+            int innerOrder = ballOrder - 1;
+            int outerOrder = ballOrder + 1;
+
+            if (spikeAssistGuideRingRenderer == null)
+            {
+                spikeAssistGuideRingRenderer = GetOrCreateChildOverlayRenderer(
+                    spikeAssistTargetRingRootTransform,
+                    SpikeAssistGuideRingName,
+                    spikeAssistGuideRingSprite,
+                    sortingLayerId,
+                    guideOrder,
+                    out spikeAssistGuideRingTransform);
+                spikeAssistGuideRingRenderer.color = Color.white;
+            }
+            if (spikeAssistInnerRingRenderer == null)
+            {
+                spikeAssistInnerRingRenderer = GetOrCreateChildOverlayRenderer(
+                    spikeAssistTargetRingRootTransform,
+                    SpikeAssistInnerRingName,
+                    spikeAssistHollowRingSprite,
+                    sortingLayerId,
+                    innerOrder,
+                    out spikeAssistInnerRingTransform);
+                spikeAssistInnerRingRenderer.color = Color.white;
+            }
+            if (spikeAssistOuterRingRenderer == null)
+            {
+                spikeAssistOuterRingRenderer = GetOrCreateChildOverlayRenderer(
+                    spikeAssistTargetRingRootTransform,
+                    SpikeAssistOuterRingName,
+                    spikeAssistHollowRingSprite,
+                    sortingLayerId,
+                    outerOrder,
+                    out spikeAssistOuterRingTransform);
+                spikeAssistOuterRingRenderer.color = Color.white;
+            }
+        }
+
+        private void AnchorSpikeAssistTargetRingRootWorldTransform()
+        {
+            if (spikeAssistTargetRingRootTransform == null) return;
+            Transform ringParent = spikeAssistTargetRingRootTransform.parent;
+            float parentScaleX = ringParent != null ? Mathf.Max(0.001f, Mathf.Abs(ringParent.lossyScale.x)) : 1f;
+            float parentScaleY = ringParent != null ? Mathf.Max(0.001f, Mathf.Abs(ringParent.lossyScale.y)) : 1f;
+            spikeAssistTargetRingRootTransform.position = cachedSpikeAssistTargetWorldPos;
+            spikeAssistTargetRingRootTransform.rotation = Quaternion.identity;
+            spikeAssistTargetRingRootTransform.localScale = new Vector3(1f / parentScaleX, 1f / parentScaleY, 1f);
+        }
+
+        private void HideSpikeAssistTargetRing()
+        {
+            isSpikeAssistTargetRingVisible = false;
+            activeSpikeAssistRingPhase = 0;
+            currentSpikeAssistOuterToInnerScaleRatio = 1f;
+            currentSpikeAssistTargetSimCenter = Vector2.zero;
+            if (spikeAssistInnerRingRenderer != null) spikeAssistInnerRingRenderer.enabled = false;
+            if (spikeAssistOuterRingRenderer != null) spikeAssistOuterRingRenderer.enabled = false;
+            if (spikeAssistGuideRingRenderer != null) spikeAssistGuideRingRenderer.enabled = false;
+            if (spikeAssistTargetRingRootObject != null && spikeAssistTargetRingRootObject.activeSelf)
+            {
+                spikeAssistTargetRingRootObject.SetActive(false);
+            }
+        }
+
+        private void UpdateSpikeAssistTargetRingState(SimulationDataTable table, SimulationEntityRecord ball)
+        {
+            if (!enableSpikeAssistTargetRing || !SpikeNativeBridge.GetSpikeAssistEnabled() ||
+                table == null || !table.IsInitialized)
+            {
+                HideSpikeAssistTargetRing();
+                return;
+            }
+
+            SimulationMatchRecord match = table.MatchRecord;
+            if (match.finished ||
+                !ball.hasPosition || !ball.hasBallGameplayState || !ball.hasBallTrajectory ||
+                ball.stateFrame != -1 ||
+                ball.trajectoryType != ParabolaTrajectoryTypeId ||
+                !(ball.trajA < -ParabolaCurvatureEpsilon) ||
+                !(Mathf.Abs(ball.ballSpeed) > SpikeAssistMinBallSpeedSim))
+            {
+                HideSpikeAssistTargetRing();
+                return;
+            }
+
+            bool hasPlayer = table.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord player);
+            float charW = (hasPlayer && player.hasSize && player.sizeX > 0f) ? player.sizeX : SpikeAssistFallbackCharWidthSim;
+            float charH = (hasPlayer && player.hasSize && player.sizeY > 0f) ? player.sizeY : SpikeAssistFallbackCharHeightSim;
+            _ = charW;
+            float ballHalf = (ball.hasSize && ball.sizeX > 0f) ? (ball.sizeX * 0.5f) : SpikeAssistFallbackBallHalfSim;
+
+            float staminaRatio = Mathf.Clamp01(table.PlayerStaminaPercent * 0.01f);
+            float jumpFatigueMult = Mathf.Lerp(SpikeAssistStaminaMinJumpMultiplier, 1.0f, staminaRatio);
+            bool hasStats = SpikeNativeBridge.TryGetCharacterStats(0u, out _, out _, out _, out float rawJump);
+            float jumpStat = (hasStats && rawJump > 1.0f)
+                ? Mathf.Max(SpikeAssistMinJumpStat, rawJump * jumpFatigueMult)
+                : SpikeAssistBaseJumpStat;
+            float rawMultReality = SpikeNativeBridge.GetMultiplierReality();
+            float multReality = (!float.IsNaN(rawMultReality) && rawMultReality > 0.01f) ? rawMultReality : 1.0f;
+
+            int resolvedPhase = 0;
+            float resolvedCenterSimX = 0f;
+            float resolvedCenterSimY = 0f;
+            float resolvedTicksRemaining = 0f;
+            float resolvedMaxPreviewTicks = SpikeAssistPhase2MaxPreviewTicks;
+            float resolvedMaxValidTicks = SpikeAssistPhase2MaxValidTicks;
+            float dynamicJumpGuideScaleMultiplier = SpikeAssistJumpGuideScaleMultiplier;
+
+            // Phase 2 Solver (Priority 1 — High Ball on Left Court after Bump / Set / AttackServe Toss -> Airborne Spike Sweet Spot)
+            // Matches jump-adaptive C++ TrySolvePlayerSpikeAssistSweetSpot bit-for-bit.
+            bool canAttemptPhase2 =
+                (match.touchCount > 0u && match.lastTouchEntity >= 0 && match.lastTouchEntity < NativeCharactersPerSide) ||
+                (match.touchCount == 0u && match.servingTeam == 0);
+            if (canAttemptPhase2)
+            {
+                float maxLift = (jumpStat / SpikeAssistMaxRefJumpStat) * (SpikeAssistMaxJumpHeightAt200Px - 0.5f * charH) * multReality;
+                float idealPlayerY = SpikeAssistSimMinY + SpikeAssistTargetJumpRatio * maxLift;
+                float minUnlockPlayerY = SpikeAssistSimMinY + SpikeAssistMinSpikeHeightRatio * maxLift;
+                float shoulderOffsetY = (0.5f + 0.005f * SpikeAssistSpikeHeightPercentChange) * charH;
+                float minUnlockShoulderY = minUnlockPlayerY + shoulderOffsetY;
+                float idealBallPosY = idealPlayerY + shoulderOffsetY + SpikeAssistSweetDyPx - ballHalf;
+                float minValidBallPosY = minUnlockShoulderY - 34.0f - ballHalf;
+                if (ball.trajC >= minValidBallPosY + 4.0f)
+                {
+                    float sweetBallPosY = Mathf.Min(idealBallPosY, ball.trajC - 6.0f);
+                    float dxVertex = Mathf.Sqrt(Mathf.Max(0f, (sweetBallPosY - ball.trajC) / ball.trajA));
+                    float sweetBallPosX = -ball.trajB + ((ball.ballSpeed >= 0f) ? dxVertex : -dxVertex);
+                    float ticksRemaining = (sweetBallPosX - ball.posX) / ball.ballSpeed;
+                    float sweetBallCenterX = sweetBallPosX + ballHalf;
+                    float sweetBallCenterY = sweetBallPosY + ballHalf;
+
+                    int jumpUpFrames = Mathf.Max(1, Mathf.RoundToInt(0.45f * (jumpStat / SpikeAssistBaseJumpStat) * SimTicksPerSecond));
+                    float targetShoulderY = Mathf.Clamp(sweetBallCenterY - SpikeAssistSweetDyPx, minUnlockShoulderY, idealPlayerY + shoulderOffsetY);
+                    float targetJumpRatio = maxLift > 1e-3f
+                        ? Mathf.Clamp((targetShoulderY - SpikeAssistSimMinY - shoulderOffsetY) / maxLift, SpikeAssistMinSpikeHeightRatio, SpikeAssistTargetJumpRatio)
+                        : SpikeAssistTargetJumpRatio;
+                    float timeRatio = targetJumpRatio <= 0.80f
+                        ? (0.70f * (targetJumpRatio / 0.80f))
+                        : (0.70f + 0.30f * ((targetJumpRatio - 0.80f) / 0.20f));
+                    float idealLeadTicks = Mathf.Max(4.0f, timeRatio * jumpUpFrames);
+                    float phase2MaxPreviewTicks = Mathf.Max(SpikeAssistPhase2MaxPreviewTicks, idealLeadTicks * 2.20f);
+                    float phase2MaxValidTicks = Mathf.Max(SpikeAssistPhase2MaxValidTicks, phase2MaxPreviewTicks + 35.0f);
+
+                    if (ticksRemaining >= SpikeAssistMinDisplayTicksRemaining &&
+                        ticksRemaining <= phase2MaxValidTicks &&
+                        sweetBallCenterX >= SpikeAssistPhase2MinCenterSimX &&
+                        sweetBallCenterX <= SpikeAssistPhase2MaxCenterSimX)
+                    {
+                        resolvedPhase = 2;
+                        resolvedCenterSimX = sweetBallCenterX;
+                        resolvedCenterSimY = sweetBallCenterY;
+                        resolvedTicksRemaining = ticksRemaining;
+                        resolvedMaxPreviewTicks = phase2MaxPreviewTicks;
+                        resolvedMaxValidTicks = phase2MaxValidTicks;
+                        dynamicJumpGuideScaleMultiplier = Mathf.Lerp(
+                            1.0f,
+                            SpikeAssistOuterMaxScaleMultiplier,
+                            Mathf.Clamp01(idealLeadTicks / resolvedMaxPreviewTicks));
+                    }
+                }
+            }
+
+            // Phase 1 Solver (Priority 2 — Opponent Ball Flying Toward Player Court -> Standing Hand-Height Receive Ring)
+            if (resolvedPhase == 0)
+            {
+                bool opponentBallFlyingLeft =
+                    ball.ballSpeed < -SpikeAssistMinBallSpeedSim &&
+                    ((match.touchCount == 0u && match.servingTeam == 1) ||
+                     match.lastTouchEntity >= NativeCharactersPerSide);
+                if (opponentBallFlyingLeft)
+                {
+                    float receiveCenterY = SpikeAssistSimMinY + SpikeAssistPhase1StandingHandRatio * charH;
+                    float receiveBallPosY = receiveCenterY - ballHalf;
+                    if (ball.trajC >= receiveBallPosY + 4.0f)
+                    {
+                        float dxVertex = Mathf.Sqrt(Mathf.Max(0f, (receiveBallPosY - ball.trajC) / ball.trajA));
+                        float receiveBallPosX = -ball.trajB - dxVertex;
+                        float receiveCenterX = receiveBallPosX + ballHalf;
+                        float receiveCenterYFinal = receiveBallPosY + ballHalf;
+                        float ticksRemaining = (receiveBallPosX - ball.posX) / ball.ballSpeed;
+                        if (receiveCenterX >= SpikeAssistPhase1MinCenterSimX &&
+                            receiveCenterX <= SpikeAssistPhase1MaxCenterSimX &&
+                            ticksRemaining >= SpikeAssistMinDisplayTicksRemaining &&
+                            ticksRemaining <= SpikeAssistPhase1MaxValidTicks)
+                        {
+                            resolvedPhase = 1;
+                            resolvedCenterSimX = receiveCenterX;
+                            resolvedCenterSimY = receiveCenterYFinal;
+                            resolvedTicksRemaining = ticksRemaining;
+                            resolvedMaxPreviewTicks = SpikeAssistPhase1MaxPreviewTicks;
+                            resolvedMaxValidTicks = SpikeAssistPhase1MaxValidTicks;
+                        }
+                    }
+                }
+            }
+
+            if (resolvedPhase == 0)
+            {
+                HideSpikeAssistTargetRing();
+                return;
+            }
+
+            EnsureSpikeAssistTargetRingHierarchy();
+            if (spikeAssistTargetRingRootObject != null && !spikeAssistTargetRingRootObject.activeSelf)
+            {
+                spikeAssistTargetRingRootObject.SetActive(true);
+            }
+
+            float clampedTicks = Mathf.Max(SpikeAssistMinDisplayTicksRemaining, resolvedTicksRemaining);
+            float positiveTicks = Mathf.Max(0f, clampedTicks);
+            float u = Mathf.Clamp01(positiveTicks / Mathf.Max(1f, resolvedMaxPreviewTicks));
+            float outerToInnerRatio = Mathf.Lerp(1.0f, SpikeAssistOuterMaxScaleMultiplier, u);
+            if (positiveTicks > resolvedMaxPreviewTicks && resolvedMaxValidTicks > resolvedMaxPreviewTicks)
+            {
+                float overflowFrac = Mathf.Clamp01(
+                    (positiveTicks - resolvedMaxPreviewTicks) / (resolvedMaxValidTicks - resolvedMaxPreviewTicks));
+                outerToInnerRatio += SpikeAssistOuterOverflowMaxAddition * overflowFrac;
+            }
+
+            isSpikeAssistTargetRingVisible = true;
+            activeSpikeAssistRingPhase = resolvedPhase;
+            currentSpikeAssistOuterToInnerScaleRatio = outerToInnerRatio;
+            currentSpikeAssistTargetSimCenter = new Vector2(resolvedCenterSimX, resolvedCenterSimY);
+            cachedSpikeAssistTargetWorldPos = new Vector3(
+                CourtGeometry.ToWorldX(resolvedCenterSimX),
+                CourtGeometry.ToWorldY(resolvedCenterSimY),
+                SpikeAssistTargetRingWorldZ);
+
+            AnchorSpikeAssistTargetRingRootWorldTransform();
+
+            float lockOnProximity = 1f - Mathf.Clamp01(Mathf.Abs(clampedTicks) / 5.0f);
+            float lockOnPulse = 1f + 0.05f * lockOnProximity;
+            float innerWorldScale = SpikeAssistInnerRingWorldScale * lockOnPulse;
+            float outerWorldScale = innerWorldScale * outerToInnerRatio;
+            float postZeroFade = clampedTicks < 0f
+                ? Mathf.Clamp01(1f - (-clampedTicks / Mathf.Abs(SpikeAssistMinDisplayTicksRemaining)))
+                : 1f;
+
+            Color innerColor;
+            Color outerColor;
+            Color guideColor;
+            float guideWorldScale;
+            if (resolvedPhase == 2)
+            {
+                // Phase 2 Palette: Warm Gold-Amber (#FFC83D) -> Hot Flame (#FF6B2B) -> Flame-White (#FFF4D2) when u <= 0.25f
+                Color goldAmber = new Color(1.000f, 0.784f, 0.239f, 1f);
+                Color hotFlame = new Color(1.000f, 0.420f, 0.169f, 1f);
+                Color flameWhite = new Color(1.000f, 0.957f, 0.824f, 1f);
+                Color phaseTint = u <= 0.25f
+                    ? Color.Lerp(flameWhite, hotFlame, Mathf.Clamp01(u / 0.25f))
+                    : Color.Lerp(hotFlame, goldAmber, Mathf.Clamp01((u - 0.25f) / 0.75f));
+
+                innerColor = Color.Lerp(phaseTint, flameWhite, lockOnProximity * 0.65f);
+                innerColor.a = 0.96f * postZeroFade;
+
+                outerColor = phaseTint;
+                outerColor.a = Mathf.Lerp(0.98f, 0.76f, u) * postZeroFade;
+
+                guideWorldScale = innerWorldScale * dynamicJumpGuideScaleMultiplier;
+                float jumpWindowGlow = 1f - Mathf.Clamp01(Mathf.Abs(outerToInnerRatio - dynamicJumpGuideScaleMultiplier) / 0.40f);
+                guideColor = Color.Lerp(goldAmber, flameWhite, jumpWindowGlow * 0.70f);
+                guideColor.a = Mathf.Lerp(0.40f, 0.82f, jumpWindowGlow) * postZeroFade;
+            }
+            else
+            {
+                // Phase 1 Palette: Cool Cyan-Teal (#2EE6FF) -> Crisp Emerald-White (#80FFDF -> #FFFFFF) as u -> 0
+                Color cyanTeal = new Color(0.180f, 0.902f, 1.000f, 1f);
+                Color emeraldMint = new Color(0.502f, 1.000f, 0.875f, 1f);
+                Color pureWhite = new Color(1.000f, 1.000f, 1.000f, 1f);
+                Color phaseTint = u <= 0.25f
+                    ? Color.Lerp(pureWhite, emeraldMint, Mathf.Clamp01(u / 0.25f))
+                    : Color.Lerp(emeraldMint, cyanTeal, Mathf.Clamp01((u - 0.25f) / 0.75f));
+
+                innerColor = Color.Lerp(phaseTint, pureWhite, lockOnProximity * 0.60f);
+                innerColor.a = 0.94f * postZeroFade;
+
+                outerColor = phaseTint;
+                outerColor.a = Mathf.Lerp(0.96f, 0.72f, u) * postZeroFade;
+
+                guideWorldScale = innerWorldScale;
+                guideColor = Color.Lerp(cyanTeal, pureWhite, 0.50f);
+                guideColor.a = 0.52f * postZeroFade;
+            }
+
+            if (spikeAssistInnerRingRenderer != null && spikeAssistInnerRingTransform != null)
+            {
+                spikeAssistInnerRingTransform.localPosition = Vector3.zero;
+                spikeAssistInnerRingTransform.localRotation = Quaternion.identity;
+                spikeAssistInnerRingTransform.localScale = new Vector3(innerWorldScale, innerWorldScale, 1f);
+                spikeAssistInnerRingMpb.SetColor(SpikeAssistShaderColorPropId, innerColor);
+                spikeAssistInnerRingRenderer.SetPropertyBlock(spikeAssistInnerRingMpb);
+                spikeAssistInnerRingRenderer.enabled = innerColor.a > 0.01f;
+            }
+
+            if (spikeAssistOuterRingRenderer != null && spikeAssistOuterRingTransform != null)
+            {
+                spikeAssistOuterRingTransform.localPosition = Vector3.zero;
+                spikeAssistOuterRingTransform.localRotation = Quaternion.identity;
+                spikeAssistOuterRingTransform.localScale = new Vector3(outerWorldScale, outerWorldScale, 1f);
+                spikeAssistOuterRingMpb.SetColor(SpikeAssistShaderColorPropId, outerColor);
+                spikeAssistOuterRingRenderer.SetPropertyBlock(spikeAssistOuterRingMpb);
+                spikeAssistOuterRingRenderer.enabled = outerColor.a > 0.01f;
+            }
+
+            if (spikeAssistGuideRingRenderer != null && spikeAssistGuideRingTransform != null)
+            {
+                spikeAssistGuideRingTransform.localPosition = Vector3.zero;
+                spikeAssistGuideRingTransform.localRotation = Quaternion.identity;
+                spikeAssistGuideRingTransform.localScale = new Vector3(guideWorldScale, guideWorldScale, 1f);
+                spikeAssistGuideRingMpb.SetColor(SpikeAssistShaderColorPropId, guideColor);
+                spikeAssistGuideRingRenderer.SetPropertyBlock(spikeAssistGuideRingMpb);
+                spikeAssistGuideRingRenderer.enabled = guideColor.a > 0.01f;
+            }
+        }
+
+        private Sprite CreateSpikeAssistHollowRingSprite()
+        {
+            const int N = SpikeAssistRingTextureSize;
+            spikeAssistHollowRingTexture = new Texture2D(N, N, TextureFormat.RGBA32, false)
+            {
+                name = "P04_SpikeAssistHollowRingTex",
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            const float ringCenterR = 0.86f;
+            const float coreHalfWidth = 0.045f;
+            const float outlineHalfWidth = 0.092f;
+            const float aaFeather = 0.025f;
+            Color darkOutline = new Color(0.03f, 0.04f, 0.07f, 1f);
+
+            var pixels = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            {
+                float ny = (y - (N - 1) * 0.5f) / (N * 0.5f);
+                int rowOffset = y * N;
+                for (int x = 0; x < N; x++)
+                {
+                    float nx = (x - (N - 1) * 0.5f) / (N * 0.5f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float dist = Mathf.Abs(r - ringCenterR);
+                    if (dist > outlineHalfWidth + aaFeather)
+                    {
+                        pixels[rowOffset + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    float outerAlpha = Mathf.Clamp01(1.0f - (dist - outlineHalfWidth) / aaFeather);
+                    float coreFactor = Mathf.Clamp01(1.0f - (dist - coreHalfWidth) / aaFeather);
+                    Color col = Color.Lerp(darkOutline, Color.white, coreFactor);
+                    col.a = outerAlpha * Mathf.Lerp(0.88f, 1.00f, coreFactor);
+                    pixels[rowOffset + x] = col;
+                }
+            }
+
+            spikeAssistHollowRingTexture.SetPixels32(pixels);
+            spikeAssistHollowRingTexture.Apply(false, false);
+            Sprite sp = Sprite.Create(spikeAssistHollowRingTexture, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+            sp.name = "P04_SpikeAssistHollowRingSprite";
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            return sp;
+        }
+
+        private Sprite CreateSpikeAssistGuideRingSprite()
+        {
+            const int N = SpikeAssistRingTextureSize;
+            spikeAssistGuideRingTexture = new Texture2D(N, N, TextureFormat.RGBA32, false)
+            {
+                name = "P04_SpikeAssistGuideRingTex",
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            const float ringCenterR = 0.86f;
+            const float ringCoreHalfW = 0.022f;
+            const float ringOutHalfW = 0.048f;
+            const float dotCoreR = 0.055f;
+            const float dotOutR = 0.105f;
+            const float aaFeather = 0.024f;
+            const int dashCount = 12;
+            Color darkOutline = new Color(0.03f, 0.04f, 0.07f, 1f);
+
+            var pixels = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            {
+                float ny = (y - (N - 1) * 0.5f) / (N * 0.5f);
+                int rowOffset = y * N;
+                for (int x = 0; x < N; x++)
+                {
+                    float nx = (x - (N - 1) * 0.5f) / (N * 0.5f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+
+                    if (r <= dotOutR + aaFeather)
+                    {
+                        float dotAlpha = Mathf.Clamp01(1.0f - (r - dotOutR) / aaFeather);
+                        float dotWhite = Mathf.Clamp01(1.0f - (r - dotCoreR) / aaFeather);
+                        Color dc = Color.Lerp(darkOutline, Color.white, dotWhite);
+                        dc.a = dotAlpha * Mathf.Lerp(0.84f, 0.98f, dotWhite);
+                        pixels[rowOffset + x] = dc;
+                        continue;
+                    }
+
+                    float dist = Mathf.Abs(r - ringCenterR);
+                    if (dist > ringOutHalfW + aaFeather)
+                    {
+                        pixels[rowOffset + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    float angle01 = (Mathf.Atan2(ny, nx) + Mathf.PI) / (2.0f * Mathf.PI);
+                    float dashPhase = Mathf.Repeat(angle01 * dashCount, 1.0f);
+                    float dashDistFromCenter = Mathf.Abs(dashPhase - 0.5f);
+                    float dashMask = Mathf.Clamp01((0.32f - dashDistFromCenter) / 0.06f);
+                    if (dashMask <= 0.004f)
+                    {
+                        pixels[rowOffset + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    float radialAlpha = Mathf.Clamp01(1.0f - (dist - ringOutHalfW) / aaFeather);
+                    float coreFactor = Mathf.Clamp01(1.0f - (dist - ringCoreHalfW) / aaFeather);
+                    Color col = Color.Lerp(darkOutline, Color.white, coreFactor);
+                    col.a = radialAlpha * dashMask * Mathf.Lerp(0.80f, 0.96f, coreFactor);
+                    pixels[rowOffset + x] = col;
+                }
+            }
+
+            spikeAssistGuideRingTexture.SetPixels32(pixels);
+            spikeAssistGuideRingTexture.Apply(false, false);
+            Sprite sp = Sprite.Create(spikeAssistGuideRingTexture, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+            sp.name = "P04_SpikeAssistGuideRingSprite";
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            return sp;
         }
 
         private static void DestroyOwned(UnityEngine.Object obj)

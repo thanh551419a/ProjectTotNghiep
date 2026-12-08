@@ -218,6 +218,12 @@ public static class P05MetaProgressionAcceptanceTests
             Check("M07: MainMenu.unity contains serialized SpikeSceneRouter + MainMenuScenePresenter with persistent Inspector Button.onClick UnityEvents",
                 router != null && homePresenter != null && hasPersistentHomeEvents, ref _playPass, ref _playFail);
 
+            bool noSeparateFloatingTutorialBtn = homePresenter != null &&
+                                                 (homePresenter.InteractiveTutorialBtn == null ||
+                                                  !homePresenter.InteractiveTutorialBtn.gameObject.activeSelf);
+            Check("M14: MainMenu.unity keeps the 5 persistent hub buttons clean without spawning a separate floating Btn_InteractiveTutorial (Tutorial is PvE Stages 01..03)",
+                hasPersistentHomeEvents && noSeparateFloatingTutorialBtn, ref _playPass, ref _playFail);
+
             bool allScenesRegistered = true;
             for (int i = 0; i < AllDedicatedMetaSceneNames.Length; i++)
             {
@@ -491,6 +497,7 @@ public static class P05MetaProgressionAcceptanceTests
             RunEditGroup("M11", ref pass, ref fail, (ref int p, ref int f) => CheckM11_CorruptSaveBakRecoveryAndCrashEscrow(tempDir, ref p, ref f));
             RunEditGroup("M12", ref pass, ref fail, (ref int p, ref int f) => CheckM12_Phase5UiUxTouchToggleEscapePriorityAndSettingsDiscard(tempDir, ref p, ref f));
             RunEditGroup("M13", ref pass, ref fail, (ref int p, ref int f) => CheckM13_UiMotionSettleSafetyAndCharacterVisualIdentity(tempDir, ref p, ref f));
+            RunEditGroup("M14", ref pass, ref fail, (ref int p, ref int f) => CheckM14_DedicatedCourtScenesAndStageBackgroundContracts(ref p, ref f));
         }
         finally
         {
@@ -639,8 +646,12 @@ public static class P05MetaProgressionAcceptanceTests
             sTierCeilingValid && lowerTiersStrictlyBelowS,
             ref pass, ref fail);
 
-        Check($"M01: 8 PvE stages and 6 PvP rivals configured (stages={root.stages?.Count ?? 0}, rivals={root.pvpRivals?.Count ?? 0})",
-            root.stages != null && root.stages.Count == 8 &&
+        Check($"M01: 11 PvE stages (3 Tutorial + 8 Boss) and 6 PvP rivals configured (stages={root.stages?.Count ?? 0}, rivals={root.pvpRivals?.Count ?? 0})",
+            root.stages != null && root.stages.Count == 11 &&
+            root.GetStage("stage_tut_01") != null &&
+            root.GetStage("stage_tut_02") != null &&
+            root.GetStage("stage_tut_03") != null &&
+            root.GetStage("stage_01") != null &&
             root.pvpRivals != null && root.pvpRivals.Count == 6,
             ref pass, ref fail);
 
@@ -1128,7 +1139,17 @@ public static class P05MetaProgressionAcceptanceTests
     private static void CheckM05_PvE11PointRulesAndFirst3StarDiamond(string tempDir, ref int pass, ref int fail)
     {
         SpikeMetaDataService svc = CreateIsolatedService(tempDir, "m05_pve.json", seed: 303);
-        StageBaseData stage = svc.BaseData.stages[0];
+
+        // 0) Tutorial PvE stage auto-3-star guarantee (even when losing 9 points -> 11 - 9 still awards 3★ + full rewards + First-3-Star Diamond!)
+        MatchSettlementResult tutAuto3Star = svc.SettlePvEMatch(SpikeMetaSession.TutorialPvEStage1Id, 11, 9);
+        Check("M05: Tutorial PvE stage (stage_tut_01) forces auto-3★ on win even at 11 - 9, awarding full Gold + EXP + +1 First-Clear Diamond & unlocking stage_tut_02",
+            tutAuto3Star != null && tutAuto3Star.playerWon && tutAuto3Star.starsEarned == 3 &&
+            tutAuto3Star.goldEarned > 0 && tutAuto3Star.upgradeExpEarned > 0 &&
+            tutAuto3Star.firstThreeStarDiamondEarned == 1 &&
+            string.Equals(tutAuto3Star.unlockedNextStageId, SpikeMetaSession.TutorialPvEStage2Id, StringComparison.Ordinal),
+            ref pass, ref fail);
+
+        StageBaseData stage = svc.BaseData.GetStage("stage_01") ?? svc.BaseData.stages[svc.BaseData.stages.Count - 1];
 
         // 1) Loss (8 - 11) -> 0 stars, 0 rewards
         int g0 = svc.PlayerData.gold;
@@ -2220,7 +2241,7 @@ public static class P05MetaProgressionAcceptanceTests
 
             var stageBossSprites = new HashSet<Sprite>();
             var stageBossAuras = new HashSet<Color32>();
-            bool allBossesValid = baseData.stages != null && baseData.stages.Count == 8;
+            bool allBossesValid = baseData.stages != null && baseData.stages.Count == 11;
             if (baseData.stages != null)
             {
                 for (int i = 0; i < baseData.stages.Count; i++)
@@ -2250,13 +2271,13 @@ public static class P05MetaProgressionAcceptanceTests
             SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "A+", out _, out bool aPlusHigh, out bool aPlusSRank);
             SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "D", out _, out bool dHigh, out _);
 
-            Check($"M13b: CharacterVisualProfile resolves non-null distinct poses/portraits/auras across WS/MB/Se (poses={distinctCatalogPoses.Count}, portraits={distinctCatalogPortraits.Count}, thumbs={featuredThumbPortraits.Count}/4), PvE Bosses ({stageBossSprites.Count}/8), PvP Rivals ({pvpRivalSprites.Count}/6), and High-Rarity Gacha feedback",
+            Check($"M13b: CharacterVisualProfile resolves non-null distinct poses/portraits/auras across WS/MB/Se (poses={distinctCatalogPoses.Count}, portraits={distinctCatalogPortraits.Count}, thumbs={featuredThumbPortraits.Count}/4), PvE Stages ({stageBossSprites.Count}/11), PvP Rivals ({pvpRivalSprites.Count}/6), and High-Rarity Gacha feedback",
                 allCharsNonNull &&
                 roleClassesDistinct &&
                 distinctCatalogPoses.Count >= 6 &&
                 distinctCatalogPortraits.Count >= 5 &&
                 featuredThumbPortraits.Count == 4 &&
-                allBossesValid && stageBossSprites.Count == 8 && stageBossAuras.Count >= 6 &&
+                allBossesValid && stageBossSprites.Count >= 8 && stageBossAuras.Count >= 6 &&
                 allRivalsValid && pvpRivalSprites.Count == 6 && pvpRivalAuras.Count == 6 &&
                 sHigh && sRank && sAura == SpikeMetaVisualFactory.HighRaritySolarGold &&
                 aPlusHigh && !aPlusSRank && !dHigh,
@@ -2356,7 +2377,9 @@ public static class P05MetaProgressionAcceptanceTests
             equipped.speed = 158;
             equipped.jump = 166;
 
-            StageBaseData stage = svc.BaseData.stages[0];
+            StageBaseData stage = svc.BaseData.GetStage("stage_01") ?? svc.BaseData.stages[svc.BaseData.stages.Count - 1];
+            StageProgressData stgProg = svc.GetStageProgress(stage.id);
+            if (stgProg != null) stgProg.unlocked = true;
             bool configured = SpikeMetaSession.ConfigurePvEMatch(svc, stage.id, out _);
             bool applied = configured && SpikeMetaSession.ApplySessionStatsToNative();
 
@@ -2392,6 +2415,8 @@ public static class P05MetaProgressionAcceptanceTests
 
             Check("M07: SpikeMetaSession.ClearActiveMatch() resets native C++ character stats cleanly to baseline",
                 resetMatched, ref pass, ref fail);
+
+            RunM14InteractiveTutorialThreeStagePlayModeChecks(ref pass, ref fail, ref blocked);
         }
         finally
         {
@@ -2405,6 +2430,349 @@ public static class P05MetaProgressionAcceptanceTests
             {
                 // Ignore temp cleanup locks
             }
+        }
+    }
+
+    // =========================================================================
+    // M14 — 3-STAGE INTERACTIVE TUTORIAL END-TO-END PLAYMODE CHECK
+    // =========================================================================
+    private static void RunM14InteractiveTutorialThreeStagePlayModeChecks(ref int pass, ref int fail, ref int blocked)
+    {
+        SpikeSimulationManager manager = SpikeSimulationManager.Instance ??
+                                         UnityEngine.Object.FindFirstObjectByType<SpikeSimulationManager>(FindObjectsInactive.Include);
+        Presentation.CameraSystem.CameraFollow cameraFollow =
+            UnityEngine.Object.FindFirstObjectByType<Presentation.CameraSystem.CameraFollow>(FindObjectsInactive.Include);
+
+        if (manager == null || manager.State != SpikeSimulationManager.RunState.Running ||
+            manager.DataTable == null || manager.InputAdapter == null || cameraFollow == null)
+        {
+            blocked++;
+            Debug.LogWarning("[META_QA] BLOCKED: M14 3-Stage Interactive Tutorial PlayMode check requires running SpikeSimulationManager, DataTable, InputAdapter, and CameraFollow.");
+            return;
+        }
+
+        string realSavePath = Path.Combine(Application.persistentDataPath, SpikeMetaDataService.PlayerSaveFileName);
+        string realSaveBakPath = realSavePath + ".bak";
+        bool hadRealSave = File.Exists(realSavePath);
+        byte[] savedRealBytes = hadRealSave ? File.ReadAllBytes(realSavePath) : null;
+        bool hadRealSaveBak = File.Exists(realSaveBakPath);
+        byte[] savedRealBakBytes = hadRealSaveBak ? File.ReadAllBytes(realSaveBakPath) : null;
+
+        bool prevManualMode = manager.ManualTickMode;
+        bool prevExclusive = manager.InputAdapter.InjectionExclusive;
+        bool prevSpikeAssist = SpikeNativeBridge.GetSpikeAssistEnabled();
+        bool prevCompletedFlag = SpikeMetaDataService.Instance.CurrentSave != null &&
+                                 SpikeMetaDataService.Instance.CurrentSave.hasCompletedTutorial;
+
+        try
+        {
+            manager.ManualTickMode = true;
+            manager.InputAdapter.InjectionExclusive = true;
+            manager.InputAdapter.ClearInjected();
+            if (SpikeMetaDataService.Instance.CurrentSave != null)
+            {
+                SpikeMetaDataService.Instance.CurrentSave.hasCompletedTutorial = false;
+            }
+
+            // 1) Stage 0 startup: StartInteractiveTutorial(0) + StepOnce()
+            manager.StartInteractiveTutorial(0);
+            bool stage0Stepped = manager.StepOnce();
+            SpikeInteractiveTutorialDirector director = manager.InteractiveTutorialDirector ?? SpikeInteractiveTutorialDirector.Instance;
+            bool stage0StartedOk =
+                stage0Stepped &&
+                manager.IsInteractiveTutorialActive &&
+                SpikeNativeBridge.GetTutorialMode() &&
+                director != null &&
+                director.IsActive &&
+                director.CurrentStageIndex == 0;
+            Check($"M14: StartInteractiveTutorial(0) activates IsInteractiveTutorialActive, commits tick 1 immediately (stepped={stage0Stepped}, tableTick={manager.DataTable.CurrentTick}), native GetTutorialMode() == true, and CurrentStageIndex == 0",
+                stage0StartedOk, ref pass, ref fail);
+
+            if (director == null)
+                return;
+
+            // 2) Stage 1 (Stationary Low Ball + 3 Spike Trajectories): 10 idle ticks -> ball 100% motionless & Alive at Y~408 + FixedCameraOverrideActive
+            director.JumpToStage(1);
+            for (int t = 0; t < 10; t++)
+            {
+                manager.InputAdapter.ClearInjected();
+                manager.StepOnce();
+                cameraFollow.ApplyFramingNow();
+            }
+            bool gotStage1Ball = manager.DataTable.TryGetEntity(Assets.Table.SimulationDataTable.ENTITY_BALL, out var ballS1);
+            bool stage1StationaryOk =
+                gotStage1Ball &&
+                director.CurrentStageIndex == 1 &&
+                ballS1.stateFrame == -1 &&
+                Mathf.Abs(ballS1.ballSpeed) < 0.001f &&
+                Mathf.Abs(ballS1.posY - 408f) < 2f &&
+                cameraFollow.IsFixedCameraOverrideActive;
+            Check($"M14: Stage 2 (JumpToStage(1)) holds stationary low ball motionless & Alive for 10 idle ticks (stateFrame={ballS1.stateFrame}, speed={ballS1.ballSpeed:F4}, posY={ballS1.posY:F1}) with FixedCameraOverrideActive",
+                stage1StationaryOk, ref pass, ref fail);
+
+            // 3) Stage 2 Phase 0 (Stationary High Ball near Net X~1275, 5 idle ticks) -> SkipCurrentPhaseOrStage() into Phase 1 (5 Backcourt Sets, 3 ticks, 0 camera drift)
+            director.JumpToStage(2);
+            for (int t = 0; t < 5; t++)
+            {
+                manager.InputAdapter.ClearInjected();
+                manager.StepOnce();
+                cameraFollow.ApplyFramingNow();
+            }
+            Vector3 lockedCamWorldPos = cameraFollow.transform.position;
+            Vector2 lockedOverrideXY = cameraFollow.FixedCameraOverrideWorldXY;
+            float lockedOverrideOrtho = cameraFollow.FixedCameraOverrideOrthoSize;
+
+            bool gotStage2Phase0Ball = manager.DataTable.TryGetEntity(Assets.Table.SimulationDataTable.ENTITY_BALL, out var ballS2P0);
+            bool stage2Phase0Ok =
+                gotStage2Phase0Ball &&
+                director.CurrentStageIndex == 2 &&
+                director.CurrentPhaseIndex == 0 &&
+                cameraFollow.IsFixedCameraOverrideActive &&
+                Mathf.Abs(ballS2P0.posX - 1275f) < 2f &&
+                ballS2P0.stateFrame == -1 &&
+                Mathf.Abs(ballS2P0.ballSpeed) < 0.001f;
+
+            director.SkipCurrentPhaseOrStage();
+            bool enteredPhase1FiveReps = director.CurrentStageIndex == 2 &&
+                                         director.CurrentPhaseIndex == 1 &&
+                                         director.RequiredRepsInPhase == 5;
+
+            float maxCamPosDrift = 0f;
+            for (int t = 0; t < 3; t++)
+            {
+                manager.InputAdapter.ClearInjected();
+                manager.StepOnce();
+                cameraFollow.ApplyFramingNow();
+                float stepDrift = Vector2.Distance(cameraFollow.transform.position, lockedCamWorldPos);
+                if (stepDrift > maxCamPosDrift) maxCamPosDrift = stepDrift;
+            }
+            float overrideParamDrift = Vector2.Distance(cameraFollow.FixedCameraOverrideWorldXY, lockedOverrideXY) +
+                                       Mathf.Abs(cameraFollow.FixedCameraOverrideOrthoSize - lockedOverrideOrtho);
+            bool gotStage2Phase1Ball = manager.DataTable.TryGetEntity(Assets.Table.SimulationDataTable.ENTITY_BALL, out var ballS2P1);
+            bool stage2Phase1Ok =
+                enteredPhase1FiveReps &&
+                gotStage2Phase1Ball &&
+                ballS2P1.stateFrame == -1 &&
+                ballS2P1.ballSpeed > 4f &&
+                ballS2P1.lastAct == (int)SimActionState.Set &&
+                cameraFollow.IsFixedCameraOverrideActive &&
+                maxCamPosDrift < 1e-4f &&
+                overrideParamDrift < 1e-4f &&
+                SpikeNativeBridge.GetSpikeAssistEnabled();
+
+            Check($"M14: Stage 3 (JumpToStage(2)) holds stationary net ball (posX={ballS2P0.posX:F1}, speed={ballS2P0.ballSpeed:F4}) then Phase 1 (5 reps) launches backcourt Set (speed={ballS2P1.ballSpeed:F2}, lastAct={ballS2P1.lastAct}) with 0 camera drift ({maxCamPosDrift:F6}m) & SpikeAssist=true",
+                stage2Phase0Ok && stage2Phase1Ok, ref pass, ref fail);
+
+            // 4) SkipCurrentPhaseOrStage() to completion -> IsTutorialCompleted && CurrentSave.hasCompletedTutorial
+            director.SkipCurrentPhaseOrStage();
+            bool completedAndPersisted =
+                director.IsTutorialCompleted &&
+                SpikeMetaDataService.Instance.CurrentSave != null &&
+                SpikeMetaDataService.Instance.CurrentSave.hasCompletedTutorial;
+
+            // 5) StopInteractiveTutorial(restoreNormalMatch: true) -> restores normal match, native tutorial off, camera override cleared
+            manager.StopInteractiveTutorial(restoreNormalMatch: true);
+            cameraFollow.ApplyFramingNow();
+            bool teardownClean =
+                !manager.IsInteractiveTutorialActive &&
+                !SpikeNativeBridge.GetTutorialMode() &&
+                !cameraFollow.IsFixedCameraOverrideActive;
+
+            Check("M14: Completing tutorial sets IsTutorialCompleted & CurrentSave.hasCompletedTutorial == true, and StopInteractiveTutorial(true) clears tutorial mode & fixed camera override",
+                completedAndPersisted && teardownClean, ref pass, ref fail);
+
+            bool allDedicatedCourtScenesLoadable =
+                Application.CanStreamedLevelBeLoaded("GameplayStage") &&
+                Application.CanStreamedLevelBeLoaded("TutorialStage1") &&
+                Application.CanStreamedLevelBeLoaded("TutorialStage2") &&
+                Application.CanStreamedLevelBeLoaded("TutorialStage3");
+            Check("M14: PlayMode BuildSettings can stream GameplayStage + TutorialStage1..3 via Application.CanStreamedLevelBeLoaded",
+                allDedicatedCourtScenesLoadable, ref pass, ref fail);
+        }
+        finally
+        {
+            if (manager.IsInteractiveTutorialActive)
+            {
+                manager.StopInteractiveTutorial(restoreNormalMatch: true);
+            }
+            else
+            {
+                SpikeNativeBridge.SetTutorialMode(false);
+                cameraFollow.ClearFixedCameraOverride();
+            }
+            SpikeNativeBridge.SetSpikeAssistEnabled(prevSpikeAssist);
+            SpikeNativeBridge.TryResetCharacterStats();
+            manager.InputAdapter.ClearInjected();
+            manager.ResetMatch();
+            manager.StepOnce();
+            cameraFollow.ApplyFramingNow();
+            manager.InputAdapter.InjectionExclusive = prevExclusive;
+            manager.ManualTickMode = prevManualMode;
+
+            if (SpikeMetaDataService.Instance.CurrentSave != null)
+            {
+                SpikeMetaDataService.Instance.CurrentSave.hasCompletedTutorial = prevCompletedFlag;
+            }
+            try
+            {
+                if (hadRealSave && savedRealBytes != null)
+                    File.WriteAllBytes(realSavePath, savedRealBytes);
+                else if (!hadRealSave && File.Exists(realSavePath))
+                    File.Delete(realSavePath);
+
+                if (hadRealSaveBak && savedRealBakBytes != null)
+                    File.WriteAllBytes(realSaveBakPath, savedRealBakBytes);
+                else if (!hadRealSaveBak && File.Exists(realSaveBakPath))
+                    File.Delete(realSaveBakPath);
+            }
+            catch
+            {
+                // Ignore file restore race in temp session
+            }
+            ResetMetaServiceSingleton();
+        }
+    }
+
+    private static void CheckM14_DedicatedCourtScenesAndStageBackgroundContracts(ref int pass, ref int fail)
+    {
+        bool filesExist =
+            File.Exists(GameplayScenePath) &&
+            File.Exists(SpikeDedicatedCourtScenesBuilder.GameplayStageScenePath) &&
+            File.Exists(SpikeDedicatedCourtScenesBuilder.TutorialStage1ScenePath) &&
+            File.Exists(SpikeDedicatedCourtScenesBuilder.TutorialStage2ScenePath) &&
+            File.Exists(SpikeDedicatedCourtScenesBuilder.TutorialStage3ScenePath);
+
+        bool sessionNamesOk =
+            string.Equals(SpikeMetaSession.GameplaySceneName, "GameplayStage", StringComparison.Ordinal) &&
+            string.Equals(SpikeMetaSession.GetTutorialStageSceneName(0), "TutorialStage1", StringComparison.Ordinal) &&
+            string.Equals(SpikeMetaSession.GetTutorialStageSceneName(1), "TutorialStage2", StringComparison.Ordinal) &&
+            string.Equals(SpikeMetaSession.GetTutorialStageSceneName(2), "TutorialStage3", StringComparison.Ordinal) &&
+            SpikeMetaSession.IsCourtSceneName("GameplayStage") &&
+            SpikeMetaSession.IsCourtSceneName("TutorialStage1") &&
+            SpikeMetaSession.IsCourtSceneName("TutorialStage2") &&
+            SpikeMetaSession.IsCourtSceneName("TutorialStage3") &&
+            SpikeMetaSession.IsCourtSceneName("New Scene") &&
+            !SpikeMetaSession.IsCourtSceneName(SpikeMetaSession.MainMenuSceneName);
+
+        EditorBuildSettingsScene[] buildScenes = EditorBuildSettings.scenes ?? Array.Empty<EditorBuildSettingsScene>();
+        string[] requiredCourtPaths =
+        {
+            GameplayScenePath,
+            SpikeDedicatedCourtScenesBuilder.GameplayStageScenePath,
+            SpikeDedicatedCourtScenesBuilder.TutorialStage1ScenePath,
+            SpikeDedicatedCourtScenesBuilder.TutorialStage2ScenePath,
+            SpikeDedicatedCourtScenesBuilder.TutorialStage3ScenePath
+        };
+        bool allInBuildSettings = buildScenes.Length >= 12;
+        for (int i = 0; i < requiredCourtPaths.Length; i++)
+        {
+            string req = requiredCourtPaths[i];
+            bool foundEnabled = false;
+            for (int b = 0; b < buildScenes.Length; b++)
+            {
+                if (buildScenes[b] != null && buildScenes[b].enabled &&
+                    string.Equals(buildScenes[b].path.Replace('\\', '/'), req, StringComparison.OrdinalIgnoreCase))
+                {
+                    foundEnabled = true;
+                    break;
+                }
+            }
+            allInBuildSettings &= foundEnabled;
+        }
+
+        Check($"M14: Dedicated court scenes exist on disk alongside New Scene.unity, register enabled in EditorBuildSettings (count={buildScenes.Length}), and match SpikeMetaSession court routing",
+            filesExist && sessionNamesOk && allInBuildSettings, ref pass, ref fail);
+
+        if (EditorApplication.isPlaying || !filesExist)
+            return;
+
+        Scene prevScene = SceneManager.GetActiveScene();
+        string prevScenePath = prevScene.path;
+        bool prevSceneDirty = prevScene.isDirty;
+        if (prevSceneDirty)
+            return;
+
+        try
+        {
+            // 1) Inspect Assets/Scenes/GameplayStage.unity
+            Scene gpScene = EditorSceneManager.OpenScene(SpikeDedicatedCourtScenesBuilder.GameplayStageScenePath, OpenSceneMode.Single);
+            GameObject stageBgRoot = null;
+            CourtLineRenderer gpCourt = null;
+            SpikeInteractiveTutorialDirector gpTutDir = null;
+            GameObject[] gpRoots = gpScene.GetRootGameObjects();
+            for (int i = 0; i < gpRoots.Length; i++)
+            {
+                if (gpRoots[i] == null) continue;
+                if (stageBgRoot == null && string.Equals(gpRoots[i].name, "StageBackground", StringComparison.Ordinal))
+                    stageBgRoot = gpRoots[i];
+                if (gpCourt == null)
+                    gpCourt = gpRoots[i].GetComponentInChildren<CourtLineRenderer>(includeInactive: true);
+                if (gpTutDir == null)
+                    gpTutDir = gpRoots[i].GetComponentInChildren<SpikeInteractiveTutorialDirector>(includeInactive: true);
+            }
+            GameplayStageBackgroundController bgCtrl = stageBgRoot != null
+                ? stageBgRoot.GetComponent<GameplayStageBackgroundController>()
+                : null;
+            bool gameplayStageOk =
+                stageBgRoot != null &&
+                stageBgRoot.transform.parent == null &&
+                bgCtrl != null &&
+                bgCtrl.StageBackgrounds != null &&
+                bgCtrl.StageBackgrounds.Length >= 8 &&
+                gpCourt != null &&
+                gpCourt.ExternalStageBackgroundRenderer != null &&
+                ReferenceEquals(gpCourt.ExternalStageBackgroundRenderer, bgCtrl.TargetBackgroundRenderer) &&
+                (gpTutDir == null || !gpTutDir.AutoStartForDedicatedTutorialScene);
+
+            // 2) Inspect Assets/Scenes/TutorialStage1..3.unity
+            string[] tutPaths =
+            {
+                SpikeDedicatedCourtScenesBuilder.TutorialStage1ScenePath,
+                SpikeDedicatedCourtScenesBuilder.TutorialStage2ScenePath,
+                SpikeDedicatedCourtScenesBuilder.TutorialStage3ScenePath
+            };
+            bool allTutorialScenesOk = true;
+            for (int sIdx = 0; sIdx < tutPaths.Length; sIdx++)
+            {
+                Scene tutScene = EditorSceneManager.OpenScene(tutPaths[sIdx], OpenSceneMode.Single);
+                GameObject tutBgRoot = null;
+                CourtLineRenderer tutCourt = null;
+                SpikeInteractiveTutorialDirector tutDir = null;
+                GameObject[] tutRoots = tutScene.GetRootGameObjects();
+                for (int i = 0; i < tutRoots.Length; i++)
+                {
+                    if (tutRoots[i] == null) continue;
+                    if (tutBgRoot == null && string.Equals(tutRoots[i].name, "StageBackground", StringComparison.Ordinal))
+                        tutBgRoot = tutRoots[i];
+                    if (tutCourt == null)
+                        tutCourt = tutRoots[i].GetComponentInChildren<CourtLineRenderer>(includeInactive: true);
+                    if (tutDir == null)
+                        tutDir = tutRoots[i].GetComponentInChildren<SpikeInteractiveTutorialDirector>(includeInactive: true);
+                }
+                GameplayStageBackgroundController tutBgCtrl = tutBgRoot != null
+                    ? tutBgRoot.GetComponent<GameplayStageBackgroundController>()
+                    : null;
+                allTutorialScenesOk &=
+                    tutBgRoot != null &&
+                    tutBgCtrl != null &&
+                    tutBgCtrl.StageBackgrounds != null &&
+                    tutBgCtrl.StageBackgrounds.Length >= 8 &&
+                    tutCourt != null &&
+                    tutCourt.ExternalStageBackgroundRenderer != null &&
+                    tutDir != null &&
+                    tutDir.AutoStartForDedicatedTutorialScene &&
+                    tutDir.DedicatedSceneStageIndex == sIdx;
+            }
+
+            Check("M14: GameplayStage.unity wires top-level StageBackground (StageBackgrounds.Length >= 8 -> CourtLineRenderer.ExternalStageBackgroundRenderer) and TutorialStage1..3 serialize SpikeInteractiveTutorialDirector (DedicatedSceneStageIndex 0..2, AutoStart=true)",
+                gameplayStageOk && allTutorialScenesOk, ref pass, ref fail);
+        }
+        finally
+        {
+            string restorePath = !string.IsNullOrEmpty(prevScenePath) && File.Exists(prevScenePath)
+                ? prevScenePath
+                : GameplayScenePath;
+            EditorSceneManager.OpenScene(restorePath, OpenSceneMode.Single);
         }
     }
 

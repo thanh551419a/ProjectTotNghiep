@@ -138,6 +138,22 @@ namespace Native.Snapshot
                     F(r, leaves, p + "characterStatsPool.spd", st.Spd);
                     F(r, leaves, p + "characterStatsPool.jump", st.Jump);
                 }
+                bool hasWorldImpact = d.TryGetWorldImpact(e.Id, out var wi);
+                Presence(r, e, SimPools.WorldImpact, hasWorldImpact);
+                if (hasWorldImpact)
+                {
+                    F(r, leaves, p + "worldImpactPool.pendingDx", wi.PendingDx);
+                    F(r, leaves, p + "worldImpactPool.pendingDy", wi.PendingDy);
+                    L(r, leaves, p + "worldImpactPool.assistRemainTicks", wi.AssistRemainTicks);
+                    L(r, leaves, p + "worldImpactPool.assistMoveDir", wi.AssistMoveDir);
+                    L(r, leaves, p + "worldImpactPool.assistActive", wi.AssistActive);
+                }
+                bool hasWorldImpactIntent = d.TryGetWorldImpactIntent(e.Id, out var wii);
+                IntentPresence(r, d, SimPools.WorldImpactIntent, e.Id, hasWorldImpactIntent);
+                if (hasWorldImpactIntent)
+                {
+                    CompareIntentF(d, r, leaves, SimPools.WorldImpactIntent, e.Id, "dx", wii.Dx, "dy", wii.Dy);
+                }
                 if (d.TryGetCharacter(e.Id, out var c))
                 {
                     if (c.HasPosition) { F(r, leaves, p + "characterPositionPool.position.x", c.Position.X); F(r, leaves, p + "characterPositionPool.position.y", c.Position.Y); }
@@ -155,8 +171,10 @@ namespace Native.Snapshot
                     Presence(r, e, SimPools.JumpUpFrame, c.HasJumpUpFrame);
                     Presence(r, e, SimPools.CharacterActionState, c.HasAction);
                     Presence(r, e, SimPools.CharacterStats, c.HasStats);
+                    Presence(r, e, SimPools.WorldImpact, c.HasWorldImpact);
                     if (c.HasIntent) CompareIntent(d, r, leaves, SimPools.CharacterIntent, e.Id, "moveX", c.IntentMoveX, "finalIntent", c.IntentFinal);
                     if (c.HasVelocityIntent) CompareIntentF(d, r, leaves, SimPools.VelocityIntent, e.Id, "vx", c.VelocityVx, "vy", c.VelocityVy);
+                    if (c.HasWorldImpactIntent) CompareIntentF(d, r, leaves, SimPools.WorldImpactIntent, e.Id, "dx", c.WorldImpactIntent.Dx, "dy", c.WorldImpactIntent.Dy);
                 }
                 if (d.TryGetBall(e.Id, out var b))
                 {
@@ -171,6 +189,21 @@ namespace Native.Snapshot
                         F(r, leaves, p + "ballTrajectoryPool.c", b.C);
                     }
                     Presence(r, e, SimPools.BallTrajectory, b.HasTrajectory);
+                }
+            }
+
+            if (d.Intents.Pools.TryGetValue(SimPools.WorldImpactIntent, out var wiiEntries))
+            {
+                for (int i = 0; i < wiiEntries.Count; i++)
+                {
+                    int entityId = wiiEntries[i].Entity;
+                    if (!d.TryGetWorldImpactIntent(entityId, out var wiiEntry))
+                    {
+                        r.Fail($"typed: worldImpactIntentPool/{entityId} not resolvable");
+                        continue;
+                    }
+                    F(r, leaves, $"intents.pools.worldImpactIntentPool[{i}].value.dx", wiiEntry.Dx);
+                    F(r, leaves, $"intents.pools.worldImpactIntentPool[{i}].value.dy", wiiEntry.Dy);
                 }
             }
 
@@ -251,6 +284,13 @@ namespace Native.Snapshot
         {
             r.Checked++;
             if (e.Has(pool) != typedHas) r.Fail($"presence: entity {e.Id} {pool} raw={e.Has(pool)} typed={typedHas}");
+        }
+
+        private static void IntentPresence(SimComparisonResult r, SimSnapshotData d, string pool, int entity, bool typedHas)
+        {
+            r.Checked++;
+            bool rawHas = d.Intents.TryGet(pool, entity, out _);
+            if (rawHas != typedHas) r.Fail($"intent presence: entity {entity} {pool} raw={rawHas} typed={typedHas}");
         }
 
         private static void F(SimComparisonResult r, Dictionary<string, object> leaves, string path, float typed)

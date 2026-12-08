@@ -26,6 +26,8 @@ namespace Simulation
 
         [SerializeField] private Material lineMaterial;
         [SerializeField] private Sprite arenaBackgroundSprite;
+        [SerializeField] private SpriteRenderer externalStageBackgroundRenderer;
+        [SerializeField] private bool autoFitExternalBackgroundToArena = true;
         [SerializeField] private float lineWidth = 0.14f;
         [SerializeField] private float perspectiveTaper = 0.065f;
         [SerializeField] private Color lineColor = new Color(0.97f, 0.98f, 0.99f, 1f);
@@ -86,6 +88,56 @@ namespace Simulation
         public bool IsNetRippleActive => netRippleElapsed >= 0f && netRippleElapsed < NetView.NetRippleDurationSeconds;
         public float CurrentNetRippleOffsetMeters { get; private set; }
         public int NetRippleTriggerCount { get; private set; }
+
+        public SpriteRenderer ExternalStageBackgroundRenderer
+        {
+            get => externalStageBackgroundRenderer;
+            set => externalStageBackgroundRenderer = value;
+        }
+
+        public bool AutoFitExternalBackgroundToArena
+        {
+            get => autoFitExternalBackgroundToArena;
+            set => autoFitExternalBackgroundToArena = value;
+        }
+
+        public static Material GetOrCreateUnlit2DSpriteMaterial(Material fallbackLineMaterial = null)
+        {
+            return ResolveUnlitSpriteMaterial(fallbackLineMaterial);
+        }
+
+        public void FitBackgroundRendererToArenaBounds(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+
+            float xRectL = CourtGeometry.ToWorldX(CourtGeometry.RectX);
+            float xRectR = CourtGeometry.ToWorldX(CourtGeometry.RectX + CourtGeometry.RectWidth);
+            float targetWidth = Mathf.Max(BackgroundTargetWidthWorld, xRectR - xRectL);
+            float targetHeight = BackgroundTargetHeightWorld;
+            float centerX = (xRectL + xRectR) * 0.5f;
+            float centerY = BackgroundBottomWorldY + targetHeight * 0.5f;
+            cachedArenaBackgroundWorldBounds = new Rect(
+                centerX - targetWidth * 0.5f,
+                centerY - targetHeight * 0.5f,
+                targetWidth,
+                targetHeight);
+
+            Transform tr = sr.transform;
+            tr.position = new Vector3(centerX, centerY, 0f);
+            tr.rotation = Quaternion.identity;
+
+            Sprite sp = sr.sprite;
+            if (sp != null)
+            {
+                Vector2 spriteSize = sp.bounds.size;
+                float scaleX = spriteSize.x > 0.001f ? targetWidth / spriteSize.x : 1f;
+                float scaleY = spriteSize.y > 0.001f ? targetHeight / spriteSize.y : 1f;
+                Vector3 parentLossy = tr.parent != null ? tr.parent.lossyScale : Vector3.one;
+                float invParentX = Mathf.Abs(parentLossy.x) > 0.0001f ? 1f / parentLossy.x : 1f;
+                float invParentY = Mathf.Abs(parentLossy.y) > 0.0001f ? 1f / parentLossy.y : 1f;
+                tr.localScale = new Vector3(scaleX * invParentX, scaleY * invParentY, 1f);
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticBackgroundCache()
@@ -510,6 +562,73 @@ namespace Simulation
                 centerY - targetHeight * 0.5f,
                 targetWidth,
                 targetHeight);
+
+            if (externalStageBackgroundRenderer != null)
+            {
+                if (root != null)
+                {
+                    Transform duplicateGeneratedBg = root.Find("ArenaBackground");
+                    if (duplicateGeneratedBg != null && duplicateGeneratedBg != externalStageBackgroundRenderer.transform)
+                    {
+                        if (Application.isPlaying)
+                        {
+                            Destroy(duplicateGeneratedBg.gameObject);
+                        }
+                        else
+                        {
+                            DestroyImmediate(duplicateGeneratedBg.gameObject);
+                        }
+                    }
+                }
+
+                if (externalStageBackgroundRenderer.sprite == null)
+                {
+                    externalStageBackgroundRenderer.sprite = ResolveArenaBackgroundSprite();
+                }
+                if (externalStageBackgroundRenderer.sprite == null)
+                {
+                    return false;
+                }
+
+                GameObject extGo = externalStageBackgroundRenderer.gameObject;
+                if (!extGo.activeSelf)
+                {
+                    extGo.SetActive(true);
+                }
+
+                externalStageBackgroundRenderer.enabled = true;
+                externalStageBackgroundRenderer.drawMode = SpriteDrawMode.Simple;
+                externalStageBackgroundRenderer.maskInteraction = SpriteMaskInteraction.None;
+
+                Material currentMat = externalStageBackgroundRenderer.sharedMaterial;
+                if (currentMat == null ||
+                    currentMat.shader == null ||
+                    currentMat.shader.name == "Sprites/Default")
+                {
+                    Material urpSpriteMat = ResolveUnlitSpriteMaterial(resolvedLineMat);
+                    if (urpSpriteMat != null)
+                    {
+                        externalStageBackgroundRenderer.sharedMaterial = urpSpriteMat;
+                    }
+                }
+
+                if (externalStageBackgroundRenderer.color.a <= MinVisibleColorAlpha)
+                {
+                    externalStageBackgroundRenderer.color = Color.white;
+                }
+                if (externalStageBackgroundRenderer.sortingOrder > SortFreeZone - 1)
+                {
+                    externalStageBackgroundRenderer.sortingOrder = SortFreeZone - 10;
+                }
+                if (autoFitExternalBackgroundToArena)
+                {
+                    FitBackgroundRendererToArenaBounds(externalStageBackgroundRenderer);
+                }
+
+                arenaBackgroundRenderer = externalStageBackgroundRenderer;
+                cachedArenaBackgroundRenderer = externalStageBackgroundRenderer;
+                return true;
+            }
 
             Sprite bgSprite = ResolveArenaBackgroundSprite();
             if (bgSprite == null && arenaBackgroundRenderer != null && arenaBackgroundRenderer.sprite != null)

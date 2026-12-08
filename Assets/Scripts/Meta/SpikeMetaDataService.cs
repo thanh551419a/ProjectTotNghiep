@@ -15,9 +15,9 @@ namespace Spike.Meta
         public const string PlayerSaveFileName = "player_data.json";
         public const string DefaultStarterEquippedId = "char_k_tanaka";
         public const string DefaultStarterSecondaryId = "char_m_sato";
-        public const int NewPlayerStarterGold = 1500;
-        public const int NewPlayerStarterUpgradeExp = 600;
-        public const int NewPlayerStarterDiamonds = 8;
+        public const int NewPlayerStarterGold = 999999;
+        public const int NewPlayerStarterUpgradeExp = 999999;
+        public const int NewPlayerStarterDiamonds = 999999;
         public const int UpgradeStepPoints = 10;
         public const int GlobalMaxUpgradeAttributeCap = 200;
         public const int StoneFusionCostPerUnit = 3;
@@ -477,10 +477,11 @@ namespace Spike.Meta
             {
                 StageBaseData stage = baseData.stages[i];
                 if (stage == null) continue;
+                StageProgressData prevProgress = i > 0 ? save.FindStageProgress(baseData.stages[i - 1].id) : null;
+                bool previousCleared = prevProgress != null && prevProgress.bestStars >= 1;
                 StageProgressData progress = save.FindStageProgress(stage.id);
                 if (progress == null)
                 {
-                    bool previousCleared = i > 0 && save.FindStageProgress(baseData.stages[i - 1].id)?.bestStars >= 1;
                     save.stageProgress.Add(new StageProgressData
                     {
                         stageId = stage.id,
@@ -490,9 +491,9 @@ namespace Spike.Meta
                         clearCount = 0
                     });
                 }
-                else if (i == 0)
+                else
                 {
-                    progress.unlocked = true;
+                    progress.unlocked = i == 0 || progress.unlocked || previousCleared || progress.bestStars >= 1;
                 }
             }
         }
@@ -565,6 +566,14 @@ namespace Spike.Meta
         public void UpdateSettings(bool bgmMuted, bool sfxMuted, float bgmVolume, float sfxVolume, bool useTouchControls)
         {
             EnsureInitialized();
+            SpikeSettingsData existingSettings = SpikeSettingsService.Instance.UserSettings;
+            bool enableSpikeAssist = existingSettings == null || existingSettings.enableSpikeAssist;
+            UpdateSettings(bgmMuted, sfxMuted, bgmVolume, sfxVolume, useTouchControls, enableSpikeAssist);
+        }
+
+        public void UpdateSettings(bool bgmMuted, bool sfxMuted, float bgmVolume, float sfxVolume, bool useTouchControls, bool enableSpikeAssist)
+        {
+            EnsureInitialized();
             float clampedBgm = Mathf.Clamp01(bgmVolume);
             float clampedSfx = Mathf.Clamp01(sfxVolume);
             playerData.bgmVolume = clampedBgm;
@@ -578,6 +587,7 @@ namespace Spike.Meta
                 clampedBgm,
                 clampedSfx,
                 useTouchControls,
+                enableSpikeAssist,
                 autoSave: saveSettingsToDisk);
 
             SavePlayerData();
@@ -1632,7 +1642,7 @@ namespace Spike.Meta
             }
 
             int stars;
-            if (opponentScore <= rules.threeStarMaxLostPoints)
+            if (stage.autoThreeStars || stage.isTutorialStage || opponentScore <= rules.threeStarMaxLostPoints)
                 stars = 3;
             else if (opponentScore <= rules.twoStarMaxLostPoints)
                 stars = 2;
@@ -1664,6 +1674,11 @@ namespace Spike.Meta
                 progress.clearCount++;
                 progress.bestStars = Mathf.Max(progress.bestStars, stars);
                 outcome.newBestStars = progress.bestStars;
+            }
+
+            if (stage.isTutorialStage && stage.tutorialStageIndex >= 2)
+            {
+                playerData.hasCompletedTutorial = true;
             }
 
             StageBaseData nextStage = baseData.GetNextStage(stage.id);

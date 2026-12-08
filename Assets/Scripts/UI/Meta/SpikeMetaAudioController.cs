@@ -134,7 +134,7 @@ namespace Spike.UI.Meta
 
         private static void OnStaticSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (string.Equals(scene.name, GameplaySceneName, StringComparison.Ordinal))
+            if (SpikeMetaSession.IsCourtSceneName(scene.name))
             {
                 if (Instance != null)
                 {

@@ -193,6 +193,7 @@ namespace Spike.UI.Meta
             if (svc?.BaseData?.stages == null || svc.BaseData.stages.Count == 0) return;
 
             List<StageBaseData> stages = svc.BaseData.stages;
+            EnsureStageTileCapacity(stages.Count);
             selectedStageIndex = Mathf.Clamp(selectedStageIndex, 0, stages.Count - 1);
             StageBaseData selectedStage = stages[selectedStageIndex];
             SpikeMetaSession.SelectedStageId = selectedStage.id;
@@ -272,7 +273,9 @@ namespace Spike.UI.Meta
                     tile.titleText.color = unlocked ? SpikeMetaVisualFactory.TextPrimary : new Color32(128, 136, 148, 255);
                 }
 
-                Color stgRarCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, stg.opponentRarity);
+                Color stgRarCol = stg.isTutorialStage
+                    ? SpikeMetaVisualFactory.Gold
+                    : SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, stg.opponentRarity);
                 if (tile.statusTagBadgeBg != null)
                 {
                     tile.statusTagBadgeBg.gameObject.SetActive(unlocked);
@@ -286,8 +289,15 @@ namespace Spike.UI.Meta
                     tile.statusTagText.gameObject.SetActive(unlocked);
                     if (unlocked)
                     {
-                        string rarCode = string.IsNullOrWhiteSpace(stg.opponentRarity) ? "D" : stg.opponentRarity.Trim().ToUpperInvariant();
-                        tile.statusTagText.text = $"{rarCode} · {stg.DisplayOpponentClassCode}";
+                        if (stg.isTutorialStage)
+                        {
+                            tile.statusTagText.text = "TUTORIAL";
+                        }
+                        else
+                        {
+                            string rarCode = string.IsNullOrWhiteSpace(stg.opponentRarity) ? "D" : stg.opponentRarity.Trim().ToUpperInvariant();
+                            tile.statusTagText.text = $"{rarCode} · {stg.DisplayOpponentClassCode}";
+                        }
                         tile.statusTagText.color = new Color32(18, 20, 24, 255);
                     }
                 }
@@ -316,6 +326,243 @@ namespace Spike.UI.Meta
             }
 
             BindRightDossier(svc, selectedStage, selProg, selUnlocked);
+        }
+
+        private void EnsureStageTileCapacity(int requiredCount)
+        {
+            if (requiredCount <= 0 || stageTiles == null || stageTiles.Length == 0 || stageTiles.Length >= requiredCount)
+            {
+                return;
+            }
+
+            int oldLen = stageTiles.Length;
+            CampaignStageTileRefs templateTile = default;
+            for (int i = oldLen - 1; i >= 0; i--)
+            {
+                if (stageTiles[i].button != null)
+                {
+                    templateTile = stageTiles[i];
+                    break;
+                }
+            }
+            if (templateTile.button == null)
+            {
+                return;
+            }
+
+            RectTransform templateRt = templateTile.button.transform as RectTransform;
+            RectTransform parentRt = templateRt != null ? templateRt.parent as RectTransform : null;
+            if (parentRt == null)
+            {
+                return;
+            }
+
+            const int Columns = 4;
+            int oldRows = Mathf.Max(1, Mathf.CeilToInt(oldLen / (float)Columns));
+            int newRows = Mathf.Max(1, Mathf.CeilToInt(requiredCount / (float)Columns));
+
+            // Capture original 4-col geometry before expanding if parent does not use GridLayoutGroup
+            GridLayoutGroup grid = parentRt.GetComponent<GridLayoutGroup>();
+            RectTransform row0Tile = stageTiles[0].button != null ? stageTiles[0].button.transform as RectTransform : null;
+            int lastOldRowFirstIdx = Mathf.Clamp((oldRows - 1) * Columns, 0, oldLen - 1);
+            RectTransform lastRowTile = stageTiles[lastOldRowFirstIdx].button != null
+                ? stageTiles[lastOldRowFirstIdx].button.transform as RectTransform
+                : templateRt;
+
+            var colSamples = new RectTransform[Columns];
+            for (int c = 0; c < Columns; c++)
+            {
+                colSamples[c] = (c < oldLen && stageTiles[c].button != null)
+                    ? stageTiles[c].button.transform as RectTransform
+                    : templateRt;
+            }
+
+            var expanded = new CampaignStageTileRefs[requiredCount];
+            Array.Copy(stageTiles, expanded, oldLen);
+
+            for (int idx = oldLen; idx < requiredCount; idx++)
+            {
+                GameObject cloneGo = Instantiate(templateTile.button.gameObject, parentRt, false);
+                cloneGo.name = $"StageTile_{idx + 1:00}";
+
+                CampaignStageTileRefs clonedRefs = MapClonedStageTileRefs(templateTile, templateTile.button.transform, cloneGo.transform);
+                if (clonedRefs.button != null)
+                {
+                    // Replace ButtonClickedEvent to purge any serialized persistent listener copied from templateTile
+                    clonedRefs.button.onClick = new Button.ButtonClickedEvent();
+                    int capturedIdx = idx;
+                    clonedRefs.button.onClick.AddListener(() => OnSelectStageIndex(capturedIdx));
+                }
+                expanded[idx] = clonedRefs;
+            }
+
+            stageTiles = expanded;
+
+            if (grid != null)
+            {
+                float availH = parentRt.rect.height;
+                if (availH > 20f && newRows > oldRows)
+                {
+                    float padV = grid.padding != null ? grid.padding.vertical : 0f;
+                    float spacingY = Mathf.Min(grid.spacing.y, 10f);
+                    float totalNeeded = newRows * grid.cellSize.y + (newRows - 1) * spacingY + padV;
+                    if (totalNeeded > availH)
+                    {
+                        float fittedCellH = Mathf.Max(48f, Mathf.Floor((availH - padV - (newRows - 1) * spacingY) / newRows));
+                        grid.spacing = new Vector2(grid.spacing.x, spacingY);
+                        grid.cellSize = new Vector2(grid.cellSize.x, fittedCellH);
+                    }
+                }
+                return;
+            }
+
+            if (row0Tile == null || lastRowTile == null || newRows <= oldRows)
+            {
+                return;
+            }
+
+            bool usesNormalizedVerticalAnchors =
+                Mathf.Abs(row0Tile.anchorMax.y - row0Tile.anchorMin.y) > 0.02f &&
+                Mathf.Abs(row0Tile.anchorMin.y - lastRowTile.anchorMin.y) > 0.02f;
+
+            if (usesNormalizedVerticalAnchors)
+            {
+                float topMaxY = row0Tile.anchorMax.y;
+                float botMinY = lastRowTile.anchorMin.y;
+                float oldGapAnchor = oldRows > 1
+                    ? Mathf.Max(0.012f, (row0Tile.anchorMin.y - lastRowTile.anchorMax.y) / (oldRows - 1) * 0.72f)
+                    : 0.025f;
+                float rowSpanAnchor = Mathf.Max(0.05f, (topMaxY - botMinY - oldGapAnchor * (newRows - 1)) / newRows);
+
+                for (int i = 0; i < requiredCount; i++)
+                {
+                    RectTransform rt = stageTiles[i].button != null ? stageTiles[i].button.transform as RectTransform : null;
+                    if (rt == null) continue;
+                    int col = i % Columns;
+                    int row = i / Columns;
+                    RectTransform colRef = colSamples[col] ?? row0Tile;
+
+                    float rMaxY = topMaxY - row * (rowSpanAnchor + oldGapAnchor);
+                    float rMinY = rMaxY - rowSpanAnchor;
+                    rt.anchorMin = new Vector2(colRef.anchorMin.x, rMinY);
+                    rt.anchorMax = new Vector2(colRef.anchorMax.x, rMaxY);
+                    rt.offsetMin = new Vector2(colRef.offsetMin.x, row0Tile.offsetMin.y * 0.72f);
+                    rt.offsetMax = new Vector2(colRef.offsetMax.x, row0Tile.offsetMax.y * 0.72f);
+                }
+            }
+            else
+            {
+                float oldH = row0Tile.sizeDelta.y > 1f ? row0Tile.sizeDelta.y : row0Tile.rect.height;
+                if (oldH <= 1f) return;
+
+                float topEdge = row0Tile.anchoredPosition.y + (1f - row0Tile.pivot.y) * oldH;
+                float lastH = lastRowTile.sizeDelta.y > 1f ? lastRowTile.sizeDelta.y : oldH;
+                float bottomEdge = lastRowTile.anchoredPosition.y - lastRowTile.pivot.y * lastH;
+                float totalSpan = topEdge - bottomEdge;
+                if (totalSpan <= oldH) return;
+
+                float oldStep = oldRows > 1 ? Mathf.Abs(row0Tile.anchoredPosition.y - lastRowTile.anchoredPosition.y) / (oldRows - 1) : (oldH + 12f);
+                float gapY = Mathf.Clamp((oldStep - oldH) * 0.72f, 6f, 20f);
+                float newH = Mathf.Max(48f, (totalSpan - gapY * (newRows - 1)) / newRows);
+
+                for (int i = 0; i < requiredCount; i++)
+                {
+                    RectTransform rt = stageTiles[i].button != null ? stageTiles[i].button.transform as RectTransform : null;
+                    if (rt == null) continue;
+                    int col = i % Columns;
+                    int row = i / Columns;
+                    RectTransform colRef = colSamples[col] ?? row0Tile;
+
+                    rt.anchorMin = new Vector2(colRef.anchorMin.x, row0Tile.anchorMin.y);
+                    rt.anchorMax = new Vector2(colRef.anchorMax.x, row0Tile.anchorMax.y);
+                    rt.pivot = colRef.pivot;
+                    rt.sizeDelta = new Vector2(colRef.sizeDelta.x, newH);
+                    float rowTop = topEdge - row * (newH + gapY);
+                    float anchoredY = rowTop - (1f - rt.pivot.y) * newH;
+                    rt.anchoredPosition = new Vector2(colRef.anchoredPosition.x, anchoredY);
+                }
+            }
+        }
+
+        private static CampaignStageTileRefs MapClonedStageTileRefs(
+            in CampaignStageTileRefs src,
+            Transform srcRoot,
+            Transform dstRoot)
+        {
+            var dst = new CampaignStageTileRefs
+            {
+                button = MapComponent(srcRoot, dstRoot, src.button),
+                background = MapComponent(srcRoot, dstRoot, src.background),
+                border = MapComponent(srcRoot, dstRoot, src.border),
+                arenaPhotoImage = MapComponent(srcRoot, dstRoot, src.arenaPhotoImage),
+                bossPreviewImage = MapComponent(srcRoot, dstRoot, src.bossPreviewImage),
+                buttonFx = MapComponent(srcRoot, dstRoot, src.buttonFx),
+                stageNumberText = MapComponent(srcRoot, dstRoot, src.stageNumberText),
+                titleText = MapComponent(srcRoot, dstRoot, src.titleText),
+                statusTagBadgeBg = MapComponent(srcRoot, dstRoot, src.statusTagBadgeBg),
+                statusTagText = MapComponent(srcRoot, dstRoot, src.statusTagText),
+                lockIconObj = MapGameObject(srcRoot, dstRoot, src.lockIconObj),
+                diamondBonusTagObj = MapGameObject(srcRoot, dstRoot, src.diamondBonusTagObj),
+                clearedCheckObj = MapGameObject(srcRoot, dstRoot, src.clearedCheckObj),
+                starRow = src.starRow
+            };
+
+            if (src.starRow.stars != null && src.starRow.stars.Length > 0)
+            {
+                var mappedStars = new Image[src.starRow.stars.Length];
+                for (int s = 0; s < src.starRow.stars.Length; s++)
+                {
+                    mappedStars[s] = MapComponent(srcRoot, dstRoot, src.starRow.stars[s]);
+                }
+                dst.starRow.stars = mappedStars;
+            }
+
+            if (dst.button != null && dst.background != null)
+            {
+                dst.button.targetGraphic = dst.background;
+            }
+            return dst;
+        }
+
+        private static T MapComponent<T>(Transform srcRoot, Transform dstRoot, T srcComp) where T : Component
+        {
+            if (srcComp == null || srcRoot == null || dstRoot == null) return null;
+            Transform mappedTr = MapTransform(srcRoot, dstRoot, srcComp.transform);
+            return mappedTr != null ? mappedTr.GetComponent<T>() : null;
+        }
+
+        private static GameObject MapGameObject(Transform srcRoot, Transform dstRoot, GameObject srcObj)
+        {
+            if (srcObj == null || srcRoot == null || dstRoot == null) return null;
+            Transform mappedTr = MapTransform(srcRoot, dstRoot, srcObj.transform);
+            return mappedTr != null ? mappedTr.gameObject : null;
+        }
+
+        private static Transform MapTransform(Transform srcRoot, Transform dstRoot, Transform target)
+        {
+            if (target == null) return null;
+            if (target == srcRoot) return dstRoot;
+
+            var indexChain = new List<int>(4);
+            Transform cur = target;
+            while (cur != null && cur != srcRoot)
+            {
+                indexChain.Add(cur.GetSiblingIndex());
+                cur = cur.parent;
+            }
+            if (cur != srcRoot) return null;
+
+            Transform mapped = dstRoot;
+            for (int i = indexChain.Count - 1; i >= 0; i--)
+            {
+                int sibIdx = indexChain[i];
+                if (mapped == null || sibIdx < 0 || sibIdx >= mapped.childCount)
+                {
+                    return null;
+                }
+                mapped = mapped.GetChild(sibIdx);
+            }
+            return mapped;
         }
 
         private void BindRightDossier(SpikeMetaDataService svc, StageBaseData stg, StageProgressData prog, bool unlocked)
@@ -453,17 +700,22 @@ namespace Spike.UI.Meta
         private static void ResolveDifficultyVisual(string diff, int stageNum, out float ratio, out Color color)
         {
             string d = (diff ?? string.Empty).Trim().ToLowerInvariant();
-            if (d.Contains("easy") || stageNum <= 2)
+            if (d.Contains("tutorial"))
             {
-                ratio = 0.30f;
+                ratio = 0.24f;
+                color = SpikeMetaVisualFactory.Gold;
+            }
+            else if (d.Contains("easy") || stageNum <= 5)
+            {
+                ratio = 0.34f;
                 color = new Color32(106, 166, 136, 255); // Mineral Patina-Jade
             }
-            else if (d.Contains("medium") || d.Contains("normal") || stageNum <= 4)
+            else if (d.Contains("medium") || d.Contains("normal") || stageNum <= 8)
             {
                 ratio = 0.58f;
                 color = new Color32(126, 155, 181, 255); // Brushed Slate-Steel
             }
-            else if (d.Contains("hard") && stageNum <= 6)
+            else if (d.Contains("hard") && stageNum <= 10)
             {
                 ratio = 0.80f;
                 color = SpikeMetaVisualFactory.Gold;

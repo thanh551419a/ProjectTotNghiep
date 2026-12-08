@@ -310,6 +310,7 @@ namespace Simulation
         private Rect lastUtilityAudioPauseClusterRect;
         private GraphicRaycaster cachedHudGraphicRaycaster;
         private bool disabledHudGraphicRaycasterForTutorial;
+        private SpikeInteractiveTutorialDirector interactiveTutorialDirector;
         private int consecutiveRejects;
         private long tickCounter;
         private NativeSimData lastNativeSnapshot;
@@ -341,11 +342,16 @@ namespace Simulation
             get => manualTickMode;
             set
             {
+                bool enteringManualMode = !manualTickMode && value;
                 manualTickMode = value;
                 if (manualTickMode && (isTutorialActive || tutorialPendingAutoOpen))
                 {
                     tutorialPendingAutoOpen = false;
                     DismissTutorial(markCompleted: false);
+                }
+                if (enteringManualMode && IsInteractiveTutorialActive)
+                {
+                    StopInteractiveTutorial(restoreNormalMatch: false);
                 }
                 SyncUnityTimeScaleWithPauseState();
             }
@@ -358,6 +364,8 @@ namespace Simulation
         public bool IsExhibitionResultActive => isExhibitionResultActive;
         public bool IsTutorialActive => isTutorialActive;
         public int CurrentTutorialStepIndex => tutorialStepIndex;
+        public bool IsInteractiveTutorialActive => interactiveTutorialDirector != null && interactiveTutorialDirector.IsActive;
+        public SpikeInteractiveTutorialDirector InteractiveTutorialDirector => interactiveTutorialDirector;
         public bool IsBgmMuted => ResolveIsBgmMuted();
         public bool IsSfxMuted => ResolveIsSfxMuted();
         public float BgmVolume => ResolveBgmVolume();
@@ -541,7 +549,7 @@ namespace Simulation
                 ApplyPersistentAudioSettings();
                 InitializeAndSyncAttackServeConfigWithCppRam();
                 StepOnce();
-                ScheduleStartOfGameTutorialIfEligible();
+                AutoStartTutorialOrScheduleIfEligible();
             }
         }
 
@@ -612,7 +620,7 @@ namespace Simulation
             {
                 // Commit one baseline snapshot so court entities render behind the pre-match lobby and DataTable is initialized immediately.
                 StepOnce();
-                ScheduleStartOfGameTutorialIfEligible();
+                AutoStartTutorialOrScheduleIfEligible();
             }
             // Debug.Log($"[SpikeSimulationManager] Native simulation running (fixedDeltaTime={Time.fixedDeltaTime:F5}, {nativeApiStatus}, matchStarted={matchStarted}).");
         }
@@ -627,8 +635,69 @@ namespace Simulation
             SyncUnityTimeScaleWithPauseState();
             ResetMatch();
             StepOnce();
-            ScheduleStartOfGameTutorialIfEligible();
+            AutoStartTutorialOrScheduleIfEligible();
             // Debug.Log("[SpikeSimulationManager] Match started by player.");
+        }
+
+        private void AutoStartTutorialOrScheduleIfEligible()
+        {
+            if (SpikeMetaSession.Mode == MetaMatchMode.PvE && SpikeMetaSession.IsActiveStageTutorial)
+            {
+                StartInteractiveTutorial(Mathf.Clamp(SpikeMetaSession.ActiveTutorialStageIndex, 0, 2));
+                return;
+            }
+
+            UnityEngine.SceneManagement.Scene activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (SpikeMetaSession.TryGetTutorialStageIndexFromSceneName(activeScene.name, out int sceneTutorialStage))
+            {
+                EnsurePvETutorialSessionConfiguredForDirectScenePlay(sceneTutorialStage);
+                StartInteractiveTutorial(sceneTutorialStage);
+                return;
+            }
+
+            if (interactiveTutorialDirector == null)
+            {
+                interactiveTutorialDirector = GetComponent<SpikeInteractiveTutorialDirector>();
+            }
+            if (interactiveTutorialDirector != null && interactiveTutorialDirector.AutoStartForDedicatedTutorialScene)
+            {
+                int directorStage = interactiveTutorialDirector.DedicatedSceneStageIndex;
+                EnsurePvETutorialSessionConfiguredForDirectScenePlay(directorStage);
+                StartInteractiveTutorial(directorStage);
+                return;
+            }
+
+            if (SpikeMetaSession.Mode == MetaMatchMode.Tutorial)
+            {
+                StartInteractiveTutorial(SpikeMetaSession.TutorialInitialStageIndex);
+                return;
+            }
+
+            ScheduleStartOfGameTutorialIfEligible();
+        }
+
+        private static void EnsurePvETutorialSessionConfiguredForDirectScenePlay(int tutorialStageIndex)
+        {
+            int clampedStage = Mathf.Clamp(tutorialStageIndex, 0, 2);
+            if (SpikeMetaSession.Mode == MetaMatchMode.None)
+            {
+                SpikeMetaDataService svc = SpikeMetaDataService.Instance;
+                if (svc != null)
+                {
+                    svc.EnsureInitialized();
+                    string stageId = SpikeMetaSession.GetTutorialPvEStageId(clampedStage);
+                    StageProgressData prog = svc.GetStageProgress(stageId);
+                    if (prog != null && !prog.unlocked)
+                    {
+                        prog.unlocked = true;
+                    }
+                    if (SpikeMetaSession.ConfigurePvEMatch(svc, stageId, out _))
+                    {
+                        return;
+                    }
+                }
+                SpikeMetaSession.ConfigureTutorialMatch(clampedStage, MetaReturnPanel.Home);
+            }
         }
 
         public bool IsMatchStarted => matchStarted;
@@ -653,13 +722,56 @@ namespace Simulation
 
         public void ExitMatchToMainMenu()
         {
+            MetaReturnPanel returnPanel = SpikeMetaSession.Mode == MetaMatchMode.Tutorial
+                ? SpikeMetaSession.ReturnPanelOnExit
+                : MetaReturnPanel.Home;
+            StopInteractiveTutorial(restoreNormalMatch: false);
+            SpikeNativeBridge.SetTutorialMode(false, false, false);
             isPaused = false;
             isMetaResultActive = false;
             isExhibitionResultActive = false;
             SetGameplayHudRaycastBlocked(false);
             Time.timeScale = 1f;
             SpikeMetaSession.ClearActiveMatch();
-            SpikeMetaSession.ReturnToMainMenu(MetaReturnPanel.Home);
+            SpikeMetaSession.ReturnToMainMenu(returnPanel);
+        }
+
+        public void StartInteractiveTutorial(int initialStageIndex = 0)
+        {
+            if (isTutorialActive || tutorialPendingAutoOpen)
+            {
+                DismissTutorial(markCompleted: false);
+            }
+            if (UIButtonInputTest.IsLayoutEditMode)
+            {
+                UIButtonInputTest.SetLayoutEditMode(false);
+            }
+            isMetaResultActive = false;
+            isExhibitionResultActive = false;
+            SetPaused(false);
+            SetGameplayHudRaycastBlocked(false);
+            if (Application.isPlaying)
+            {
+                Time.timeScale = 1f;
+            }
+            if (interactiveTutorialDirector == null)
+            {
+                interactiveTutorialDirector = GetComponent<SpikeInteractiveTutorialDirector>();
+                if (interactiveTutorialDirector == null)
+                {
+                    interactiveTutorialDirector = gameObject.AddComponent<SpikeInteractiveTutorialDirector>();
+                }
+            }
+            interactiveTutorialDirector.BeginTutorial(initialStageIndex);
+        }
+
+        public void StopInteractiveTutorial(bool restoreNormalMatch = true)
+        {
+            if (interactiveTutorialDirector != null)
+            {
+                interactiveTutorialDirector.EndTutorial(restoreNormalMatch);
+            }
+            SpikeNativeBridge.SetTutorialMode(false, false, false);
         }
 
         public void EnterMetaMatchResultFreeze()
@@ -880,6 +992,12 @@ namespace Simulation
 
         private void ScheduleStartOfGameTutorialIfEligible()
         {
+            if (SpikeMetaSession.Mode == MetaMatchMode.Tutorial ||
+                SpikeMetaSession.IsActiveStageTutorial ||
+                IsInteractiveTutorialActive)
+            {
+                return;
+            }
             if (hasAutoShownTutorialThisPlaySession) return;
             if (!SpikeMetaSession.IsMetaMatchActive || SpikeMetaSession.Mode != MetaMatchMode.PvE)
             {
@@ -1156,7 +1274,9 @@ namespace Simulation
             string abiMethod = "Sim_CheckAndResetMatch";
             try
             {
-                if (SpikeMetaSession.IsMetaMatchActive)
+                if (SpikeMetaSession.IsMetaMatchActive &&
+                    SpikeMetaSession.Mode != MetaMatchMode.Tutorial &&
+                    !IsInteractiveTutorialActive)
                 {
                     int resetResult = SpikeNativeBridge.Sim_CheckAndResetMatch();
                     if (resetResult < 0)
@@ -1215,7 +1335,8 @@ namespace Simulation
                 rejectReason = committed ? null : dataTable.LastRejectReason
             };
             OnTick?.Invoke(lastTick);
-            if (committed && SpikeMetaSession.IsMetaMatchActive && !SpikeMetaSession.MatchSettled && dataTable != null && dataTable.IsInitialized)
+            bool skipSettlementForTutorial = SpikeMetaSession.Mode == MetaMatchMode.Tutorial || IsInteractiveTutorialActive;
+            if (committed && !skipSettlementForTutorial && SpikeMetaSession.IsMetaMatchActive && !SpikeMetaSession.MatchSettled && dataTable != null && dataTable.IsInitialized)
             {
                 var matchRec = dataTable.MatchRecord;
                 int targetScore = Mathf.Max(1, SpikeMetaSession.TargetScore);
@@ -1226,7 +1347,7 @@ namespace Simulation
                     Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
                 }
             }
-            else if (committed && !SpikeMetaSession.IsMetaMatchActive && !isExhibitionResultActive && dataTable != null && dataTable.IsInitialized)
+            else if (committed && !skipSettlementForTutorial && !SpikeMetaSession.IsMetaMatchActive && !isExhibitionResultActive && dataTable != null && dataTable.IsInitialized)
             {
                 var matchRec = dataTable.MatchRecord;
                 if (matchRec.finished || matchRec.leftScore >= ExhibitionTargetScore || matchRec.rightScore >= ExhibitionTargetScore)
@@ -1288,6 +1409,11 @@ namespace Simulation
         /// <summary>Restarts the match: native Sim_Reset + empty table (tick restarts from 0).</summary>
         public void ResetMatch()
         {
+            if (IsInteractiveTutorialActive)
+            {
+                StopInteractiveTutorial(restoreNormalMatch: false);
+            }
+            SpikeNativeBridge.SetTutorialMode(false, false, false);
             Spike.UI.Meta.SpikeMatchResultOverlay.DismissIfPresent();
             isMetaResultActive = false;
             isExhibitionResultActive = false;
@@ -1598,6 +1724,8 @@ namespace Simulation
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.playModeStateChanged -= HandleEditorPlayModeStateChanged;
 #endif
+            StopInteractiveTutorial(restoreNormalMatch: false);
+            SpikeNativeBridge.SetTutorialMode(false, false, false);
             if (Instance != this) return;
             state = RunState.Stopped;
             if (nativeInitialized)

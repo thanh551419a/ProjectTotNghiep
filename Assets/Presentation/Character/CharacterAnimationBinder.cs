@@ -36,6 +36,8 @@ namespace Presentation.Character
         public const float BaseJumpAscentSeconds = 0.45f;
         public const float MinJumpStat = 100f;
         public const float BaseJumpStat = 170f;
+        public const float BoomJumpMinStatThreshold = 170f;
+        private const float BoomJumpStatEpsilon = 0.01f;
 
         // Authoritative 2-phase Attack Serve Toss Prep+Hold -> Release+Recovery (T-14)
         public const int TossPrepHoldFrameCount = 13;       // TOSSING_0..12 @ 36 FPS = 0.3611s (clamps on frame 12)
@@ -70,16 +72,17 @@ namespace Presentation.Character
         private const int SlideFrameCount = 18;
         private static readonly Vector2 StickmanPivot = new Vector2(0.5f, 0.375f);
 
-        // Boom Jump court shockwave ellipses & afterimage ghost pool parameters (RcTdc--AdaI)
+        // Boom Jump court shockwave ellipses & afterimage ghost pool parameters (gated on jump >= 170, 4x ring scale)
         public const int CourtShockwaveRingPoolSize = 2;
         public const int AfterimageGhostPoolSize = 3;
         public const int CourtRingSortingOrder = -95;
         public const float ShockwaveDurationSeconds = 0.48f;
-        public const float OuterRingMaxScaleX = 2.8f;
-        public const float InnerRingMaxScaleX = 1.9f;
+        public const float BoomJumpRingScaleMultiplier = 4.0f;
+        public const float OuterRingMaxScaleX = 2.8f * BoomJumpRingScaleMultiplier;     // 11.2f (4x of 2.8f)
+        public const float InnerRingMaxScaleX = 1.9f * BoomJumpRingScaleMultiplier;     // 7.6f  (4x of 1.9f)
         public const float RingEllipseAspectRatio = 0.36f;
-        private const float OuterRingStartScaleX = 0.48f;
-        private const float InnerRingStartScaleX = 0.28f;
+        private const float OuterRingStartScaleX = 0.48f * BoomJumpRingScaleMultiplier; // 1.92f (4x of 0.48f)
+        private const float InnerRingStartScaleX = 0.28f * BoomJumpRingScaleMultiplier; // 1.12f (4x of 0.28f)
         private const float AfterimageLifetimeSeconds = 0.18f;
         private const float AfterimageSpawnIntervalSeconds = 0.045f;
         private static readonly Color AfterimageBaseTint = new Color(0.55f, 0.90f, 1.00f, 0.38f);
@@ -183,6 +186,7 @@ namespace Presentation.Character
         private float afterimageSpawnCooldown;
         private int nextAfterimageIndex;
         private bool poolsInitialized;
+        private bool activeJumpIsBoomJump;
 
         public bool PendingActionStart => pendingActionStart;
         public int ReplayTriggerCount { get; private set; }
@@ -209,6 +213,7 @@ namespace Presentation.Character
         public int RemainingLandingRecoveryTicks => landingRecoveryTicks;
         public float LastResolvedJumpStat => cachedResolvedJumpStat;
         public float ExpectedJumpAscentSeconds => cachedExpectedJumpAscentSec;
+        public bool IsBoomJumpQualified => cachedResolvedJumpStat >= (BoomJumpMinStatThreshold - BoomJumpStatEpsilon);
         public bool IsSlowMotionActive { get; private set; }
         public bool IsSlowMoTickFrozen { get; private set; }
         public bool IsPausedWithSimulation { get; private set; }
@@ -310,7 +315,8 @@ namespace Presentation.Character
             visualHoldTicks = 0;
             tossReleaseHoldTicks = 0;
             landingRecoveryTicks = 0;
-            cachedResolvedJumpStat = jumpStatOverride.HasValue && jumpStatOverride.Value > 0f ? jumpStatOverride.Value : BaseJumpStat;
+            activeJumpIsBoomJump = false;
+            cachedResolvedJumpStat = jumpStatOverride.HasValue && jumpStatOverride.Value > 0f ? jumpStatOverride.Value : MinJumpStat;
             cachedExpectedJumpAscentSec = ComputeExpectedJumpAscentSeconds(cachedResolvedJumpStat);
             CurrentAirborneState = Native.SimAirborneState.Grounded;
             fallElapsedSeconds = 0f;
@@ -470,15 +476,18 @@ namespace Presentation.Character
                 return;
             }
 
-            const int size = 128;
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.name = "BoomJumpShockwaveRingTex";
-            tex.filterMode = FilterMode.Bilinear;
-            tex.wrapMode = TextureWrapMode.Clamp;
+            const int size = 256;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "BoomJumpShockwaveRingTex",
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
 
             Color32[] pixels = new Color32[size * size];
             float center = size * 0.5f;
-            float maxRadius = center - 2f;
+            float maxRadius = center - 4f;
 
             for (int y = 0; y < size; y++)
             {
@@ -516,6 +525,7 @@ namespace Presentation.Character
                 new Vector2(0.5f, 0.5f),
                 size);
             cachedShockwaveRingSprite.name = "BoomJumpShockwaveRingSprite";
+            cachedShockwaveRingSprite.hideFlags = HideFlags.HideAndDontSave;
         }
 
         private void HideAllVfxRenderers()
@@ -540,6 +550,10 @@ namespace Presentation.Character
 
         private void TriggerBoomJumpShockwave()
         {
+            if (!IsBoomJumpQualified)
+            {
+                return;
+            }
             EnsureVisualPoolsInitialized();
 
             float floorY = Simulation.CourtGeometry.ToWorldY(Simulation.CourtGeometry.FloorY);
@@ -793,13 +807,22 @@ namespace Presentation.Character
             if (nextAirborneState != CurrentAirborneState)
             {
                 CurrentAirborneState = nextAirborneState;
-                if (CurrentAirborneState == Native.SimAirborneState.Fall)
+                if (CurrentAirborneState == Native.SimAirborneState.Grounded)
+                {
+                    activeJumpIsBoomJump = false;
+                }
+                else if (CurrentAirborneState == Native.SimAirborneState.Fall)
                 {
                     fallElapsedSeconds = 0f;
                 }
                 else if (CurrentAirborneState == Native.SimAirborneState.JumpUp && transitionedFromGround)
                 {
-                    TriggerBoomJumpShockwave();
+                    RefreshExpectedJumpAscentSeconds(entityId);
+                    activeJumpIsBoomJump = IsBoomJumpQualified;
+                    if (activeJumpIsBoomJump)
+                    {
+                        TriggerBoomJumpShockwave();
+                    }
                 }
 
                 OnAirborneStateChanged?.Invoke(CurrentAirborneState);
@@ -920,6 +943,13 @@ namespace Presentation.Character
                 return jumpStatOverride.Value;
             }
 
+            if (entityId >= 0 &&
+                SpikeNativeBridge.TryGetCharacterStats((uint)entityId, out _, out _, out _, out float nativeJumpStat) &&
+                nativeJumpStat > 0f)
+            {
+                return nativeJumpStat;
+            }
+
             EnsureJumpStatAccessorsInitialized();
             SimulationDataTable table = dataTable != null ? dataTable : SimulationDataTable.Instance;
             if (table != null && table.IsInitialized && getJumpStatFromTable != null)
@@ -954,7 +984,7 @@ namespace Presentation.Character
                 catch { }
             }
 
-            return BaseJumpStat;
+            return MinJumpStat;
         }
 
         private static void EnsureJumpStatAccessorsInitialized()
@@ -1573,11 +1603,12 @@ namespace Presentation.Character
                 UpdateShockwaveRings(progress);
             }
 
-            // 3. Airborne JumpUp / mid-air Spike cyan-white afterimage ghosts
+            // 3. Airborne Boom Jump (jump >= 170) cyan-white afterimage ghosts
             bool shouldEmitAfterimage =
-                CurrentAirborneState == Native.SimAirborneState.JumpUp ||
-                (CurrentAirborneState != Native.SimAirborneState.Grounded &&
-                 (IsSpikeAction(activeAcceptedAction) || (visualHoldTicks > 0 && IsSpikeAction(visualHoldState))));
+                activeJumpIsBoomJump &&
+                (CurrentAirborneState == Native.SimAirborneState.JumpUp ||
+                 (CurrentAirborneState != Native.SimAirborneState.Grounded &&
+                  (IsSpikeAction(activeAcceptedAction) || (visualHoldTicks > 0 && IsSpikeAction(visualHoldState)))));
 
             if (shouldEmitAfterimage)
             {

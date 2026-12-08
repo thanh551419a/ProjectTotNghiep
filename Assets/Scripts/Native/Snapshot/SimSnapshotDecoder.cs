@@ -42,12 +42,21 @@ namespace Native.Snapshot
         public const string BallTrajectory = "ballTrajectoryPool";
         public const string CharacterActionState = "characterActionStatePool";
         public const string CharacterStats = "characterStatsPool";
+        public const string WorldImpact = "worldImpactPool";
         public const string BallGameplayState = "ballGameplayStatePool";
         public const string MatchState = "matchStatePool";
         public const string RallyState = "rallyStatePool";
         public const string CharacterIntent = "characterIntentPool";
         public const string BallIntent = "ballIntentPool";
         public const string VelocityIntent = "velocityIntentPool";
+        public const string WorldImpactIntent = "worldImpactIntentPool";
+
+        /// <summary>
+        /// Pools added after Phase 2 corpus generation; allowed to be absent as a whole
+        /// when decoding older recorded JSON snapshots that predate these pools.
+        /// </summary>
+        public static bool IsOptionalLegacyAbsentPool(string poolName) =>
+            poolName == WorldImpact || poolName == WorldImpactIntent;
     }
 
     public sealed class SimEntityRecord
@@ -104,6 +113,21 @@ namespace Native.Snapshot
         public float Jump;
     }
 
+    public struct SimWorldImpact
+    {
+        public float PendingDx;
+        public float PendingDy;
+        public int AssistRemainTicks;
+        public int AssistMoveDir;
+        public int AssistActive;
+    }
+
+    public struct SimWorldImpactIntent
+    {
+        public float Dx;
+        public float Dy;
+    }
+
     public struct SimCharacterState
     {
         public int Id;
@@ -113,8 +137,10 @@ namespace Native.Snapshot
         public bool HasJumpUpFrame; public int JumpRemainingFrames; public float JumpUpTime, ApexHangTime;
         public bool HasAction; public int ActionStatus; public float ActionRemainTimeMs;
         public bool HasStats; public SimCharacterStats Stats;
+        public bool HasWorldImpact; public SimWorldImpact WorldImpact;
         public bool HasIntent; public float IntentMoveX; public int IntentFinal;          // tick-scoped
         public bool HasVelocityIntent; public float VelocityVx, VelocityVy;               // tick-scoped
+        public bool HasWorldImpactIntent; public SimWorldImpactIntent WorldImpactIntent;  // tick-scoped
     }
 
     public struct SimBallState
@@ -164,8 +190,10 @@ namespace Native.Snapshot
         public int EntityCount;
         public int ComponentInstances;
         public int CharacterStatsInstances;
+        public int WorldImpactInstances;
         public int StateInstances;
         public int IntentEntries;
+        public int WorldImpactIntentEntries;
         public int LeafFieldsValidated;
         public int NonFiniteFloats;
 
@@ -232,6 +260,29 @@ namespace Native.Snapshot
             return true;
         }
 
+        public bool TryGetWorldImpact(int id, out SimWorldImpact impact)
+        {
+            impact = default;
+            var e = GetEntity(id);
+            var wi = e?.Get(SimPools.WorldImpact);
+            if (wi == null) return false;
+            impact.PendingDx = SimJson.GetFloat(wi, "pendingDx");
+            impact.PendingDy = SimJson.GetFloat(wi, "pendingDy");
+            impact.AssistRemainTicks = (int)SimJson.GetLong(wi, "assistRemainTicks");
+            impact.AssistMoveDir = (int)SimJson.GetLong(wi, "assistMoveDir");
+            impact.AssistActive = (int)SimJson.GetLong(wi, "assistActive");
+            return true;
+        }
+
+        public bool TryGetWorldImpactIntent(int id, out SimWorldImpactIntent intent)
+        {
+            intent = default;
+            if (!Intents.TryGet(SimPools.WorldImpactIntent, id, out var wii) || wii == null) return false;
+            intent.Dx = SimJson.GetFloat(wii, "dx");
+            intent.Dy = SimJson.GetFloat(wii, "dy");
+            return true;
+        }
+
         public bool TryGetCharacter(int id, out SimCharacterState c)
         {
             c = default;
@@ -254,11 +305,14 @@ namespace Native.Snapshot
             var act = e.Get(SimPools.CharacterActionState);
             if (act != null) { c.HasAction = true; c.ActionStatus = (int)SimJson.GetLong(act, "status"); c.ActionRemainTimeMs = SimJson.GetFloat(act, "remainTime"); }
             if (TryGetCharacterStats(id, out var st)) { c.HasStats = true; c.Stats = st; }
+            if (TryGetWorldImpact(id, out var wi)) { c.HasWorldImpact = true; c.WorldImpact = wi; }
 
             if (Intents.TryGet(SimPools.CharacterIntent, id, out var ci))
             { c.HasIntent = true; c.IntentMoveX = SimJson.GetFloat(ci, "moveX"); c.IntentFinal = (int)SimJson.GetLong(ci, "finalIntent"); }
             if (Intents.TryGet(SimPools.VelocityIntent, id, out var vi))
             { c.HasVelocityIntent = true; c.VelocityVx = SimJson.GetFloat(vi, "vx"); c.VelocityVy = SimJson.GetFloat(vi, "vy"); }
+            if (TryGetWorldImpactIntent(id, out var wii))
+            { c.HasWorldImpactIntent = true; c.WorldImpactIntent = wii; }
 
             return c.HasPosition;
         }
@@ -441,6 +495,7 @@ namespace Native.Snapshot
                         if (pool.Section != "entities") { rep.Errors.Add($"{cpath}: pool belongs to section '{pool.Section}'"); continue; }
                         ValidateTyped(kv.Value, schema.TypeOfPool(kv.Key), schema, cpath, rep);
                         if (kv.Key == SimPools.CharacterStats) rep.CharacterStatsInstances++;
+                        else if (kv.Key == SimPools.WorldImpact) rep.WorldImpactInstances++;
                         presence[kv.Key].Add(rec.Id);
                         rep.ComponentInstances++;
                     }
@@ -511,11 +566,18 @@ namespace Native.Snapshot
                             list.Add(new SimIntentEntry { Entity = (int)ent, Value = io["value"] as JsonObject });
                             presence[kv.Key].Add((long)ent);
                             rep.IntentEntries++;
+                            if (kv.Key == SimPools.WorldImpactIntent) rep.WorldImpactIntentEntries++;
                         }
                         d.Intents.Pools[kv.Key] = list;
                     }
+                    var rawPoolTable = SimJson.GetArray(root, "pools");
                     foreach (var p in schema.Pools)
-                        if (p.Section == "intents" && !pools.ContainsKey(p.Name)) rep.MissingFields.Add("intents.pools." + p.Name);
+                    {
+                        if (p.Section != "intents" || pools.ContainsKey(p.Name)) continue;
+                        if (SimPools.IsOptionalLegacyAbsentPool(p.Name) && !PoolTableContains(rawPoolTable, p.Name))
+                            continue;
+                        rep.MissingFields.Add("intents.pools." + p.Name);
+                    }
                 }
 
                 // Lifetime rule: intents were produced by the previous tick (or none yet).
@@ -534,7 +596,7 @@ namespace Native.Snapshot
             // ---------------- pool table (identity / coverage) ----------------
             d.PoolTable = SimJson.GetArray(root, "pools");
             if (d.PoolTable == null) rep.Errors.Add("pools: missing or not an array");
-            else ValidatePoolTable(d.PoolTable, schema, presence, rep);
+            else ValidatePoolTable(d.PoolTable, root, schema, presence, rep);
 
             // ---------------- globals / world (envelope contract) ----------------
             d.Globals = SimJson.GetObject(root, "globals");
@@ -629,7 +691,25 @@ namespace Native.Snapshot
             }
         }
 
-        private static void ValidatePoolTable(List<object> table, SimSnapshotSchema schema, Dictionary<string, SortedSet<long>> presence, SimValidationReport rep)
+        private static bool PoolTableContains(List<object> poolTable, string poolName)
+        {
+            if (poolTable == null) return false;
+            for (int i = 0; i < poolTable.Count; i++)
+            {
+                if (poolTable[i] is JsonObject po && SimJson.GetString(po, "name") == poolName)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IntentsSectionContainsPool(JsonObject root, string poolName)
+        {
+            var intentsObj = SimJson.GetObject(root, "intents");
+            var poolsObj = SimJson.GetObject(intentsObj, "pools");
+            return poolsObj != null && poolsObj.ContainsKey(poolName);
+        }
+
+        private static void ValidatePoolTable(List<object> table, JsonObject root, SimSnapshotSchema schema, Dictionary<string, SortedSet<long>> presence, SimValidationReport rep)
         {
             var listed = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < table.Count; i++)
@@ -662,7 +742,16 @@ namespace Native.Snapshot
                     rep.Errors.Add($"{path}: keys [{string.Join(",", keySet)}] != present instances [{string.Join(",", present)}] for {name}");
             }
             foreach (var p in schema.Pools)
-                if (!listed.Contains(p.Name)) rep.MissingFields.Add($"pools[{p.Name}]");
+            {
+                if (listed.Contains(p.Name)) continue;
+                if (SimPools.IsOptionalLegacyAbsentPool(p.Name) &&
+                    (!presence.TryGetValue(p.Name, out var pres) || pres.Count == 0) &&
+                    !IntentsSectionContainsPool(root, p.Name))
+                {
+                    continue;
+                }
+                rep.MissingFields.Add($"pools[{p.Name}]");
+            }
         }
     }
 }
