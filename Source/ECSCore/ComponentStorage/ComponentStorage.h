@@ -8,6 +8,7 @@
 #include "../Components/BallTrajectoryComponent.h"
 #include "../Components/CharacterComponents.h"
 #include "../Components/CharacterStatsComponent.h"
+#include "../Components/WorldImpactComponent.h"
 #include "../States/ActionState.h"
 #include "../States/AirborneState.h"
 #include "../States/BallGamePlayState.h"
@@ -36,6 +37,7 @@ public:
     ComponentPool<CharacterActionState> characterActionStatePool;
     ComponentPool<CharacterAirborneState> characterAirborneStatePool;
     ComponentPool<CharacterStatsComponent> characterStatsPool;
+    ComponentPool<WorldImpactComponent> worldImpactPool;
 
     ComponentPool<BallGamePlayState> ballGameplayStatePool;
     ComponentPool<MatchState> matchStatePool;
@@ -51,6 +53,8 @@ public:
     ComponentPool<CharacterAirborneState>& GetCharacterAirborneStatePool() { return characterAirborneStatePool; }
     ComponentPool<CharacterStatsComponent>& GetCharacterStatsPool() { return characterStatsPool; }
     const ComponentPool<CharacterStatsComponent>& GetCharacterStatsPool() const { return characterStatsPool; }
+    ComponentPool<WorldImpactComponent>& GetWorldImpactPool() { return worldImpactPool; }
+    const ComponentPool<WorldImpactComponent>& GetWorldImpactPool() const { return worldImpactPool; }
 
     ComponentPool<BallGamePlayState>& GetBallGameplayStatePool() { return ballGameplayStatePool; }
     ComponentPool<MatchState>& GetMatchGamePlayStatePool() { return matchStatePool; }
@@ -260,6 +264,44 @@ public:
         }
     }
 
+    void ClearAllWorldImpacts()
+    {
+        auto& comps = worldImpactPool.components();
+        for (size_t i = 0; i < comps.size(); ++i)
+        {
+            comps[i] = WorldImpactComponent{};
+        }
+    }
+
+    void ClearWorldImpactForEntity(Entity entityId)
+    {
+        if (auto* wi = worldImpactPool.get(entityId))
+        {
+            *wi = WorldImpactComponent{};
+        }
+    }
+
+    // Tutorial runtime mode flags (plain runtime state outside SimSchema pools -> preserves SimSnapshotCoverageTest)
+    bool _tutorialModeEnabled             = false;
+    bool _tutorialDisableBot              = false;
+    bool _tutorialFreezeScoreAndAutoReset = false;
+
+    void SetTutorialMode(bool enabled, bool disableBot, bool freezeScoreAndAutoReset)
+    {
+        _tutorialModeEnabled             = enabled;
+        _tutorialDisableBot              = enabled && disableBot;
+        _tutorialFreezeScoreAndAutoReset = enabled && freezeScoreAndAutoReset;
+    }
+    bool IsTutorialModeEnabled() const { return _tutorialModeEnabled; }
+    bool IsTutorialBotDisabled() const { return _tutorialModeEnabled && _tutorialDisableBot; }
+    bool IsTutorialScoreAndAutoResetFrozen() const { return _tutorialModeEnabled && _tutorialFreezeScoreAndAutoReset; }
+    void ClearTutorialMode()
+    {
+        _tutorialModeEnabled             = false;
+        _tutorialDisableBot              = false;
+        _tutorialFreezeScoreAndAutoReset = false;
+    }
+
     // Per-character Stamina runtime state (plain array outside SimSchema pools -> preserves SimSnapshotCoverageTest)
     float _characterStamina[ChunkConfig::CHARACTER_PER_MATCH] = {
         SystemConfig::BASE_DEFENSE_STAT, SystemConfig::BASE_DEFENSE_STAT, SystemConfig::BASE_DEFENSE_STAT,
@@ -279,6 +321,52 @@ public:
         if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
             return 0.0f;
         return _characterStamina[entityIndex];
+    }
+
+    float GetCharacterStaminaRatio01(int entityIndex) const
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return 1.0f;
+        const float maxS = GetCharacterMaxStamina(entityIndex);
+        if (maxS <= 1e-5f)
+            return 1.0f;
+        return std::clamp(_characterStamina[entityIndex] / maxS, 0.0f, 1.0f);
+    }
+
+    float GetCharacterSpeedFatigueMultiplier(int entityIndex) const
+    {
+        const float ratio = GetCharacterStaminaRatio01(entityIndex);
+        return SystemConfig::STAMINA_MIN_SPEED_MULTIPLIER +
+               (1.0f - SystemConfig::STAMINA_MIN_SPEED_MULTIPLIER) * ratio;
+    }
+
+    float GetEffectiveCharacterSpeedStat(int entityIndex) const
+    {
+        const float rawSpd = GetCharacterSpeedStat(entityIndex);
+        if (rawSpd <= 0.0f)
+            return 0.0f;
+        return rawSpd * GetCharacterSpeedFatigueMultiplier(entityIndex);
+    }
+
+    float GetEffectiveCharacterJumpingStat(int entityIndex) const
+    {
+        const float rawJump = GetCharacterJumpingStat(entityIndex);
+        if (rawJump <= 0.0f)
+            return 0.0f;
+        const float ratio = GetCharacterStaminaRatio01(entityIndex);
+        const float mul   = SystemConfig::STAMINA_MIN_JUMP_MULTIPLIER +
+                          (1.0f - SystemConfig::STAMINA_MIN_JUMP_MULTIPLIER) * ratio;
+        return std::max(SystemConfig::MIN_JUMP_STAT, rawJump * mul);
+    }
+
+    bool SetCharacterStaminaPercent(int entityIndex, float staminaPercent)
+    {
+        if (entityIndex < 0 || entityIndex >= ChunkConfig::CHARACTER_PER_MATCH)
+            return false;
+        const float maxS        = GetCharacterMaxStamina(entityIndex);
+        const float clampedPct  = std::clamp(staminaPercent, 0.0f, 100.0f);
+        _characterStamina[entityIndex] = (clampedPct / 100.0f) * maxS;
+        return true;
     }
 
     int32_t GetCharacterStaminaPercent(int entityIndex) const
@@ -337,6 +425,7 @@ public:
         ballTrajectoryPool.clear();
         characterActionStatePool.clear();
         characterAirborneStatePool.clear();
+        worldImpactPool.clear();
         ballGameplayStatePool.clear();
         matchStatePool.clear();
         rallyStatePool.clear();

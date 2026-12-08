@@ -16,7 +16,9 @@
 #include "../System/FramePreparationSystem.h"
 #include "../System/GameRuleEvaluationSystem.h"
 #include "../System/VelocityIntentSystem.h"
+#include "../System/WorldImpactIntentSystem.h"
 #include "../Utils/ApplyIntentToComponent.h"
+#include "../System/Trajectory/TrajectoryMath.h"
 #include "../System/Trajectory/UpdateTrajectoryFromIntent.h"
 #include "../System/Trajectory/UpdateTrajectoryByCollision.h"
 #include "../System/Trajectory/TrajectoryUpdate.h"
@@ -3369,6 +3371,711 @@ void TestNetReachColliderAndStaminaType3Contract()
     }
 }
 
+void TestBottomNetCornerAndCloseSpikeNetDropContract()
+{
+    // Scenario A: Steep downward ball into bottom-left & bottom-right net corner (y_net = 271.46 > 265, rawY <= 265):
+    // Must NOT trigger premature ground bounce or bounce upward (+105px); must drop monotonically to floor and score!
+    auto runBottomCornerCheck = [](float startX, float startY, float a, float b, float c, float speed,
+                                   uint32_t hitter, int expectedLeftScore, int expectedRightScore) {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(2.0f);
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st   = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame        = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch                = hitter;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount               = 1u;
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position     = SimMath::Vec2(500.0f, SystemConfig::MIN_Y);
+        st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position = SimMath::Vec2(2200.0f, SystemConfig::MIN_Y);
+        st.GetBallPositionPool().get(GameConfig::BALL)->position            = SimMath::Vec2(startX, startY);
+        auto* tr  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        tr->type  = TrajectoryType::Parabolic;
+        tr->a     = a;
+        tr->b     = b;
+        tr->c     = c;
+        tr->speed = speed;
+
+        float maxAliveY = SystemConfig::MIN_Y;
+        bool scored     = false;
+        for (int step = 0; step < 10; ++step)
+        {
+            data d = Get_data(Input{});
+            if (d.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive)
+            {
+                maxAliveY = std::max(maxAliveY, d.entities[2].position.position.y);
+            }
+            else if (d.entities[2].ballGameplayState.stateFrame > 0)
+            {
+                CHECK(d.matchState.leftScore == expectedLeftScore);
+                CHECK(d.matchState.rightScore == expectedRightScore);
+                scored = true;
+                break;
+            }
+        }
+        CHECK(scored);
+        CHECK(maxAliveY <= 272.0f); // Never bounced upward above the 271.46px net contact point!
+        Sim_SetMultiplierReality(1.0f);
+        Sim_Shutdown();
+    };
+
+    // Left -> Right bottom-left net corner (x_enter=1337.20 -> y=271.56, rawY(1360)=223.88 <= 265)
+    runBottomCornerCheck(1315.0f, 315.0f, -0.0030f, -1000.0f, 612.675f, 45.0f, GameConfig::PLAYER, 0, 1);
+    // Symmetric Right -> Left bottom-right net corner (x_enter=1374.00 -> y=271.56, rawY(1351.2)=223.88 <= 265)
+    runBottomCornerCheck(1396.2f, 315.0f, -0.0030f, -1711.2f, 612.675f, -45.0f, GameConfig::OPPONENT_1, 1, 0);
+
+    // Scenario B: Close-range 1-branch downward JumpSpike into net (x0 = 1320 -> 1337.2):
+    // Analytical slope is negative -> must NOT flip incidentDy > 0 or pop above spike height 410.0!
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(2.0f);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        Sim_SetCharacterStats(GameConfig::PLAYER,     160.0f, 100.0f, 100.0f, 170.0f);
+        Sim_SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame        = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch                = GameConfig::OPPONENT_1;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount               = 1u;
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position     = SimMath::Vec2(1295.0f, 290.0f);
+        st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position = SimMath::Vec2(2200.0f, SystemConfig::MIN_Y);
+        st.GetBallPositionPool().get(GameConfig::BALL)->position            = SimMath::Vec2(1320.0f, 410.0f);
+        auto* tr  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        tr->type  = TrajectoryType::Parabolic;
+        tr->a     = -0.001f;
+        tr->b     = -1320.0f;
+        tr->c     = 430.0f;
+        tr->speed = -2.0f;
+
+        data dHit = Get_data(InputWith({9})); // JumpSpike (1-branch downward)
+        if (st.GetSlowMoFramesRemaining() > 0)
+            st.TriggerSlowMotion(0);
+        CHECK(dHit.entities[2].position.position.y <= 410.0f);
+        CHECK(dHit.entities[2].ballTrajectory.speed < 0.0f);
+
+        float prevY = dHit.entities[2].position.position.y;
+        bool scored = false;
+        for (int step = 0; step < 15; ++step)
+        {
+            data dn = Get_data(Input{});
+            if (dn.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive)
+            {
+                CHECK(dn.entities[2].position.position.y <= prevY + 1e-3f); // Strictly non-increasing Y!
+                prevY = dn.entities[2].position.position.y;
+            }
+            else if (dn.entities[2].ballGameplayState.stateFrame > 0)
+            {
+                CHECK(dn.matchState.rightScore == 1);
+                scored = true;
+                break;
+            }
+        }
+        CHECK(scored);
+        Sim_SetMultiplierReality(1.0f);
+        Sim_Shutdown();
+    }
+
+    // Scenario C: Exact floor+net corner (xFloor = 1337.20, y == 265.00):
+    // Dies immediately on the impact tick (stateFrame > 0, score = 0-1), and dead-ball net guard prevents any high net pop!
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(2.0f);
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame        = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch                = GameConfig::PLAYER;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount               = 1u;
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position     = SimMath::Vec2(500.0f, SystemConfig::MIN_Y);
+        st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position = SimMath::Vec2(2200.0f, SystemConfig::MIN_Y);
+        st.GetBallPositionPool().get(GameConfig::BALL)->position            = SimMath::Vec2(1315.0f, 308.335f);
+        auto* tr  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        tr->type  = TrajectoryType::Parabolic;
+        tr->a     = -0.0030f;
+        tr->b     = -1000.0f;
+        tr->c     = 606.01f;
+        tr->speed = 45.0f;
+
+        data dImpact = Get_data(Input{});
+        CHECK(dImpact.entities[2].ballGameplayState.stateFrame > 0); // Died immediately on impact tick!
+        CHECK(dImpact.matchState.rightScore == 1);
+
+        // Next tick hits net as a dead ball -> damped downward settle (no +105px net bounce!)
+        data dNext = Get_data(Input{});
+        CHECK(dNext.entities[2].position.position.y <= 315.0f);
+        CHECK(dNext.entities[2].ballTrajectory.speed < 0.0f);
+
+        Sim_SetMultiplierReality(1.0f);
+        Sim_Shutdown();
+    }
+}
+
+void TestWorldImpactPipelineAndSpikeAssistJumpContract()
+{
+    // 0. Binary C-ABI struct size locks MUST stay 36B / 156B / 4772B
+    CHECK(sizeof(Input) == 36);
+    CHECK(sizeof(SimEntityData) == 156);
+    CHECK(sizeof(data) == 4772);
+
+    // 1. Standalone WorldImpactComponent -> WorldImpactIntent -> ApplyIntentToComponent (with zero CharacterIntent)
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(1.0f);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame        = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount               = 1u;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch                = GameConfig::PLAYER;
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position     = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+        st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position = SimMath::Vec2(1700.0f, SystemConfig::MIN_Y);
+
+        auto* wiPlayer      = st.GetWorldImpactPool().get(GameConfig::PLAYER);
+        auto* wiOpp         = st.GetWorldImpactPool().get(GameConfig::OPPONENT_1);
+        CHECK(wiPlayer != nullptr && wiOpp != nullptr);
+        wiPlayer->pendingDx = +17.25f;
+        wiPlayer->pendingDy = +24.50f;
+        wiOpp->pendingDx    = -13.75f;
+
+        // Isolate WorldImpactIntentSystem + ApplyHorizontalMovement + ApplyVerticalVelocity with empty CharacterIntent/VelocityIntent
+        IntentStorage localIntents;
+        WorldImpactIntentSystem wiSys(&localIntents, &st);
+        wiSys.update();
+        CHECK(std::fabs(wiPlayer->pendingDx) < 1e-6f);
+        CHECK(std::fabs(wiPlayer->pendingDy) < 1e-6f);
+        CHECK(std::fabs(wiOpp->pendingDx) < 1e-6f);
+
+        const auto* wiIntentP = localIntents.GetWorldImpactIntentPool().get(GameConfig::PLAYER);
+        CHECK(wiIntentP != nullptr);
+        CHECK(std::fabs(wiIntentP->dx - 17.25f) < 1e-5f);
+        CHECK(std::fabs(wiIntentP->dy - 24.50f) < 1e-5f);
+
+        ApplyHorizontalMovement(&localIntents, &st, nullptr);
+        ApplyVerticalVelocity(&localIntents, &st);
+        CHECK(std::fabs(st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position.x - 817.25f) < 1e-4f);
+        CHECK(std::fabs(st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position.y - (SystemConfig::MIN_Y + 24.50f)) < 1e-4f);
+        CHECK(std::fabs(st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position.x - 1686.25f) < 1e-4f);
+
+        // Full runtime tick also consumes pendingDx with idle Input{} (0 CharacterIntent)
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+        wiPlayer->pendingDx                                             = -9.50f;
+        data dStep                                                      = Get_data(Input{});
+        CHECK(std::fabs(dStep.entities[GameConfig::PLAYER].position.position.x - 790.50f) < 1e-4f);
+        CHECK(std::fabs(wiPlayer->pendingDx) < 1e-6f);
+
+        Sim_Shutdown();
+    }
+
+    // Helper to configure a deterministic left-court Set ball with solved sweet-spot
+    auto setupSweetSpotRally = [](ComponentStorage& st, float& outSweetCx, float& outSweetCy, float& outTargetX, int& outTicks) {
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame        = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount               = 2u;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch                = GameConfig::PLAYER;
+        st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position = SimMath::Vec2(1900.0f, SystemConfig::MIN_Y);
+        st.GetBallPositionPool().get(GameConfig::BALL)->position            = SimMath::Vec2(950.0f, 580.0f);
+        auto* tr                                                            = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        tr->type                                                            = TrajectoryType::Parabolic;
+        tr->a                                                               = -0.0016f;
+        tr->b                                                               = -950.0f;
+        tr->c                                                               = 680.0f;
+        tr->speed                                                           = 6.0f;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, outSweetCx, outSweetCy, outTargetX, outTicks));
+        CHECK(outTicks >= 20);
+    };
+
+    // 2A. Signed remainder r0 < k/2 -> positive phanDuX in [0, +k/2], exact 0.000 px arrival at targetPlayerX
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(1.0f);
+        Sim_SetSpikeAssistEnabled(1);
+        CHECK(Sim_GetSpikeAssistEnabled() == 1);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st       = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        float sweetCx  = 0.0f;
+        float sweetCy  = 0.0f;
+        float targetX  = 0.0f;
+        int ticksSweet = 0;
+        setupSweetSpotRally(st, sweetCx, sweetCy, targetX, ticksSweet);
+
+        const float k      = 0.5f * SystemConfig::SPEED; // 3.5f px/tick airborne
+        const float startX = targetX - (4.0f * k + 1.0f); // delta = +15.0 = 4*3.5 + 1.0 (r0 = 1.0 < 1.75 -> phanDuX = +1.0)
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(startX, SystemConfig::MIN_Y);
+
+        // Tick 1: press Jump (button 5) while also holding MoveLeft (button 1)
+        data d1    = Get_data(InputWith({1, 5}));
+        auto* wi   = st.GetWorldImpactPool().get(GameConfig::PLAYER);
+        const float tick1Dx = d1.entities[GameConfig::PLAYER].position.position.x - startX;
+        CHECK(wi->assistActive == 1);
+        CHECK(wi->assistMoveDir == 1);
+        CHECK(wi->assistRemainTicks == 4);
+        CHECK(tick1Dx > 0.0f && tick1Dx <= 0.5f * k + 1e-4f);
+        CHECK(std::fabs(tick1Dx - 1.0f) < 1e-3f);
+
+        // Ticks 2..5: hold MoveLeft (button 1) continuously — manual Left MUST be 100% ignored while assist glides +3.5/tick!
+        data dLast = d1;
+        for (int step = 0; step < 4; ++step)
+        {
+            dLast = Get_data(InputWith({1}));
+        }
+        CHECK(wi->assistRemainTicks == 0);
+        CHECK(std::fabs(dLast.entities[GameConfig::PLAYER].position.position.x - targetX) < 1e-3f);
+
+        Sim_Shutdown();
+    }
+
+    // 2B & 3. Signed remainder r0 >= k/2 -> negative phanDuX in [-k/2, 0), exact 0.000 px arrival,
+    //         100% manual MoveLeft/MoveRight lock until landing, and immediate restoration upon landing!
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(1.0f);
+        Sim_SetSpikeAssistEnabled(1);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st       = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        float sweetCx  = 0.0f;
+        float sweetCy  = 0.0f;
+        float targetX  = 0.0f;
+        int ticksSweet = 0;
+        setupSweetSpotRally(st, sweetCx, sweetCy, targetX, ticksSweet);
+
+        const float k      = 0.5f * SystemConfig::SPEED;  // 3.5f
+        const float startX = targetX - (4.0f * k + 2.5f); // delta = +16.5 = 5*3.5 - 1.0 (r0 = 2.5 >= 1.75 -> phanDuX = -1.0)
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(startX, SystemConfig::MIN_Y);
+
+        data d1             = Get_data(InputWith({5}));
+        auto* wi            = st.GetWorldImpactPool().get(GameConfig::PLAYER);
+        const float tick1Dx = d1.entities[GameConfig::PLAYER].position.position.x - startX;
+        CHECK(wi->assistActive == 1);
+        CHECK(wi->assistMoveDir == 1);
+        CHECK(wi->assistRemainTicks == 5);
+        CHECK(tick1Dx < 0.0f && tick1Dx >= -0.5f * k - 1e-4f);
+        CHECK(std::fabs(tick1Dx - (-1.0f)) < 1e-3f);
+
+        data dArrive = d1;
+        for (int step = 0; step < 5; ++step)
+        {
+            dArrive = Get_data(Input{});
+        }
+        CHECK(wi->assistRemainTicks == 0);
+        CHECK(std::fabs(dArrive.entities[GameConfig::PLAYER].position.position.x - targetX) < 1e-3f);
+
+        // Keep ball alive so rally doesn't reset while player is still airborne; test manual Left & Right lock!
+        st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(900.0f, 650.0f);
+        st.GetBallTrajectoryPool().get(GameConfig::BALL)->speed  = 0.5f;
+        data dHoldLeft                                           = Get_data(InputWith({1})); // MoveLeft while airborne
+        CHECK(dHoldLeft.entities[GameConfig::PLAYER].position.position.y > SystemConfig::MIN_Y);
+        CHECK(std::fabs(dHoldLeft.entities[GameConfig::PLAYER].position.position.x - targetX) < 1e-3f);
+
+        data dHoldRight = Get_data(InputWith({2})); // MoveRight while airborne
+        CHECK(dHoldRight.entities[GameConfig::PLAYER].position.position.y > SystemConfig::MIN_Y);
+        CHECK(std::fabs(dHoldRight.entities[GameConfig::PLAYER].position.position.x - targetX) < 1e-3f);
+
+        // Step until landing on MIN_Y, keeping ball alive above floor
+        bool landed = false;
+        for (int step = 0; step < 120; ++step)
+        {
+            st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(900.0f, 650.0f);
+            data dStep                                               = Get_data(Input{});
+            if (dStep.entities[GameConfig::PLAYER].position.position.y <= SystemConfig::MIN_Y + 0.05f)
+            {
+                landed = true;
+                break;
+            }
+        }
+        CHECK(landed);
+
+        // Once grounded (and after any landing cooldown clears), assistActive resets to 0 and MoveRight works normally!
+        for (int step = 0; step < 10; ++step)
+        {
+            st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(900.0f, 650.0f);
+            (void)Get_data(Input{});
+        }
+        st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(900.0f, 650.0f);
+        const float xBeforeWalk = st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position.x;
+        data dWalkRight         = Get_data(InputWith({2}));
+        CHECK(wi->assistActive == 0);
+        CHECK(dWalkRight.entities[GameConfig::PLAYER].position.position.x > xBeforeWalk + 6.5f);
+
+        Sim_Shutdown();
+    }
+
+    // 4. Sim_SetSpikeAssistEnabled(0) disables sweet-spot capture & preserves manual airborne MoveLeft
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(1.0f);
+        Sim_SetSpikeAssistEnabled(0);
+        CHECK(Sim_GetSpikeAssistEnabled() == 0);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame    = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount           = 2u;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch            = GameConfig::PLAYER;
+        st.GetBallPositionPool().get(GameConfig::BALL)->position        = SimMath::Vec2(850.0f, 580.0f);
+        auto* tr                                                        = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        tr->type                                                        = TrajectoryType::Parabolic;
+        tr->a                                                           = -0.0016f;
+        tr->b                                                           = -950.0f;
+        tr->c                                                           = 680.0f;
+        tr->speed                                                       = 6.0f;
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(1030.0f, SystemConfig::MIN_Y);
+
+        float sweetCx = 0.0f, sweetCy = 0.0f, targetX = 0.0f;
+        int ticksSweet = 0;
+        CHECK(!TrySolvePlayerSpikeAssistSweetSpot(st, sweetCx, sweetCy, targetX, ticksSweet));
+
+        (void)Get_data(InputWith({5})); // Jump
+        auto* wi = st.GetWorldImpactPool().get(GameConfig::PLAYER);
+        CHECK(wi->assistActive == 0);
+        data dAirLeft = Get_data(InputWith({1})); // Manual airborne MoveLeft works when assist is disabled!
+        CHECK(dAirLeft.entities[GameConfig::PLAYER].position.position.x < 1030.0f);
+
+        // Always restore default enabled flag
+        Sim_SetSpikeAssistEnabled(1);
+        CHECK(Sim_GetSpikeAssistEnabled() == 1);
+        Sim_Shutdown();
+    }
+
+    // 5. Jump-Adaptive Sweet-Spot Solver & T_up(jumpStat) Timing Window:
+    //    - Distinct jump stats (115 vs 200) produce distinct (sweetCx, sweetCy, targetPlayerX) on the same 2.0x Set (c = 769).
+    //    - jump = 115 rejects a too-early ticksFloat ≈ 70 jump (> maxCaptureTicks = 35.7).
+    //    - jump = 200 succeeds on Set c = 769 and AttackServe c = 760 at 2.0x reality with widened adaptive sweetDx (> 60 px).
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(2.0f);
+        Sim_SetSpikeAssistEnabled(1);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        SeedRuntimeTestStats();
+        Sim_Reset();
+        (void)Get_data(Input{});
+
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame        = BallStateFrame::Alive;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount               = 2u;
+        st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch                = GameConfig::PLAYER;
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position     = SimMath::Vec2(1020.0f, SystemConfig::MIN_Y);
+        st.GetCharacterPositionPool().get(GameConfig::OPPONENT_1)->position = SimMath::Vec2(1900.0f, SystemConfig::MIN_Y);
+        st.GetBallPositionPool().get(GameConfig::BALL)->position            = SimMath::Vec2(955.0f, 750.0f);
+
+        auto* tr  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+        tr->type  = TrajectoryType::Parabolic;
+        tr->a     = -0.0016f;
+        tr->b     = -1050.0f;
+        tr->c     = 769.0f;
+        tr->speed = 10.5f;
+
+        Sim_SetCharacterStats(GameConfig::PLAYER, kTestPlayerAtk, kTestPlayerDef, kTestPlayerSpd, 115.0f);
+        float cx115 = 0.0f, cy115 = 0.0f, tx115 = 0.0f;
+        int ticks115 = 0;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, cx115, cy115, tx115, ticks115));
+
+        // Too-early ball (~70 ticks away > maxCaptureTicks = 35.7 for jump=115) MUST be rejected!
+        st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(585.0f, 420.0f);
+        float rejCx = 0.0f, rejCy = 0.0f, rejTx = 0.0f;
+        int rejTicks = 0;
+        CHECK(!TrySolvePlayerSpikeAssistSweetSpot(st, rejCx, rejCy, rejTx, rejTicks));
+
+        // Restore ball X=955 and test jump=200 on the exact same 2.0x Set (c = 769)
+        st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(955.0f, 750.0f);
+        Sim_SetCharacterStats(GameConfig::PLAYER, kTestPlayerAtk, kTestPlayerDef, kTestPlayerSpd, 200.0f);
+        float cx200 = 0.0f, cy200 = 0.0f, tx200 = 0.0f;
+        int ticks200 = 0;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, cx200, cy200, tx200, ticks200));
+
+        // Distinct jump stats MUST solve distinct sweet-spot coordinates & target player X!
+        CHECK(cy200 > cy115 + 50.0f);
+        CHECK(std::fabs(cx200 - cx115) > 50.0f);
+        CHECK(std::fabs(tx200 - tx115) > 50.0f);
+
+        // AttackServe c = 760 at 2.0x reality with jump = 200 (sweetCy = 768.4 < minUnlockShoulderY = 773.8) succeeds!
+        tr->c     = 760.0f;
+        tr->speed = 9.5f;
+        float cx760 = 0.0f, cy760 = 0.0f, tx760 = 0.0f;
+        int ticks760 = 0;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, cx760, cy760, tx760, ticks760));
+
+        // Deep lower-fan ball c = 738 at 2.0x reality with jump = 200 (dyBelow = 27.4 px) widens effectiveSweetDx (~68.4 px > 60 px)!
+        tr->c     = 738.0f;
+        tr->speed = 8.5f;
+        float cxLow = 0.0f, cyLow = 0.0f, txLow = 0.0f;
+        int ticksLow = 0;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, cxLow, cyLow, txLow, ticksLow));
+        const float effectiveDxLow = cxLow - txLow - 20.0f; // charW * 0.5f = 20.0f
+        CHECK(effectiveDxLow > SystemConfig::SPIKE_ASSIST_SWEET_DX_PX + 1.0f);
+        CHECK(effectiveDxLow <= SystemConfig::SPIKE_ASSIST_MAX_ADAPTIVE_DX_PX + 1e-3f);
+
+        Sim_SetMultiplierReality(1.0f);
+        Sim_Shutdown();
+    }
+}
+
+void TestStaminaFatigueProbabilisticGuardBreakAndTutorialAbiContract()
+{
+    // 0. Binary C-ABI byte locks & SimSchema pool count unchanged
+    CHECK(sizeof(Input) == 36);
+    CHECK(sizeof(SimEntityData) == 156);
+    CHECK(sizeof(data) == 4772);
+
+    // 1. Low-Stamina Speed & Jump Fatigue (20% vs 100% stamina) while Sim_GetCharacterStats preserves raw base stats
+    {
+        auto measureWalkAndJump = [](float staminaPct, float& outWalkDx, float& outJumpLift) {
+            Sim_Shutdown();
+            CHECK(Sim_Initialize(nullptr));
+            Sim_SetMultiplierReality(1.0f);
+            CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+            SeedRuntimeTestStats();
+            Sim_Reset();
+            Sim_SetTutorialMode(1, 1, 1);
+            CHECK(Sim_SetEntityPosition(GameConfig::PLAYER, 800.0f, SystemConfig::MIN_Y) == 1);
+            CHECK(Sim_SetCharacterStaminaPercent(GameConfig::PLAYER, staminaPct) == 1);
+
+            float rawAtk = 0.0f, rawDef = 0.0f, rawSpd = 0.0f, rawJmp = 0.0f;
+            CHECK(Sim_GetCharacterStats(GameConfig::PLAYER, &rawAtk, &rawDef, &rawSpd, &rawJmp) == SIM_OK);
+            CHECK(std::fabs(rawSpd - 100.0f) < 1e-4f && std::fabs(rawJmp - 170.0f) < 1e-4f);
+
+            data dWalk = Get_data(InputWith({2})); // MoveRight 1 tick
+            outWalkDx  = dWalk.entities[GameConfig::PLAYER].position.position.x - 800.0f;
+
+            (void)Get_data(InputWith({5})); // Jump
+            float peakY = SystemConfig::MIN_Y;
+            for (int t = 0; t < 50; ++t)
+            {
+                data dj = Get_data(Input{});
+                peakY   = std::max(peakY, dj.entities[GameConfig::PLAYER].position.position.y);
+            }
+            outJumpLift = peakY - SystemConfig::MIN_Y;
+            Sim_SetTutorialMode(0, 0, 0);
+            Sim_Shutdown();
+        };
+
+        float walk100 = 0.0f, lift100 = 0.0f;
+        float walk20  = 0.0f, lift20  = 0.0f;
+        measureWalkAndJump(100.0f, walk100, lift100);
+        measureWalkAndJump(20.0f,  walk20,  lift20);
+
+        // At 100% stamina: 7.00 px/tick (1.00x); at 20% stamina: 0.65 + 0.35*0.20 = 0.72x speed & 0.75 + 0.25*0.20 = 0.80x jump!
+        CHECK(std::fabs(walk100 - 7.0f) < 1e-3f);
+        CHECK(std::fabs((walk20 / walk100) - 0.72f) < 1e-2f);
+        CHECK(std::fabs((lift20 / lift100) - 0.80f) < 1e-2f);
+    }
+
+    // 2. Probabilistic Guard-Break Shank on Opponent Bump (0% at >=70%, 0 < rate(55%) < rate(25%) < rate(0%) == 100%)
+    //    and Slide costs 0 stamina with 0 guard breaks even at 5% stamina!
+    {
+        Sim_SeedRandom(20261207u);
+        constexpr int kTrials = 80;
+
+        auto countBumpGuardBreaksAtPostRatio = [](float targetPostStaminaPct, int trials) -> int {
+            int breaks = 0;
+            for (int t = 0; t < trials; ++t)
+            {
+                ComponentStorage st;
+                st.InitComponent();
+                SeedTestStats(st); // PLAYER DEF = 100 -> MaxStamina = 100
+                IntentStorage ints;
+                UpdateTrajectoryFromIntent sys(&ints, &st);
+
+                auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+                auto* rState = st.GetRallyStatePool().get(DEFAULT_MATCH);
+                auto* pPos   = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+                auto* bPos   = st.GetBallPositionPool().get(GameConfig::BALL);
+                auto* bTraj  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+
+                bState->stateFrame = BallStateFrame::Alive;
+                bState->landingX   = 820.0f;
+                rState->lastTouch  = GameConfig::OPPONENT_1;
+                rState->touchCount = 1u;
+                pPos->position     = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+                bPos->position     = SimMath::Vec2(825.0f, 340.0f);
+                bTraj->type        = TrajectoryType::Parabolic;
+                bTraj->a           = -0.0015f;
+                bTraj->b           = -1350.0f;
+                bTraj->c           = 754.0f;
+                bTraj->speed       = -40.0f;
+
+                const float vKmh = ComputeIncomingBallFlightSpeedKmh(bTraj, bPos->position);
+                const float dmg  = (std::fabs(vKmh) / SystemConfig::STAMINA_BASE_SPEED_KMH) * SystemConfig::STAMINA_BASE_DAMAGE;
+                const float preStamina = std::clamp(targetPostStaminaPct + dmg, 0.0f, 100.0f);
+                st.SetCharacterStaminaPercent(GameConfig::PLAYER, (targetPostStaminaPct <= 0.0f) ? (dmg * 0.5f) : preStamina);
+
+                ints.clear();
+                ints.GetCharacterIntentPool().add(GameConfig::PLAYER, CharacterIntent{0.0f, FinalIntent::Bump});
+                ObjectData* obj = GetPositionData(&st);
+                sys.update(obj, SystemConfig::FIXED_DT, nullptr);
+
+                if (bTraj->speed < 0.0f) // Shank flies backward (-X for Team::LEFT)!
+                    ++breaks;
+            }
+            return breaks;
+        };
+
+        const int breaksAt75 = countBumpGuardBreaksAtPostRatio(75.0f, kTrials);
+        const int breaksAt55 = countBumpGuardBreaksAtPostRatio(55.0f, kTrials);
+        const int breaksAt25 = countBumpGuardBreaksAtPostRatio(25.0f, kTrials);
+        const int breaksAt0  = countBumpGuardBreaksAtPostRatio(0.0f,  kTrials);
+
+        CHECK(breaksAt75 == 0);
+        CHECK(breaksAt55 > 0 && breaksAt55 < breaksAt25);
+        CHECK(breaksAt25 < breaksAt0);
+        CHECK(breaksAt0 == kTrials);
+
+        // Slide at 5% stamina: 0 stamina cost & 0 guard breaks across 25 trials
+        int slideBreaks = 0;
+        for (int t = 0; t < 25; ++t)
+        {
+            ComponentStorage st;
+            st.InitComponent();
+            SeedTestStats(st);
+            st.SetCharacterStaminaPercent(GameConfig::PLAYER, 5.0f);
+            IntentStorage ints;
+            UpdateTrajectoryFromIntent sys(&ints, &st);
+
+            auto* bState = st.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+            auto* rState = st.GetRallyStatePool().get(DEFAULT_MATCH);
+            auto* pPos   = st.GetCharacterPositionPool().get(GameConfig::PLAYER);
+            auto* bPos   = st.GetBallPositionPool().get(GameConfig::BALL);
+            auto* bTraj  = st.GetBallTrajectoryPool().get(GameConfig::BALL);
+
+            bState->stateFrame = BallStateFrame::Alive;
+            rState->lastTouch  = GameConfig::OPPONENT_1;
+            rState->touchCount = 1u;
+            pPos->position     = SimMath::Vec2(800.0f, SystemConfig::MIN_Y);
+            bPos->position     = SimMath::Vec2(860.0f, SystemConfig::MIN_Y + 40.0f);
+            bTraj->type        = TrajectoryType::Parabolic;
+            bTraj->a           = -0.002f;
+            bTraj->b           = -1300.0f;
+            bTraj->c           = 692.0f;
+            bTraj->speed       = -45.0f;
+
+            st.StartSlide(GameConfig::PLAYER, 1);
+            if (auto* act = st.GetCharacterActionStatePool().get(GameConfig::PLAYER))
+            {
+                act->status     = ActionState::Slide;
+                act->remainTime = SystemConfig::SLIDE_DURATION_MS;
+            }
+            ints.clear();
+            ObjectData* obj = GetPositionData(&st);
+            sys.update(obj, SystemConfig::FIXED_DT, nullptr);
+            CHECK(std::fabs(st.GetCharacterStamina(GameConfig::PLAYER) - 5.0f) < 1e-4f);
+            if (bTraj->speed < 0.0f)
+                ++slideBreaks;
+        }
+        CHECK(slideBreaks == 0);
+    }
+
+    // 3. Tutorial Mode + Sim_SetTutorialBallStationary(1180, 415, 0) + Grounded SpikeLight (2.0x Unity reality) + Score/Stamina/Position Freeze
+    {
+        Sim_Shutdown();
+        CHECK(Sim_Initialize(nullptr));
+        Sim_SetMultiplierReality(2.0f);
+        CHECK(InputMapping::GetInstance().LoadFromString(kFormatB));
+        SeedRuntimeTestStats();
+        Sim_Reset();
+
+        CHECK(Sim_GetTutorialMode() == 0);
+        Sim_SetTutorialMode(1, 1, 1);
+        CHECK(Sim_GetTutorialMode() == 1);
+
+        CHECK(Sim_SetCharacterStaminaPercent(GameConfig::PLAYER, 40.0f) == 1);
+        CHECK(Sim_SetEntityPosition(GameConfig::PLAYER, 900.0f, SystemConfig::MIN_Y) == 1);
+        CHECK(Sim_SetEntityPosition(GameConfig::OPPONENT_1, 1850.0f, SystemConfig::MIN_Y) == 1);
+        CHECK(Sim_SetTutorialBallStationary(1180.0f, 415.0f, 0) == 1);
+
+        // Across 30 ticks, stationary ball stays 100% motionless (dx == 0, dy == 0, Alive) and Bot stands 100% passive!
+        for (int t = 0; t < 30; ++t)
+        {
+            data dIdle = Get_data(Input{});
+            CHECK(dIdle.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
+            CHECK(std::fabs(dIdle.entities[2].position.position.x - 1180.0f) < 1e-4f);
+            CHECK(std::fabs(dIdle.entities[2].position.position.y - 415.0f) < 1e-4f);
+            CHECK(std::fabs(dIdle.entities[1].position.position.x - 1850.0f) < 1e-4f);
+        }
+
+        // Grounded PLAYER at (1105, 265) presses SpikeLight (button 6) -> launches stationary ball over the net!
+        CHECK(Sim_SetEntityPosition(GameConfig::PLAYER, 1105.0f, SystemConfig::MIN_Y) == 1);
+        data dSpike = Get_data(InputWith({6}));
+        CHECK(dSpike.entities[2].ballTrajectory.speed > 0.0f);
+        CHECK(dSpike.entities[2].ballTrajectory.a < 0.0f);
+        CHECK(dSpike.entities[2].ballTrajectory.c > 489.0f);
+
+        // Step until ball bounces on floor and stateFrame counts down to Reset (0):
+        // score stays 0-0, stamina stays 40% (not auto-refilled), and PLAYER is NOT teleported back to 503 or clamped at 610!
+        bool reachedReset = false;
+        data dPost{};
+        for (int t = 0; t < 240; ++t)
+        {
+            dPost = Get_data(Input{});
+            if (dPost.entities[2].ballGameplayState.stateFrame == BallStateFrame::Reset)
+            {
+                reachedReset = true;
+                break;
+            }
+        }
+        CHECK(reachedReset);
+        CHECK(dPost.matchState.leftScore == 0 && dPost.matchState.rightScore == 0);
+        CHECK(dPost.entities[0].characterPresentation.staminaPercent == 40);
+        CHECK(std::fabs(dPost.entities[0].position.position.x - 1105.0f) < 1e-3f);
+
+        // PLAYER can walk freely past 9m in Reset during Tutorial Mode!
+        data dWalkInReset = Get_data(InputWith({2}));
+        CHECK(dWalkInReset.entities[0].position.position.x > 1107.0f);
+
+        // 4. Sim_LaunchTutorialBall passes through target (x1, y1) & activates TrySolvePlayerSpikeAssistSweetSpot when touchTeam == 0
+        Sim_SetMultiplierReality(1.0f);
+        CHECK(Sim_SetCharacterStaminaPercent(GameConfig::PLAYER, 100.0f) == 1);
+        CHECK(Sim_SetEntityPosition(GameConfig::PLAYER, 1020.0f, SystemConfig::MIN_Y) == 1);
+        CHECK(Sim_LaunchTutorialBall(900.0f, 520.0f, 1160.0f, 560.0f, 680.0f, 6.0f, 0, 6) == 1);
+
+        const auto& st   = SimulationRuntime::GetInstance().GetComponentStorage();
+        const auto* bTr  = st.ballTrajectoryPool.get(GameConfig::BALL);
+        const auto* bPos = st.ballPositionPool.get(GameConfig::BALL);
+        CHECK(bTr != nullptr && bPos != nullptr);
+        const auto evalY = [&](float x) {
+            const float dx = x + bTr->b;
+            return bTr->a * dx * dx + bTr->c;
+        };
+        CHECK(std::fabs(evalY(900.0f) - 520.0f) < 1e-2f);
+        CHECK(std::fabs(evalY(1160.0f) - 560.0f) < 1e-2f);
+        CHECK(std::fabs(bTr->c - 680.0f) < 1e-3f);
+        CHECK(std::fabs(bTr->speed - 6.0f) < 1e-3f);
+
+        float sweetCx = 0.0f, sweetCy = 0.0f, targetX = 0.0f;
+        int ticksSweet = 0;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, sweetCx, sweetCy, targetX, ticksSweet));
+
+        Sim_SetTutorialMode(0, 0, 0);
+        CHECK(Sim_GetTutorialMode() == 0);
+        Sim_Shutdown();
+        CHECK(Sim_GetTutorialMode() == 0);
+    }
+}
+
 int main(int argc, char** argv)
 {
     InputMapping& mapping = InputMapping::GetInstance();
@@ -3384,6 +4091,9 @@ int main(int argc, char** argv)
     TestBotJumpSpikeInterceptAndRandomStrike();
     TestSlowMoServeClampFloatServeAndConstantSlideContract();
     TestNetReachColliderAndStaminaType3Contract();
+    TestBottomNetCornerAndCloseSpikeNetDropContract();
+    TestWorldImpactPipelineAndSpikeAssistJumpContract();
+    TestStaminaFatigueProbabilisticGuardBreakAndTutorialAbiContract();
     CHECK(mapping.LoadFromString(kFormatB));
     if (argc >= 3 && std::string(argv[1]) == "--get-data")
         TestConfiguredGetDataJump(argv[2]);

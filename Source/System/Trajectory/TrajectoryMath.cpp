@@ -1,6 +1,7 @@
 #include "TrajectoryMath.h"
 #include "../../Config/Match/BigRect.h"
 #include "../../Config/Match/MatchObjectConfig.h"
+#include "../../ECSCore/ComponentStorage/ComponentStorage.h"
 #include <algorithm>
 #include <cmath>
 
@@ -425,6 +426,132 @@ BallTrajectoryComponent BuildGuardBreakShankTrajectory(const SimMath::Vec2& ball
     resolved.c     = finalC;
     resolved.speed = speed;
     return resolved;
+}
+
+bool TrySolvePlayerSpikeAssistSweetSpot(const ComponentStorage& storage,
+                                        float& outSweetBallCenterX,
+                                        float& outSweetBallCenterY,
+                                        float& outTargetPlayerX,
+                                        int& outTicksToSweet)
+{
+    outSweetBallCenterX = 0.0f;
+    outSweetBallCenterY = 0.0f;
+    outTargetPlayerX    = 0.0f;
+    outTicksToSweet     = 0;
+
+    if (!SystemConfig::g_enableSpikeAssist)
+        return false;
+
+    const auto* ballState  = storage.ballGameplayStatePool.get(ChunkConfig::DEFAULT_MATCH);
+    const auto* ballTraj   = storage.ballTrajectoryPool.get(GameConfig::BALL);
+    const auto* ballPos    = storage.ballPositionPool.get(GameConfig::BALL);
+    const auto* rallyState = storage.rallyStatePool.get(ChunkConfig::DEFAULT_MATCH);
+    const auto* matchState = storage.matchStatePool.get(ChunkConfig::DEFAULT_MATCH);
+    const auto* playerPos  = storage.characterPositionPool.get(GameConfig::PLAYER);
+    const auto* playerSize = storage.characterSizePool.get(GameConfig::PLAYER);
+
+    if (ballState == nullptr || ballTraj == nullptr || ballPos == nullptr ||
+        rallyState == nullptr || matchState == nullptr || playerPos == nullptr)
+    {
+        return false;
+    }
+
+    if (ballState->stateFrame != BallStateFrame::Alive ||
+        ballTraj->type != TrajectoryType::Parabolic ||
+        ballTraj->a >= -1e-7f ||
+        std::fabs(ballTraj->speed) <= 0.05f)
+    {
+        return false;
+    }
+
+    const bool isLeftTeamRallyBall = (rallyState->touchCount > 0u && rallyState->lastTouch < 3u);
+    const bool isLeftAttackServe   = (rallyState->touchCount == 0u && matchState->servingTeam == Team::LEFT);
+    if (!isLeftTeamRallyBall && !isLeftAttackServe)
+    {
+        return false;
+    }
+
+    // Require initialized player stats (preserves fail-fast zero-stats behavior when {0,0,0,0})
+    const float rawJumpStat  = storage.GetEffectiveCharacterJumpingStat(GameConfig::PLAYER);
+    const float rawSpeedStat = storage.GetEffectiveCharacterSpeedStat(GameConfig::PLAYER);
+    if (rawJumpStat <= 0.0f || rawSpeedStat <= 0.0f)
+    {
+        return false;
+    }
+
+    const float charW    = (playerSize != nullptr && playerSize->size.x > 0.0f) ? playerSize->size.x : 40.0f;
+    const float charH    = (playerSize != nullptr && playerSize->size.y > 0.0f) ? playerSize->size.y : 160.0f;
+    const float ballHalf = MatchObjectConfig::BallSize.x * 0.5f;
+    const float jumpStat = (rawJumpStat > 1.0f) ? rawJumpStat : SystemConfig::BASE_JUMP_STAT;
+
+    const float maxLift            = SystemConfig::ComputeMaxJumpDisplacementAboveMinYPx(jumpStat, charH);
+    const float idealPlayerY       = SystemConfig::MIN_Y + SystemConfig::SPIKE_ASSIST_TARGET_JUMP_RATIO * maxLift;
+    const float minUnlockPlayerY   = SystemConfig::MIN_Y + SystemConfig::MIN_SPIKE_HEIGHT_RATIO * maxLift;
+    const float shoulderOffsetY    = (0.5f + 0.005f * SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE) * charH;
+    const float minUnlockShoulderY = minUnlockPlayerY + shoulderOffsetY;
+
+    const float idealBallPosY    = idealPlayerY + shoulderOffsetY + SystemConfig::SPIKE_ASSIST_SWEET_DY_PX - ballHalf;
+    const float minValidBallPosY = minUnlockShoulderY - SystemConfig::SPIKE_ASSIST_MIN_BELOW_SHOULDER_PX - ballHalf;
+    if (ballTraj->c < minValidBallPosY + 4.0f)
+    {
+        return false;
+    }
+
+    const float sweetBallPosY    = std::min(idealBallPosY, ballTraj->c - 6.0f);
+    const float dxVertex         = std::sqrt(std::max(0.0f, (sweetBallPosY - ballTraj->c) / ballTraj->a));
+    const float sweetBallPosX    = -ballTraj->b + ((ballTraj->speed >= 0.0f) ? dxVertex : -dxVertex);
+    const float sweetBallCenterX = sweetBallPosX + ballHalf;
+    const float sweetBallCenterY = sweetBallPosY + ballHalf;
+
+    // Jump-adaptive capture timing window coupled to T_up(jumpStat)
+    const int jumpUpFrames      = std::max(1, SystemConfig::ComputeJumpUpFrames(jumpStat));
+    const float targetShoulderY = std::clamp(
+        sweetBallCenterY - SystemConfig::SPIKE_ASSIST_SWEET_DY_PX,
+        minUnlockShoulderY,
+        idealPlayerY + shoulderOffsetY);
+    const float targetJumpRatio = (maxLift > 1e-3f)
+                                      ? std::clamp((targetShoulderY - SystemConfig::MIN_Y - shoulderOffsetY) / maxLift,
+                                                   SystemConfig::MIN_SPIKE_HEIGHT_RATIO,
+                                                   SystemConfig::SPIKE_ASSIST_TARGET_JUMP_RATIO)
+                                      : SystemConfig::SPIKE_ASSIST_TARGET_JUMP_RATIO;
+    const float timeRatio      = (targetJumpRatio <= 0.80f)
+                                     ? (0.70f * (targetJumpRatio / 0.80f))
+                                     : (0.70f + 0.30f * ((targetJumpRatio - 0.80f) / 0.20f));
+    const float idealLeadTicks = std::max(4.0f, timeRatio * static_cast<float>(jumpUpFrames));
+    (void)idealLeadTicks;
+
+    const float minCaptureTicks = std::max(4.0f, 0.45f * static_cast<float>(jumpUpFrames));
+    const float maxCaptureTicks = static_cast<float>(jumpUpFrames + SystemConfig::JUMP_APEX_HANG_FRAMES) +
+                                  0.65f * static_cast<float>(jumpUpFrames);
+    const float ticksFloat = (sweetBallPosX - ballPos->position.x) / ballTraj->speed;
+    if (ticksFloat < minCaptureTicks || ticksFloat > maxCaptureTicks)
+    {
+        return false;
+    }
+
+    if (sweetBallCenterX < SystemConfig::MIN_X_LEFT + 30.0f || sweetBallCenterX > BigRect::NET_X + 12.0f)
+    {
+        return false;
+    }
+
+    float effectiveSweetDx = SystemConfig::SPIKE_ASSIST_SWEET_DX_PX;
+    if (sweetBallCenterY < minUnlockShoulderY)
+    {
+        const float dyBelow = minUnlockShoulderY - sweetBallCenterY;
+        effectiveSweetDx    = std::clamp(
+            std::max(SystemConfig::SPIKE_ASSIST_SWEET_DX_PX, dyBelow * 2.35f + 4.0f),
+            SystemConfig::SPIKE_ASSIST_SWEET_DX_PX,
+            SystemConfig::SPIKE_ASSIST_MAX_ADAPTIVE_DX_PX);
+    }
+
+    outSweetBallCenterX = sweetBallCenterX;
+    outSweetBallCenterY = sweetBallCenterY;
+    outTargetPlayerX    = std::clamp(
+        sweetBallCenterX - (0.5f * charW + effectiveSweetDx),
+        SystemConfig::MIN_X_LEFT,
+        SystemConfig::MAX_X_LEFT);
+    outTicksToSweet = std::max(1, static_cast<int>(std::lround(ticksFloat)));
+    return true;
 }
 
 float CalculateC(float v0, float decreaseCPercent)

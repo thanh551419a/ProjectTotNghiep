@@ -490,12 +490,14 @@ namespace SimSnapshotJson
         WriteTypeSchema<BallTrajectoryComponent>(w);
         WriteTypeSchema<CharacterActionState>(w);
         WriteTypeSchema<CharacterStatsComponent>(w);
+        WriteTypeSchema<WorldImpactComponent>(w);
         WriteTypeSchema<BallGamePlayState>(w);
         WriteTypeSchema<MatchState>(w);
         WriteTypeSchema<RallyState>(w);
         WriteTypeSchema<CharacterIntent>(w);
         WriteTypeSchema<BallIntent>(w);
         WriteTypeSchema<VelocityIntent>(w);
+        WriteTypeSchema<WorldImpactIntent>(w);
         w.EndArray();
 
         w.Key("enums");

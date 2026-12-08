@@ -81,14 +81,16 @@ inline void ResetRallyState(RallyState* rallyState)
 inline void ResolveRallyEnd(ComponentStorage* componentStorage, Team winnerTeam)
 {
     componentStorage->TriggerSlowMotion(0);
-    componentStorage->RefillAllCharacterStamina();
-    auto ballState = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
-
+    componentStorage->ClearAllWorldImpacts();
+    auto ballState  = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
     auto matchState = componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
-
     auto rallyState = componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
 
-    HandleMatchState(matchState, winnerTeam);
+    if (!componentStorage->IsTutorialScoreAndAutoResetFrozen())
+    {
+        componentStorage->RefillAllCharacterStamina();
+        HandleMatchState(matchState, winnerTeam);
+    }
 
     HandleBallState(ballState);
 

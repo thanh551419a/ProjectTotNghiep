@@ -105,7 +105,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
                 data, index, 7, SimMath::Size(SystemConfig::HEIGHT_PERCENT_CHANGE, SystemConfig::WIDTH_PERCENT_CHANGE));
 
             const float baseSpeed   = SystemConfig::BASE_SPEED_STAT;
-            const float statSpeed   = _componentStorage->GetCharacterSpeedStat(index);
+            const float statSpeed   = _componentStorage->GetEffectiveCharacterSpeedStat(index);
             const float moveSpeed   = SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
             MoveCharacterTowardLanding(_intentStorage, _componentStorage, index, ballState->landingX, moveSpeed);
 
@@ -130,7 +130,24 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
                     const float flightSpeedKmh = ComputeIncomingBallFlightSpeedKmh(incomingTraj, ball->position);
                     const float staminaDamage  = (std::fabs(flightSpeedKmh) / SystemConfig::STAMINA_BASE_SPEED_KMH) *
                                                  SystemConfig::STAMINA_BASE_DAMAGE;
-                    guardBroken = _componentStorage->ConsumeCharacterStamina(index, staminaDamage);
+                    (void)_componentStorage->ConsumeCharacterStamina(index, staminaDamage);
+
+                    const float postRatio   = _componentStorage->GetCharacterStaminaRatio01(index);
+                    const float breakChance = (postRatio >= SystemConfig::STAMINA_GUARD_BREAK_START_RATIO)
+                                                  ? 0.0f
+                                                  : std::clamp((SystemConfig::STAMINA_GUARD_BREAK_START_RATIO - postRatio) /
+                                                                   SystemConfig::STAMINA_GUARD_BREAK_START_RATIO,
+                                                               0.0f,
+                                                               1.0f);
+                    if (postRatio <= 1e-4f)
+                    {
+                        guardBroken = true;
+                    }
+                    else if (breakChance > 0.0f)
+                    {
+                        const float roll01 = static_cast<float>(std::rand() % 10000) / 10000.0f;
+                        guardBroken        = (roll01 < breakChance);
+                    }
                 }
 
                 if (guardBroken)

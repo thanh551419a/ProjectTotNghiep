@@ -332,14 +332,14 @@ void AIInputSystem::update()
 
     const auto& mapping       = InputMapping::GetInstance();
     const float baseSpeed     = SystemConfig::BASE_SPEED_STAT;
-    const float statSpeed     = _componentStorage->GetCharacterSpeedStat(GameConfig::OPPONENT_1);
+    const float statSpeed     = _componentStorage->GetEffectiveCharacterSpeedStat(GameConfig::OPPONENT_1);
     const float aiSpeed       = mapping.GetAISpeed() * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
     const float attackThreshold = SystemConfig::ScaleAIAttackHeightThreshold(mapping.GetAIAttackHeightThreshold());
 
     const SimMath::Size aiSize = (AI1SizeComp != nullptr)
                                      ? AI1SizeComp->size
                                      : SimMath::Size(40.0f, 1.5f * SystemConfig::PIXELS_PER_METER);
-    const float aiJumpStat     = _componentStorage->GetCharacterJumpingStat(GameConfig::OPPONENT_1);
+    const float aiJumpStat     = _componentStorage->GetEffectiveCharacterJumpingStat(GameConfig::OPPONENT_1);
     const float jumpUpSec      = SystemConfig::ComputeJumpUpDurationSeconds(aiJumpStat);
     const float jumpUpTicks    = jumpUpSec * static_cast<float>(SystemConfig::TICK_RATE);
     const float totalLift      = SystemConfig::ComputeMaxJumpDisplacementAboveMinYPx(aiJumpStat, aiSize.y);

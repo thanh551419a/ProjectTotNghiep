@@ -62,6 +62,9 @@ void SimulationRuntime::EmitInitialDiagnostics(const char* reason)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #endif
 #include <filesystem>
@@ -167,6 +170,7 @@ bool SimulationRuntime::Initialize(const char* configJsonPath)
         }
     }
 
+    _storage.ClearTutorialMode();
     _storage.InitComponent();
     UpdateCharacterAirborneState(_storage);
     _intentStorage.clear();
@@ -180,6 +184,7 @@ bool SimulationRuntime::Initialize(const char* configJsonPath)
     _updateCharacterActionStateSystem =
         std::make_unique<UpdateCharacterActionStateSystem>(&_storage);
     _jumpStartSystem = std::make_unique<JumpStartSystem>(&_intentStorage, &_storage);
+    _worldImpactIntentSystem = std::make_unique<WorldImpactIntentSystem>(&_intentStorage, &_storage);
     _updateTrajectoryFromIntent  = std::make_unique<UpdateTrajectoryFromIntent>(&_intentStorage, &_storage);
     _updateTrajectoryByCollision = std::make_unique<UpdateTrajectoryByCollision>(&_intentStorage, &_storage);
     _legacyUpdateTrajectory      = std::make_unique<UpdateTrajectory>(&_intentStorage, &_storage);
@@ -370,12 +375,13 @@ void SimulationRuntime::Update(float dt)
         _intentsProducedByTick = static_cast<int64_t>(tick);
         _framePreparationSystem->update();
         _playerInputSystem->update(dt, _currentInput);
-        if (MatchRuleConfig::ENABLE_BOT)
+        if (MatchRuleConfig::ENABLE_BOT && !_storage.IsTutorialBotDisabled())
         {
             _aiInputSystem->update();
         }
         _updateCharacterActionStateSystem->update(dt * 1000.0f);
         _jumpStartSystem->update(dt);
+        _worldImpactIntentSystem->update();
         ObjectData* legacyData = GetPositionData(&_storage);
         _legacyUpdateTrajectory->update(legacyData, dt, nullptr);
         _velocityIntentSystem->update(dt, legacyData);
@@ -408,7 +414,7 @@ void SimulationRuntime::Update(float dt)
     // 3. Input processing -> intents
     _diag.RunSystem(tick, order++, "PlayerInputSystem", view, [&] { _playerInputSystem->update(dt, _currentInput); });
 
-    if (MatchRuleConfig::ENABLE_BOT)
+    if (MatchRuleConfig::ENABLE_BOT && !_storage.IsTutorialBotDisabled())
     {
         _diag.RunSystem(tick, order++, "AIInputSystem", view, [&] { _aiInputSystem->update(); });
     }
@@ -417,8 +423,9 @@ void SimulationRuntime::Update(float dt)
     _diag.RunSystem(tick, order++, "UpdateCharacterActionStateSystem", view,
                     [&] { _updateCharacterActionStateSystem->update(dt * 1000.0f); });
 
-    // 5. Jump initiation
+    // 5. Jump initiation & WorldImpact intent consumption
     _diag.RunSystem(tick, order++, "JumpStartSystem", view, [&] { _jumpStartSystem->update(dt); });
+    _diag.RunSystem(tick, order++, "WorldImpactIntentSystem", view, [&] { _worldImpactIntentSystem->update(); });
 
     // 6. Ball trajectory & collision physics (body of UpdateTrajectory::update)
     ObjectData* data = nullptr;
@@ -575,11 +582,13 @@ void SimulationRuntime::Shutdown()
     _aiInputSystem.reset();
     _updateCharacterActionStateSystem.reset();
     _jumpStartSystem.reset();
+    _worldImpactIntentSystem.reset();
     _updateTrajectoryFromIntent.reset();
     _updateTrajectoryByCollision.reset();
     _legacyUpdateTrajectory.reset();
     _velocityIntentSystem.reset();
     _gameRuleEvaluationSystem.reset();
+    _storage.ClearTutorialMode();
     _storage.Reset();
     _storage.ClearCharacterStats();
     _intentStorage.clear();
@@ -590,4 +599,151 @@ void SimulationRuntime::Shutdown()
         _diag.Lifecycle("shutdown", _frameNumber);
     }
     _diag.Close();
+}
+
+void SimulationRuntime::SetTutorialMode(bool enabled, bool disableBot, bool freezeScoreAndAutoReset)
+{
+    _storage.SetTutorialMode(enabled, disableBot, freezeScoreAndAutoReset);
+    ++_stateVersion;
+}
+
+bool SimulationRuntime::SetTutorialBallStationary(float ballPosX, float ballPosY, int32_t touchTeam)
+{
+    if (!_initialized)
+        return false;
+
+    auto* ballPos    = _storage.GetBallPositionPool().get(GameConfig::BALL);
+    auto* ballTraj   = _storage.GetBallTrajectoryPool().get(GameConfig::BALL);
+    auto* ballState  = _storage.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+    auto* rallyState = _storage.GetRallyStatePool().get(DEFAULT_MATCH);
+    if (!ballPos || !ballTraj || !ballState || !rallyState)
+        return false;
+
+    const float safeY      = std::max(SystemConfig::MIN_Y + 1.0f, ballPosY);
+    ballPos->position      = SimMath::Vec2(ballPosX, safeY);
+    ballTraj->type         = TrajectoryType::Parabolic;
+    ballTraj->a            = 0.0f;
+    ballTraj->b            = 0.0f;
+    ballTraj->c            = safeY;
+    ballTraj->speed        = 0.0f;
+    ballState->stateFrame  = BallStateFrame::Alive;
+    ballState->landingX    = ballPosX;
+    rallyState->touchCount = 1u;
+    rallyState->lastTouch  = (touchTeam == 0) ? GameConfig::TEAMMATE_1 : GameConfig::OPPONENT_1;
+
+    _storage.SetLastBallAction(ActionState::None, BallStateFrame::Alive);
+    _storage.TriggerSlowMotion(0);
+    _storage.SetPreparingAttackServe(false);
+    _storage.ClearWorldImpactForEntity(GameConfig::PLAYER);
+    ++_stateVersion;
+    return true;
+}
+
+bool SimulationRuntime::LaunchTutorialBall(float startPosX,
+                                           float startPosY,
+                                           float targetPosX,
+                                           float targetPosY,
+                                           float apexC,
+                                           float speedAbsPxPerTick,
+                                           int32_t touchTeam,
+                                           int32_t lastActionCode)
+{
+    if (!_initialized)
+        return false;
+
+    auto* ballPos    = _storage.GetBallPositionPool().get(GameConfig::BALL);
+    auto* ballTraj   = _storage.GetBallTrajectoryPool().get(GameConfig::BALL);
+    auto* ballState  = _storage.GetBallGameplayStatePool().get(DEFAULT_MATCH);
+    auto* rallyState = _storage.GetRallyStatePool().get(DEFAULT_MATCH);
+    if (!ballPos || !ballTraj || !ballState || !rallyState)
+        return false;
+
+    const float safeStartY  = (std::max)(SystemConfig::MIN_Y + 2.0f, startPosY);
+    const float safeTargetY = (std::max)(SystemConfig::MIN_Y, targetPosY);
+    const float finalC      = (std::max)(apexC, (std::max)(safeStartY + 8.0f, safeTargetY + 8.0f));
+    float dxTotal           = targetPosX - startPosX;
+    if (std::fabs(dxTotal) < 4.0f)
+    {
+        dxTotal = (dxTotal >= 0.0f) ? 4.0f : -4.0f;
+    }
+    const float dir        = (dxTotal >= 0.0f) ? 1.0f : -1.0f;
+    const float u0         = std::sqrt(std::max(0.0f, finalC - safeStartY));
+    const float u1         = std::sqrt(std::max(0.0f, finalC - safeTargetY));
+    const float denom      = std::max(1e-4f, u0 + u1);
+    const float xVertex    = startPosX + dir * (std::fabs(dxTotal) * u0 / denom);
+    const float finalB     = -xVertex;
+    const float finalA     = -((u0 + u1) * (u0 + u1)) / (dxTotal * dxTotal);
+    const float finalSpeed = dir * std::max(0.2f, std::fabs(speedAbsPxPerTick));
+
+    ballPos->position     = SimMath::Vec2(startPosX, safeStartY);
+    ballTraj->type        = TrajectoryType::Parabolic;
+    ballTraj->speed       = finalSpeed;
+    ballTraj->a           = finalA;
+    ballTraj->b           = finalB;
+    ballTraj->c           = finalC;
+    ballState->stateFrame = BallStateFrame::Alive;
+    UpdateLandingX(&_storage);
+
+    const int clampedAct = std::clamp(static_cast<int>(lastActionCode), 0, 9);
+    _storage.SetLastBallAction(static_cast<ActionState>(clampedAct), BallStateFrame::Alive);
+    rallyState->touchCount = 1u;
+    rallyState->lastTouch  = (touchTeam == 0) ? GameConfig::TEAMMATE_1 : GameConfig::OPPONENT_1;
+
+    _storage.TriggerSlowMotion(0);
+    _storage.SetPreparingAttackServe(false);
+    _storage.ClearWorldImpactForEntity(GameConfig::PLAYER);
+    ++_stateVersion;
+    return true;
+}
+
+bool SimulationRuntime::SetEntityPosition(uint32_t entityId, float posX, float posY)
+{
+    if (!_initialized)
+        return false;
+
+    const float safeY = std::max(SystemConfig::MIN_Y, posY);
+    if (entityId < static_cast<uint32_t>(ChunkConfig::CHARACTER_PER_MATCH))
+    {
+        auto* pos = _storage.GetCharacterPositionPool().get(entityId);
+        if (!pos)
+            return false;
+        pos->position = SimMath::Vec2(posX, safeY);
+        if (safeY <= SystemConfig::MIN_Y + 0.1f)
+        {
+            if (auto* jumpUp = _storage.GetJumpUpFramePool().get(entityId))
+            {
+                jumpUp->remainingFrames = 0;
+                jumpUp->jumpUpTime      = 0.0f;
+                jumpUp->apexHangTime    = 0.0f;
+            }
+            if (auto* airborne = _storage.GetCharacterAirborneStatePool().get(entityId))
+            {
+                airborne->status = AirborneState::Grounded;
+            }
+            _storage.ClearWorldImpactForEntity(entityId);
+            _storage.ClearSlideState(static_cast<int>(entityId));
+        }
+        ++_stateVersion;
+        return true;
+    }
+    if (entityId == GameConfig::BALL)
+    {
+        auto* bPos = _storage.GetBallPositionPool().get(GameConfig::BALL);
+        if (!bPos)
+            return false;
+        bPos->position = SimMath::Vec2(posX, safeY);
+        ++_stateVersion;
+        return true;
+    }
+    return false;
+}
+
+bool SimulationRuntime::SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent)
+{
+    if (!_initialized)
+        return false;
+    if (!_storage.SetCharacterStaminaPercent(static_cast<int>(entityId), staminaPercent))
+        return false;
+    ++_stateVersion;
+    return true;
 }

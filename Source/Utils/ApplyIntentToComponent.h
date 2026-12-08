@@ -5,6 +5,7 @@
 #include "../ECSCore/Components/JumpUpFrameComponent.h"
 #include "../Config/Match/MatchObjectConfig.h"
 #include "../System/Trajectory/TrajectoryMath.h"
+#include "../System/Trajectory/UpdateTrajectoryByCollision.h"
 #include "../Utils/AABB.h"
 #include <algorithm>
 #include <fstream>
@@ -108,7 +109,7 @@ inline void ApplyJumpFrames(IntentStorage* intentStorage, ComponentStorage* comp
         const float timePerFrame = SystemConfig::TIME_PER_FRAME;
         if (jumpUpFrame->jumpUpTime > 0.0f)
         {
-            const float jumping             = componentStorage->GetCharacterJumpingStat(e);
+            const float jumping             = componentStorage->GetEffectiveCharacterJumpingStat(e);
             SizeComponent* size             = sizePool.get(e);
             const float charHeight          = (size != nullptr) ? size->size.y : (2.0f * SystemConfig::PIXELS_PER_METER);
             const float totalUpwardDistance = SystemConfig::ComputeMaxJumpDisplacementAboveMinYPx(jumping, charHeight);
@@ -209,42 +210,24 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
     {
         servingEntity = matchState->rightServingEntity;
     }
-    auto& characterIntentPool = intentStorage->GetCharacterIntentPool();
-    // lay toan bo entity co trong CharacterIntentPool
-    auto entitiesInCIP = characterIntentPool.entities();
-    for (size_t i = 0; i < entitiesInCIP.size(); ++i)
-    {
-        Entity entity                 = entitiesInCIP[i];
-        const CharacterIntent& intent = characterIntentPool.components()[i];
-        PositionComponent* pos        = posPool.get(entity);
-        bool hasEvent                    = true;
-        if (!pos)
-            continue;
-        // ===== APPLY LOGIC TỐI THIỂU =====
-        if (pos->position.y > SystemConfig::MIN_Y)
-            pos->position.x += intent.moveX / 2;
-        else
-        {
-            pos->position.x += intent.moveX;
-        }
-        // if (pos->position.y > SystemConfig::MIN_Y) // dang o tren khong trung
-        //{
+    auto& characterIntentPool   = intentStorage->GetCharacterIntentPool();
+    auto& worldImpactIntentPool = intentStorage->GetWorldImpactIntentPool();
 
-        //    pos->position.x += -1*(intent.moveX / abs(intent.moveX)) * SystemConfig::SPEED/2;  // giam toc do di
-        //    chuyen tren khong trung
-        //}
+    auto clampCharacterHorizontalX = [&](Entity entity, PositionComponent* pos, bool& hasEvent) {
         // Clamp cho cả trạng thái bóng đang bay (Alive = -1) lẫn khi bóng đang lăn chờ Reset (stateFrame > 0)
         // để nhân vật không bao giờ đi xuyên qua lưới sang sân đối phương trong lúc chờ Reset.
         // Đặc biệt ở Phase 2 của Attack Serve (stateFrame == Alive && rallyState->touchCount == 0):
         // - Nếu cầu thủ phát bóng đang nhảy trên không (pos->position.y > MIN_Y): cho phép bay vượt qua vạch 9m vào trong sân [MIN_X_LEFT, MAX_X_LEFT].
         // - Nếu cầu thủ phát bóng đang chạm đất (pos->position.y <= MIN_Y) khi chưa chạm bóng (touchCount == 0): giới hạn ở ngoài vạch 9m [MIN_X_LEFT, LEFT_9M_LINE_X]
         //   (và nếu nhảy vào sân đánh trượt rồi rơi xuống đất khi touchCount == 0 thì tự động giật về mép ngoài vạch 9m = LEFT_9M_LINE_X).
+        const bool tutorialFreeWalk = componentStorage->IsTutorialScoreAndAutoResetFrozen();
         if (BallGameplayState->stateFrame != Reset)
         {
             if (entity < ChunkConfig::CHARACTER_PER_MATCH / 2)
             {
                 float maxXLeft = SystemConfig::MAX_X_LEFT;
-                if (BallGameplayState->stateFrame == BallStateFrame::Alive &&
+                if (!tutorialFreeWalk &&
+                    BallGameplayState->stateFrame == BallStateFrame::Alive &&
                     rallyState != nullptr && rallyState->touchCount == 0 &&
                     matchState != nullptr && matchState->servingTeam == Team::LEFT &&
                     entity == GameConfig::PLAYER && pos->position.y <= SystemConfig::MIN_Y)
@@ -261,7 +244,8 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
             else
             {
                 float minXRight = SystemConfig::MIN_X_RIGHT;
-                if (BallGameplayState->stateFrame == BallStateFrame::Alive &&
+                if (!tutorialFreeWalk &&
+                    BallGameplayState->stateFrame == BallStateFrame::Alive &&
                     rallyState != nullptr && rallyState->touchCount == 0 &&
                     matchState != nullptr && matchState->servingTeam == Team::RIGHT &&
                     entity == GameConfig::OPPONENT_1 && pos->position.y <= SystemConfig::MIN_Y)
@@ -278,33 +262,26 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
         }
         else
         {
-            ///*if (entity == servingEntity)
-            //{*/
-            //    // Người phát
-            //    if (matchState->servingTeam == Team::LEFT)
-            //    {  
-            //        pos->position.x = clampf(SystemConfig::MIN_X_LEFT, pos->position.x, BigRect::LEFT_9M_LINE_X);
-            //    }
-            //    else
-            //    {
-            //        pos->position.x = clampf(BigRect::RIGHT_9M_LINE_X, pos->position.x, SystemConfig::MAX_X_RIGHT);
-            //    }
-            ////}
-            ////else
-            ////{
-            ////    // Các người còn lại
-            ////    if (entity < ChunkConfig::CHARACTER_PER_MATCH / 2)
-            ////    {
-            ////        pos->position.x = clampf(BigRect::LEFT_9M_LINE_X, pos->position.x, BigRect::NET_X);
-            ////    }
-            ////    else
-            ////    {
-            ////        pos->position.x = clampf(BigRect::NET_X, pos->position.x, BigRect::RIGHT_9M_LINE_X);
-            ////    }
-            ////}
             if (BallGameplayState->stateFrame == Reset)
             {
-                if (matchState->servingTeam == Team::LEFT)
+                if (tutorialFreeWalk)
+                {
+                    if (entity < ChunkConfig::CHARACTER_PER_MATCH / 2)
+                    {
+                        float temp = ::clampf(SystemConfig::MIN_X_LEFT, pos->position.x, SystemConfig::MAX_X_LEFT);
+                        if (temp != pos->position.x)
+                            hasEvent = false;
+                        pos->position.x = temp;
+                    }
+                    else
+                    {
+                        float temp = ::clampf(SystemConfig::MIN_X_RIGHT, pos->position.x, SystemConfig::MAX_X_RIGHT);
+                        if (temp != pos->position.x)
+                            hasEvent = false;
+                        pos->position.x = temp;
+                    }
+                }
+                else if (matchState->servingTeam == Team::LEFT)
                 {
                     if (entity == GameConfig::PLAYER)
                     {
@@ -353,6 +330,26 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
                 }
             }
         }
+    };
+
+    // lay toan bo entity co trong CharacterIntentPool
+    auto entitiesInCIP = characterIntentPool.entities();
+    for (size_t i = 0; i < entitiesInCIP.size(); ++i)
+    {
+        Entity entity                 = entitiesInCIP[i];
+        const CharacterIntent& intent = characterIntentPool.components()[i];
+        PositionComponent* pos        = posPool.get(entity);
+        bool hasEvent                 = true;
+        if (!pos)
+            continue;
+
+        const float charDx            = (pos->position.y > SystemConfig::MIN_Y) ? (intent.moveX * 0.5f) : intent.moveX;
+        const WorldImpactIntent* wInt = worldImpactIntentPool.get(entity);
+        const float worldDx           = (wInt != nullptr) ? wInt->dx : 0.0f;
+        pos->position.x += (charDx + worldDx);
+
+        clampCharacterHorizontalX(entity, pos, hasEvent);
+
         if (hasEvent && logFile && logFile->is_open())
         {
             auto* playerPos   = posPool.get(GameConfig::PLAYER);
@@ -379,6 +376,24 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
         }
     }
 
+    // Apply WorldImpactIntent.dx for entities that have no CharacterIntent this tick
+    const auto& wiEntities = worldImpactIntentPool.entities();
+    const auto& wiComps    = worldImpactIntentPool.components();
+    for (size_t i = 0; i < wiEntities.size(); ++i)
+    {
+        const Entity entity = wiEntities[i];
+        if (characterIntentPool.has(entity))
+            continue;
+        if (std::fabs(wiComps[i].dx) <= 1e-6f)
+            continue;
+        PositionComponent* pos = posPool.get(entity);
+        if (!pos)
+            continue;
+        bool dummyHasEvent = true;
+        pos->position.x += wiComps[i].dx;
+        clampCharacterHorizontalX(entity, pos, dummyHasEvent);
+    }
+
     // ===================== SLIDE PHASE 1: AUTONOMOUS HORIZONTAL SLIDE =====================
     // PlayerInputSystem locks input during ActionState::Slide cooldown, so Phase 1 movement runs here
     // using the latched slide direction and exact court horizontal clamps.
@@ -399,16 +414,19 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
         if (slideDir == 0)
             continue;
 
-        const float slideSpeed = SystemConfig::SLIDE_STEP_SPEED_PX;
+        const float slideSpeed = SystemConfig::SLIDE_STEP_SPEED_PX *
+                                 componentStorage->GetCharacterSpeedFatigueMultiplier(e);
+        const bool tutorialFreeWalk = componentStorage->IsTutorialScoreAndAutoResetFrozen();
 
         pos->position.x += static_cast<float>(slideDir) * slideSpeed;
 
-        if (BallGameplayState->stateFrame != Reset)
+        if (BallGameplayState->stateFrame != Reset || tutorialFreeWalk)
         {
             if (e < ChunkConfig::CHARACTER_PER_MATCH / 2)
             {
                 float maxXLeft = SystemConfig::MAX_X_LEFT;
-                if (BallGameplayState->stateFrame == BallStateFrame::Alive &&
+                if (!tutorialFreeWalk &&
+                    BallGameplayState->stateFrame == BallStateFrame::Alive &&
                     rallyState != nullptr && rallyState->touchCount == 0 &&
                     matchState != nullptr && matchState->servingTeam == Team::LEFT &&
                     e == GameConfig::PLAYER && pos->position.y <= SystemConfig::MIN_Y)
@@ -420,7 +438,8 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
             else
             {
                 float minXRight = SystemConfig::MIN_X_RIGHT;
-                if (BallGameplayState->stateFrame == BallStateFrame::Alive &&
+                if (!tutorialFreeWalk &&
+                    BallGameplayState->stateFrame == BallStateFrame::Alive &&
                     rallyState != nullptr && rallyState->touchCount == 0 &&
                     matchState != nullptr && matchState->servingTeam == Team::RIGHT &&
                     e == GameConfig::OPPONENT_1 && pos->position.y <= SystemConfig::MIN_Y)
@@ -446,35 +465,47 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
 }
 inline void ApplyVerticalVelocity(IntentStorage* intentStorage, ComponentStorage* componentStorage)
 {
-    auto& posPool           = componentStorage->GetCharacterPositionPool();
-    auto velocityIntentPool = intentStorage->GetVelocityIntentPool();
-    const auto& entities1   = velocityIntentPool.entities();
-    const auto& intents1    = velocityIntentPool.components();
-    auto* ballState         = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
-    auto* matchState        = componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
-    auto* rallyState        = componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
-    // if(intents1.size()) AXLOG("có chạy vào apply intent  , số lượng intent=%zu", intents1.size());
+    auto& posPool               = componentStorage->GetCharacterPositionPool();
+    auto& velocityIntentPool    = intentStorage->GetVelocityIntentPool();
+    auto& worldImpactIntentPool = intentStorage->GetWorldImpactIntentPool();
+    const auto& entities1       = velocityIntentPool.entities();
+    const auto& intents1        = velocityIntentPool.components();
+    auto* ballState             = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
+    auto* matchState            = componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
+    auto* rallyState            = componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
     for (size_t i = 0; i < intents1.size(); ++i)
     {
         Entity entity                = entities1[i];
         const VelocityIntent& intent = intents1[i];
-        if (i == 0)
-        {
-            //AXLOG("Intent cua entity=%d => vx=%.2f vy=%.2f", entity, intent.vx, intent.vy);
-        }
-        // AXLOG("VelocityIntent => vx=%.2f vy=%.2f", intent.vx, intent.vy);
-        PositionComponent* pos = posPool.get(entity);  // lấy tọa độ
+        PositionComponent* pos       = posPool.get(entity);
         if (!pos)
             continue;
 
-        // ===== APPLY LOGIC TỐI THIỂU =====
-        pos->position.y = std::max(SystemConfig::MIN_Y, pos->position.y + intent.vy);
+        const WorldImpactIntent* wInt = worldImpactIntentPool.get(entity);
+        const float worldDy           = (wInt != nullptr) ? wInt->dy : 0.0f;
+        pos->position.y               = std::max(SystemConfig::MIN_Y, pos->position.y + intent.vy + worldDy);
+    }
+
+    const auto& wiEntities = worldImpactIntentPool.entities();
+    const auto& wiComps    = worldImpactIntentPool.components();
+    for (size_t i = 0; i < wiEntities.size(); ++i)
+    {
+        const Entity entity = wiEntities[i];
+        if (velocityIntentPool.has(entity))
+            continue;
+        if (std::fabs(wiComps[i].dy) <= 1e-6f)
+            continue;
+        PositionComponent* pos = posPool.get(entity);
+        if (!pos)
+            continue;
+        pos->position.y = std::max(SystemConfig::MIN_Y, pos->position.y + wiComps[i].dy);
     }
 
     // Nếu cầu thủ phát bóng nhảy từ ngoài vạch 9m vào sân trong lúc bóng tung lên (stateFrame == Alive && touchCount == 0)
     // nhưng đánh trượt và rơi chạm đất (pos.y <= MIN_Y khi touchCount == 0), lập tức đẩy nhân vật về mép ngoài vạch 9m (650.0f)
     // ngay cả khi frame chạm đất không có input di chuyển ngang (intent == None).
-    if (ballState != nullptr && ballState->stateFrame == BallStateFrame::Alive &&
+    if (!componentStorage->IsTutorialScoreAndAutoResetFrozen() &&
+        ballState != nullptr && ballState->stateFrame == BallStateFrame::Alive &&
         rallyState != nullptr && rallyState->touchCount == 0 && matchState != nullptr)
     {
         if (matchState->servingTeam == Team::LEFT)
@@ -543,7 +574,6 @@ inline float max(float a, float b) {
 }
 inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
 {
-
     auto& trajectoryPool = componentStorage->GetBallTrajectoryPool();
     auto& positionPool   = componentStorage->GetBallPositionPool();
 
@@ -551,118 +581,102 @@ inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
     auto ball       = positionPool.get(GameConfig::BALL);
     if (trajectory->a == 0)
         return;
-    PositionComponent oldPos = *ball;
-    PositionComponent newPos = oldPos;
 
-    newPos.position.x += trajectory->speed;
-    const float rawY     = trajectory->a * sqr(newPos.position.x + trajectory->b) + trajectory->c;
-    const bool hitGround = (rawY <= SystemConfig::MIN_Y);
+    const PositionComponent oldPos = *ball;
+    const float oldX               = oldPos.position.x;
+    const float oldY               = oldPos.position.y;
+    const float rawX               = oldX + trajectory->speed;
+    const auto evalUnclampedY      = [&](float x) -> float {
+        return trajectory->a * sqr(x + trajectory->b) + trajectory->c;
+    };
+    const float rawY    = evalUnclampedY(rawX);
+    const float totalDx = std::fabs(rawX - oldX);
 
-    if (hitGround && oldPos.position.y > SystemConfig::MIN_Y)
+    // 1. Candidate Floor Time-of-Impact tFloor in [0, 1] (or > 1 if rawY > MIN_Y)
+    const bool crossesFloor = (rawY <= SystemConfig::MIN_Y);
+    float xFloor            = rawX;
+    float tFloor            = 2.0f;
+    if (crossesFloor)
     {
-        newPos.position.x = CalculateXAtY(trajectory->a, trajectory->b, trajectory->c,
-                                          SystemConfig::MIN_Y, oldPos.position.x, newPos.position.x);
-    }
-    newPos.position.y = std::max(rawY, SystemConfig::MIN_Y);
-
-    // Unified swept parabola-vs-net collision:
-    // Expanded net X-bounds in bottom-left ball coordinates: [minNetBallX, maxNetBallX] = [netLeft - ballW, netRight].
-    const float minNetBallX = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.width;
-    const float maxNetBallX = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width;
-    const float netTop      = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
-    constexpr float kNetOverlapEps = 0.05f;
-    constexpr float kMaxSideTopGap = 0.20f;
-
-    const float segMinX = std::min(oldPos.position.x, newPos.position.x);
-    const float segMaxX = std::max(oldPos.position.x, newPos.position.x);
-
-    CollisionFace face = CollisionFace::None;
-    float enterX = oldPos.position.x;
-    float exitX  = newPos.position.x;
-
-    if (segMaxX >= minNetBallX && segMinX <= maxNetBallX)
-    {
-        if (newPos.position.x >= oldPos.position.x)
+        if (oldY > SystemConfig::MIN_Y)
         {
-            enterX = std::max(oldPos.position.x, minNetBallX);
-            exitX  = std::min(newPos.position.x, maxNetBallX);
+            xFloor = CalculateXAtY(trajectory->a, trajectory->b, trajectory->c, SystemConfig::MIN_Y, oldX, rawX);
+            tFloor = (totalDx > 1e-6f) ? std::clamp(std::fabs(xFloor - oldX) / totalDx, 0.0f, 1.0f) : 0.0f;
         }
         else
         {
-            enterX = std::min(oldPos.position.x, maxNetBallX);
-            exitX  = std::max(newPos.position.x, minNetBallX);
+            xFloor = rawX;
+            tFloor = 0.0f;
         }
+    }
 
-        const auto evalClampedY = [&](float x) -> float {
-            return std::max(SystemConfig::MIN_Y, trajectory->a * sqr(x + trajectory->b) + trajectory->c);
-        };
+    // 2. Candidate Swept-Net Time-of-Impact tNet in [0, 1] against [minNetBallX, maxNetBallX] x [MIN_Y, netTop]
+    const float minNetBallX        = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.width;
+    const float maxNetBallX        = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width;
+    const float netTop             = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+    constexpr float kNetOverlapEps = 0.05f;
 
-        const float yAtEnter  = evalClampedY(enterX);
-        const float yAtExit   = evalClampedY(exitX);
+    const float segMinX = std::min(oldX, rawX);
+    const float segMaxX = std::max(oldX, rawX);
+
+    CollisionFace netFace = CollisionFace::None;
+    float netContactX     = rawX;
+    float netContactY     = rawY;
+    float tNet            = 2.0f;
+
+    if (segMaxX >= minNetBallX && segMinX <= maxNetBallX)
+    {
+        const float enterX = (rawX >= oldX) ? std::max(oldX, minNetBallX) : std::min(oldX, maxNetBallX);
+        const float exitX  = (rawX >= oldX) ? std::min(rawX, maxNetBallX) : std::max(rawX, minNetBallX);
+
+        const float yAtEnter  = evalUnclampedY(enterX);
+        const float yAtExit   = evalUnclampedY(exitX);
         const float minYInNet = std::min(yAtEnter, yAtExit);
 
         if (minYInNet <= netTop)
         {
-            // Top collision ONLY if ball approached from at/above netTop AND remained >= netTop
-            // at the horizontal entry X into [minNetBallX, maxNetBallX], guaranteeing x_top lies inside the net AABB.
-            if (oldPos.position.y >= netTop && yAtEnter >= netTop)
+            if (oldY >= netTop && yAtEnter >= netTop)
             {
-                face = CollisionFace::Top;
+                // Ascending away after a previous netTop bounce -> not a new Top collision
+                if (!(rawY >= netTop && rawY >= oldY))
+                {
+                    const float rawTopX = CalculateXAtY(trajectory->a, trajectory->b, trajectory->c, netTop, enterX, exitX);
+                    netFace     = CollisionFace::Top;
+                    netContactX = std::clamp(rawTopX, minNetBallX + kNetOverlapEps, maxNetBallX - kNetOverlapEps);
+                    netContactY = netTop;
+                    tNet        = (totalDx > 1e-6f) ? std::clamp(std::fabs(rawTopX - oldX) / totalDx, 0.0f, 1.0f) : 0.0f;
+                }
             }
-            else
+            else if (yAtEnter > SystemConfig::MIN_Y)
             {
-                face = CollisionFace::Side;
+                // Ball entered net side strictly above the floor (yAtEnter > MIN_Y)
+                netFace     = CollisionFace::Side;
+                netContactX = enterX;
+                netContactY = yAtEnter;
+                tNet        = (totalDx > 1e-6f) ? std::clamp(std::fabs(enterX - oldX) / totalDx, 0.0f, 1.0f) : 0.0f;
             }
         }
     }
 
-    switch (face)
+    // 3. Case A: Net hit occurs strictly before floor hit (tNet < tFloor and netContactY > MIN_Y)
+    //    Resolve net collision immediately and skip ground bounce!
+    if (netFace != CollisionFace::None && tNet < tFloor && netContactY > SystemConfig::MIN_Y)
     {
-    case CollisionFace::Top:
-    {
-        // If ball already bounced from netTop and is ascending away, do not pull back to netTop
-        if (newPos.position.y >= netTop && newPos.position.y >= oldPos.position.y)
-        {
-            break;
-        }
-        const float rawTopX =
-            CalculateXAtY(trajectory->a, trajectory->b, trajectory->c, netTop, enterX, exitX);
-        newPos.position.x = std::clamp(rawTopX, minNetBallX + kNetOverlapEps, maxNetBallX - kNetOverlapEps);
-        newPos.position.y = netTop;
-        break;
+        const float oldCenterX   = oldX + MatchObjectConfig::BallSize.width * 0.5f;
+        const float netCenterX   = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width * 0.5f;
+        const bool fromLeftSide  = (trajectory->speed > 0.0f) ||
+                                   (trajectory->speed == 0.0f && oldCenterX <= netCenterX);
+        ResolveNetCollisionResponse(componentStorage, netFace, netContactX, netContactY, fromLeftSide);
+        return;
     }
 
-    case CollisionFace::Side:
-    {
-        const float oldCenterX = oldPos.position.x + MatchObjectConfig::BallSize.width * 0.5f;
-        const float netCenterX = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width * 0.5f;
-        const bool fromLeft    = (trajectory->speed > 0.0f) ||
-                                 (trajectory->speed == 0.0f && oldCenterX <= netCenterX);
-        if (fromLeft)
-        {
-            newPos.position.x = minNetBallX + kNetOverlapEps;
-        }
-        else
-        {
-            newPos.position.x = maxNetBallX - kNetOverlapEps;
-        }
+    // 4. Case B: Unobstructed flight or floor hit first (tFloor <= tNet, including exact bottom corner y <= MIN_Y)
+    PositionComponent newPos = oldPos;
+    newPos.position.x        = crossesFloor ? xFloor : rawX;
+    newPos.position.y        = std::max(rawY, SystemConfig::MIN_Y);
+    ball->position           = newPos.position;
 
-        // Evaluate trajectory Y at side contact X and keep overlapTop >= kMaxSideTopGap > kNetOverlapEps
-        // so Step 6 GetCollisionFace (overlapTop <= overlapSide) deterministically classifies Side.
-        const float clampedY = trajectory->a * sqr(newPos.position.x + trajectory->b) + trajectory->c;
-        const float maxSideY = netTop - kMaxSideTopGap;
-        newPos.position.y    = std::clamp(clampedY, SystemConfig::MIN_Y, maxSideY);
-        break;
-    }
-
-    case CollisionFace::None:
-    default:
-        break;
-    }
-
-    ball->position = newPos.position;
-
-    if (hitGround)
+    if (crossesFloor)
     {
         componentStorage->TriggerSlowMotion(0);
         const float impactSpeed = std::fabs(trajectory->speed);
@@ -671,12 +685,6 @@ inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
         const float retainRatio = std::clamp((100.0f - SystemConfig::DecreaseSpeedAfterBounce) / 100.0f, 0.0f, 1.0f);
         const int bounceDir     = (trajectory->speed >= 0.0f) ? 1 : -1;
 
-        // Khi bóng chạm đất (rawY <= MIN_Y):
-        // - Mỗi lần bóng nảy giảm tốc đi SystemConfig::DecreaseSpeedAfterBounce % (trajectory->speed *= retainRatio)
-        // - Giai đoạn 1 (Nếu vận tốc đập |speed| > k, ví dụ khi atk lớn hơn ngưỡng như atk = 230):
-        //   Đỉnh parabol c TĂNG LÊN TRƯỚC so với đỉnh c đang có theo tỉ lệ (vận_tốc_đập / k) * BOUNCE_C_MULTIPLIER.
-        // - Giai đoạn 2 (Nếu |speed| <= k ở các lần chạm đất tiếp theo sau khi giảm tốc, hoặc pha đánh thường):
-        //   Đỉnh parabol c MỚI GIẢM DẦN SAU trên mỗi lần chạm đất theo retainRatio cho tới khi sát đất (MIN_Y).
         if (impactSpeed > k && trajectory->a < 0.0f)
         {
             const float bounceIncrease = (impactSpeed / k) * SystemConfig::GetBounceCMultiplier();
@@ -685,9 +693,6 @@ inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
             trajectory->b              = CalculateB(trajectory->a, trajectory->c, newPos.position.x,
                                                     SystemConfig::MIN_Y, bounceDir, /*isSpike=*/-1);
             (void)beforeC;
-            // SIM_LOG("[BOUNCE_V0_DIAG] hitGround Stage1(INCREASE_C): impactSpeed=%.2f (> k=%.2f), retainRatio=%.2f, "
-            //         "speedAfter=%.2f, cBefore=%.2f -> cAfter=%.2f (+%.2f)",
-            //         impactSpeed, k, retainRatio, trajectory->speed, beforeC, trajectory->c, bounceIncrease);
         }
         else
         {
@@ -699,9 +704,6 @@ inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
                 trajectory->speed *= retainRatio;
                 trajectory->b      = CalculateB(trajectory->a, trajectory->c, newPos.position.x,
                                                 SystemConfig::MIN_Y, bounceDir, /*isSpike=*/-1);
-                // SIM_LOG("[BOUNCE_V0_DIAG] hitGround Stage2(DECREASE_C): impactSpeed=%.2f (<= k=%.2f), retainRatio=%.2f, "
-                //         "speedAfter=%.2f, cBefore=%.2f -> cAfter=%.2f",
-                //         impactSpeed, k, retainRatio, trajectory->speed, beforeC, trajectory->c);
             }
             else
             {
@@ -724,48 +726,64 @@ inline void ApplyLinearTrajectory(ComponentStorage* componentStorage)
     auto trajectory = trajectoryPool.get(GameConfig::BALL);
     auto ball       = positionPool.get(GameConfig::BALL);
 
-    PositionComponent oldPos = *ball;
-    PositionComponent newPos = oldPos;
+    const PositionComponent oldPos = *ball;
+    const float oldX               = oldPos.position.x;
+    const float oldY               = oldPos.position.y;
+    const float rawX               = oldX + trajectory->speed;
+    const float rawY               = trajectory->a * rawX + trajectory->b;
+    const float totalDx            = std::fabs(rawX - oldX);
 
-    newPos.position.x += trajectory->speed;
-    const float rawY     = trajectory->a * newPos.position.x + trajectory->b;
-    const bool hitGround = (rawY <= SystemConfig::MIN_Y);
-
-    newPos.position.y = std::max(rawY, SystemConfig::MIN_Y);
+    const bool crossesFloor = (rawY <= SystemConfig::MIN_Y);
+    float xFloor            = rawX;
+    float tFloor            = 2.0f;
+    if (crossesFloor)
+    {
+        if (oldY > SystemConfig::MIN_Y && std::fabs(trajectory->a) > 1e-6f)
+        {
+            const float solvedX = (SystemConfig::MIN_Y - trajectory->b) / trajectory->a;
+            const float minSeg  = std::min(oldX, rawX);
+            const float maxSeg  = std::max(oldX, rawX);
+            xFloor              = std::clamp(solvedX, minSeg, maxSeg);
+            tFloor              = (totalDx > 1e-6f) ? std::clamp(std::fabs(xFloor - oldX) / totalDx, 0.0f, 1.0f) : 0.0f;
+        }
+        else
+        {
+            xFloor = rawX;
+            tFloor = 0.0f;
+        }
+    }
 
     const float minNetBallX = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.width;
     const float maxNetBallX = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width;
     const float netTop      = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
-    constexpr float kNetOverlapEps = 0.05f;
-    constexpr float kMaxSideTopGap = 0.20f;
 
-    const float segMinX = std::min(oldPos.position.x, newPos.position.x);
-    const float segMaxX = std::max(oldPos.position.x, newPos.position.x);
+    const float segMinX = std::min(oldX, rawX);
+    const float segMaxX = std::max(oldX, rawX);
     if (segMaxX >= minNetBallX && segMinX <= maxNetBallX)
     {
-        const float enterX = (newPos.position.x >= oldPos.position.x)
-                                 ? std::max(oldPos.position.x, minNetBallX)
-                                 : std::min(oldPos.position.x, maxNetBallX);
-        const float exitX  = (newPos.position.x >= oldPos.position.x)
-                                 ? std::min(newPos.position.x, maxNetBallX)
-                                 : std::max(newPos.position.x, minNetBallX);
-        const float yEnter = std::max(SystemConfig::MIN_Y, trajectory->a * enterX + trajectory->b);
-        const float yExit  = std::max(SystemConfig::MIN_Y, trajectory->a * exitX + trajectory->b);
-        if (std::min(yEnter, yExit) <= netTop)
+        const float enterX = (rawX >= oldX) ? std::max(oldX, minNetBallX) : std::min(oldX, maxNetBallX);
+        const float exitX  = (rawX >= oldX) ? std::min(rawX, maxNetBallX) : std::max(rawX, minNetBallX);
+        const float yEnter = trajectory->a * enterX + trajectory->b;
+        const float yExit  = trajectory->a * exitX + trajectory->b;
+        const float tNet   = (totalDx > 1e-6f) ? std::clamp(std::fabs(enterX - oldX) / totalDx, 0.0f, 1.0f) : 0.0f;
+
+        if (std::min(yEnter, yExit) <= netTop && yEnter > SystemConfig::MIN_Y && tNet < tFloor)
         {
-            const float oldCenterX = oldPos.position.x + MatchObjectConfig::BallSize.width * 0.5f;
-            const float netCenterX = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width * 0.5f;
-            const bool fromLeft    = (trajectory->speed > 0.0f) ||
-                                     (trajectory->speed == 0.0f && oldCenterX <= netCenterX);
-            newPos.position.x      = fromLeft ? (minNetBallX + kNetOverlapEps) : (maxNetBallX - kNetOverlapEps);
-            newPos.position.y      = std::clamp(trajectory->a * newPos.position.x + trajectory->b,
-                                                SystemConfig::MIN_Y, netTop - kMaxSideTopGap);
+            const float oldCenterX  = oldX + MatchObjectConfig::BallSize.width * 0.5f;
+            const float netCenterX  = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width * 0.5f;
+            const bool fromLeftSide = (trajectory->speed > 0.0f) ||
+                                      (trajectory->speed == 0.0f && oldCenterX <= netCenterX);
+            ResolveNetCollisionResponse(componentStorage, CollisionFace::Side, enterX, yEnter, fromLeftSide);
+            return;
         }
     }
 
-    ball->position = newPos.position;
+    PositionComponent newPos = oldPos;
+    newPos.position.x        = crossesFloor ? xFloor : rawX;
+    newPos.position.y        = std::max(rawY, SystemConfig::MIN_Y);
+    ball->position           = newPos.position;
 
-    if (hitGround)
+    if (crossesFloor)
     {
         componentStorage->TriggerSlowMotion(0);
         trajectory->type = TrajectoryType::Parabolic;
@@ -827,7 +845,10 @@ inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* 
             // Ngay khi hết thời gian bóng nảy/lăn sau điểm số (stateFrame vừa đếm về 0 = Reset),
             // xóa sạch toàn bộ quỹ đạo, vận tốc bóng và reset lastAct = None để ResetBall khởi tạo mới quỹ đạo tung bóng cơ bản.
             componentStorage->SetLastBallAction(ActionState::None, BallStateFrame::Reset);
-            componentStorage->RefillAllCharacterStamina();
+            if (!componentStorage->IsTutorialScoreAndAutoResetFrozen())
+            {
+                componentStorage->RefillAllCharacterStamina();
+            }
             ballTrajectory->type    = TrajectoryType::Parabolic;
             ballTrajectory->a       = 0.0f;
             ballTrajectory->b       = 0.0f;

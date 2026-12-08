@@ -128,6 +128,7 @@ void ComponentStorage::InitComponent()
         auto tempValue = CharacterActionState(ActionState::None, 0);
         characterActionStatePool.add(i, tempValue);
         characterAirborneStatePool.add(i, CharacterAirborneState{AirborneState::Grounded});
+        worldImpactPool.add(i, WorldImpactComponent{});
     }
 
     for (int i = 0; i < ChunkConfig::CHARACTER_PER_MATCH; ++i)

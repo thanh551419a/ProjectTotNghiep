@@ -1,10 +1,13 @@
 #include "UpdateTrajectoryByCollision.h"
 #include "TrajectoryUpdate.h"
 #include "../../Utils/SimLog.h"
+#include <algorithm>
+#include <cmath>
 
 inline float CalculateBounceB(float a, float c, float x0, float y0, int direction)
 {
-    float delta = std::sqrt((y0 - c) / a);
+    const float ratio = (a != 0.0f) ? std::max(0.0f, (y0 - c) / a) : 0.0f;
+    const float delta = std::sqrt(ratio);
 
     if (direction < 0)
         return -x0 + delta;  // Đỉnh nằm bên trái
@@ -12,195 +15,143 @@ inline float CalculateBounceB(float a, float c, float x0, float y0, int directio
         return -x0 - delta;  // Đỉnh nằm bên phải
 }
 
-void UpdateTrajectoryByCollision::update(ObjectData* data, float delta, std::ofstream* logFile)
+void ResolveNetCollisionResponse(ComponentStorage* componentStorage,
+                                 CollisionFace face,
+                                 float contactX,
+                                 float contactY,
+                                 bool fromLeftSide)
 {
-    auto trajectory = _componentStorage->GetBallTrajectoryPool().get(GameConfig::BALL);
-    auto ballPos    = _componentStorage->GetBallPositionPool().get(GameConfig::BALL);
+    if (componentStorage == nullptr || face == CollisionFace::None)
+        return;
 
-    // ============================================================
-    // 1. Reconstruct previous ball position
-    // ============================================================
-    PositionComponent oldBallPos;
+    auto* trajectory = componentStorage->GetBallTrajectoryPool().get(GameConfig::BALL);
+    auto* ballPos    = componentStorage->GetBallPositionPool().get(GameConfig::BALL);
+    auto* ballState  = componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
+    if (trajectory == nullptr || ballPos == nullptr)
+        return;
 
-    oldBallPos.position.x = ballPos->position.x - trajectory->speed;
+    const float netLeft  = MatchObjectConfig::NETPOSITION.x;
+    const float netRight = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width;
+    const float netTop   = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
+    const float ballW    = MatchObjectConfig::BallSize.width;
 
-    if (trajectory->type == TrajectoryType::Linear)
+    // 1. Analytical vertical velocity (dy/dt) at contactX BEFORE mutating trajectory
+    float incidentDy = 0.0f;
+    if (trajectory->type == TrajectoryType::Parabolic)
     {
-        oldBallPos.position.y = trajectory->a * oldBallPos.position.x + trajectory->b;
+        const float dxFromVertex = contactX + trajectory->b;
+        const float slopeDyDx    = (std::fabs(dxFromVertex) < 1e-4f) ? 0.0f : (2.0f * trajectory->a * dxFromVertex);
+        incidentDy               = slopeDyDx * trajectory->speed;
     }
-    else if (trajectory->type == TrajectoryType::Parabolic)
+    else
     {
-        oldBallPos.position.y =
-            trajectory->a * (oldBallPos.position.x + trajectory->b) * (oldBallPos.position.x + trajectory->b) +
-            trajectory->c;
-    }
-
-    // ============================================================
-    // 2. Incident vector
-    // ============================================================
-    SimMath::Vec2 incident(ballPos->position.x - oldBallPos.position.x, ballPos->position.y - oldBallPos.position.y);
-
-    // Normalize
-    float len = std::sqrt(incident.x * incident.x + incident.y * incident.y);
-
-    if (len > 0.0001f)
-    {
-        incident.x /= len;
-        incident.y /= len;
+        incidentDy = trajectory->a * trajectory->speed;
     }
 
-    // ============================================================
-    // 3. Detect collision FACE
-    //    GetCollisionFace() đã tự CheckAABB bên trong.
-    // ============================================================
-    //AXLOG("=== Collision Face Check ===");
+    // 2. Dead-ball guard (stateFrame > 0: point already ended on floor):
+    //    Separate cleanly outside net and damp horizontal speed without adding any upward pop!
+    if (ballState != nullptr && ballState->stateFrame > BallStateFrame::Reset)
+    {
+        ballPos->position.x = fromLeftSide ? (netLeft - ballW - 0.5f) : (netRight + 0.5f);
+        ballPos->position.y = std::clamp(contactY, SystemConfig::MIN_Y, netTop);
+        const float dampedSpeed = std::fabs(trajectory->speed) * TrajectoryConfig::DEAD_BALL_NET_SIDE_DAMPING;
+        trajectory->speed       = fromLeftSide ? -dampedSpeed : dampedSpeed;
+        trajectory->type        = TrajectoryType::Parabolic;
+        if (trajectory->a >= 0.0f)
+        {
+            trajectory->a = TrajectoryConfig::GetNetBounceA();
+        }
+        trajectory->c = std::max(ballPos->position.y, SystemConfig::MIN_Y);
+        trajectory->b = -ballPos->position.x;
+        return;
+    }
 
-    //AXLOG("NET  pos=(%f, %f), size=(%f, %f)", data[6].pos.x, data[6].pos.y, data[6].size.x, data[6].size.y);
-
-    //AXLOG("BALL pos=(%f, %f), size=(%f, %f)", data[7].pos.x, data[7].pos.y, data[7].size.x, data[7].size.y);
-
-    //CollisionFace face1 = AABBHelper::GetCollisionFace(data[7].pos, data[7].size,  // NET
-    //                                                  data[6].pos, data[6].size   // BALL
-    //);
-
-    //AXLOG("CollisionFace = %d", static_cast<int>(face1));
-    //AXLOG("============================");
-    CollisionFace face = AABBHelper::GetCollisionFace(data[7].pos, data[7].size,  // NET
-                                                      data[6].pos, data[6].size   // BALL
-    );
-    
-    // ============================================================
-    // 4. Chỉ xử lý đúng MỘT collision face
-    // ============================================================
+    // 3. Live-ball collision response (stateFrame == Alive)
     switch (face)
     {
-    case CollisionFace::Side:
+    case CollisionFace::Top:
     {
-        // ========================================================
-        // Va chạm cạnh bên của lưới
-        // Normal theo phương X
-        // ========================================================
-        const float ballCenterX = ballPos->position.x + MatchObjectConfig::BallSize.width * 0.5f;
-        const float netCenterX  = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width * 0.5f;
-        const bool onLeftSide   = (ballCenterX <= netCenterX);
-
-        SimMath::Vec2 normal(onLeftSide ? -1.0f : 1.0f, 0.0f);
-
-        // Reflection = I - 2(I.N)N
-        float dot = incident.x * normal.x + incident.y * normal.y;
-
-        SimMath::Vec2 reflection;
-
-        reflection.x = incident.x - 2.0f * dot * normal.x;
-
-        reflection.y = incident.y - 2.0f * dot * normal.y;
-
-        // --------------------------------------------------------
-        // Đảo hướng X để bóng bay ngược ra khỏi lưới và tách vị trí bóng ra khỏi AABB của lưới 0.5px
-        // để Step 8 cùng frame không kẹp lại bóng vào lưới.
-        // --------------------------------------------------------
-        const float absSpeed = std::max(std::fabs(trajectory->speed), 1.2f);
-        trajectory->speed    = onLeftSide ? -absSpeed : absSpeed;
-        if (onLeftSide)
+        constexpr float kMinTopSpeed = 1.2f;
+        if (std::fabs(trajectory->speed) < kMinTopSpeed)
         {
-            ballPos->position.x = MatchObjectConfig::NETPOSITION.x - MatchObjectConfig::BallSize.width - 0.5f;
+            trajectory->speed = (trajectory->speed >= 0.0f) ? kMinTopSpeed : -kMinTopSpeed;
         }
-        else
-        {
-            ballPos->position.x = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width + 0.5f;
-        }
-        data[GameConfig::BALL].pos = ballPos->position;
+        ballPos->position.x = contactX;
+        ballPos->position.y = std::max(contactY, netTop + 0.5f);
 
-        // --------------------------------------------------------
-        // Giữ logic trajectory hiện tại
-        // --------------------------------------------------------
-        if (reflection.y > 0 || std::abs(reflection.x) <= 0.0001f)
-        {
-            // Bóng bật lên -> Parabolic
-            trajectory->type = TrajectoryType::Parabolic;
-
-            trajectory->a = TrajectoryConfig::GetNetBounceA();
-
-            trajectory->c = ballPos->position.y + TrajectoryConfig::GetNetTopBounceOffsetY();
-
-            trajectory->b = CalculateBounceB(trajectory->a, trajectory->c, ballPos->position.x, ballPos->position.y,
-                                             trajectory->speed > 0 ? 1 : -1);
-        }
-        else
-        {
-            // Bóng tiếp tục đi xuống -> Linear
-            trajectory->type = TrajectoryType::Linear;
-
-            trajectory->a = reflection.y / reflection.x;
-
-            trajectory->b = ballPos->position.y - trajectory->a * ballPos->position.x;
-        }
-
+        trajectory->type = TrajectoryType::Parabolic;
+        trajectory->a    = TrajectoryConfig::GetNetBounceA();
+        trajectory->c    = ballPos->position.y + TrajectoryConfig::GetNetTopBounceOffsetY();
+        trajectory->b    = CalculateBounceB(trajectory->a, trajectory->c, ballPos->position.x, ballPos->position.y,
+                                            trajectory->speed > 0.0f ? 1 : -1);
         break;
     }
 
-    case CollisionFace::Top:
+    case CollisionFace::Side:
     {
-        // Va cham mat tren cua luoi, tinh lai trajectory
-        // ========================================================
-        // Va chạm mặt trên của lưới
-        //
-        // Normal theo phương Y
-        // ========================================================
-        SimMath::Vec2 normal(0.0f, 1.0f);
+        ballPos->position.x = fromLeftSide ? (netLeft - ballW - 0.5f) : (netRight + 0.5f);
+        ballPos->position.y = std::clamp(contactY, SystemConfig::MIN_Y, netTop - 0.20f);
 
-        // Reflection = I - 2(I.N)N
-        float dot = incident.x * normal.x + incident.y * normal.y;
+        const float reboundSpeed = std::max(
+            std::fabs(trajectory->speed) * TrajectoryConfig::NET_SIDE_BOUNCE_SPEED_RATIO, 1.5f);
+        trajectory->speed = fromLeftSide ? -reboundSpeed : reboundSpeed;
+        trajectory->type  = TrajectoryType::Parabolic;
+        trajectory->a     = TrajectoryConfig::GetNetBounceA();
 
-        SimMath::Vec2 reflection;
-
-        reflection.x = incident.x - 2.0f * dot * normal.x;
-
-        reflection.y = incident.y - 2.0f * dot * normal.y;
-
-        // ========================================================
-        // Top collision:
-        //
-        // X không đổi hướng, tách Y lên trên đỉnh lưới 0.5px để không bị chuyển sang Side ở frame sau
-        // ========================================================
-        const float netTop = MatchObjectConfig::NETPOSITION.y + MatchObjectConfig::NETSIZE.y;
-        const float minTopSpeed = 1.2f;
-        if (std::fabs(trajectory->speed) < minTopSpeed)
+        if (incidentDy <= 0.0f)
         {
-            trajectory->speed = (trajectory->speed >= 0.0f) ? minTopSpeed : -minTopSpeed;
+            // Horizontal or downward strike into net side (including steep spikes & bottom-corner hits):
+            // 1-branch downward parabolic drop from exact contact point onto own court floor.
+            trajectory->c = std::max(ballPos->position.y, SystemConfig::MIN_Y);
+            trajectory->b = -ballPos->position.x;
         }
-        ballPos->position.y        = std::max(ballPos->position.y, netTop + 0.5f);
-        data[GameConfig::BALL].pos = ballPos->position;
-
-        trajectory->type = TrajectoryType::Parabolic;
-
-        trajectory->a = TrajectoryConfig::GetNetBounceA();
-
-        trajectory->c = ballPos->position.y + TrajectoryConfig::GetNetTopBounceOffsetY();
-
-        trajectory->b = CalculateBounceB(trajectory->a, trajectory->c, ballPos->position.x, ballPos->position.y,
-                                         trajectory->speed > 0 ? 1 : -1);
-
+        else
+        {
+            // Rising ball hitting net mesh from below: damp vertical energy without climbing above netTop.
+            const float rawRemainingLift = std::max(0.0f, trajectory->c - ballPos->position.y) * 0.25f;
+            const float cappedLift       = std::min(rawRemainingLift, 20.0f * SystemConfig::GetBallTrajectoryMultiplier());
+            const float maxAllowedC      = std::max(ballPos->position.y, netTop - 2.0f);
+            trajectory->c                = std::min(ballPos->position.y + cappedLift, maxAllowedC);
+            trajectory->b                = CalculateBounceB(trajectory->a, trajectory->c, ballPos->position.x,
+                                                            ballPos->position.y, trajectory->speed > 0.0f ? 1 : -1);
+        }
         break;
     }
 
     case CollisionFace::None:
     default:
-    {
-        // Không collision -> không thay đổi trajectory
-        break;
-    }
+        return;
     }
 
-    // ============================================================
-    // 5. Update landing point sau khi trajectory đã được xử lý
-    // ============================================================
-    if (face != CollisionFace::None)
+    if (ballState != nullptr && ballState->stateFrame == BallStateFrame::Alive)
     {
-        auto* ballState = _componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH);
-        if (ballState && ballState->stateFrame == BallStateFrame::Alive)
-        {
-            UpdateLandingX(_componentStorage);
-        }
+        UpdateLandingX(componentStorage);
     }
+}
+
+void UpdateTrajectoryByCollision::update(ObjectData* data, float delta, std::ofstream* logFile)
+{
+    (void)delta;
+    (void)logFile;
+    if (_componentStorage == nullptr || data == nullptr)
+        return;
+
+    auto* trajectory = _componentStorage->GetBallTrajectoryPool().get(GameConfig::BALL);
+    auto* ballPos    = _componentStorage->GetBallPositionPool().get(GameConfig::BALL);
+    if (trajectory == nullptr || ballPos == nullptr)
+        return;
+
+    const CollisionFace face = AABBHelper::GetCollisionFace(
+        data[GameConfig::BALL].pos, data[GameConfig::BALL].size,
+        data[GameConfig::NET].pos, data[GameConfig::NET].size);
+
+    if (face == CollisionFace::None)
+        return;
+
+    const float ballCenterX  = ballPos->position.x + MatchObjectConfig::BallSize.width * 0.5f;
+    const float netCenterX   = MatchObjectConfig::NETPOSITION.x + MatchObjectConfig::NETSIZE.width * 0.5f;
+    const bool fromLeftSide  = (ballCenterX <= netCenterX);
+
+    ResolveNetCollisionResponse(_componentStorage, face, ballPos->position.x, ballPos->position.y, fromLeftSide);
+    data[GameConfig::BALL].pos = ballPos->position;
 }

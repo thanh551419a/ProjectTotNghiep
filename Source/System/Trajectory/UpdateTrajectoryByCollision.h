@@ -8,6 +8,12 @@
 #include "TrajectoryUpdate.h"
 #include "../../Utils/AABB.h"
 #include <fstream>
+void ResolveNetCollisionResponse(ComponentStorage* componentStorage,
+                                 CollisionFace face,
+                                 float contactX,
+                                 float contactY,
+                                 bool fromLeftSide);
+
 class UpdateTrajectoryByCollision
 {
     private:

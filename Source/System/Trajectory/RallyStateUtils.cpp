@@ -74,7 +74,7 @@ void ApplyCharacterActionState(ComponentStorage* componentStorage, int index, Ac
 
     // Trình tự 3 bước chuẩn:
     // 1. Tính thời gian nhảy của nhân vật: jumpTime = BASE_JUMP_TIME_UP * (jump / BASE_JUMP_STAT)
-    const float jumping         = componentStorage->GetCharacterJumpingStat(index);
+    const float jumping         = componentStorage->GetEffectiveCharacterJumpingStat(index);
     const float jumpTimeSeconds = SystemConfig::ComputeJumpUpDurationSeconds(jumping);
 
     // 2. Tính thời gian cooldown dựa trên jumpTime và tỉ lệ cooldown của hành động

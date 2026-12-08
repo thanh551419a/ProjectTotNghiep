@@ -32,7 +32,9 @@
 #include "../../ECSCore/IntentComponents/CharacterIntent.h"
 #include "../../ECSCore/IntentComponents/BallIntent.h"
 #include "../../ECSCore/IntentComponents/VelocityIntent.h"
+#include "../../ECSCore/IntentComponents/WorldImpactIntent.h"
 #include "../../ECSCore/Components/CharacterStatsComponent.h"
+#include "../../ECSCore/Components/WorldImpactComponent.h"
 #include "../../SimMath/Vec2.h"
 #include "../../SimMath/Size.h"
 
@@ -224,6 +226,25 @@ namespace SimSchema
         v.Float("jump", jump, TransitionMode::None);
     }
 
+    template <class V>
+    void Visit(V& v, const WorldImpactComponent& c)
+    {
+        const auto& [pendingDx, pendingDy, assistRemainTicks, assistMoveDir, assistActive] = c;
+        v.Float("pendingDx", pendingDx, TransitionMode::None);
+        v.Float("pendingDy", pendingDy, TransitionMode::None);
+        v.Int("assistRemainTicks", assistRemainTicks, TransitionMode::Boundary);
+        v.Int("assistMoveDir", assistMoveDir, TransitionMode::Always);
+        v.Int("assistActive", assistActive, TransitionMode::Always);
+    }
+
+    template <class V>
+    void Visit(V& v, const WorldImpactIntent& c)
+    {
+        const auto& [dx, dy] = c;
+        v.Float("dx", dx, TransitionMode::None);
+        v.Float("dy", dy, TransitionMode::None);
+    }
+
     // ----------------------------------------------------------
     // Type names (for schema / pools table)
     // ----------------------------------------------------------
@@ -234,12 +255,14 @@ namespace SimSchema
     template <> constexpr const char* TypeName<BallTrajectoryComponent>() { return "BallTrajectoryComponent"; }
     template <> constexpr const char* TypeName<CharacterActionState>() { return "CharacterActionState"; }
     template <> constexpr const char* TypeName<CharacterStatsComponent>() { return "CharacterStatsComponent"; }
+    template <> constexpr const char* TypeName<WorldImpactComponent>() { return "WorldImpactComponent"; }
     template <> constexpr const char* TypeName<BallGamePlayState>() { return "BallGamePlayState"; }
     template <> constexpr const char* TypeName<MatchState>() { return "MatchState"; }
     template <> constexpr const char* TypeName<RallyState>() { return "RallyState"; }
     template <> constexpr const char* TypeName<CharacterIntent>() { return "CharacterIntent"; }
     template <> constexpr const char* TypeName<BallIntent>() { return "BallIntent"; }
     template <> constexpr const char* TypeName<VelocityIntent>() { return "VelocityIntent"; }
+    template <> constexpr const char* TypeName<WorldImpactIntent>() { return "WorldImpactIntent"; }
 
     // ----------------------------------------------------------
     // Compile-time declared-field counter (independent of Visit)
@@ -316,14 +339,16 @@ namespace SimSchema
         f(PoolInfo{"ballTrajectoryPool", "ComponentStorage", TypeName<BallTrajectoryComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.ballTrajectoryPool);
         f(PoolInfo{"characterActionStatePool", "ComponentStorage", TypeName<CharacterActionState>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.characterActionStatePool);
         f(PoolInfo{"characterStatsPool", "ComponentStorage", TypeName<CharacterStatsComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.characterStatsPool);
+        f(PoolInfo{"worldImpactPool", "ComponentStorage", TypeName<WorldImpactComponent>(), KeyKind::Entity, Section::Entities, "persistent"}, cs.worldImpactPool);
         f(PoolInfo{"ballGameplayStatePool", "ComponentStorage", TypeName<BallGamePlayState>(), KeyKind::Match, Section::Matches, "persistent"}, cs.ballGameplayStatePool);
         f(PoolInfo{"matchStatePool", "ComponentStorage", TypeName<MatchState>(), KeyKind::Match, Section::Matches, "persistent"}, cs.matchStatePool);
         f(PoolInfo{"rallyStatePool", "ComponentStorage", TypeName<RallyState>(), KeyKind::Match, Section::Matches, "persistent"}, cs.rallyStatePool);
         f(PoolInfo{"characterIntentPool", "IntentStorage", TypeName<CharacterIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.characterIntentPool);
         f(PoolInfo{"ballIntentPool", "IntentStorage", TypeName<BallIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.ballIntentPool);
         f(PoolInfo{"velocityIntentPool", "IntentStorage", TypeName<VelocityIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.velocityIntentPool);
+        f(PoolInfo{"worldImpactIntentPool", "IntentStorage", TypeName<WorldImpactIntent>(), KeyKind::Entity, Section::Intents, "tick"}, is.worldImpactIntentPool);
     }
 
-    inline constexpr int kPoolCount = 13;
+    inline constexpr int kPoolCount = 15;
 
 }  // namespace SimSchema

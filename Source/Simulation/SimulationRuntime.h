@@ -9,6 +9,7 @@
 #include "../System/AIInputSystem.h"
 #include "../System/UpdateCharacterActionStateSystem.h"
 #include "../System/JumpStartSystem.h"
+#include "../System/WorldImpactIntentSystem.h"
 #include "../System/UpdateTrajectory.h"
 #include "../System/VelocityIntentSystem.h"
 #include "../System/GameRuleEvaluationSystem.h"
@@ -62,6 +63,20 @@ public:
         ++_stateVersion;
     }
 
+    void SetTutorialMode(bool enabled, bool disableBot, bool freezeScoreAndAutoReset);
+    int32_t GetTutorialMode() const { return _storage.IsTutorialModeEnabled() ? 1 : 0; }
+    bool SetTutorialBallStationary(float ballPosX, float ballPosY, int32_t touchTeam);
+    bool LaunchTutorialBall(float startPosX,
+                            float startPosY,
+                            float targetPosX,
+                            float targetPosY,
+                            float apexC,
+                            float speedAbsPxPerTick,
+                            int32_t touchTeam,
+                            int32_t lastActionCode);
+    bool SetEntityPosition(uint32_t entityId, float posX, float posY);
+    bool SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent);
+
     SimDiagnostics& Diagnostics() { return _diag; }
 
     // Test-only: run the original, untraced call path (UpdateTrajectory wrapper +
@@ -86,6 +101,7 @@ private:
     std::unique_ptr<AIInputSystem> _aiInputSystem;
     std::unique_ptr<UpdateCharacterActionStateSystem> _updateCharacterActionStateSystem;
     std::unique_ptr<JumpStartSystem> _jumpStartSystem;
+    std::unique_ptr<WorldImpactIntentSystem> _worldImpactIntentSystem;
     // Same two sub-systems the UpdateTrajectory wrapper calls (FromIntent, then ByCollision),
     // owned directly so each step can be traced individually.
     std::unique_ptr<UpdateTrajectoryFromIntent> _updateTrajectoryFromIntent;

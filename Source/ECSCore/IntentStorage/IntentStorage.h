@@ -4,7 +4,8 @@
 #include "../ComponentPools/ComponentPool.h"
 #include "../IntentComponents/CharacterIntent.h"
 #include "../IntentComponents/BallIntent.h"
-#include "../IntentComponents/VelocityIntent.h" 
+#include "../IntentComponents/VelocityIntent.h"
+#include "../IntentComponents/WorldImpactIntent.h"
 class IntentStorage
 {
 public:
@@ -15,6 +16,7 @@ public:
     ComponentPool<CharacterIntent> characterIntentPool;
     ComponentPool<BallIntent> ballIntentPool;
     ComponentPool<VelocityIntent> velocityIntentPool;
+    ComponentPool<WorldImpactIntent> worldImpactIntentPool;
 
 public:
     IntentStorage() = default;
@@ -29,6 +31,7 @@ public:
         characterIntentPool.clear();
         ballIntentPool.clear();
         velocityIntentPool.clear();
+        worldImpactIntentPool.clear();
     }
 
     // =========================================
@@ -45,5 +48,9 @@ public:
 
     ComponentPool<VelocityIntent>& GetVelocityIntentPool() { return velocityIntentPool; }
 
-    const ComponentPool<VelocityIntent>& GetVelocityIntentPool() const { return velocityIntentPool; }   
+    const ComponentPool<VelocityIntent>& GetVelocityIntentPool() const { return velocityIntentPool; }
+
+    ComponentPool<WorldImpactIntent>& GetWorldImpactIntentPool() { return worldImpactIntentPool; }
+
+    const ComponentPool<WorldImpactIntent>& GetWorldImpactIntentPool() const { return worldImpactIntentPool; }
 };

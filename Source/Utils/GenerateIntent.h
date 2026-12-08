@@ -11,6 +11,7 @@
 #include "../System/AIInputSystem.h"
 #include "../System/VelocityIntentSystem.h"
 #include "../System/JumpStartSystem.h"
+#include "../System/WorldImpactIntentSystem.h"
 #include "../System/Trajectory/UpdateTrajectoryFromIntent.h"
 #include "../System/UpdateCharacterActionStateSystem.h"
 #include "../System/Player2InputSystem.h"
@@ -26,6 +27,7 @@ private:
     AIInputSystem* aiInputSystem           = nullptr;
     VelocityIntentSystem* velocityIntentSystem = nullptr;
     JumpStartSystem* jumpStartSystem           = nullptr;
+    WorldImpactIntentSystem* worldImpactIntentSystem = nullptr;
     UpdateTrajectory* updateTrajectory                                 = nullptr;
     UpdateCharacterActionStateSystem* updateCharacterActionStateSystem = nullptr;
     public:

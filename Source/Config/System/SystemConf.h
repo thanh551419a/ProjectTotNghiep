@@ -285,6 +285,17 @@ namespace SystemConfig
     static constexpr int   ANGLE_COUNT                 = 5;
 
     // =========================================================
+    // PLAYER ASSISTED JUMP-TO-SWEET-SPOT CONFIG (WorldImpact Pipeline)
+    // =========================================================
+    inline bool g_enableSpikeAssist                          = true;   // Cờ bật/tắt hỗ trợ nhảy đón điểm ngọt Spike cho PLAYER
+    static constexpr float SPIKE_ASSIST_SWEET_DX_PX          = 60.0f;  // Khoảng cách ngang tâm vai -> tâm bóng tại điểm ngọt (~31.9% reach, +23.4°)
+    static constexpr float SPIKE_ASSIST_SWEET_DY_PX          = 26.0f;  // Độ cao tâm bóng trên tâm vai tại điểm ngọt
+    static constexpr float SPIKE_ASSIST_TARGET_JUMP_RATIO    = 0.90f;  // Tỉ lệ độ cao nhảy mục tiêu khi đón bóng (>= 0.80f ngưỡng mở khóa Spike)
+    static constexpr float SPIKE_ASSIST_MAX_CAPTURE_DX_PX    = 360.0f; // Bán kính bắt hỗ trợ nhảy ngang tối đa trên sân trái (4.50m)
+    static constexpr float SPIKE_ASSIST_MIN_BELOW_SHOULDER_PX = 34.0f; // Ngưỡng thấp dưới vai ở 80% jump (nằm gọn trong quạt -25° / 48%)
+    static constexpr float SPIKE_ASSIST_MAX_ADAPTIVE_DX_PX   = 76.0f;  // Độ mở ngang thích ứng tối đa khi đón bóng dưới vai ở 80% jump
+
+    // =========================================================
     // DECREASE SIZE CHARACTER
     // =========================================================
 
@@ -301,10 +312,13 @@ namespace SystemConfig
     // =========================================================
     // CHARACTER STAMINA CONFIG (Kiểu 3: MaxStamina = DEF, Drain on Opponent Bump Only)
     // =========================================================
-    static constexpr float STAMINA_BASE_SPEED_KMH    = 120.0f; // Mốc vận tốc chuẩn 120 km/h gây STAMINA_BASE_DAMAGE
-    static constexpr float STAMINA_BASE_DAMAGE       = 20.0f;  // Sát thương thể lực cơ sở tại 120 km/h: dame = (|V_kmh| / 120) * 20
-    static constexpr float MIN_EFFECTIVE_MAX_STAMINA = 50.0f;  // Mức trần tối thiểu của MaxStamina khi DEF > 1.0f
-    static constexpr float SHANK_SPEED_PX_PER_TICK   = 14.0f;  // Tốc độ ngang bóng văng ra biên sau lưng khi vỡ thể lực (stamina == 0)
+    static constexpr float STAMINA_BASE_SPEED_KMH          = 120.0f; // Mốc vận tốc chuẩn 120 km/h gây STAMINA_BASE_DAMAGE
+    static constexpr float STAMINA_BASE_DAMAGE             = 20.0f;  // Sát thương thể lực cơ sở tại 120 km/h: dame = (|V_kmh| / 120) * 20
+    static constexpr float MIN_EFFECTIVE_MAX_STAMINA       = 50.0f;  // Mức trần tối thiểu của MaxStamina khi DEF > 1.0f
+    static constexpr float STAMINA_MIN_SPEED_MULTIPLIER    = 0.65f;  // Hệ số tốc độ di chuyển tại 0% stamina (1.00x -> 0.65x)
+    static constexpr float STAMINA_MIN_JUMP_MULTIPLIER     = 0.75f;  // Hệ số chỉ số nhảy tại 0% stamina (1.00x -> 0.75x, kẹp >= MIN_JUMP_STAT)
+    static constexpr float STAMINA_GUARD_BREAK_START_RATIO = 0.65f;  // Khi stamina sau đỡ < 65%, tỉ lệ vỡ thể lực tăng tuyến tính 0% -> 100% tại 0%
+    static constexpr float SHANK_SPEED_PX_PER_TICK         = 14.0f;  // Tốc độ ngang bóng văng ra biên sau lưng khi vỡ thể lực (stamina == 0)
     static constexpr float SHANK_MIN_APEX_RAW_Y      = 435.0f; // Đỉnh tối thiểu (ở 1.0x reality) của quỹ đạo văng lỗi
     static constexpr float SHANK_APEX_LIFT_PX        = 90.0f;  // Độ nâng đỉnh thêm từ vị trí chạm bóng khi văng lỗi
     static constexpr float SHANK_OUT_OFFSET_PX       = 220.0f; // Độ văng quá vạch biên cuối sân (LEFT_9M - 220 = 430, RIGHT_9M + 220 = 2310)

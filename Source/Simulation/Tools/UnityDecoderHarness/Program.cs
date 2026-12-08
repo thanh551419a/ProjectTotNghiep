@@ -57,6 +57,19 @@ internal static class Program
             $"\"bytes\":{Encoding.UTF8.GetByteCount(initJson)},\"validation\":{J(initDecoded.Validation.Summary())},\"producedByTickIsNull\":{B(initDecoded.Intents.ProducedByTick == null)},\"intentEntries\":{initDecoded.Intents.TotalEntries}"));
 
         // ---------------- Get_data P/Invoke Contract Test ----------------
+        bool initialSpikeAssist = SpikeNativeBridge.GetSpikeAssistEnabled();
+        SpikeNativeBridge.SetSpikeAssistEnabled(!initialSpikeAssist);
+        bool toggledSpikeAssistOk = SpikeNativeBridge.GetSpikeAssistEnabled() == !initialSpikeAssist;
+        SpikeNativeBridge.SetSpikeAssistEnabled(initialSpikeAssist);
+        bool restoredSpikeAssistOk = SpikeNativeBridge.GetSpikeAssistEnabled() == initialSpikeAssist;
+
+        bool initialTutorialOffOk = !SpikeNativeBridge.GetTutorialMode();
+        SpikeNativeBridge.SetTutorialMode(true);
+        bool tutorialOnOk = SpikeNativeBridge.GetTutorialMode();
+        SpikeNativeBridge.TrySetCharacterStaminaPercent(SpikeNativeBridge.PLAYER_ENTITY_ID, 100f);
+        SpikeNativeBridge.SetTutorialMode(false);
+        bool tutorialRestoredOffOk = !SpikeNativeBridge.GetTutorialMode();
+
         var testInput = NativeSimInput.Empty;
         NativeSimData snapData = SpikeNativeBridge.Get_data(testInput);
         bool getDataOk = snapData.status == 0 &&
@@ -67,7 +80,12 @@ internal static class Program
                          snapData.entity3.entityId == 6 &&
                          snapData.entity0.flags.HasPosition &&
                          snapData.entity0.RoleName == "PLAYER" &&
-                         snapData.entity2.RoleName == "BALL";
+                         snapData.entity2.RoleName == "BALL" &&
+                         toggledSpikeAssistOk &&
+                         restoredSpikeAssistOk &&
+                         initialTutorialOffOk &&
+                         tutorialOnOk &&
+                         tutorialRestoredOffOk;
         Console.WriteLine($"[TEST] Get_data returned status={snapData.status}, tick={snapData.tick}, entities={snapData.entityCount}, E0={snapData.entity0.RoleName}(id={snapData.entity0.entityId}, pos={snapData.entity0.position.position.x},{snapData.entity0.position.position.y}), E2={snapData.entity2.RoleName}(id={snapData.entity2.entityId}, pos={snapData.entity2.position.position.x},{snapData.entity2.position.position.y})");
         results.Add(Section("getDataContract", getDataOk, $"\"status\":{snapData.status},\"tick\":{snapData.tick},\"entityCount\":{snapData.entityCount},\"p0Role\":{J(snapData.entity0.RoleName)},\"ballRole\":{J(snapData.entity2.RoleName)}"));
         SpikeNativeBridge.Sim_Reset();
@@ -137,6 +155,8 @@ internal static class Program
         public bool Finished;
         public string Winner = "NONE";
         public int VelocityIntents;
+        public int WorldImpactComponents;
+        public int WorldImpactIntents;
         public int NonFinite;
         public int Snapshots;
         public long Leaves;
@@ -148,6 +168,8 @@ internal static class Program
             Leaves += d.Validation.LeafFieldsValidated;
             NonFinite += d.Validation.NonFiniteFloats;
             Warnings += d.Validation.Warnings.Count;
+            WorldImpactComponents += d.Validation.WorldImpactInstances;
+            WorldImpactIntents += d.Validation.WorldImpactIntentEntries;
             if (d.TryGetMatchView(d.MatchId, out var m))
             {
                 StateFrames.Add(m.StateFrame == -1 ? "alive" : m.StateFrame == 0 ? "waitServe" : "countdown");
@@ -168,7 +190,7 @@ internal static class Program
         public string ToJson() =>
             $"\"snapshots\":{Snapshots},\"leavesValidated\":{Leaves},\"stateFrames\":{JArr(StateFrames)},\"actionStatuses\":{JArr(Statuses)}," +
             $"\"finalIntents\":{JArr(FinalIntents)},\"maxTouchCount\":{MaxTouch},\"maxLeftScore\":{MaxLeft},\"maxRightScore\":{MaxRight}," +
-            $"\"finished\":{B(Finished)},\"winner\":{J(Winner)},\"velocityIntentEntries\":{VelocityIntents},\"nonFiniteFloats\":{NonFinite},\"validationWarnings\":{Warnings}";
+            $"\"finished\":{B(Finished)},\"winner\":{J(Winner)},\"velocityIntentEntries\":{VelocityIntents},\"worldImpactComponents\":{WorldImpactComponents},\"worldImpactIntentEntries\":{WorldImpactIntents},\"nonFiniteFloats\":{NonFinite},\"validationWarnings\":{Warnings}";
     }
 
     /// <summary>Serve-only player (same plan as Phase 2 S09): press Serve when the LEFT team may serve.</summary>

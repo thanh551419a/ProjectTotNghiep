@@ -188,7 +188,7 @@ void PopulateCharacterEntitySnapshot(
         }
         else
         {
-            const float jumpSt = storage.GetCharacterJumpingStat(entityId);
+            const float jumpSt = storage.GetEffectiveCharacterJumpingStat(entityId);
             cooldownDurationMs = std::max(
                 actRemainMs,
                 ActionStateInfo::ComputeCooldownMsForJumpStat(actStatus, jumpSt));
@@ -496,6 +496,62 @@ SIM_API float Sim_GetMultiplierReality(void)
 SIM_API void Sim_SetMultiplierReality(float value)
 {
     SystemConfig::SetMultiplierReality(value);
+}
+
+SIM_API void Sim_SetSpikeAssistEnabled(int32_t enabled)
+{
+    const bool enableFlag = (enabled != 0);
+    SystemConfig::g_enableSpikeAssist = enableFlag;
+    if (!enableFlag && SimulationRuntime::GetInstance().IsInitialized())
+    {
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.ClearAllWorldImpacts();
+    }
+}
+
+SIM_API int32_t Sim_GetSpikeAssistEnabled(void)
+{
+    return SystemConfig::g_enableSpikeAssist ? 1 : 0;
+}
+
+SIM_API void Sim_SetTutorialMode(int32_t enabled, int32_t disableBot, int32_t freezeScoreAndAutoReset)
+{
+    SimulationRuntime::GetInstance().SetTutorialMode(enabled != 0, disableBot != 0, freezeScoreAndAutoReset != 0);
+}
+
+SIM_API int32_t Sim_GetTutorialMode(void)
+{
+    return SimulationRuntime::GetInstance().GetTutorialMode();
+}
+
+SIM_API int32_t Sim_SetTutorialBallStationary(float ballPosX, float ballPosY, int32_t touchTeam)
+{
+    return SimulationRuntime::GetInstance().SetTutorialBallStationary(ballPosX, ballPosY, touchTeam) ? 1 : 0;
+}
+
+SIM_API int32_t Sim_LaunchTutorialBall(float startPosX,
+                                       float startPosY,
+                                       float targetPosX,
+                                       float targetPosY,
+                                       float apexC,
+                                       float speedAbsPxPerTick,
+                                       int32_t touchTeam,
+                                       int32_t lastActionCode)
+{
+    return SimulationRuntime::GetInstance().LaunchTutorialBall(
+               startPosX, startPosY, targetPosX, targetPosY, apexC, speedAbsPxPerTick, touchTeam, lastActionCode)
+               ? 1
+               : 0;
+}
+
+SIM_API int32_t Sim_SetEntityPosition(uint32_t entityId, float posX, float posY)
+{
+    return SimulationRuntime::GetInstance().SetEntityPosition(entityId, posX, posY) ? 1 : 0;
+}
+
+SIM_API int32_t Sim_SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent)
+{
+    return SimulationRuntime::GetInstance().SetCharacterStaminaPercent(entityId, staminaPercent) ? 1 : 0;
 }
 
 } // extern "C"
