@@ -816,6 +816,7 @@ void TestContextualJumpSpikeAndConflict(const InputMapping& mapping)
                 serveTrajSys.update(sObj, SystemConfig::FIXED_DT, nullptr);
                 CHECK(sBallState->stateFrame == BallStateFrame::Alive);
                 CHECK(sRally->touchCount == 0);
+                CHECK(sRally->lastTouch == GameConfig::PLAYER);
                 CHECK(std::fabs(sBallTraj->speed - (scaledServeCfg.tossV0 / 100.0f) * 4.0f) < 1e-4f);
 
                 // 9m Line Rule Check A: While grounded and touchCount == 0, player cannot walk past LEFT_9M_LINE_X - playerWidth (610.0f)
@@ -1571,6 +1572,39 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
     CHECK(serveLaunch.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
     CHECK(serveLaunch.entities[2].ballTrajectory.speed > 0.0f);
     CHECK(serveLaunch.rallyState.touchCount == 0u);
+    CHECK(serveLaunch.rallyState.lastTouch == GameConfig::PLAYER);
+
+    // 6a-out. Un-spiked LaunchAttackServe toss dropping onto the floor behind LEFT_9M = 650 awards point to Team RIGHT:
+    {
+        Sim_Reset();
+        (void)Get_data(Input{});
+        for (int w = 0; w < 60; ++w)
+        {
+            (void)Get_data(InputWith({1})); // Walk left toward back wall so short toss lands behind LEFT_9M_LINE_X (650)
+        }
+        (void)Get_data(InputWith({3}));   // Hold Bump 1 tick (PrepareAttackServe)
+        data tossOut = Get_data(Input{}); // Release Bump (LaunchAttackServe)
+        CHECK(tossOut.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
+        CHECK(tossOut.rallyState.lastTouch == GameConfig::PLAYER);
+        CHECK(tossOut.rallyState.touchCount == 0u);
+        CHECK(tossOut.entities[2].ballGameplayState.landingX < BigRect::LEFT_9M_LINE_X);
+
+        bool droppedBehindLeft9m = false;
+        data dropSnap            = tossOut;
+        for (int t = 0; t < 240; ++t)
+        {
+            dropSnap = Get_data(Input{});
+            if (dropSnap.entities[2].ballGameplayState.stateFrame > 0)
+            {
+                droppedBehindLeft9m = true;
+                break;
+            }
+        }
+        CHECK(droppedBehindLeft9m);
+        CHECK(dropSnap.entities[2].position.position.x < BigRect::LEFT_9M_LINE_X);
+        CHECK(dropSnap.matchState.rightScore == 1);
+        CHECK(dropSnap.matchState.leftScore == 0);
+    }
 
     // 6b. Toss hover + SIM_ANIM_TOSS: hold Bump pins ball at fixed hand point; release stops TOSS and continues without jump.
     {

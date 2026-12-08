@@ -287,6 +287,11 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
                     ballGamePlay->stateFrame = BallStateFrame::Alive;
                     _componentStorage->SetLastBallAction(ActionState::Bump, BallStateFrame::Alive);
                     UpdateLandingX(_componentStorage);
+                    if (auto* rallyState = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH))
+                    {
+                        rallyState->touchCount = 0;
+                        rallyState->lastTouch  = static_cast<Entity>(index);
+                    }
                     // CRITICAL: Keep rallyState->touchCount == 0 (do NOT set lastEvent or call UpdateRallyTouch)
                     // so the server's mid-air jump spike counts as touch 1!
                 }
