@@ -81,6 +81,16 @@ struct RunModeData
     float expertOneTouch    = 0.0f;
     float expertBumpOver    = 0.0f;
     int expertPlaceMaxWait  = 3;
+    // ĐẬP NGAY QUẢ ĐẦU cho bot model (không phải chuyên gia): xác suất mỗi lượt cầm bóng bot không Set
+    // quả đối phương đánh sang mà chờ bóng vào tầm rồi đập luôn từ mặt đất; lực J/K/L vẫn do model chọn.
+    // Chỉ chờ khi đứng yên cũng chạm được bóng, không thì chơi như thường. -1 = chưa đặt: MyGame dùng
+    // GAME_ML_QUICK_SPIKE (MainScene), MatchRunner dùng 0. Ghi đè: SPIKE_ML_QUICK_SPIKE / --ml-quick-spike P.
+    float mlQuickSpike      = -1.0f;
+    // Lượt đập ngay được nhảy đập quả đầu trên không (khi kịp) thay vì chỉ đập từ mặt đất. --ml-quick-air 0|1.
+    bool mlQuickAir         = true;
+    // Lượt đập ngay được đập quả đầu từ mặt đất. Mặc định TẮT: từ đất gần như chỉ cú K vào sân, rơi sâu, ghi điểm
+    // 0-1% và kéo % điểm thắng trước model v1 từ 92,6% xuống ~80% (đo 40 trận, 11/12/2026). --ml-quick-ground 0|1.
+    bool mlQuickGround      = false;
     // Frame hiện tại sân bot ML có đang do chuyên gia điều khiển không - AIInputSystem ghi,
     // DatasetLogger đọc để ghi o_controller = Expert (3).
     bool expertNow = false;
@@ -160,6 +170,10 @@ inline RunModeData FromEnvironment()
         data.opponentId = "BOT";
         data.logSubdir  = "auto/xem_truc_tiep";
     }
+#pragma warning(suppress : 4996)
+    const char* quick = std::getenv("SPIKE_ML_QUICK_SPIKE");
+    if (quick && quick[0] != '\0')
+        data.mlQuickSpike = static_cast<float>(std::atof(quick));
 #pragma warning(suppress : 4996)
     const char* jump = std::getenv("SPIKE_JUMP_AFTER_SET");
     if (jump && jump[0] != '\0')

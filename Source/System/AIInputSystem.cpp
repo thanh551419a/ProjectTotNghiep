@@ -203,7 +203,7 @@ constexpr int JUMP_SIM_FRAMES    = 70;
 // Công thức gieo của từng khe giữ y như các static rng trước đây, nên game thường không đổi hành vi.
 std::mt19937& EpochRng(int slot, unsigned int mul, unsigned int add)
 {
-    constexpr int kSlots = 8;
+    constexpr int kSlots = 10;
     static std::mt19937 rngs[kSlots];
     static unsigned long long epochs[kSlots];
     static bool seeded[kSlots] = {};
@@ -277,6 +277,8 @@ void AIInputSystem::Reset()
     _expertQuickThisPossession = false;
     _expertSetSeen             = false;
     _expertGroundThisSet       = false;
+    _quickPossessionKey        = -1;
+    _quickThisPossession       = false;
     _chaseOffset               = 0.0f;
     _lastSeenTouch             = GameConfig::NONE;
     _profileRng.seed(RunMode::Get().seed ^ (0x9e3779b9u * (static_cast<unsigned>(_self) + 1u)));
@@ -909,6 +911,34 @@ int AIInputSystem::FramesUntilAirContact() const
     return -1;
 }
 
+int AIInputSystem::FramesUntilGroundSpike() const
+{
+    auto* selfPos = _componentStorage->GetCharacterPositionPool().get(_self);
+    auto* ballPos = _componentStorage->GetBallPositionPool().get(GameConfig::BALL);
+    auto* traj    = _componentStorage->GetBallTrajectoryPool().get(GameConfig::BALL);
+    if (!selfPos || !ballPos || !traj || traj->type != TrajectoryType::Parabolic)
+        return -1;
+    float ballX = ballPos->position.x;
+    for (int t = 1; t <= JUMP_SIM_FRAMES; ++t)
+    {
+        ballX += traj->speed;
+        const float ballY = traj->a * (ballX + traj->b) * (ballX + traj->b) + traj->c;
+        if (ballY <= SystemConfig::MIN_Y)
+            return -1;  // bóng chạm đất trước khi vào tầm đập
+        if (!SpikeContactAt(selfPos->position.x, selfPos->position.y, ballX, ballY))
+            continue;
+        // Chạm được thôi chưa đủ: phải có ít nhất một cú J/K/L qua lưới và rơi trong sân, không thì nhịn Set
+        // chỉ để rồi phải chống chế (đo 40 trận: lượt chờ hụt kết thúc bằng Bump, mất điểm ngay 20%).
+        PositionComponent at = *ballPos;
+        at.position.x        = ballX;
+        at.position.y        = ballY;
+        if (SpikeLandsInCourt(FinalIntent::SpikeLight, &at) || SpikeLandsInCourt(FinalIntent::SpikeMedium, &at) ||
+            SpikeLandsInCourt(FinalIntent::SpikeStrong, &at))
+            return t;
+    }
+    return -1;
+}
+
 bool AIInputSystem::IsMlAgent() const
 {
     const auto& mode = RunMode::Get();
@@ -1084,7 +1114,10 @@ void AIInputSystem::update(float deltaMs)
         _lastOwnContact  = FinalIntent::None;
         _jumpDrawnForSet = false;
         _jumpPlanned     = false;
-        _airSpikePending = false;
+        // Đang trên không thì giữ: cú nhảy đập thẳng quả đầu (đập ngay, mlQuickSpike) bật lên khi bóng vẫn
+        // là của đối thủ. Tiếp đất thì khối dưới tự huỷ.
+        if (AI1Pos->position.y <= SystemConfig::MIN_Y && _framesSinceJump > 2)
+            _airSpikePending = false;
     }
 
     // Cú nhảy theo kế hoạch đã xong (tiếp đất) mà chưa đập được -> thôi, không treo mãi.
@@ -1448,6 +1481,86 @@ void AIInputSystem::update(float deltaMs)
                     !replacesServe)
                 {
                     intent.finalIntent = proposed;
+                }
+
+                // ============ ĐẬP NGAY QUẢ ĐẦU (RunMode::mlQuickSpike) ============
+                // Bóng đối phương đánh sang vào vùng Set (<= 100%) trước vùng đập (< 50%), nên model gần như
+                // luôn Set ngay - đo 20 trận: chỉ 31/367 cú đập là đập thẳng quả đầu. Ở một phần lượt cầm bóng
+                // (rút thăm một lần mỗi khi đối thủ chạm bóng), bot nhịn Set/Bump quả đầu cho tới khi bóng vào
+                // tầm đập rồi đập luôn từ mặt đất; cú J/K/L vẫn rút thăm theo xác suất của model, chỉ trong các
+                // cú rơi vào sân đối phương. Chỉ nhịn khi mô phỏng cho thấy đứng yên cũng chạm được bóng ở tầm
+                // đập (FramesUntilGroundSpike), và tới lúc chạm mà không cú nào vào sân thì chơi như thường
+                // (vùng Set chứa vùng đập nên vẫn còn Set được) - không bỏ bóng.
+                {
+                    const RunModeData& qmode = RunMode::Get();
+                    const int touchKey       = static_cast<int>(rallyState->lastTouch);
+                    if (touchKey != _quickPossessionKey)
+                    {
+                        _quickPossessionKey = touchKey;
+                        if (touchKey != static_cast<int>(_self) && touchKey != static_cast<int>(GameConfig::NONE))
+                        {
+                            std::mt19937& qrng   = EpochRng(8, 2246822519u, 29u);
+                            _quickThisPossession =
+                                std::uniform_real_distribution<float>(0.0f, 1.0f)(qrng) < qmode.mlQuickSpike;
+                        }
+                        else
+                            _quickThisPossession = false;
+                    }
+                    const bool firstTouch = rallyState->lastTouch != _self &&
+                                            ballGameplayState->stateFrame == Alive;
+                    const bool quickGround = AI1Pos->position.y <= SystemConfig::MIN_Y;
+                    if (_quickThisPossession && firstTouch && quickGround && (!profile || profileCanDecide))
+                    {
+                        // Nhảy đập thẳng quả đầu trên không nếu nhảy ngay bây giờ sẽ gặp bóng gần đỉnh (cùng cửa sổ
+                        // với nhảy sau Set, ADR-012); trên không cả J/K/L đều có thể vào sân. Cú nào thì nhánh (3)
+                        // bên dưới rút thăm theo model như sau Set -> Jump.
+                        const int airT = FramesUntilAirContact();
+                        if (qmode.mlQuickAir && airT >= JUMP_CONTACT_MIN_T && airT <= JUMP_CONTACT_MAX_T &&
+                            !BallInDetectZone(FinalIntent::SpikeMedium))
+                        {
+                            intent.finalIntent   = FinalIntent::Jump;
+                            _airSpikePending     = true;
+                            _framesSinceJump     = 0;
+                            _quickThisPossession = false;
+                        }
+                        else if (qmode.mlQuickGround && BallInDetectZone(FinalIntent::SpikeMedium))
+                        {
+                            float weight[ml::kNumClasses];
+                            float total = 0.0f;
+                            for (int c = 0; c < ml::kNumClasses; ++c)
+                            {
+                                const FinalIntent cand = kIntentOf[c];
+                                const bool usable      = IsSpikeIntent(cand) && SpikeLandsInCourt(cand, ballPos);
+                                weight[c] = usable ? std::pow(proba[c], 1.0f / temperature) + 1e-6f : 0.0f;
+                                total += weight[c];
+                            }
+                            if (total > 0.0f)
+                            {
+                                std::uniform_real_distribution<float> pick(0.0f, total);
+                                float r = pick(Rng());
+                                for (int c = 0; c < ml::kNumClasses; ++c)
+                                {
+                                    if (weight[c] <= 0.0f) continue;
+                                    r -= weight[c];
+                                    if (r <= 0.0f)
+                                    {
+                                        intent.finalIntent = kIntentOf[c];
+                                        break;
+                                    }
+                                }
+                            }
+                            // Không cú nào vào sân: chuyền như thường (vùng Set chứa vùng đập), không để model
+                            // chống chế bằng Bump.
+                            if (!IsSpikeIntent(intent.finalIntent) && BallInDetectZone(FinalIntent::Set))
+                                intent.finalIntent = FinalIntent::Set;
+                            _quickThisPossession = false;  // đã tới lúc chạm: đập được hay không thì cũng hết lượt chờ
+                        }
+                        else if ((intent.finalIntent == FinalIntent::Set || intent.finalIntent == FinalIntent::Bump) &&
+                                 ((qmode.mlQuickGround && FramesUntilGroundSpike() > 0) || (qmode.mlQuickAir && airT > JUMP_CONTACT_MAX_T)))
+                        {
+                            intent.finalIntent = FinalIntent::None;  // nhịn Set, chờ bóng vào tầm đập
+                        }
+                    }
                 }
 
                 // ============ NHẢY ĐẬP SAU CÚ SET: VẬT LÝ QUYẾT ĐỊNH LÚC NHẢY ============

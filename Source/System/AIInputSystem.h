@@ -101,6 +101,9 @@ private:
     ExpertTactic _expertTactic = ExpertTactic::Normal;
     int _placeZone             = 0;  // 0 sát lưới, 1 giữa sân, 2 cuối sân
     int _placeWait             = 0;  // số frame đã chờ trên không để có cú rơi đúng vùng  // cú Set này đập từ mặt đất thay vì nhảy
+    // Đập ngay quả đầu (RunMode::mlQuickSpike): rút thăm một lần mỗi khi đối thủ chạm bóng.
+    int _quickPossessionKey    = -1;
+    bool _quickThisPossession  = false;
 
     // Lượt cầm bóng mới thì rút thăm có giao cho chuyên gia không. Trả về: lượt này chuyên gia điều khiển.
     bool UpdateExpertPossession(const RallyState* rally, const BallGamePlayState* ball, const MatchState* match);
@@ -207,6 +210,9 @@ private:
     // (frame đầu +19,62), rồi rơi 9,81 px/frame; bóng đi x += speed, y = a(x+b)^2 + c.
     // Trả về -1 nếu cả cú nhảy không gặp bóng.
     int FramesUntilAirContact() const;
+    // Đứng yên tại chỗ thì bóng (đang bay parabol) có đi qua vùng đập từ mặt đất không: số frame tới lúc
+    // chạm, -1 nếu không. Dùng cho "đập ngay quả đầu": chỉ nhịn Set khi chắc sẽ có lúc đập được.
+    int FramesUntilGroundSpike() const;
 
     // Bóng có đang trong vùng detect của intent này không. Mỗi loại cú một bán kính:
     // Spike* < 50%, Bump <= 60%, Set <= 100% chiều cao nhân vật.

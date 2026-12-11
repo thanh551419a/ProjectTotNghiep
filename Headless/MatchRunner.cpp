@@ -46,6 +46,9 @@ struct Options
     float expertPlace      = 0.0f;  // chiêu mới (RunMode::expertPlace...)
     float expertOneTouch   = 0.0f;
     float expertBumpOver   = 0.0f;
+    float mlQuickSpike     = 0.0f;  // bot model đập ngay quả đầu (RunMode::mlQuickSpike)
+    int mlQuickAir         = -1;    // -1 = giữ mặc định RunMode
+    int mlQuickGround      = -1;
     int expertPlaceWait    = -1;
     bool hasQuickMin       = false;
     int expertAirStrong    = -1;    // <0: giu mac dinh (tat)
@@ -110,6 +113,12 @@ bool Parse(int argc, char** argv, Options& o)
             o.expertOneTouch = static_cast<float>(std::atof(argv[++i]));
         else if (a == "--expert-bump-over" && hasValue)
             o.expertBumpOver = static_cast<float>(std::atof(argv[++i]));
+        else if (a == "--ml-quick-spike" && hasValue)
+            o.mlQuickSpike = static_cast<float>(std::atof(argv[++i]));
+        else if (a == "--ml-quick-air" && hasValue)
+            o.mlQuickAir = std::atoi(argv[++i]);
+        else if (a == "--ml-quick-ground" && hasValue)
+            o.mlQuickGround = std::atoi(argv[++i]);
         else if (a == "--expert-place-wait" && hasValue)
             o.expertPlaceWait = std::atoi(argv[++i]);
         else if (a == "--jump-far-dist" && hasValue)
@@ -162,7 +171,7 @@ bool Parse(int argc, char** argv, Options& o)
                      "  [--jump-after-set P] [--model-may-jump 0|1]\n"
                      "  [--left-stats atk,def,spd,jump] [--right-stats atk,def,spd,jump] [--random-stats] [--keep-slowmo]\n"
                      "  [--left-model file.bin]  (san trai = model nay thay bot luat)\n"
-                     "  [--expert-place P] [--expert-one-touch P] [--expert-bump-over P] [--expert-place-wait N]\n");
+                     "  [--expert-place P] [--expert-one-touch P] [--expert-bump-over P] [--expert-place-wait N] [--ml-quick-spike P] [--ml-quick-air 0|1] [--ml-quick-ground 0|1]\n");
         return false;
     }
     return true;
@@ -315,6 +324,12 @@ int main(int argc, char** argv)
     mode.expertPlace    = o.expertPlace;
     mode.expertOneTouch = o.expertOneTouch;
     mode.expertBumpOver = o.expertBumpOver;
+    if (mode.mlQuickSpike < 0.0f || o.mlQuickSpike > 0.0f)  // biến môi trường SPIKE_ML_QUICK_SPIKE vẫn dùng được
+        mode.mlQuickSpike = o.mlQuickSpike;
+    if (o.mlQuickAir >= 0)
+        mode.mlQuickAir = o.mlQuickAir != 0;
+    if (o.mlQuickGround >= 0)
+        mode.mlQuickGround = o.mlQuickGround != 0;
     if (o.expertPlaceWait >= 0)
         mode.expertPlaceMaxWait = o.expertPlaceWait;
     if (o.expertQuick >= 0.0f)
