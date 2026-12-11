@@ -11,9 +11,13 @@ namespace Spike.UI.Meta
     {
         public const string SpikeAssistRowObjectName = "Row_SpikeAssist";
         public const string SpikeAssistLabelText = "HỖ TRỢ ĐẬP BÓNG (SPIKE ASSIST)";
+        public const string LanguageRowObjectName = "Row_Language";
         private const float SliderAutoUnmuteThreshold = 0.005f;
         private const float SpikeAssistExtraModalHeight = 60f;
         private const float SpikeAssistRowHeight = 48f;
+        private const float LanguageExtraModalHeight = 62f;
+        private const float LanguageRowHeight = 50f;
+        private const float LanguageButtonWidth = 360f;
         private static readonly Color ToggleOnColor = new Color(0.063f, 0.725f, 0.506f, 1f);
         private static readonly Color ToggleOnSurface = new Color(0.063f, 0.725f, 0.506f, 0.22f);
         private static readonly Color ToggleOffColor = new Color(0.937f, 0.267f, 0.267f, 1f);
@@ -77,9 +81,13 @@ namespace Spike.UI.Meta
         private bool pendingSfxMuted;
         private bool pendingTouchControls = true;
         private bool pendingSpikeAssist = true;
+        private string pendingLanguageCode = SpikeSettingsService.LangEn;
+        private SpikeSettingsData snapshotBeforeEdit;
+        private bool hasSnapshotBeforeEdit;
         private bool isRefreshingSettingsUi;
         private Action pendingWarningAction;
         private Action pendingConfirmAction;
+        private SpikeSettingsService subscribedSettings;
 
         private RectTransform spikeAssistRowRoot;
         private Button spikeAssistToggleBtn;
@@ -88,6 +96,13 @@ namespace Spike.UI.Meta
         private Image spikeAssistBoxFill;
         private Text spikeAssistTickText;
         private Text spikeAssistStateText;
+        private Text spikeAssistTitleLabel;
+
+        private RectTransform languageRowRoot;
+        private Button languageToggleBtn;
+        private Image languageToggleBtnBg;
+        private Text languageRowLabelText;
+        private Text languageValueText;
 
         public RectTransform SettingsModalRoot => settingsModalRoot;
         public RectTransform WarningModalRoot => warningModalRoot;
@@ -110,6 +125,8 @@ namespace Spike.UI.Meta
         public Button InputToggleBtn => inputToggleBtn;
         public Button SpikeAssistToggleBtn => spikeAssistToggleBtn;
         public bool PendingSpikeAssist => pendingSpikeAssist;
+        public Button LanguageToggleBtn => languageToggleBtn;
+        public string PendingLanguageCode => pendingLanguageCode;
         public Button ResetSaveDataBtn => resetSaveDataBtn;
         public Button SaveAndCloseBtn => saveAndCloseBtn;
         public Button WarningCloseBtn => warningCloseBtn;
@@ -183,7 +200,31 @@ namespace Spike.UI.Meta
         private void OnEnable()
         {
             Instance = this;
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleExternalLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleExternalLanguageChanged;
+            }
             BindModalControls();
+        }
+
+        private void OnDisable()
+        {
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleExternalLanguageChanged;
+                subscribedSettings = null;
+            }
+        }
+
+        private void HandleExternalLanguageChanged(string langCode)
+        {
+            pendingLanguageCode = SpikeSettingsService.NormalizeLanguageCode(langCode);
+            RefreshControlToggleVisual();
+            RefreshSpikeAssistVisual();
+            RefreshLanguageToggleVisual();
+            RefreshSettingsModalLocalizedLabels();
         }
 
         private void BindModalControls()
@@ -224,6 +265,7 @@ namespace Spike.UI.Meta
             }
 
             EnsureSpikeAssistCheckboxRow();
+            EnsureLanguageToggleRow();
         }
 
         private static void BindRuntimeFallbackIfNoPersistent(Button btn, UnityEngine.Events.UnityAction action)
@@ -266,9 +308,21 @@ namespace Spike.UI.Meta
         public void DiscardAndCloseSettings()
         {
             EnsureSpikeAssistCheckboxRow();
-            SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
+            EnsureLanguageToggleRow();
+            SpikeSettingsData cfg = hasSnapshotBeforeEdit && snapshotBeforeEdit != null
+                ? snapshotBeforeEdit
+                : SpikeSettingsService.Instance.Current;
             PlayerSaveData p = SpikeMetaDataService.Instance.PlayerData;
             bool committedSpikeAssist = cfg == null || cfg.enableSpikeAssist;
+            string committedLanguage = cfg != null
+                ? SpikeSettingsService.NormalizeLanguageCode(cfg.languageCode)
+                : SpikeSettingsService.Instance.CurrentLanguageCode;
+            hasSnapshotBeforeEdit = false;
+
+            if (!string.Equals(SpikeSettingsService.Instance.CurrentLanguageCode, committedLanguage, StringComparison.OrdinalIgnoreCase))
+            {
+                SpikeSettingsService.Instance.SetLanguage(committedLanguage, autoSave: false);
+            }
 
             isRefreshingSettingsUi = true;
             try
@@ -279,9 +333,12 @@ namespace Spike.UI.Meta
                 if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(cfg != null ? cfg.sfxVolume : p.sfxVolume);
                 pendingTouchControls = cfg != null ? cfg.useTouchControls : p.useTouchControls;
                 pendingSpikeAssist = committedSpikeAssist;
+                pendingLanguageCode = committedLanguage;
                 RefreshAudioChannelVisuals();
                 RefreshControlToggleVisual();
                 RefreshSpikeAssistVisual();
+                RefreshLanguageToggleVisual();
+                RefreshSettingsModalLocalizedLabels();
             }
             finally
             {
@@ -298,8 +355,11 @@ namespace Spike.UI.Meta
         {
             if (settingsModalRoot == null) return;
             EnsureSpikeAssistCheckboxRow();
+            EnsureLanguageToggleRow();
             SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
             PlayerSaveData p = SpikeMetaDataService.Instance.PlayerData;
+            snapshotBeforeEdit = cfg != null ? cfg.Clone() : new SpikeSettingsData();
+            hasSnapshotBeforeEdit = true;
 
             isRefreshingSettingsUi = true;
             try
@@ -310,9 +370,14 @@ namespace Spike.UI.Meta
                 if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(cfg != null ? cfg.sfxVolume : p.sfxVolume);
                 pendingTouchControls = cfg != null ? cfg.useTouchControls : p.useTouchControls;
                 pendingSpikeAssist = cfg == null || cfg.enableSpikeAssist;
+                pendingLanguageCode = cfg != null
+                    ? SpikeSettingsService.NormalizeLanguageCode(cfg.languageCode)
+                    : SpikeSettingsService.LangEn;
                 RefreshAudioChannelVisuals();
                 RefreshControlToggleVisual();
                 RefreshSpikeAssistVisual();
+                RefreshLanguageToggleVisual();
+                RefreshSettingsModalLocalizedLabels();
             }
             finally
             {
@@ -326,6 +391,7 @@ namespace Spike.UI.Meta
 
         public void SaveAndCloseSettings()
         {
+            hasSnapshotBeforeEdit = false;
             float bgm = bgmSlider != null ? bgmSlider.value : 0.80f;
             float sfx = sfxSlider != null ? sfxSlider.value : 0.85f;
             SpikeMetaDataService.Instance.UpdateSettings(
@@ -334,7 +400,9 @@ namespace Spike.UI.Meta
                 bgm,
                 sfx,
                 pendingTouchControls,
-                pendingSpikeAssist);
+                pendingSpikeAssist,
+                pendingLanguageCode);
+            SpikeSettingsService.Instance.Save();
             SpikeNativeBridge.SetSpikeAssistEnabled(pendingSpikeAssist);
             SpikeMetaAudioController.SyncVolumesFromSave();
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
@@ -393,13 +461,29 @@ namespace Spike.UI.Meta
             RefreshSpikeAssistVisual();
         }
 
+        public void ToggleLanguageSelection()
+        {
+            if (isRefreshingSettingsUi) return;
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            pendingLanguageCode = string.Equals(pendingLanguageCode, SpikeSettingsService.LangEn, StringComparison.OrdinalIgnoreCase)
+                ? SpikeSettingsService.LangVi
+                : SpikeSettingsService.LangEn;
+            SpikeSettingsService.Instance.SetLanguage(pendingLanguageCode, autoSave: false);
+            RefreshControlToggleVisual();
+            RefreshSpikeAssistVisual();
+            RefreshLanguageToggleVisual();
+            RefreshSettingsModalLocalizedLabels();
+        }
+
         public void PromptResetSaveData()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
             ShowConfirmModal(
-                "RESET SAVE?",
-                "Reset Level, Gold, EXP, Diamonds & Players to default?",
-                "RESET",
+                SpikeLocalization.Tr("ĐẶT LẠI DỮ LIỆU?", "RESET SAVE?"),
+                SpikeLocalization.Tr(
+                    "Đặt lại Cấp độ, Vàng, EXP, Kim Cương và Cầu thủ về mặc định?",
+                    "Reset Level, Gold, EXP, Diamonds & Players to default?"),
+                SpikeLocalization.Tr("ĐẶT LẠI", "RESET"),
                 () =>
                 {
                     SpikeMetaDataService svc = SpikeMetaDataService.Instance;
@@ -413,7 +497,8 @@ namespace Spike.UI.Meta
                             preservedCfg.bgmVolume,
                             preservedCfg.sfxVolume,
                             preservedCfg.useTouchControls,
-                            preservedCfg.enableSpikeAssist);
+                            preservedCfg.enableSpikeAssist,
+                            preservedCfg.languageCode);
                     }
                     SpikeMetaSession.SelectedCharacterId = svc.PlayerData.equippedCharacterId;
                     SpikeMetaSession.SelectedStageId = null;
@@ -458,7 +543,9 @@ namespace Spike.UI.Meta
         {
             if (touchToggleText != null)
             {
-                touchToggleText.text = pendingTouchControls ? "TOUCH + KEYS" : "KEYS ONLY";
+                touchToggleText.text = pendingTouchControls
+                    ? SpikeLocalization.Tr("CẢM ỨNG + PHÍM", "TOUCH + KEYS")
+                    : SpikeLocalization.Tr("CHỈ BÀN PHÍM", "KEYS ONLY");
                 touchToggleText.color = pendingTouchControls ? SpikeMetaVisualFactory.Cyan : SpikeMetaVisualFactory.Gold;
             }
             if (touchToggleBg != null)
@@ -469,6 +556,15 @@ namespace Spike.UI.Meta
 
         private void RefreshSpikeAssistVisual()
         {
+            if (spikeAssistTitleLabel == null && spikeAssistRowRoot != null)
+            {
+                Transform lblTr = spikeAssistRowRoot.Find("Label_SpikeAssist");
+                if (lblTr != null) spikeAssistTitleLabel = lblTr.GetComponent<Text>();
+            }
+            if (spikeAssistTitleLabel != null)
+            {
+                spikeAssistTitleLabel.text = SpikeLocalization.SpikeAssistFieldLabel;
+            }
             ApplySpikeAssistCheckboxVisual(
                 spikeAssistRowBg,
                 spikeAssistBoxBorder,
@@ -476,6 +572,64 @@ namespace Spike.UI.Meta
                 spikeAssistTickText,
                 spikeAssistStateText,
                 pendingSpikeAssist);
+        }
+
+        private void RefreshLanguageToggleVisual()
+        {
+            if (languageRowLabelText != null)
+            {
+                languageRowLabelText.text = SpikeLocalization.LanguageFieldLabel;
+            }
+            ApplyLanguageToggleVisual(languageToggleBtnBg, languageValueText, pendingLanguageCode);
+        }
+
+        internal static void ApplyLanguageToggleVisual(Image btnBg, Text valueText, string langCode)
+        {
+            bool isEn = string.Equals(
+                SpikeSettingsService.NormalizeLanguageCode(langCode),
+                SpikeSettingsService.LangEn,
+                StringComparison.OrdinalIgnoreCase);
+            if (valueText != null)
+            {
+                valueText.text = isEn
+                    ? SpikeLocalization.DisplayOptionEnglish
+                    : SpikeLocalization.DisplayOptionVietnamese;
+                valueText.color = SpikeMetaVisualFactory.Gold;
+            }
+            if (btnBg != null)
+            {
+                btnBg.color = isEn
+                    ? SpikeMetaVisualFactory.PanelCharcoal
+                    : new Color(0.11f, 0.125f, 0.155f, 0.96f);
+            }
+        }
+
+        private void RefreshSettingsModalLocalizedLabels()
+        {
+            if (spikeAssistTitleLabel != null)
+            {
+                spikeAssistTitleLabel.text = SpikeLocalization.SpikeAssistFieldLabel;
+            }
+            if (languageRowLabelText != null)
+            {
+                languageRowLabelText.text = SpikeLocalization.LanguageFieldLabel;
+            }
+            if (saveAndCloseBtn != null)
+            {
+                Text saveLbl = saveAndCloseBtn.GetComponentInChildren<Text>(true);
+                if (saveLbl != null)
+                {
+                    saveLbl.text = SpikeLocalization.Tr("LƯU & ĐÓNG", "SAVE & CLOSE");
+                }
+            }
+            if (resetSaveDataBtn != null)
+            {
+                Text rstLbl = resetSaveDataBtn.GetComponentInChildren<Text>(true);
+                if (rstLbl != null)
+                {
+                    rstLbl.text = SpikeLocalization.Tr("ĐẶT LẠI DỮ LIỆU", "RESET SAVE");
+                }
+            }
         }
 
         internal static void ApplySpikeAssistCheckboxVisual(
@@ -631,6 +785,126 @@ namespace Spike.UI.Meta
             RefreshSpikeAssistVisual();
         }
 
+        private void EnsureLanguageToggleRow()
+        {
+            if (settingsModalRoot == null) return;
+            if (languageToggleBtn != null && languageRowRoot != null) return;
+
+            Transform existing = FindDescendantByName(settingsModalRoot, LanguageRowObjectName);
+            if (existing != null)
+            {
+                languageRowRoot = existing as RectTransform;
+                Transform lblTr = existing.Find("Label_Language");
+                if (lblTr != null) languageRowLabelText = lblTr.GetComponent<Text>();
+                Transform btnTr = existing.Find("Btn_LanguageToggle");
+                if (btnTr != null)
+                {
+                    languageToggleBtn = btnTr.GetComponent<Button>();
+                    languageToggleBtnBg = btnTr.GetComponent<Image>();
+                    Transform valTr = btnTr.Find("LanguageValueText");
+                    if (valTr != null) languageValueText = valTr.GetComponent<Text>();
+                }
+                else
+                {
+                    languageToggleBtn = existing.GetComponent<Button>();
+                    languageToggleBtnBg = existing.GetComponent<Image>();
+                    languageValueText = existing.GetComponentInChildren<Text>(true);
+                }
+                if (languageToggleBtn != null)
+                {
+                    languageToggleBtn.onClick.RemoveListener(ToggleLanguageSelection);
+                    languageToggleBtn.onClick.AddListener(ToggleLanguageSelection);
+                }
+                RefreshLanguageToggleVisual();
+                return;
+            }
+
+            RectTransform referenceCtrlRt = spikeAssistRowRoot != null
+                ? spikeAssistRowRoot
+                : (inputToggleBtn != null
+                    ? inputToggleBtn.transform as RectTransform
+                    : (sfxSlider != null ? sfxSlider.transform as RectTransform : null));
+            RectTransform cardRt = ResolveModalCardRect(settingsModalRoot, referenceCtrlRt);
+            VerticalLayoutGroup vlg = referenceCtrlRt != null ? referenceCtrlRt.GetComponentInParent<VerticalLayoutGroup>() : null;
+            if (vlg != null && !vlg.transform.IsChildOf(settingsModalRoot))
+            {
+                vlg = null;
+            }
+
+            if (vlg != null)
+            {
+                RectTransform vlgRt = vlg.transform as RectTransform;
+                RectTransform ctrlItem = FindDirectChildContaining(vlgRt, referenceCtrlRt);
+                if (cardRt != null && cardRt != settingsModalRoot)
+                {
+                    cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + LanguageRowHeight + Mathf.Max(8f, vlg.spacing));
+                }
+
+                languageRowRoot = BuildLanguageRowWidgets(
+                    LanguageRowObjectName,
+                    vlgRt,
+                    ResolveReferenceFont(),
+                    LanguageButtonWidth,
+                    LanguageRowHeight,
+                    ToggleLanguageSelection,
+                    out languageToggleBtn,
+                    out languageToggleBtnBg,
+                    out languageRowLabelText,
+                    out languageValueText);
+                languageRowRoot.sizeDelta = new Vector2(
+                    ctrlItem != null ? ctrlItem.sizeDelta.x : 0f,
+                    LanguageRowHeight);
+                LayoutElement le = languageRowRoot.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = LanguageRowHeight;
+                le.preferredHeight = LanguageRowHeight;
+                if (ctrlItem != null)
+                {
+                    languageRowRoot.SetSiblingIndex(ctrlItem.GetSiblingIndex() + 1);
+                }
+            }
+            else if (cardRt != null && cardRt != settingsModalRoot && referenceCtrlRt != null)
+            {
+                RectTransform footerRefRt = saveAndCloseBtn != null
+                    ? saveAndCloseBtn.transform as RectTransform
+                    : (resetSaveDataBtn != null ? resetSaveDataBtn.transform as RectTransform : null);
+
+                OpenVerticalSlotAndPlaceLanguageRow(
+                    cardRt,
+                    referenceCtrlRt,
+                    footerRefRt,
+                    LanguageExtraModalHeight,
+                    LanguageRowHeight,
+                    LanguageButtonWidth,
+                    LanguageRowObjectName,
+                    ResolveReferenceFont(),
+                    ToggleLanguageSelection,
+                    out languageRowRoot,
+                    out languageToggleBtn,
+                    out languageToggleBtnBg,
+                    out languageRowLabelText,
+                    out languageValueText);
+            }
+            else
+            {
+                languageRowRoot = BuildLanguageRowWidgets(
+                    LanguageRowObjectName,
+                    settingsModalRoot,
+                    ResolveReferenceFont(),
+                    LanguageButtonWidth,
+                    LanguageRowHeight,
+                    ToggleLanguageSelection,
+                    out languageToggleBtn,
+                    out languageToggleBtnBg,
+                    out languageRowLabelText,
+                    out languageValueText);
+                languageRowRoot.anchorMin = new Vector2(0.5f, 0.5f);
+                languageRowRoot.anchorMax = new Vector2(0.5f, 0.5f);
+                languageRowRoot.sizeDelta = new Vector2(560f, LanguageRowHeight);
+            }
+
+            RefreshLanguageToggleVisual();
+        }
+
         internal static void OpenVerticalSlotAndPlaceRow(
             RectTransform cardRt,
             RectTransform aboveControlRt,
@@ -713,6 +987,191 @@ namespace Spike.UI.Meta
             rowRoot.pivot = new Vector2(0.5f, 0.5f);
             rowRoot.offsetMin = new Vector2(32f, desiredCenterY - rowHeight * 0.5f);
             rowRoot.offsetMax = new Vector2(-32f, desiredCenterY + rowHeight * 0.5f);
+        }
+
+        internal static void OpenVerticalSlotAndPlaceLanguageRow(
+            RectTransform cardRt,
+            RectTransform aboveControlRt,
+            RectTransform belowFooterRt,
+            float extraCardHeight,
+            float rowHeight,
+            float buttonWidth,
+            string rowName,
+            Font font,
+            UnityEngine.Events.UnityAction onToggle,
+            out RectTransform rowRoot,
+            out Button toggleBtn,
+            out Image toggleBtnBg,
+            out Text labelText,
+            out Text valueText)
+        {
+            float oldCardH = cardRt.sizeDelta.y > 1f && Mathf.Abs(cardRt.anchorMax.y - cardRt.anchorMin.y) < 0.05f
+                ? cardRt.sizeDelta.y
+                : (cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y));
+            RectTransform aboveItem = FindDirectChildContaining(cardRt, aboveControlRt);
+            RectTransform belowItem = belowFooterRt != null ? FindDirectChildContaining(cardRt, belowFooterRt) : null;
+
+            float aboveCenterOld = aboveItem != null ? ComputeChildLocalCenterY(cardRt, aboveItem, oldCardH) : 0f;
+            float aboveHeight = aboveItem != null ? ResolveRectHeight(aboveItem, 48f) : 48f;
+            float belowCenterOld = belowItem != null ? ComputeChildLocalCenterY(cardRt, belowItem, oldCardH) : (-oldCardH * 0.5f + 56f);
+            float belowHeight = belowItem != null ? ResolveRectHeight(belowItem, 58f) : 58f;
+
+            int childCount = cardRt.childCount;
+            var children = new RectTransform[childCount];
+            var childOldCenters = new float[childCount];
+            for (int i = 0; i < childCount; i++)
+            {
+                RectTransform ch = cardRt.GetChild(i) as RectTransform;
+                children[i] = ch;
+                childOldCenters[i] = ch != null ? ComputeChildLocalCenterY(cardRt, ch, oldCardH) : 0f;
+            }
+
+            cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + extraCardHeight);
+            float halfShift = extraCardHeight * 0.5f;
+            float splitY = aboveCenterOld - 6f;
+
+            for (int i = 0; i < childCount; i++)
+            {
+                RectTransform ch = children[i];
+                if (ch == null) continue;
+                if (ch.anchorMin.y <= 0.05f && ch.anchorMax.y >= 0.95f) continue;
+
+                float anchorMidY = (ch.anchorMin.y + ch.anchorMax.y) * 0.5f;
+                bool isTopAnchored = anchorMidY >= 0.80f;
+                bool isBottomAnchored = anchorMidY <= 0.20f;
+                if (!isTopAnchored && !isBottomAnchored)
+                {
+                    float delta = childOldCenters[i] >= splitY ? halfShift : -halfShift;
+                    ch.anchoredPosition = new Vector2(ch.anchoredPosition.x, ch.anchoredPosition.y + delta);
+                }
+            }
+
+            float newAboveBottom = (aboveCenterOld + halfShift) - aboveHeight * 0.5f;
+            float newBelowTop = (belowCenterOld - halfShift) + belowHeight * 0.5f;
+            float desiredCenterY = newAboveBottom - 10f - rowHeight * 0.5f;
+            float minCenterY = newBelowTop + 10f + rowHeight * 0.5f;
+            if (desiredCenterY < minCenterY)
+            {
+                desiredCenterY = (newAboveBottom + newBelowTop) * 0.5f;
+            }
+
+            rowRoot = BuildLanguageRowWidgets(
+                rowName,
+                cardRt,
+                font,
+                buttonWidth,
+                rowHeight,
+                onToggle,
+                out toggleBtn,
+                out toggleBtnBg,
+                out labelText,
+                out valueText);
+
+            rowRoot.anchorMin = new Vector2(0f, 0.5f);
+            rowRoot.anchorMax = new Vector2(1f, 0.5f);
+            rowRoot.pivot = new Vector2(0.5f, 0.5f);
+            rowRoot.offsetMin = new Vector2(32f, desiredCenterY - rowHeight * 0.5f);
+            rowRoot.offsetMax = new Vector2(-32f, desiredCenterY + rowHeight * 0.5f);
+        }
+
+        internal static RectTransform BuildLanguageRowWidgets(
+            string rowName,
+            Transform parent,
+            Font font,
+            float buttonWidth,
+            float rowHeight,
+            UnityEngine.Events.UnityAction onToggle,
+            out Button toggleBtn,
+            out Image toggleBtnBg,
+            out Text labelText,
+            out Text valueText)
+        {
+            Font resolvedFont = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Sprite white = SpikeMetaVisualFactory.GetWhiteSprite();
+
+            var rowGo = new GameObject(rowName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline));
+            rowGo.layer = parent.gameObject.layer;
+            RectTransform rowRt = rowGo.GetComponent<RectTransform>();
+            rowRt.SetParent(parent, false);
+
+            Image rowBg = rowGo.GetComponent<Image>();
+            rowBg.sprite = white;
+            rowBg.color = new Color(0.075f, 0.088f, 0.110f, 0.88f);
+            rowBg.raycastTarget = false;
+
+            Outline rowOutline = rowGo.GetComponent<Outline>();
+            rowOutline.effectColor = SpikeMetaVisualFactory.HairlineSoft;
+            rowOutline.effectDistance = new Vector2(1f, -1f);
+
+            var lblGo = new GameObject("Label_Language", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            lblGo.layer = rowGo.layer;
+            RectTransform lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.SetParent(rowRt, false);
+            lblRt.anchorMin = new Vector2(0f, 0f);
+            lblRt.anchorMax = new Vector2(1f, 1f);
+            lblRt.offsetMin = new Vector2(16f, 4f);
+            lblRt.offsetMax = new Vector2(-(buttonWidth + 16f), -4f);
+
+            labelText = lblGo.GetComponent<Text>();
+            labelText.font = resolvedFont;
+            labelText.fontStyle = FontStyle.Bold;
+            labelText.fontSize = 20;
+            labelText.resizeTextForBestFit = true;
+            labelText.resizeTextMinSize = 13;
+            labelText.resizeTextMaxSize = 20;
+            labelText.alignment = TextAnchor.MiddleLeft;
+            labelText.color = SpikeMetaVisualFactory.TextPrimary;
+            labelText.text = SpikeLocalization.LanguageFieldLabel;
+            labelText.raycastTarget = false;
+
+            var btnGo = new GameObject("Btn_LanguageToggle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline), typeof(Button));
+            btnGo.layer = rowGo.layer;
+            RectTransform btnRt = btnGo.GetComponent<RectTransform>();
+            btnRt.SetParent(rowRt, false);
+            btnRt.anchorMin = new Vector2(1f, 0.5f);
+            btnRt.anchorMax = new Vector2(1f, 0.5f);
+            btnRt.pivot = new Vector2(1f, 0.5f);
+            btnRt.anchoredPosition = Vector2.zero;
+            btnRt.sizeDelta = new Vector2(buttonWidth, rowHeight);
+
+            toggleBtnBg = btnGo.GetComponent<Image>();
+            toggleBtnBg.sprite = white;
+            toggleBtnBg.color = SpikeMetaVisualFactory.PanelCharcoal;
+            toggleBtnBg.raycastTarget = true;
+
+            Outline btnOutline = btnGo.GetComponent<Outline>();
+            btnOutline.effectColor = SpikeMetaVisualFactory.Gold;
+            btnOutline.effectDistance = new Vector2(1f, -1f);
+
+            toggleBtn = btnGo.GetComponent<Button>();
+            toggleBtn.targetGraphic = toggleBtnBg;
+            if (onToggle != null)
+            {
+                toggleBtn.onClick.AddListener(onToggle);
+            }
+
+            var valGo = new GameObject("LanguageValueText", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            valGo.layer = rowGo.layer;
+            RectTransform valRt = valGo.GetComponent<RectTransform>();
+            valRt.SetParent(btnRt, false);
+            valRt.anchorMin = Vector2.zero;
+            valRt.anchorMax = Vector2.one;
+            valRt.offsetMin = new Vector2(10f, 4f);
+            valRt.offsetMax = new Vector2(-10f, -4f);
+
+            valueText = valGo.GetComponent<Text>();
+            valueText.font = resolvedFont;
+            valueText.fontStyle = FontStyle.Bold;
+            valueText.fontSize = 19;
+            valueText.resizeTextForBestFit = true;
+            valueText.resizeTextMinSize = 13;
+            valueText.resizeTextMaxSize = 19;
+            valueText.alignment = TextAnchor.MiddleCenter;
+            valueText.color = SpikeMetaVisualFactory.Gold;
+            valueText.text = SpikeLocalization.FormatLanguageChoiceLabel(SpikeLocalization.CurrentLanguageCode);
+            valueText.raycastTarget = false;
+
+            return rowRt;
         }
 
         internal static RectTransform BuildCheckboxRowWidgets(
@@ -988,10 +1447,25 @@ namespace Spike.UI.Meta
         {
             if (levelUpModalRoot == null) return;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Victory);
-            if (levelUpTitleText != null) levelUpTitleText.text = $"LEVEL UP! LV.{newLevel:00}";
+            if (levelUpTitleText != null)
+            {
+                levelUpTitleText.text = SpikeLocalization.IsEnglish
+                    ? $"LEVEL UP! LV.{newLevel:00}"
+                    : $"LÊN CẤP! LV.{newLevel:00}";
+            }
             if (levelUpBodyText != null)
             {
-                levelUpBodyText.text = $"Coach Account reached <color=#F0B64C>LV.{newLevel}</color>!\nReward: <color=#E5A93C>+{diamondsEarned} ◆</color>";
+                levelUpBodyText.text = SpikeLocalization.IsEnglish
+                    ? $"Coach Account reached <color=#F0B64C>LV.{newLevel}</color>!\nReward: <color=#E5A93C>+{diamondsEarned} ◆</color>"
+                    : $"Tài khoản HLV đạt <color=#F0B64C>LV.{newLevel}</color>!\nPhần thưởng: <color=#E5A93C>+{diamondsEarned} ◆</color>";
+            }
+            if (levelUpContinueBtn != null)
+            {
+                Text contLbl = levelUpContinueBtn.GetComponentInChildren<Text>(true);
+                if (contLbl != null)
+                {
+                    contLbl.text = SpikeLocalization.Tr("TIẾP TỤC", "CONTINUE");
+                }
             }
             levelUpModalRoot.SetAsLastSibling();
             levelUpModalRoot.gameObject.SetActive(true);

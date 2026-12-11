@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Simulation;
+using Spike.Meta;
 using Spike.UI.Meta;
 using UnityEditor;
 using UnityEditor.Events;
@@ -37,6 +38,8 @@ public static class SpikeDedicatedCourtScenesBuilder
     private const string BackgroundResourcePath = "Background/volleyball-full-court-no-lines-5440x2720";
     private const string UrpPackageSpriteUnlitMatPath = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat";
     private const string BuiltinKnobSpritePath = "UI/Skin/Knob.psd";
+    private const string StreamingBaseDataJsonPath = "Assets/StreamingAssets/base_data.json";
+    private const string ResourcesBaseDataJsonPath = "Assets/Resources/MetaData/base_data.json";
     private const int DefaultCampaignStageSlotCount = 8;
     private const int TotalPvECampaignStages = 11;
     private const int PvEGridColumns = 4;
@@ -50,34 +53,59 @@ public static class SpikeDedicatedCourtScenesBuilder
         TutorialStage3ScenePath
     };
 
+    public static readonly string[] AllTutorialStageScenePaths =
+    {
+        TutorialStage1ScenePath,
+        TutorialStage2ScenePath,
+        TutorialStage3ScenePath
+    };
+
     private readonly struct PhaseBakeSpec
     {
         public readonly string keySuffix;
-        public readonly string speakerLabel;
-        public readonly string dialogueBody;
-        public readonly string spotlightCategory;
-        public readonly string spotlightMoveTitle;
-        public readonly string spotlightCommand;
-        public readonly string checklistObjective;
+        public readonly string speakerLabelVi;
+        public readonly string speakerLabelEn;
+        public readonly string dialogueBodyVi;
+        public readonly string dialogueBodyEn;
+        public readonly string spotlightCategoryVi;
+        public readonly string spotlightCategoryEn;
+        public readonly string spotlightMoveTitleVi;
+        public readonly string spotlightMoveTitleEn;
+        public readonly string spotlightCommandVi;
+        public readonly string spotlightCommandEn;
+        public readonly string checklistObjectiveVi;
+        public readonly string checklistObjectiveEn;
         public readonly int requiredReps;
 
         public PhaseBakeSpec(
             string keySuffix,
-            string speakerLabel,
-            string dialogueBody,
-            string spotlightCategory,
-            string spotlightMoveTitle,
-            string spotlightCommand,
-            string checklistObjective,
+            string speakerLabelVi,
+            string speakerLabelEn,
+            string dialogueBodyVi,
+            string dialogueBodyEn,
+            string spotlightCategoryVi,
+            string spotlightCategoryEn,
+            string spotlightMoveTitleVi,
+            string spotlightMoveTitleEn,
+            string spotlightCommandVi,
+            string spotlightCommandEn,
+            string checklistObjectiveVi,
+            string checklistObjectiveEn,
             int requiredReps)
         {
             this.keySuffix = keySuffix;
-            this.speakerLabel = speakerLabel;
-            this.dialogueBody = dialogueBody;
-            this.spotlightCategory = spotlightCategory;
-            this.spotlightMoveTitle = spotlightMoveTitle;
-            this.spotlightCommand = spotlightCommand;
-            this.checklistObjective = checklistObjective;
+            this.speakerLabelVi = speakerLabelVi;
+            this.speakerLabelEn = speakerLabelEn;
+            this.dialogueBodyVi = dialogueBodyVi;
+            this.dialogueBodyEn = dialogueBodyEn;
+            this.spotlightCategoryVi = spotlightCategoryVi;
+            this.spotlightCategoryEn = spotlightCategoryEn;
+            this.spotlightMoveTitleVi = spotlightMoveTitleVi;
+            this.spotlightMoveTitleEn = spotlightMoveTitleEn;
+            this.spotlightCommandVi = spotlightCommandVi;
+            this.spotlightCommandEn = spotlightCommandEn;
+            this.checklistObjectiveVi = checklistObjectiveVi;
+            this.checklistObjectiveEn = checklistObjectiveEn;
             this.requiredReps = requiredReps;
         }
     }
@@ -86,6 +114,93 @@ public static class SpikeDedicatedCourtScenesBuilder
     public static void BuildOrUpdateDedicatedCourtScenesMenu()
     {
         BuildOrUpdateDedicatedCourtScenes();
+    }
+
+    [MenuItem("Spike/Scenes/Refresh Tutorial UI Only (Preserve Court & Background)")]
+    public static void RefreshTutorialUiInExistingScenes()
+    {
+        string previousActiveScenePath = SceneManager.GetActiveScene().path;
+        Material urpUnlitSpriteMat = AssetDatabase.LoadAssetAtPath<Material>(UrpPackageSpriteUnlitMatPath);
+        int refreshedCount = 0;
+
+        for (int stageIdx = 0; stageIdx < AllTutorialStageScenePaths.Length; stageIdx++)
+        {
+            string scenePath = AllTutorialStageScenePaths[stageIdx];
+            if (!File.Exists(scenePath))
+            {
+                Debug.LogWarning("[SpikeDedicatedCourtScenesBuilder] Tutorial scene not found on disk, skipping: " + scenePath);
+                continue;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            SpikeSimulationManager simManager = FindComponentInScene<SpikeSimulationManager>(scene);
+            SpikeInteractiveTutorialDirector director = FindComponentInScene<SpikeInteractiveTutorialDirector>(scene);
+
+            if (director == null && simManager != null)
+            {
+                director = simManager.gameObject.AddComponent<SpikeInteractiveTutorialDirector>();
+            }
+
+            if (director == null)
+            {
+                throw new InvalidOperationException("[SpikeDedicatedCourtScenesBuilder] SpikeInteractiveTutorialDirector and SpikeSimulationManager missing in: " + scenePath);
+            }
+
+            int clampedStage = Mathf.Clamp(stageIdx, 0, SpikeInteractiveTutorialDirector.StageCount - 1);
+            director.AutoStartForDedicatedTutorialScene = true;
+            director.DedicatedSceneStageIndex = clampedStage;
+            director.TransitionAcrossDedicatedTutorialScenes = true;
+
+            BakeSceneEditableTutorialUi(
+                scene,
+                director,
+                clampedStage,
+                urpUnlitSpriteMat,
+                preserveExistingWorldGuides: true);
+
+            EditorUtility.SetDirty(director);
+            EditorUtility.SetDirty(director.gameObject);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene, scenePath))
+            {
+                throw new InvalidOperationException("[SpikeDedicatedCourtScenesBuilder] Failed to save refreshed Tutorial UI in: " + scenePath);
+            }
+            refreshedCount++;
+        }
+
+        SyncStreamingAssetsBaseDataToResources();
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        string sceneToRestore = !string.IsNullOrEmpty(previousActiveScenePath) && File.Exists(previousActiveScenePath)
+            ? previousActiveScenePath
+            : TutorialStage1ScenePath;
+        if (File.Exists(sceneToRestore))
+        {
+            EditorSceneManager.OpenScene(sceneToRestore, OpenSceneMode.Single);
+        }
+
+        Debug.Log(
+            $"[SpikeDedicatedCourtScenesBuilder] PASS: Non-destructively refreshed mobile-enlarged VI/EN TutorialOverlayCanvas " +
+            $"in {refreshedCount}/{AllTutorialStageScenePaths.Length} Tutorial scenes (Court & StageBackground preserved) + synced base_data.json.");
+    }
+
+    public static void SyncStreamingAssetsBaseDataToResources()
+    {
+        if (!File.Exists(StreamingBaseDataJsonPath))
+        {
+            Debug.LogWarning("[SpikeDedicatedCourtScenesBuilder] Source base_data.json not found at: " + StreamingBaseDataJsonPath);
+            return;
+        }
+
+        string destDir = Path.GetDirectoryName(ResourcesBaseDataJsonPath);
+        if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
+        {
+            Directory.CreateDirectory(destDir);
+        }
+
+        File.Copy(StreamingBaseDataJsonPath, ResourcesBaseDataJsonPath, overwrite: true);
+        AssetDatabase.ImportAsset(ResourcesBaseDataJsonPath, ImportAssetOptions.ForceSynchronousImport);
     }
 
     [MenuItem("Spike/Scenes/Bake Editable Court Lines Into Gameplay & Tutorial Scenes")]
@@ -217,6 +332,7 @@ public static class SpikeDedicatedCourtScenesBuilder
         BuildSingleDedicatedCourtScene(TutorialStage3ScenePath, defaultBgSprite, urpUnlitSpriteMat, isTutorial: true, tutorialStageIndex: 2);
 
         UpgradePvECampaignSceneTo11Stages();
+        SyncStreamingAssetsBaseDataToResources();
 
         int totalEnabledScenes = EnsureScenesRegisteredInBuildSettings();
         AssetDatabase.SaveAssets();
@@ -363,17 +479,26 @@ public static class SpikeDedicatedCourtScenesBuilder
         Scene scene,
         SpikeInteractiveTutorialDirector director,
         int stageIndex,
-        Material urpUnlitSpriteMat)
+        Material urpUnlitSpriteMat,
+        bool preserveExistingWorldGuides = false)
     {
-        RemoveExistingRootGameObjectIfPresent(scene, "TutorialWorldGuides");
+        TutorialCourtVisualGuides worldGuides = null;
+        if (preserveExistingWorldGuides)
+        {
+            worldGuides = FindComponentInScene<TutorialCourtVisualGuides>(scene);
+        }
+
+        if (worldGuides == null)
+        {
+            RemoveExistingRootGameObjectIfPresent(scene, "TutorialWorldGuides");
+            worldGuides = BakeTutorialWorldGuides(scene, stageIndex, urpUnlitSpriteMat);
+        }
+
         RemoveExistingRootGameObjectIfPresent(scene, "TutorialOverlayCanvas");
 
         Font regularFont = SpikeMetaVisualFactory.GetFont() ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         Font boldFont = SpikeMetaVisualFactory.GetBoldFont() ?? regularFont;
         Sprite builtinKnobSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>(BuiltinKnobSpritePath);
-
-        // A. Top-Level World-Space Hollow-Line Contour + Floor Target Ring (Active in Edit Mode!)
-        TutorialCourtVisualGuides worldGuides = BakeTutorialWorldGuides(scene, stageIndex, urpUnlitSpriteMat);
 
         // B. Top-Level 4-Layer Scene-Editable uGUI Canvas (Active in Edit Mode!)
         GameObject canvasGo = new GameObject("TutorialOverlayCanvas");
@@ -432,7 +557,7 @@ public static class SpikeDedicatedCourtScenesBuilder
 
         // ---------------------------------------------------------------------
         // FOLDER 2: 2_LeftObjectiveChecklist
-        // (Active in Edit Mode at Left-Middle (360 x 58) with Checklist_Phase1 visible!)
+        // (Active in Edit Mode at Left-Middle (490 x 76) with Checklist_Phase1 visible!)
         // ---------------------------------------------------------------------
         GameObject folder2Go = new GameObject("2_LeftObjectiveChecklist");
         folder2Go.transform.SetParent(canvasRect, worldPositionStays: false);
@@ -441,7 +566,7 @@ public static class SpikeDedicatedCourtScenesBuilder
         folder2Rect.anchorMax = new Vector2(0f, 0.58f);
         folder2Rect.pivot = new Vector2(0f, 0.5f);
         folder2Rect.anchoredPosition = new Vector2(24f, 0f);
-        folder2Rect.sizeDelta = new Vector2(360f, 58f);
+        folder2Rect.sizeDelta = new Vector2(490f, 76f);
 
         Image checklistCardBg = folder2Go.AddComponent<Image>();
         checklistCardBg.color = new Color(0.045f, 0.058f, 0.082f, 0.88f);
@@ -473,12 +598,13 @@ public static class SpikeDedicatedCourtScenesBuilder
             "SkipPhaseBtn",
             boldFont,
             "Bỏ qua ▸",
-            13,
+            "Skip ▸",
+            19,
             new Vector2(0f, 0f),
             new Vector2(0f, 0f),
-            new Vector2(0f, 1f),
-            new Vector2(0f, -6f),
-            new Vector2(108f, 28f),
+            new Vector2(0f, 0f),
+            new Vector2(0f, -48f),
+            new Vector2(156f, 42f),
             new Color32(30, 40, 56, 228),
             new Color32(226, 234, 246, 255));
         UnityEventTools.AddVoidPersistentListener(skipBtn.onClick, director.SkipCurrentPhaseOrStage);
@@ -503,8 +629,8 @@ public static class SpikeDedicatedCourtScenesBuilder
         folder4Rect.anchorMin = new Vector2(0.5f, 1f);
         folder4Rect.anchorMax = new Vector2(0.5f, 1f);
         folder4Rect.pivot = new Vector2(0.5f, 1f);
-        folder4Rect.anchoredPosition = new Vector2(0f, -108f);
-        folder4Rect.sizeDelta = new Vector2(760f, 42f);
+        folder4Rect.anchoredPosition = new Vector2(0f, -112f);
+        folder4Rect.sizeDelta = new Vector2(1040f, 58f);
 
         Image toastBg = folder4Go.AddComponent<Image>();
         toastBg.color = SpikeInteractiveTutorialDirector.FeedbackPillBgColor;
@@ -515,12 +641,24 @@ public static class SpikeDedicatedCourtScenesBuilder
             "ToastTopAccent",
             new Vector2(0f, 1f),
             new Vector2(1f, 1f),
-            new Vector2(0f, -1f),
-            new Vector2(0f, 2f),
+            new Vector2(0f, -1.5f),
+            new Vector2(0f, 3f),
             SpikeInteractiveTutorialDirector.GoldAccentColor);
 
         TutorialSceneFeedbackTexts bakedFeedbacks = BuildStageFeedbackTemplates(folder4Rect, boldFont, stageIndex);
         folder4Go.SetActive(false);
+
+        // ---------------------------------------------------------------------
+        // FOLDER 5: StageCompleteCard
+        // (Inactive in Edit Mode; 740x350 mobile completion card with bilingual SpikeLocalizedText)
+        // ---------------------------------------------------------------------
+        GameObject stageCompleteCardGo = BuildSceneBakedStageCompleteCard(
+            canvasRect,
+            regularFont,
+            boldFont,
+            director,
+            out Button replayStage1Btn,
+            out Button finishAndExitBtn);
 
         director.AssignBakedFourLayerTutorialReferences(
             worldGuides,
@@ -533,7 +671,10 @@ public static class SpikeDedicatedCourtScenesBuilder
             checklistItems,
             contextualPrompts,
             folder4Go,
-            bakedFeedbacks);
+            bakedFeedbacks,
+            stageCompleteCardGo,
+            replayStage1Btn,
+            finishAndExitBtn);
 
         EditorUtility.SetDirty(worldGuides);
         EditorUtility.SetDirty(worldGuides.gameObject);
@@ -619,29 +760,47 @@ public static class SpikeDedicatedCourtScenesBuilder
                 new PhaseBakeSpec(
                     "Phase1_BasicBump",
                     "HUẤN LUYỆN VIÊN • MÀN 1/3",
+                    "COACH • STAGE 1/3",
                     "Chào mừng ra sân! Hãy di chuyển vào khuôn viền trắng tại điểm bóng rơi và GIỮ chặt nút BUMP liên tục để đỡ bóng dựng cao.",
+                    "Welcome to the court! Move into the white outline where the ball lands and HOLD the BUMP button steadily to dig it high.",
                     "KỸ NĂNG PHÒNG THỦ • PHA 1/3",
+                    "DEFENSE BASICS • PHASE 1/3",
                     "ĐỠ BÓNG CƠ BẢN (BUMP)",
+                    "BASIC RECEIVE (BUMP)",
                     "Đứng vào khuôn viền trắng & GIỮ chặt nút [BUMP]",
+                    "Step into the white outline & HOLD [BUMP]",
                     "Đỡ bóng cơ bản",
+                    "Basic Bump receive",
                     requiredReps: 2),
                 new PhaseBakeSpec(
                     "Phase2_LowStamina",
                     "HUẤN LUYỆN VIÊN • MÀN 1/3",
+                    "COACH • STAGE 1/3",
                     "Cẩn thận khi thể lực tụt xuống dưới 65%: tốc độ chạy giảm và đỡ BUMP trực diện rất dễ bị VỠ BÓNG văng ra ngoài biên!",
+                    "Watch out when stamina drops below 65%: move speed slows down and receiving hard hits with BUMP can SHANK the ball out!",
                     "QUẢN LÝ THỂ LỰC • PHA 2/3",
+                    "STAMINA CONTROL • PHASE 2/3",
                     "THỂ LỰC THẤP & VỠ BÓNG",
+                    "LOW STAMINA & SHANK RISK",
                     "Trải nghiệm giữ [BUMP] đỡ 2 cú đập mạnh khi kiệt sức",
+                    "Hold [BUMP] to receive 2 heavy spikes while exhausted",
                     "Đỡ bóng thể lực thấp",
+                    "Low-stamina receive",
                     requiredReps: 2),
                 new PhaseBakeSpec(
                     "Phase3_SlideSave",
                     "HUẤN LUYỆN VIÊN • MÀN 1/3",
+                    "COACH • STAGE 1/3",
                     "Khi cạn thể lực hoặc bóng rơi xa, hãy hướng về bóng và bấm SLIDE! Cú bay người lướt cứu bóng tốn 0 thể lực và 0% vỡ bóng.",
+                    "When stamina is low or the ball is far, aim toward the ball and tap SLIDE! Diving costs 0 stamina with 0% shank chance.",
                     "KỸ NĂNG CỨU BÓNG • PHA 3/3",
+                    "DIVING SAVE • PHASE 3/3",
                     "LƯỚT CỨU BÓNG XA (SLIDE)",
-                    "Hướng di chuyển về khuôn viền & bấm [SLIDE] (Phím E)",
+                    "DIVING SAVE (SLIDE)",
+                    "Hướng di chuyển về khuôn viền & bấm [SLIDE]",
+                    "Move toward the outline & tap [SLIDE]",
                     "Lướt Slide cứu bóng",
+                    "Slide dive save",
                     requiredReps: 2)
             };
         }
@@ -653,29 +812,47 @@ public static class SpikeDedicatedCourtScenesBuilder
                 new PhaseBakeSpec(
                     "Phase1_SpikeLight",
                     "HUẤN LUYỆN VIÊN • MÀN 2/3",
+                    "COACH • STAGE 2/3",
                     "Bóng đang đặt cố định trước mặt. Hãy giữ nút SPIKE (0.22s) rồi kéo sang LIGHT để thử quỹ đạo bỏ nhỏ rơi sát ngay sau lưới!",
+                    "The ball is poised ahead. Hold SPIKE (0.22s) and drag to LIGHT to test a soft feint arc that drops right over the net!",
                     "QUỸ ĐẠO TẤN CÔNG • PHA 1/3",
+                    "ATTACK TRAJECTORY • PHASE 1/3",
                     "BỎ NHỎ — SPIKE LIGHT",
-                    "Giữ-kéo [SPIKE] sang LIGHT (Phím Z) -> Vào khuôn -> Đánh bóng",
+                    "SOFT FEINT — SPIKE LIGHT",
+                    "Giữ-kéo [SPIKE] sang LIGHT -> Vào khuôn -> Đánh bóng",
+                    "Hold-drag [SPIKE] to LIGHT -> Step in -> Hit ball",
                     "Bỏ nhỏ Spike Light",
+                    "Hit Spike Light",
                     requiredReps: 1),
                 new PhaseBakeSpec(
                     "Phase2_SpikeMedium",
                     "HUẤN LUYỆN VIÊN • MÀN 2/3",
+                    "COACH • STAGE 2/3",
                     "Tiếp theo là đòn tấn công chủ lực: chuyển sang SPIKE MEDIUM để tạo quỹ đạo cân bằng bay sâu ổn định về cuối sân đối phương!",
+                    "Next is your core attack: switch to SPIKE MEDIUM for a balanced, reliable arc driving deep into the opponent's backcourt!",
                     "QUỸ ĐẠO TẤN CÔNG • PHA 2/3",
+                    "ATTACK TRAJECTORY • PHASE 2/3",
                     "CHỦ LỰC — SPIKE MEDIUM",
-                    "Giữ-kéo [SPIKE] sang MED (Phím X) -> Vào khuôn -> Đánh bóng",
+                    "BALANCED DRIVE — SPIKE MEDIUM",
+                    "Giữ-kéo [SPIKE] sang MED -> Vào khuôn -> Đánh bóng",
+                    "Hold-drag [SPIKE] to MED -> Step in -> Hit ball",
                     "Đập Spike Medium",
+                    "Hit Spike Medium",
                     requiredReps: 1),
                 new PhaseBakeSpec(
                     "Phase3_SpikeStrong",
                     "HUẤN LUYỆN VIÊN • MÀN 2/3",
+                    "COACH • STAGE 2/3",
                     "Cuối cùng là lực đập cực đại: chuyển sang SPIKE STRONG để xem quỹ đạo thẳng căng, tốc độ sấm sét cắm gắt xuống sàn!",
+                    "Finally, maximum power: switch to SPIKE STRONG to unleash a razor-sharp, high-speed smash straight to the floor!",
                     "QUỸ ĐẠO TẤN CÔNG • PHA 3/3",
+                    "ATTACK TRAJECTORY • PHASE 3/3",
                     "UY LỰC — SPIKE STRONG",
-                    "Giữ-kéo [SPIKE] sang STRONG (Phím C) -> Vào khuôn -> Đánh bóng",
+                    "POWER SMASH — SPIKE STRONG",
+                    "Giữ-kéo [SPIKE] sang STRONG -> Vào khuôn -> Đánh bóng",
+                    "Hold-drag [SPIKE] to STRONG -> Step in -> Hit ball",
                     "Đập cắm Spike Strong",
+                    "Hit Spike Strong",
                     requiredReps: 1)
             };
         }
@@ -685,20 +862,32 @@ public static class SpikeDedicatedCourtScenesBuilder
             new PhaseBakeSpec(
                 "Phase1_NetJumpSpike",
                 "HUẤN LUYỆN VIÊN • MÀN 3/3",
+                "COACH • STAGE 3/3",
                 "Bóng được treo trên cao sát lưới. Hãy bước vào vòng tròn dậm nhảy, bấm JUMP lên đỉnh (>=80%) rồi bấm SPIKE đập cắm qua lưới!",
+                "The ball is suspended high near the net. Step onto the takeoff ring, tap JUMP to peak (>=80%), then tap SPIKE to smash over!",
                 "TẤN CÔNG TRÊN KHÔNG • PHA 1/2",
+                "AERIAL ATTACK • PHASE 1/2",
                 "NHẢY ĐẬP SÁT LƯỚI (JUMP + SPIKE)",
-                "Vào vòng sàn -> [JUMP] lên khuôn trên không -> [SPIKE!]",
+                "NET JUMP SPIKE (JUMP + SPIKE)",
+                "Vào vòng sàn -> [JUMP] lên đỉnh nhảy -> [SPIKE!]",
+                "Step on floor ring -> [JUMP] to peak -> [SPIKE!]",
                 "Nhảy đập trên lưới",
+                "Net Jump Spike",
                 requiredReps: 3),
             new PhaseBakeSpec(
                 "Phase2_SweetSpotSets",
                 "HUẤN LUYỆN VIÊN • MÀN 3/3",
+                "COACH • STAGE 3/3",
                 "Bây giờ chuyền hai sẽ tung 5 quả từ phía sau! Hãy chạy vào vòng tròn dậm nhảy trước, bấm JUMP theo nhịp vòng thu nhỏ rồi SPIKE ở điểm ngọt!",
+                "Now the setter tosses 5 balls from behind! Run to the takeoff ring, tap JUMP as the gold ring shrinks, and SPIKE the sweet spot!",
                 "PHỐI HỢP ĐIỂM NGỌT • PHA 2/2",
+                "SWEET-SPOT TIMING • PHASE 2/2",
                 "ĐẬP BÓNG ĐIỂM NGỌT (5 ĐƯỜNG CHUYỀN)",
+                "SWEET-SPOT SMASH (5 TOSSES)",
                 "Chạy vào vòng sàn -> [JUMP] đúng nhịp -> [SPIKE!] tâm vòng vàng",
+                "Step on ring -> Time [JUMP] -> [SPIKE!] gold bullseye",
                 "Đập bóng điểm ngọt",
+                "Sweet-spot Spikes",
                 requiredReps: 5)
         };
     }
@@ -713,18 +902,23 @@ public static class SpikeDedicatedCourtScenesBuilder
         in PhaseBakeSpec spec,
         bool dialogueActiveInEditMode)
     {
-        // 1. Soft Bottom 24% Dialogue Strip (does NOT black out upper court!)
+        // 1A. Soft Bottom 28% Dialogue Strip (302px tall on 1080p; full-strip tap-anywhere Button for mobile!)
         GameObject dialogueGo = new GameObject($"Phase{phaseNumber}_BottomDialogueStrip_{spec.keySuffix}");
         dialogueGo.transform.SetParent(folderParent, worldPositionStays: false);
         RectTransform dialogueRect = dialogueGo.AddComponent<RectTransform>();
         dialogueRect.anchorMin = new Vector2(0f, 0f);
-        dialogueRect.anchorMax = new Vector2(1f, 0.24f);
+        dialogueRect.anchorMax = new Vector2(1f, 0.28f);
         dialogueRect.offsetMin = Vector2.zero;
         dialogueRect.offsetMax = Vector2.zero;
 
         Image stripBg = dialogueGo.AddComponent<Image>();
-        stripBg.color = new Color(0.032f, 0.044f, 0.068f, 0.88f);
+        stripBg.color = new Color(0.032f, 0.044f, 0.068f, 0.90f);
         stripBg.raycastTarget = true;
+
+        Button stripTapBtn = dialogueGo.AddComponent<Button>();
+        stripTapBtn.targetGraphic = stripBg;
+        stripTapBtn.transition = Selectable.Transition.None;
+        UnityEventTools.AddVoidPersistentListener(stripTapBtn.onClick, director.AdvancePrePhaseDialogueToSpotlight);
 
         CreateSolidDecorRect(
             dialogueRect,
@@ -739,49 +933,53 @@ public static class SpikeDedicatedCourtScenesBuilder
             dialogueRect,
             "SpeakerText",
             boldFont,
-            spec.speakerLabel,
-            15,
+            spec.speakerLabelVi,
+            22,
             FontStyle.Bold,
             TextAnchor.MiddleLeft,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
-            new Vector2(0.08f, 1f),
-            new Vector2(0.80f, 1f),
+            new Vector2(0.06f, 1f),
+            new Vector2(0.76f, 1f),
             new Vector2(0f, 1f),
-            new Vector2(0f, -20f),
-            new Vector2(0f, 28f));
+            new Vector2(0f, -12f),
+            new Vector2(0f, 36f));
+        AttachLocalizedText(speakerTxt, spec.speakerLabelVi, spec.speakerLabelEn);
 
         Text bodyTxt = CreateSceneText(
             dialogueRect,
             "DialogueBodyText",
             regularFont,
-            spec.dialogueBody,
-            21,
+            spec.dialogueBodyVi,
+            28,
             FontStyle.Normal,
             TextAnchor.UpperLeft,
             new Color32(244, 247, 252, 255),
-            new Vector2(0.08f, 0.16f),
-            new Vector2(0.79f, 0.74f),
+            new Vector2(0.06f, 0.10f),
+            new Vector2(0.76f, 0.78f),
             new Vector2(0.5f, 0.5f),
             Vector2.zero,
             Vector2.zero);
+        bodyTxt.lineSpacing = 1.12f;
+        AttachLocalizedText(bodyTxt, spec.dialogueBodyVi, spec.dialogueBodyEn);
 
         Button advanceBtn = CreateSceneStandardButton(
             dialogueRect,
             "AdvanceDialogueBtn",
             boldFont,
             "Tiếp tục ▸",
-            17,
-            new Vector2(0.93f, 0.34f),
-            new Vector2(0.93f, 0.34f),
+            "Continue ▸",
+            23,
+            new Vector2(0.95f, 0.38f),
+            new Vector2(0.95f, 0.38f),
             new Vector2(1f, 0.5f),
             Vector2.zero,
-            new Vector2(176f, 48f),
+            new Vector2(236f, 64f),
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             new Color32(18, 22, 28, 255));
         UnityEventTools.AddVoidPersistentListener(advanceBtn.onClick, director.AdvancePrePhaseDialogueToSpotlight);
         dialogueGo.SetActive(dialogueActiveInEditMode);
 
-        // 2. Centered 86% Dim Spotlight Card (2.0s auto-countdown -> disappears completely!)
+        // 1B. Centered 86% Dim Spotlight Card (920x368 centered (0, 18), 2.0s auto-countdown -> disappears completely!)
         GameObject spotlightGo = new GameObject($"Phase{phaseNumber}_SpotlightCard_{spec.keySuffix}");
         spotlightGo.transform.SetParent(folderParent, worldPositionStays: false);
         RectTransform spotlightRect = spotlightGo.AddComponent<RectTransform>();
@@ -800,8 +998,8 @@ public static class SpikeDedicatedCourtScenesBuilder
         cardRect.anchorMin = new Vector2(0.5f, 0.5f);
         cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         cardRect.pivot = new Vector2(0.5f, 0.5f);
-        cardRect.anchoredPosition = new Vector2(0f, 12f);
-        cardRect.sizeDelta = new Vector2(720f, 292f);
+        cardRect.anchoredPosition = new Vector2(0f, 18f);
+        cardRect.sizeDelta = new Vector2(920f, 368f);
 
         Image cardBg = cardGo.AddComponent<Image>();
         cardBg.color = new Color(0.048f, 0.064f, 0.094f, 0.96f);
@@ -820,38 +1018,40 @@ public static class SpikeDedicatedCourtScenesBuilder
             cardRect,
             "CategoryText",
             boldFont,
-            spec.spotlightCategory,
-            15,
+            spec.spotlightCategoryVi,
+            21,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
             SpikeInteractiveTutorialDirector.CyanFeedbackColor,
             new Vector2(0f, 1f),
             new Vector2(1f, 1f),
             new Vector2(0.5f, 1f),
-            new Vector2(0f, -24f),
-            new Vector2(-48f, 26f));
+            new Vector2(0f, -20f),
+            new Vector2(-48f, 34f));
+        AttachLocalizedText(categoryTxt, spec.spotlightCategoryVi, spec.spotlightCategoryEn);
 
         Text moveTitleTxt = CreateSceneText(
             cardRect,
             "MoveTitleText",
             boldFont,
-            spec.spotlightMoveTitle,
-            30,
+            spec.spotlightMoveTitleVi,
+            38,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             new Vector2(0f, 1f),
             new Vector2(1f, 1f),
             new Vector2(0.5f, 1f),
-            new Vector2(0f, -62f),
-            new Vector2(-48f, 48f));
+            new Vector2(0f, -58f),
+            new Vector2(-48f, 58f));
+        AttachLocalizedText(moveTitleTxt, spec.spotlightMoveTitleVi, spec.spotlightMoveTitleEn);
 
         Text commandTxt = CreateSceneText(
             cardRect,
             "CommandText",
             boldFont,
-            spec.spotlightCommand,
-            20,
+            spec.spotlightCommandVi,
+            26,
             FontStyle.Normal,
             TextAnchor.MiddleCenter,
             new Color32(238, 244, 252, 255),
@@ -859,17 +1059,18 @@ public static class SpikeDedicatedCourtScenesBuilder
             new Vector2(1f, 1f),
             new Vector2(0.5f, 1f),
             new Vector2(0f, -124f),
-            new Vector2(-56f, 42f));
+            new Vector2(-56f, 76f));
+        AttachLocalizedText(commandTxt, spec.spotlightCommandVi, spec.spotlightCommandEn);
 
-        // Radial 2.0s Countdown Badge
+        // Radial 2.0s Countdown Badge (66x66, 26pt numeric counter — NO SpikeLocalizedText on numeric counter!)
         GameObject ringHolderGo = new GameObject("CountdownBadge");
         ringHolderGo.transform.SetParent(cardRect, worldPositionStays: false);
         RectTransform ringHolderRect = ringHolderGo.AddComponent<RectTransform>();
         ringHolderRect.anchorMin = new Vector2(0.5f, 0f);
         ringHolderRect.anchorMax = new Vector2(0.5f, 0f);
         ringHolderRect.pivot = new Vector2(0.5f, 0f);
-        ringHolderRect.anchoredPosition = new Vector2(-88f, 24f);
-        ringHolderRect.sizeDelta = new Vector2(54f, 54f);
+        ringHolderRect.anchoredPosition = new Vector2(-122f, 24f);
+        ringHolderRect.sizeDelta = new Vector2(66f, 66f);
 
         Image ringTrackBg = ringHolderGo.AddComponent<Image>();
         ringTrackBg.sprite = knobSprite;
@@ -899,7 +1100,7 @@ public static class SpikeDedicatedCourtScenesBuilder
             "CountdownNumberText",
             boldFont,
             "2",
-            20,
+            26,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
             new Color32(18, 22, 28, 255),
@@ -914,12 +1115,13 @@ public static class SpikeDedicatedCourtScenesBuilder
             "SkipSpotlightBtn",
             boldFont,
             "Vào tập ngay ▸",
-            16,
+            "Start Drill ▸",
+            22,
             new Vector2(0.5f, 0f),
             new Vector2(0.5f, 0f),
             new Vector2(0f, 0f),
-            new Vector2(-18f, 29f),
-            new Vector2(168f, 44f),
+            new Vector2(-69f, 28f),
+            new Vector2(224f, 58f),
             new Color32(36, 48, 66, 245),
             new Color32(238, 244, 252, 255));
         UnityEventTools.AddVoidPersistentListener(skipSpotlightBtn.onClick, director.SkipPrePhaseSpotlightImmediate);
@@ -929,6 +1131,7 @@ public static class SpikeDedicatedCourtScenesBuilder
         return new TutorialPhaseIntroRefs
         {
             dialogueRoot = dialogueGo,
+            dialogueStripBtn = stripTapBtn,
             speakerText = speakerTxt,
             dialogueBodyText = bodyTxt,
             advanceDialogueBtn = advanceBtn,
@@ -965,7 +1168,7 @@ public static class SpikeDedicatedCourtScenesBuilder
         iconRect.anchorMax = new Vector2(0f, 0.5f);
         iconRect.pivot = new Vector2(0f, 0.5f);
         iconRect.anchoredPosition = new Vector2(2f, 0f);
-        iconRect.sizeDelta = new Vector2(28f, 28f);
+        iconRect.sizeDelta = new Vector2(36f, 36f);
 
         Image iconBg = iconGo.AddComponent<Image>();
         iconBg.sprite = knobSprite;
@@ -977,7 +1180,7 @@ public static class SpikeDedicatedCourtScenesBuilder
             "StatusIconText",
             boldFont,
             "○",
-            16,
+            21,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
             new Color32(204, 216, 232, 255),
@@ -991,8 +1194,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             itemRect,
             "ObjectiveText",
             boldFont,
-            spec.checklistObjective,
-            17,
+            spec.checklistObjectiveVi,
+            23,
             FontStyle.Bold,
             TextAnchor.MiddleLeft,
             new Color32(242, 246, 252, 255),
@@ -1001,15 +1204,17 @@ public static class SpikeDedicatedCourtScenesBuilder
             new Vector2(0f, 0.5f),
             Vector2.zero,
             Vector2.zero);
-        objectiveTxt.rectTransform.offsetMin = new Vector2(38f, 0f);
-        objectiveTxt.rectTransform.offsetMax = new Vector2(-72f, 0f);
+        objectiveTxt.rectTransform.offsetMin = new Vector2(54f, 6f);
+        objectiveTxt.rectTransform.offsetMax = new Vector2(-92f, -6f);
+        AttachLocalizedText(objectiveTxt, spec.checklistObjectiveVi, spec.checklistObjectiveEn);
 
+        // Numeric CounterText (NO SpikeLocalizedText on numeric counter!)
         Text counterTxt = CreateSceneText(
             itemRect,
             "CounterText",
             boldFont,
             $"(0 / {spec.requiredReps})",
-            17,
+            23,
             FontStyle.Bold,
             TextAnchor.MiddleRight,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
@@ -1017,7 +1222,7 @@ public static class SpikeDedicatedCourtScenesBuilder
             new Vector2(1f, 1f),
             new Vector2(1f, 0.5f),
             Vector2.zero,
-            new Vector2(70f, 0f));
+            new Vector2(88f, 0f));
 
         itemGo.SetActive(activeInEditMode);
 
@@ -1039,15 +1244,15 @@ public static class SpikeDedicatedCourtScenesBuilder
         GameObject folder3Go = CreateStretchUiContainer(canvasRect, "3_ContextualActionPrompts", activeInEditMode: true);
         RectTransform folder3Rect = (RectTransform)folder3Go.transform;
 
-        // 1. Bottom-Center Action Pill (Active in Edit Mode!)
+        // 1. Bottom-Center Action Pill (460x62 at (0, 24), 24pt, Active in Edit Mode!)
         GameObject pillGo = new GameObject("BottomCenterActionPill");
         pillGo.transform.SetParent(folder3Rect, worldPositionStays: false);
         RectTransform pillRect = pillGo.AddComponent<RectTransform>();
         pillRect.anchorMin = new Vector2(0.5f, 0f);
         pillRect.anchorMax = new Vector2(0.5f, 0f);
         pillRect.pivot = new Vector2(0.5f, 0f);
-        pillRect.anchoredPosition = new Vector2(0f, 22f);
-        pillRect.sizeDelta = new Vector2(340f, 48f);
+        pillRect.anchoredPosition = new Vector2(0f, 24f);
+        pillRect.sizeDelta = new Vector2(460f, 62f);
 
         Image pillBg = pillGo.AddComponent<Image>();
         pillBg.color = new Color(0.045f, 0.058f, 0.084f, 0.90f);
@@ -1068,7 +1273,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Prompt_MoveToFrame",
             boldFont,
             "[← / →] Vào khuôn viền",
-            18,
+            "[← / →] Move into outline",
+            24,
             new Color32(244, 247, 252, 255),
             activeInEditMode: !selectSpikeDefaultActive);
         GameObject promptBumpGo = CreateTogglePromptChild(
@@ -1076,7 +1282,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Prompt_HoldBump",
             boldFont,
             "[BUMP] Giữ đỡ bóng",
-            18,
+            "HOLD [BUMP] to receive",
+            24,
             SpikeInteractiveTutorialDirector.EmeraldSuccessColor,
             activeInEditMode: false);
         GameObject promptSlideGo = CreateTogglePromptChild(
@@ -1084,7 +1291,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Prompt_PressSlide",
             boldFont,
             "[SLIDE] Lướt cứu bóng",
-            18,
+            "TAP [SLIDE] to dive",
+            24,
             SpikeInteractiveTutorialDirector.CyanFeedbackColor,
             activeInEditMode: false);
         GameObject promptSelectSpikeGo = CreateTogglePromptChild(
@@ -1092,7 +1300,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Prompt_SelectSpikeMode",
             boldFont,
             "Giữ-kéo [SPIKE] chọn lực",
-            18,
+            "Hold-drag [SPIKE] mode",
+            24,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             activeInEditMode: selectSpikeDefaultActive);
         GameObject promptJumpGo = CreateTogglePromptChild(
@@ -1100,7 +1309,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Prompt_PressJump",
             boldFont,
             "[JUMP] Bật nhảy",
-            18,
+            "TAP [JUMP] to leap",
+            24,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             activeInEditMode: false);
         GameObject promptSpikeGo = CreateTogglePromptChild(
@@ -1108,13 +1318,14 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Prompt_PressSpike",
             boldFont,
             "[SPIKE] Đập bóng!",
-            19,
+            "TAP [SPIKE] to smash!",
+            24,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             activeInEditMode: false);
 
         pillGo.SetActive(true);
 
-        // 2. World Floating Key Tag (Inactive in Edit Mode; tracks Ball or HollowLineGhost in LateUpdate)
+        // 2. World Floating Key Tag (164x50, 23pt; Inactive in Edit Mode; tracks Ball or HollowLineGhost in LateUpdate)
         GameObject worldTagGo = new GameObject("WorldFloatingKeyTag");
         worldTagGo.transform.SetParent(folder3Rect, worldPositionStays: false);
         RectTransform worldTagRect = worldTagGo.AddComponent<RectTransform>();
@@ -1122,7 +1333,7 @@ public static class SpikeDedicatedCourtScenesBuilder
         worldTagRect.anchorMax = Vector2.zero;
         worldTagRect.pivot = new Vector2(0.5f, 0.5f);
         worldTagRect.anchoredPosition = new Vector2(960f, 540f);
-        worldTagRect.sizeDelta = new Vector2(124f, 38f);
+        worldTagRect.sizeDelta = new Vector2(164f, 50f);
 
         Image tagBg = worldTagGo.AddComponent<Image>();
         tagBg.color = new Color(0.052f, 0.068f, 0.098f, 0.94f);
@@ -1142,7 +1353,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Tag_Bump",
             boldFont,
             "BUMP",
-            17,
+            "BUMP",
+            23,
             SpikeInteractiveTutorialDirector.EmeraldSuccessColor,
             activeInEditMode: true);
         GameObject tagSlideGo = CreateTogglePromptChild(
@@ -1150,7 +1362,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Tag_Slide",
             boldFont,
             "SLIDE",
-            17,
+            "SLIDE",
+            23,
             SpikeInteractiveTutorialDirector.CyanFeedbackColor,
             activeInEditMode: false);
         GameObject tagJumpGo = CreateTogglePromptChild(
@@ -1158,7 +1371,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Tag_Jump",
             boldFont,
             "JUMP",
-            17,
+            "JUMP",
+            23,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             activeInEditMode: false);
         GameObject tagSpikeGo = CreateTogglePromptChild(
@@ -1166,7 +1380,8 @@ public static class SpikeDedicatedCourtScenesBuilder
             "Tag_Spike",
             boldFont,
             "SPIKE!",
-            18,
+            "SPIKE!",
+            23,
             SpikeInteractiveTutorialDirector.GoldAccentColor,
             activeInEditMode: false);
 
@@ -1193,7 +1408,8 @@ public static class SpikeDedicatedCourtScenesBuilder
         RectTransform parent,
         string objectName,
         Font font,
-        string defaultLabel,
+        string labelVi,
+        string labelEn,
         int fontSize,
         Color textColor,
         bool activeInEditMode)
@@ -1202,7 +1418,7 @@ public static class SpikeDedicatedCourtScenesBuilder
             parent,
             objectName,
             font,
-            defaultLabel,
+            labelVi,
             fontSize,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
@@ -1212,6 +1428,7 @@ public static class SpikeDedicatedCourtScenesBuilder
             new Vector2(0.5f, 0.5f),
             Vector2.zero,
             new Vector2(-16f, 0f));
+        AttachLocalizedText(txt, labelVi, labelEn);
         txt.gameObject.SetActive(activeInEditMode);
         return txt.gameObject;
     }
@@ -1230,42 +1447,49 @@ public static class SpikeDedicatedCourtScenesBuilder
                 "Toast_CleanBump",
                 font,
                 "✓ Đỡ bóng chuẩn xác! Bóng dựng cao ổn định.",
+                "✓ Clean receive! Full stamina pops the ball high and steady.",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.holdBumpTipText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_HoldBumpTip",
                 font,
                 SpikeInteractiveTutorialDirector.FeedbackStage0HoldBumpTip,
+                SpikeInteractiveTutorialDirector.FeedbackStage0HoldBumpTipEn,
                 SpikeInteractiveTutorialDirector.GoldAccentColor);
             refs.missedFloorText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_MissedFloor",
                 font,
                 "Bóng chạm sàn — hãy đứng vào khuôn viền & giữ BUMP nhé!",
+                "Ball hit the floor — step into the outline & HOLD BUMP!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
             refs.lowStaminaShankText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_LowStaminaShank",
                 font,
                 "⚡ Bóng vỡ văng biên do thể lực thấp (<65%)!",
+                "⚡ Shanked out of bounds due to low stamina (<65%)!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
             refs.lowStaminaHeldText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_LowStaminaHeld",
                 font,
                 "Đỡ được nhưng thể lực thấp rất dễ vỡ bóng!",
+                "Saved it, but low stamina carries a high shank risk!",
                 SpikeInteractiveTutorialDirector.CyanFeedbackColor);
             refs.slideSuccessText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_SlideSuccess",
                 font,
                 "✓ SLIDE cứu bóng chuẩn xác! Tốn 0 thể lực, 0% vỡ bóng.",
+                "✓ Perfect SLIDE save! 0 stamina cost and 0% shank risk.",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.needSlideText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_NeedSlide",
                 font,
                 "Hãy hướng về bóng & bấm [SLIDE] để bay người cứu bóng!",
+                "Move toward the ball & tap [SLIDE] for a diving save!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
         }
         else if (stageIndex == 1)
@@ -1275,36 +1499,42 @@ public static class SpikeDedicatedCourtScenesBuilder
                 "Toast_SpikeLightSuccess",
                 font,
                 "✓ SPIKE LIGHT: Quỹ đạo bỏ nhỏ rơi sát ngay sau lưới!",
+                "✓ SPIKE LIGHT: Soft feint arc dropping right over the net!",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.spikeMediumSuccessText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_SpikeMediumSuccess",
                 font,
                 "✓ SPIKE MEDIUM: Quỹ đạo chủ lực bay sâu cuối sân!",
+                "✓ SPIKE MEDIUM: Balanced drive deep into the backcourt!",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.spikeStrongSuccessText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_SpikeStrongSuccess",
                 font,
                 "✓ SPIKE STRONG: Quỹ đạo thẳng căng cắm gắt uy lực!",
+                "✓ SPIKE STRONG: Razor-sharp power smash to the floor!",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.retryLightText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_RetryLight",
                 font,
-                "Hãy giữ-kéo nút SPIKE sang LIGHT (hoặc phím Z) rồi đánh lại nhé!",
+                "Hãy giữ-kéo nút SPIKE sang LIGHT rồi đánh lại nhé!",
+                "Hold-drag SPIKE to LIGHT first, then hit the ball!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
             refs.retryMediumText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_RetryMedium",
                 font,
-                "Hãy giữ-kéo nút SPIKE sang MED (hoặc phím X) rồi đánh lại nhé!",
+                "Hãy giữ-kéo nút SPIKE sang MED rồi đánh lại nhé!",
+                "Hold-drag SPIKE to MED first, then hit the ball!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
             refs.retryStrongText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_RetryStrong",
                 font,
-                "Hãy giữ-kéo nút SPIKE sang STRONG (hoặc phím C) rồi đánh lại nhé!",
+                "Hãy giữ-kéo nút SPIKE sang STRONG rồi đánh lại nhé!",
+                "Hold-drag SPIKE to STRONG first, then hit the ball!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
         }
         else
@@ -1314,30 +1544,35 @@ public static class SpikeDedicatedCourtScenesBuilder
                 "Toast_NetSmashSuccess",
                 font,
                 "✓ Nhảy đập trên đỉnh qua lưới chuẩn xác!",
+                "✓ Clean peak jump spike over the net!",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.needJumpSpikeText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_NeedJumpSpike",
                 font,
                 "Hãy bấm [JUMP] lên >=80% đỉnh nhảy rồi bấm [SPIKE]!",
+                "Tap [JUMP] to >=80% peak height, then tap [SPIKE]!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
             refs.hitNetRetryText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_HitNetRetry",
                 font,
                 "Bóng vướng lưới — đứng đúng khuôn viền, nhảy cao rồi đập nhé!",
+                "Blocked by the net — jump from the floor ring & strike high!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
             refs.sweetSpotSuccessText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_SweetSpotSuccess",
                 font,
                 "✓ Đập Điểm Ngọt qua lưới tuyệt đẹp!",
+                "✓ Perfect Sweet-Spot smash over the net!",
                 SpikeInteractiveTutorialDirector.EmeraldSuccessColor);
             refs.sweetSpotRetryText = CreateFeedbackTemplateNode(
                 container,
                 "Toast_SweetSpotRetry",
                 font,
                 "Chạy vào vòng tròn sàn -> [JUMP] đúng nhịp -> [SPIKE] tâm vòng vàng!",
+                "Step on floor ring -> Time [JUMP] -> [SPIKE] gold bullseye!",
                 SpikeInteractiveTutorialDirector.AmberWarningColor);
         }
 
@@ -1348,15 +1583,16 @@ public static class SpikeDedicatedCourtScenesBuilder
         RectTransform parent,
         string objectName,
         Font font,
-        string defaultValue,
+        string viText,
+        string enText,
         Color color)
     {
         Text txt = CreateSceneText(
             parent,
             objectName,
             font,
-            defaultValue,
-            16,
+            viText,
+            23,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
             color,
@@ -1365,8 +1601,115 @@ public static class SpikeDedicatedCourtScenesBuilder
             new Vector2(0.5f, 0.5f),
             Vector2.zero,
             new Vector2(-24f, 0f));
+        AttachLocalizedText(txt, viText, enText);
         txt.gameObject.SetActive(false);
         return txt;
+    }
+
+    private static GameObject BuildSceneBakedStageCompleteCard(
+        RectTransform parent,
+        Font regularFont,
+        Font boldFont,
+        SpikeInteractiveTutorialDirector director,
+        out Button replayStage1Btn,
+        out Button finishAndExitBtn)
+    {
+        GameObject cardGo = new GameObject("StageCompleteCard");
+        cardGo.transform.SetParent(parent, worldPositionStays: false);
+
+        RectTransform cardRect = cardGo.AddComponent<RectTransform>();
+        cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRect.pivot = new Vector2(0.5f, 0.5f);
+        cardRect.anchoredPosition = new Vector2(0f, -12f);
+        cardRect.sizeDelta = new Vector2(740f, 350f);
+
+        Image cardBg = cardGo.AddComponent<Image>();
+        cardBg.color = new Color(0.05f, 0.068f, 0.095f, 0.96f);
+        cardBg.raycastTarget = true;
+
+        CreateSolidDecorRect(
+            cardRect,
+            "CompletionGoldTop",
+            new Vector2(0f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(0f, -2f),
+            new Vector2(0f, 4f),
+            SpikeInteractiveTutorialDirector.GoldAccentColor);
+
+        Text titleTxt = CreateSceneText(
+            cardRect,
+            "Title",
+            boldFont,
+            SpikeInteractiveTutorialDirector.TitleCompletedViShort,
+            34,
+            FontStyle.Bold,
+            TextAnchor.MiddleCenter,
+            SpikeInteractiveTutorialDirector.GoldAccentColor,
+            new Vector2(0f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(0.5f, 1f),
+            new Vector2(0f, -24f),
+            new Vector2(-40f, 48f));
+        AttachLocalizedText(
+            titleTxt,
+            SpikeInteractiveTutorialDirector.TitleCompletedViShort,
+            SpikeInteractiveTutorialDirector.TitleCompletedEn);
+
+        Text subtitleTxt = CreateSceneText(
+            cardRect,
+            "Subtitle",
+            regularFont,
+            SpikeInteractiveTutorialDirector.InstrCompletedViShort,
+            24,
+            FontStyle.Normal,
+            TextAnchor.MiddleCenter,
+            new Color32(230, 236, 245, 255),
+            new Vector2(0f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(0.5f, 1f),
+            new Vector2(0f, -86f),
+            new Vector2(-48f, 150f));
+        subtitleTxt.lineSpacing = 1.15f;
+        AttachLocalizedText(
+            subtitleTxt,
+            SpikeInteractiveTutorialDirector.InstrCompletedViShort,
+            SpikeInteractiveTutorialDirector.InstrCompletedEn);
+
+        replayStage1Btn = CreateSceneStandardButton(
+            cardRect,
+            "ReplayStage1Btn",
+            boldFont,
+            "↺ Tập Lại Màn 1",
+            "↺ Replay Stage 1",
+            23,
+            new Vector2(0.5f, 0f),
+            new Vector2(0.5f, 0f),
+            new Vector2(1f, 0f),
+            new Vector2(-14f, 24f),
+            new Vector2(230f, 58f),
+            new Color32(34, 46, 64, 255),
+            Color.white);
+        UnityEventTools.AddVoidPersistentListener(replayStage1Btn.onClick, director.HandleReplayStage1Clicked);
+
+        finishAndExitBtn = CreateSceneStandardButton(
+            cardRect,
+            "FinishAndExitBtn",
+            boldFont,
+            "✓ Hoàn Tất",
+            "✓ Finish",
+            23,
+            new Vector2(0.5f, 0f),
+            new Vector2(0.5f, 0f),
+            new Vector2(0f, 0f),
+            new Vector2(14f, 24f),
+            new Vector2(230f, 58f),
+            SpikeInteractiveTutorialDirector.GoldAccentColor,
+            new Color32(18, 22, 28, 255));
+        UnityEventTools.AddVoidPersistentListener(finishAndExitBtn.onClick, director.HandleFinishAndExitClicked);
+
+        cardGo.SetActive(false);
+        return cardGo;
     }
 
     private static GameObject CreateStretchUiContainer(RectTransform parent, string name, bool activeInEditMode)
@@ -1911,11 +2254,26 @@ public static class SpikeDedicatedCourtScenesBuilder
         return txt;
     }
 
+    private static SpikeLocalizedText AttachLocalizedText(Text target, string viText, string enText)
+    {
+        if (target == null) return null;
+        SpikeLocalizedText loc = target.gameObject.GetComponent<SpikeLocalizedText>();
+        if (loc == null)
+        {
+            loc = target.gameObject.AddComponent<SpikeLocalizedText>();
+        }
+        loc.Configure(target, viText, enText);
+        EditorUtility.SetDirty(loc);
+        EditorUtility.SetDirty(target);
+        return loc;
+    }
+
     private static Button CreateSceneStandardButton(
         RectTransform parent,
         string name,
         Font font,
-        string label,
+        string labelVi,
+        string labelEn,
         int fontSize,
         Vector2 anchorMin,
         Vector2 anchorMax,
@@ -1941,11 +2299,11 @@ public static class SpikeDedicatedCourtScenesBuilder
         Button button = go.AddComponent<Button>();
         button.targetGraphic = bgImage;
 
-        CreateSceneText(
+        Text labelTxt = CreateSceneText(
             rt,
             "Label",
             font,
-            label,
+            labelVi,
             fontSize,
             FontStyle.Bold,
             TextAnchor.MiddleCenter,
@@ -1955,6 +2313,7 @@ public static class SpikeDedicatedCourtScenesBuilder
             new Vector2(0.5f, 0.5f),
             Vector2.zero,
             new Vector2(-8f, 0f));
+        AttachLocalizedText(labelTxt, labelVi, labelEn);
 
         return button;
     }

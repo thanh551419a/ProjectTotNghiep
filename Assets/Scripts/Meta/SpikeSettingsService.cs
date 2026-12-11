@@ -19,6 +19,7 @@ namespace Spike.Meta
         public float sfxVolume = 0.85f;
         public bool useTouchControls = true;
         public bool enableSpikeAssist = true;
+        public string languageCode = SpikeSettingsService.LangEn;
 
         public float EffectiveBgmVolume => bgmMuted ? 0f : Mathf.Clamp01(bgmVolume);
         public float EffectiveSfxVolume => sfxMuted ? 0f : Mathf.Clamp01(sfxVolume);
@@ -33,7 +34,8 @@ namespace Spike.Meta
                 bgmVolume = bgmVolume,
                 sfxVolume = sfxVolume,
                 useTouchControls = useTouchControls,
-                enableSpikeAssist = enableSpikeAssist
+                enableSpikeAssist = enableSpikeAssist,
+                languageCode = languageCode
             };
         }
 
@@ -46,6 +48,7 @@ namespace Spike.Meta
 
             bgmVolume = Mathf.Clamp01(float.IsNaN(bgmVolume) ? 0.80f : bgmVolume);
             sfxVolume = Mathf.Clamp01(float.IsNaN(sfxVolume) ? 0.85f : sfxVolume);
+            languageCode = SpikeSettingsService.NormalizeLanguageCode(languageCode);
         }
     }
 
@@ -53,6 +56,26 @@ namespace Spike.Meta
     {
         public const string SettingsFileName = "settings_config.json";
         public const string LegacyPlayerSaveFileName = "player_data.json";
+        public const string LangVi = "vi";
+        public const string LangEn = "en";
+
+        public static string NormalizeLanguageCode(string rawCode)
+        {
+            if (!string.IsNullOrWhiteSpace(rawCode))
+            {
+                string trimmed = rawCode.Trim();
+                if (trimmed.StartsWith(LangVi, StringComparison.OrdinalIgnoreCase))
+                {
+                    return LangVi;
+                }
+                if (trimmed.StartsWith(LangEn, StringComparison.OrdinalIgnoreCase))
+                {
+                    return LangEn;
+                }
+            }
+
+            return LangEn;
+        }
 
         private static SpikeSettingsService sharedInstance;
 
@@ -101,6 +124,7 @@ namespace Spike.Meta
         private bool isInitializing;
 
         public event Action<SpikeSettingsData> OnSettingsChanged;
+        public event Action<string> OnLanguageChanged;
 
         public string SaveFilePath => !string.IsNullOrEmpty(customSavePath)
             ? customSavePath
@@ -125,6 +149,19 @@ namespace Spike.Meta
                 return settingsData;
             }
         }
+
+        public string CurrentLanguageCode
+        {
+            get
+            {
+                SpikeSettingsData active = Current;
+                return NormalizeLanguageCode(active != null ? active.languageCode : LangEn);
+            }
+        }
+
+        public bool IsEnglish => string.Equals(CurrentLanguageCode, LangEn, StringComparison.OrdinalIgnoreCase);
+
+        public bool IsVietnamese => !IsEnglish;
 
         public SpikeSettingsService()
         {
@@ -314,10 +351,35 @@ namespace Spike.Meta
             NotifySettingsChanged();
         }
 
+        public void SetLanguage(string languageCode, bool autoSave = true)
+        {
+            EnsureInitialized();
+            string normalized = NormalizeLanguageCode(languageCode);
+            settingsData.languageCode = normalized;
+            settingsData.Sanitize();
+            if (isQaOverrideActive && qaOverrideData != null)
+            {
+                qaOverrideData.languageCode = normalized;
+            }
+            if (autoSave)
+            {
+                WriteSettingsToDisk();
+            }
+
+            OnLanguageChanged?.Invoke(CurrentLanguageCode);
+            NotifySettingsChanged();
+        }
+
+        public void ToggleLanguage(bool autoSave = true)
+        {
+            EnsureInitialized();
+            SetLanguage(IsEnglish ? LangVi : LangEn, autoSave);
+        }
+
         public void UpdateAll(bool bgmMuted, bool sfxMuted, float bgmVolume01, float sfxVolume01, bool useTouchControls, bool autoSave = true)
         {
             EnsureInitialized();
-            UpdateAll(bgmMuted, sfxMuted, bgmVolume01, sfxVolume01, useTouchControls, settingsData.enableSpikeAssist, autoSave);
+            UpdateAll(bgmMuted, sfxMuted, bgmVolume01, sfxVolume01, useTouchControls, settingsData.enableSpikeAssist, settingsData.languageCode, autoSave);
         }
 
         public void UpdateAll(
@@ -330,19 +392,44 @@ namespace Spike.Meta
             bool autoSave = true)
         {
             EnsureInitialized();
+            UpdateAll(bgmMuted, sfxMuted, bgmVolume01, sfxVolume01, useTouchControls, enableSpikeAssist, settingsData.languageCode, autoSave);
+        }
+
+        public void UpdateAll(
+            bool bgmMuted,
+            bool sfxMuted,
+            float bgmVolume01,
+            float sfxVolume01,
+            bool useTouchControls,
+            bool enableSpikeAssist,
+            string languageCode,
+            bool autoSave = true)
+        {
+            EnsureInitialized();
+            string prevLang = CurrentLanguageCode;
+            string normalizedLang = NormalizeLanguageCode(languageCode);
             settingsData.bgmMuted = bgmMuted;
             settingsData.sfxMuted = sfxMuted;
             settingsData.bgmVolume = Mathf.Clamp01(float.IsNaN(bgmVolume01) ? 0f : bgmVolume01);
             settingsData.sfxVolume = Mathf.Clamp01(float.IsNaN(sfxVolume01) ? 0f : sfxVolume01);
             settingsData.useTouchControls = useTouchControls;
             settingsData.enableSpikeAssist = enableSpikeAssist;
+            settingsData.languageCode = normalizedLang;
             settingsData.Sanitize();
+            if (isQaOverrideActive && qaOverrideData != null)
+            {
+                qaOverrideData.languageCode = normalizedLang;
+            }
             if (autoSave)
             {
                 WriteSettingsToDisk();
             }
 
             SyncNativeSpikeAssistIfPrimary();
+            if (!string.Equals(prevLang, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
+            {
+                OnLanguageChanged?.Invoke(CurrentLanguageCode);
+            }
             NotifySettingsChanged();
         }
 
@@ -356,6 +443,7 @@ namespace Spike.Meta
         public void ReloadFromDisk()
         {
             EnsureInitialized();
+            string prevLang = CurrentLanguageCode;
             bool canAccessDisk = persistToDisk || !string.IsNullOrEmpty(customSavePath);
             if (canAccessDisk)
             {
@@ -367,12 +455,17 @@ namespace Spike.Meta
             }
 
             SyncNativeSpikeAssistIfPrimary();
+            if (!string.Equals(prevLang, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
+            {
+                OnLanguageChanged?.Invoke(CurrentLanguageCode);
+            }
             NotifySettingsChanged();
         }
 
         public void PushTemporaryQaOverride(SpikeSettingsData qaSettings = null)
         {
             EnsureInitialized();
+            string prevLang = CurrentLanguageCode;
             if (qaSettings != null)
             {
                 qaOverrideData = qaSettings.Clone();
@@ -388,21 +481,31 @@ namespace Spike.Meta
                     bgmVolume = 0.80f,
                     sfxVolume = 1.00f,
                     useTouchControls = settingsData != null ? settingsData.useTouchControls : true,
-                    enableSpikeAssist = settingsData != null ? settingsData.enableSpikeAssist : true
+                    enableSpikeAssist = settingsData != null ? settingsData.enableSpikeAssist : true,
+                    languageCode = settingsData != null ? NormalizeLanguageCode(settingsData.languageCode) : LangEn
                 };
             }
 
             isQaOverrideActive = true;
             SyncNativeSpikeAssistIfPrimary();
+            if (!string.Equals(prevLang, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
+            {
+                OnLanguageChanged?.Invoke(CurrentLanguageCode);
+            }
             NotifySettingsChanged();
         }
 
         public void PopTemporaryQaOverride()
         {
             EnsureInitialized();
+            string prevLang = CurrentLanguageCode;
             isQaOverrideActive = false;
             qaOverrideData = null;
             SyncNativeSpikeAssistIfPrimary();
+            if (!string.Equals(prevLang, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
+            {
+                OnLanguageChanged?.Invoke(CurrentLanguageCode);
+            }
             NotifySettingsChanged();
         }
 

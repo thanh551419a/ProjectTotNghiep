@@ -65,6 +65,8 @@ namespace Spike.UI.Meta
         [SerializeField] private Button settingsButton;
 
         private SpikeMetaDataService subscribedService;
+        private SpikeSettingsService subscribedSettings;
+        private string configuredBackLabel;
         private bool hasInitializedCurrencyState;
         private int lastGold;
         private int lastUpgradeExp;
@@ -164,10 +166,8 @@ namespace Spike.UI.Meta
         {
             isHomeHeader = homeMode;
             configuredTitle = title;
-            if (backButtonLabelText != null)
-            {
-                backButtonLabelText.text = string.IsNullOrWhiteSpace(customBackLabel) ? "   HOME" : $"   {customBackLabel}";
-            }
+            configuredBackLabel = customBackLabel;
+            RefreshLocalizedHeaderTexts();
             if (stoneBagButton != null && stoneBagButton != bagDockButton)
             {
                 stoneBagButton.gameObject.SetActive(false);
@@ -183,11 +183,23 @@ namespace Spike.UI.Meta
         {
             if (homeAccountGroup != null) homeAccountGroup.SetActive(isHomeHeader);
             if (subSceneNavGroup != null) subSceneNavGroup.SetActive(!isHomeHeader);
+            RefreshLocalizedHeaderTexts();
+            RefreshActiveDockHighlight();
+        }
+
+        private void RefreshLocalizedHeaderTexts()
+        {
             if (sceneTitleText != null && !string.IsNullOrEmpty(configuredTitle))
             {
-                sceneTitleText.text = configuredTitle;
+                sceneTitleText.text = SpikeLocalization.LocalizeSceneTitle(configuredTitle);
             }
-            RefreshActiveDockHighlight();
+            if (backButtonLabelText != null)
+            {
+                string localizedBack = string.IsNullOrWhiteSpace(configuredBackLabel)
+                    ? SpikeLocalization.HomeLabel
+                    : SpikeLocalization.LocalizeSceneTitle(configuredBackLabel);
+                backButtonLabelText.text = $"   {localizedBack}";
+            }
         }
 
         private void RefreshActiveDockHighlight()
@@ -238,12 +250,23 @@ namespace Spike.UI.Meta
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService.OnPlayerDataChanged += Refresh;
             }
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
             Refresh();
         }
 
         private void OnDisable()
         {
             hasInitializedCurrencyState = false;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
@@ -251,12 +274,20 @@ namespace Spike.UI.Meta
             }
         }
 
+        private void HandleLanguageChanged(string _)
+        {
+            RefreshLocalizedHeaderTexts();
+            RefreshFullScreenLabel();
+        }
+
         public void SetTitle(string dynamicTitle)
         {
             configuredTitle = dynamicTitle;
             if (sceneTitleText != null)
             {
-                sceneTitleText.text = dynamicTitle ?? string.Empty;
+                sceneTitleText.text = !string.IsNullOrEmpty(dynamicTitle)
+                    ? SpikeLocalization.LocalizeSceneTitle(dynamicTitle)
+                    : string.Empty;
             }
         }
 
@@ -264,7 +295,9 @@ namespace Spike.UI.Meta
         {
             if (fullScreenLabelText != null)
             {
-                fullScreenLabelText.text = Screen.fullScreen ? "EXIT" : "FULL";
+                fullScreenLabelText.text = Screen.fullScreen
+                    ? SpikeLocalization.Tr("THOÁT", "EXIT")
+                    : SpikeLocalization.Tr("TOÀN MÀN", "FULL");
             }
         }
 
@@ -378,6 +411,7 @@ namespace Spike.UI.Meta
             if (bagStonesPipRoot != null) bagStonesPipRoot.SetActive(stoneTotal > 0);
             if (bagStonesPipText != null) bagStonesPipText.text = stoneTotal > 99 ? "99+" : stoneTotal.ToString();
 
+            RefreshLocalizedHeaderTexts();
             RefreshActiveDockHighlight();
         }
 

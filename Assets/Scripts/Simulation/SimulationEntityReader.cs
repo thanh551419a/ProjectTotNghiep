@@ -747,9 +747,25 @@ namespace Simulation
             if (currentSprite == null) { transform.position = LastAnchorWorld; return; }
             Bounds b = currentSprite.bounds;
             float s = b.size.y > 0f ? ToWorldLength(r.sizeY) / b.size.y : 1f;
-            transform.localScale = new Vector3(s, s, 1f);
             LastAppliedScale = s;
-            transform.position = LastAnchorWorld - new Vector3(b.center.x * s, b.center.y * s, 0f);
+            if (BallFeedbackPresenter.TryGetActiveBallSquashStretch(out Vector2 deformScale, out float deformAngleDeg))
+            {
+                Vector3 finalScale = new Vector3(s * deformScale.x, s * deformScale.y, 1f);
+                Quaternion rot = Quaternion.Euler(0f, 0f, deformAngleDeg);
+                transform.localRotation = rot;
+                transform.localScale = finalScale;
+                Vector3 localSpriteCenterOffset = rot * new Vector3(b.center.x * finalScale.x, b.center.y * finalScale.y, 0f);
+                transform.position = LastAnchorWorld - localSpriteCenterOffset;
+            }
+            else
+            {
+                if (transform.localRotation != Quaternion.identity)
+                {
+                    transform.localRotation = Quaternion.identity;
+                }
+                transform.localScale = new Vector3(s, s, 1f);
+                transform.position = LastAnchorWorld - new Vector3(b.center.x * s, b.center.y * s, 0f);
+            }
 
             if (r.hasBallGameplayState)
             {

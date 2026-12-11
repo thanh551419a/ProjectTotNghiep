@@ -34,6 +34,7 @@ namespace Simulation
     public struct TutorialPhaseIntroRefs
     {
         public GameObject dialogueRoot;
+        public Button dialogueStripBtn;
         public Text speakerText;
         public Text dialogueBodyText;
         public Button advanceDialogueBtn;
@@ -333,8 +334,86 @@ namespace Simulation
         public const string FeedbackStage2SweetSpotRetry =
             "Quan sát vòng tròn vàng thu nhỏ trên cao: bấm JUMP khi vòng ngoài chạm vòng nét đứt, rồi bấm SPIKE đưa bóng qua lưới nhé!";
 
+        // English (EN) runtime fallback strings
+        public const string TitleStage0Phase0En = "STAGE 1/3 • PHASE 1/3 — BASIC RECEIVE (100% STAMINA)";
+        public const string TitleStage0Phase1En = "STAGE 1/3 • PHASE 2/3 — LOW STAMINA & SHANK WARNING";
+        public const string TitleStage0Phase2En = "STAGE 1/3 • PHASE 3/3 — DIVING SAVE WITH SLIDE (0% SHANK)";
+
+        public const string InstrStage0Phase0En =
+            "STAGE 1/3 — BASIC RECEIVE: Move to the landing zone and HOLD the BUMP button to dig incoming balls high and steady.";
+        public const string InstrStage0Phase1En =
+            "LOW STAMINA WARNING (<65%): As stamina drops, move speed and jump height decrease, and holding BUMP against heavy spikes risks SHANKING out of bounds! Try receiving 2 spikes while exhausted.";
+        public const string InstrStage0Phase2En =
+            "DIVING SAVE WITH SLIDE: When stamina is low or the ball is far, move toward the ball and tap SLIDE! Diving is fast, costs 0 stamina, and has 0% shank risk.";
+
+        public const string TitleStage1Phase0En = "STAGE 2/3 • PHASE 1/3 — SOFT FEINT ARC (SPIKE LIGHT)";
+        public const string TitleStage1Phase1En = "STAGE 2/3 • PHASE 2/3 — BALANCED DRIVE (SPIKE MEDIUM)";
+        public const string TitleStage1Phase2En = "STAGE 2/3 • PHASE 3/3 — POWER SMASH (SPIKE STRONG)";
+
+        public const string InstrStage1Phase0SelectEn =
+            "STAGE 2/3 — SPIKE LIGHT (1/3): Hold SPIKE (0.22s) and drag to LIGHT. Then walk up to the stationary low ball and hit it to observe the soft feint trajectory!";
+        public const string InstrStage1Phase0ReadyEn =
+            "SPIKE L selected! Step up to the stationary ball ahead and tap SPIKE L!";
+        public const string InstrStage1Phase1SelectEn =
+            "STAGE 2/3 — SPIKE MEDIUM (2/3): Hold SPIKE (0.22s) and drag to MED. Walk up to the stationary low ball and hit it to observe your core deep-court drive!";
+        public const string InstrStage1Phase1ReadyEn =
+            "SPIKE M selected! Step up to the stationary ball ahead and tap SPIKE M!";
+        public const string InstrStage1Phase2SelectEn =
+            "STAGE 2/3 — SPIKE STRONG (3/3): Hold SPIKE (0.22s) and drag to STRONG. Walk up to the stationary low ball and hit it to observe a maximum-power smash!";
+        public const string InstrStage1Phase2ReadyEn =
+            "SPIKE S selected! Step up to the stationary ball ahead and tap SPIKE S!";
+
+        public const string TitleStage2Phase0En = "STAGE 3/3 • PHASE 1/2 — NET JUMP SPIKE (FIXED CAMERA)";
+        public const string TitleStage2Phase1En = "STAGE 3/3 • PHASE 2/2 — 5 BACKCOURT TOSSES & SWEET-SPOT RING";
+
+        public const string InstrStage2Phase0En =
+            "STAGE 3/3 (PHASE 1) — NET JUMP SPIKE: The ball is suspended high near the net. Step onto the floor ring, tap JUMP to peak (>=80%), and tap SPIKE to smash over! (3 reps)";
+        public const string InstrStage2Phase1En =
+            "STAGE 3/3 (PHASE 2) — 5 BACKCOURT SWEET-SPOT TOSSES: Watch the shrinking gold ring overhead! Tap JUMP as the outer ring touches the dashed ring, then tap SPIKE in the bullseye!";
+
+        public const string TitleCompletedViShort = "🏆 HOÀN THÀNH HUẤN LUYỆN!";
+        public const string TitleCompletedEn = "🏆 TUTORIAL COMPLETE!";
+        public const string InstrCompletedViShort =
+            "Chúc mừng! Bạn đã làm chủ Đỡ bóng & Slide,\n3 Quỹ đạo Spike và Nhảy đập Điểm Ngọt trên lưới!";
+        public const string InstrCompletedEn =
+            "Great job! You mastered Bump & Slide defense,\nall 3 Spike arcs, and Sweet-Spot aerial smashes!";
+
+        public const string FeedbackStage0CleanBumpEn = "✓ Clean receive! Full stamina pops the ball high and steady.";
+        public const string FeedbackStage0HoldBumpTipEn = "Keep HOLDING the BUMP button steadily until contact!";
+        public const string FeedbackStage0MissedFloorEn = "Ball hit the floor — replaying this toss so you can HOLD BUMP!";
+        public const string FeedbackStage0ShankedEn = "⚡ SHANKED OUT OF BOUNDS DUE TO LOW STAMINA!";
+        public const string FeedbackStage0LowStamHeldEn = "Saved it, but low stamina carries a high shank risk!";
+        public const string FeedbackStage0SlideSuccessEn = "✓ Perfect SLIDE save! 0 stamina cost and 0% shank risk.";
+        public const string FeedbackStage0NeedSlideEn = "Move toward the ball and tap SLIDE for a diving save!";
+
+        public const string FeedbackStage1LightSuccessEn =
+            "✓ SPIKE LIGHT: Soft feint arc dropping right over the net — ideal for beating blocks or safe low-contact plays!";
+        public const string FeedbackStage1MediumSuccessEn =
+            "✓ SPIKE MEDIUM: Balanced speed and arc driving deep into the backcourt — your most reliable main attack!";
+        public const string FeedbackStage1StrongSuccessEn =
+            "✓ SPIKE STRONG: Razor-sharp, maximum-speed smash to the floor! Devastating at peak jump near the net.";
+
+        public const string FeedbackStage1RetryLightEn =
+            "Switch to SPIKE LIGHT first (hold-drag SPIKE) and hit the stationary ball again!";
+        public const string FeedbackStage1RetryMediumEn =
+            "Switch to SPIKE MEDIUM first (hold-drag SPIKE) and hit the stationary ball again!";
+        public const string FeedbackStage1RetryStrongEn =
+            "Switch to SPIKE STRONG first (hold-drag SPIKE) and hit the stationary ball again!";
+
+        public const string FeedbackStage2NetSmashSuccessEn =
+            "✓ Clean peak jump spike over the net! The ball resets overhead so you can practice your timing.";
+        public const string FeedbackStage2NeedJumpSpikeEn =
+            "Tap JUMP to reach >=80% peak jump height, then tap SPIKE to smash over the net!";
+        public const string FeedbackStage2HitNetRetryEn =
+            "Blocked by the net — jump from the floor ring and strike at peak height!";
+        public const string FeedbackStage2SweetSpotSuccessEn =
+            "✓ Perfect Sweet-Spot smash over the net! Spot-on JUMP timing and bullseye SPIKE.";
+        public const string FeedbackStage2SweetSpotRetryEn =
+            "Watch the shrinking gold ring: tap JUMP when the outer ring meets the dashed ring, then SPIKE over the net!";
+
         // Zero-GC prebuilt progress lookup tables [completed 0..5, required 0..5]
-        private static readonly string[,] PrebuiltProgressLabels = BuildProgressLookupTable();
+        private static readonly string[,] PrebuiltProgressLabels = BuildProgressLookupTable(isEnglish: false);
+        private static readonly string[,] PrebuiltProgressLabelsEn = BuildProgressLookupTable(isEnglish: true);
         private static readonly string[,] PrebuiltChecklistCounters = BuildChecklistCounterLookupTable();
 
         public static SpikeInteractiveTutorialDirector Instance { get; private set; }
@@ -373,6 +452,8 @@ namespace Simulation
         [SerializeField] private GameObject feedbackPillGo;
         [SerializeField] private Text feedbackLabel;
         [SerializeField] private GameObject completionCardRootGo;
+        [SerializeField] private Button replayStage1Button;
+        [SerializeField] private Button finishAndExitButton;
         [SerializeField] private TutorialPhaseScenePrompt[] scenePhasePrompts;
 
         public bool AutoStartForDedicatedTutorialScene
@@ -474,8 +555,7 @@ namespace Simulation
         private Button exitButton;
         private Texture2D proceduralRingTexture;
         private Sprite proceduralRingSprite;
-        private Button replayStage1Button;
-        private Button finishAndExitButton;
+        private SpikeSettingsService subscribedSettingsService;
 
         public void AssignBakedFourLayerTutorialReferences(
             TutorialCourtVisualGuides bakedCourtVisualGuides,
@@ -488,7 +568,10 @@ namespace Simulation
             TutorialChecklistItemRefs[] bakedChecklistItems,
             TutorialContextualPromptsRefs bakedContextualPrompts,
             GameObject bakedMicroToastRootGo,
-            TutorialSceneFeedbackTexts bakedFeedbackTexts)
+            TutorialSceneFeedbackTexts bakedFeedbackTexts,
+            GameObject bakedCompletionCardRootGo = null,
+            Button bakedReplayStage1Button = null,
+            Button bakedFinishAndExitButton = null)
         {
             courtVisualGuides = bakedCourtVisualGuides;
             overlayCanvas = bakedCanvas;
@@ -508,7 +591,9 @@ namespace Simulation
             progressBadgeLabel = null;
             feedbackPillGo = null;
             feedbackLabel = null;
-            completionCardRootGo = null;
+            completionCardRootGo = bakedCompletionCardRootGo;
+            replayStage1Button = bakedReplayStage1Button;
+            finishAndExitButton = bakedFinishAndExitButton;
             scenePhasePrompts = null;
             createdOverlayAtRuntime = false;
         }
@@ -553,6 +638,7 @@ namespace Simulation
 
         private void OnDisable()
         {
+            UnsubscribeLanguageChanged();
             if (IsActive)
             {
                 EndTutorial(restoreNormalMatch: false);
@@ -561,6 +647,7 @@ namespace Simulation
 
         private void OnDestroy()
         {
+            UnsubscribeLanguageChanged();
             UnsubscribeTick();
             ForceRestoreNativeAndCameraState();
             if (proceduralRingSprite != null)
@@ -592,8 +679,10 @@ namespace Simulation
             cameraFollowSearchAttempted = false;
             CacheDependenciesOnce();
             EnsureOverlayUiBuilt();
+            RefreshAllOverlayLocalizedTexts();
 
             UnsubscribeTick();
+            UnsubscribeLanguageChanged();
             IsTutorialCompleted = false;
             IsActive = false;
             activeIntroState = PrePhaseIntroState.None;
@@ -610,6 +699,7 @@ namespace Simulation
             }
 
             IsActive = true;
+            SubscribeLanguageChanged();
 
             if (overlayCanvas != null)
             {
@@ -648,6 +738,7 @@ namespace Simulation
             waitingPostSuccessAdvance = false;
             waitingRetryRespawn = false;
 
+            UnsubscribeLanguageChanged();
             UnsubscribeTick();
             ForceRestoreNativeAndCameraState();
             HideAllPhaseIntroPanels();
@@ -1092,7 +1183,8 @@ namespace Simulation
             if (CurrentPhaseIndex == 0)
             {
                 activeHighlightControlId = SpikeInputAdapter.UiBump;
-                ActivatePhaseTextMetadata(0, useSecondaryReadyText: false, TitleStage0Phase0, InstrStage0Phase0);
+                GetDefaultPhaseTitleAndInstruction(0, 0, out string t0, out string i0);
+                ActivatePhaseTextMetadata(0, useSecondaryReadyText: false, t0, i0);
                 SpikeNativeBridge.TrySetCharacterStaminaPercent(PlayerEntityId, 100f);
                 SpikeNativeBridge.TrySetEntityPosition(PlayerEntityId, Stage0DefaultPlayerSimX, FloorSimY);
                 float targetX = rep == 0 ? Stage0PhaseATargetSimXRep0 : Stage0PhaseATargetSimXRep1;
@@ -1111,7 +1203,8 @@ namespace Simulation
             else if (CurrentPhaseIndex == 1)
             {
                 activeHighlightControlId = SpikeInputAdapter.UiBump;
-                ActivatePhaseTextMetadata(1, useSecondaryReadyText: false, TitleStage0Phase1, InstrStage0Phase1);
+                GetDefaultPhaseTitleAndInstruction(0, 1, out string t1, out string i1);
+                ActivatePhaseTextMetadata(1, useSecondaryReadyText: false, t1, i1);
                 float lowStam = rep == 0 ? Stage0PhaseBStaminaRep0 : Stage0PhaseBStaminaRep1;
                 SpikeNativeBridge.TrySetCharacterStaminaPercent(PlayerEntityId, lowStam);
                 if (isInitialPhaseEntry || IsPlayerOutsideLeftCourtSafeZone())
@@ -1134,7 +1227,8 @@ namespace Simulation
             else
             {
                 activeHighlightControlId = SpikeInputAdapter.UiSlide;
-                ActivatePhaseTextMetadata(2, useSecondaryReadyText: false, TitleStage0Phase2, InstrStage0Phase2);
+                GetDefaultPhaseTitleAndInstruction(0, 2, out string t2, out string i2);
+                ActivatePhaseTextMetadata(2, useSecondaryReadyText: false, t2, i2);
                 SpikeNativeBridge.TrySetCharacterStaminaPercent(PlayerEntityId, Stage0PhaseCStamina);
                 float playerStartX = rep == 0 ? Stage0PhaseCPlayerSimXRep0 : Stage0PhaseCPlayerSimXRep1;
                 float targetX = rep == 0 ? Stage0PhaseCTargetSimXRep0 : Stage0PhaseCTargetSimXRep1;
@@ -1202,7 +1296,7 @@ namespace Simulation
                     showedEarlyBumpReleaseTipThisRep = true;
                     ShowToastFromSceneTemplate(
                         sceneFeedbackTexts.holdBumpTipText,
-                        FeedbackStage0HoldBumpTip,
+                        IsEnglishSelected() ? FeedbackStage0HoldBumpTipEn : FeedbackStage0HoldBumpTip,
                         GoldAccentColor);
                 }
                 wasHoldingBumpPrevTick = isHoldingBumpNow;
@@ -1218,6 +1312,7 @@ namespace Simulation
                     GetGhostTagAnchorWorld(targetX, FloorSimY));
             }
 
+            bool isEn = IsEnglishSelected();
             if (CurrentPhaseIndex == 0)
             {
                 if (!repCountedForCurrentBall &&
@@ -1227,7 +1322,7 @@ namespace Simulation
                     MarkRepSucceeded(
                         PostSuccessShortTicks,
                         sceneFeedbackTexts.cleanBumpText,
-                        FeedbackStage0CleanBump,
+                        isEn ? FeedbackStage0CleanBumpEn : FeedbackStage0CleanBump,
                         EmeraldSuccessColor);
                     return;
                 }
@@ -1237,7 +1332,7 @@ namespace Simulation
                     ScheduleRetryRespawn(
                         RetryRespawnDelayTicks,
                         sceneFeedbackTexts.missedFloorText,
-                        FeedbackStage0MissedFloor,
+                        isEn ? FeedbackStage0MissedFloorEn : FeedbackStage0MissedFloor,
                         AmberWarningColor);
                 }
             }
@@ -1253,7 +1348,9 @@ namespace Simulation
                     MarkRepSucceeded(
                         PostSuccessShankTicks,
                         shanked ? sceneFeedbackTexts.lowStaminaShankText : sceneFeedbackTexts.lowStaminaHeldText,
-                        shanked ? FeedbackStage0Shanked : FeedbackStage0LowStamHeld,
+                        shanked
+                            ? (isEn ? FeedbackStage0ShankedEn : FeedbackStage0Shanked)
+                            : (isEn ? FeedbackStage0LowStamHeldEn : FeedbackStage0LowStamHeld),
                         shanked ? AmberWarningColor : CyanFeedbackColor);
                     return;
                 }
@@ -1263,7 +1360,7 @@ namespace Simulation
                     ScheduleRetryRespawn(
                         RetryRespawnDelayTicks,
                         sceneFeedbackTexts.missedFloorText,
-                        FeedbackStage0MissedFloor,
+                        isEn ? FeedbackStage0MissedFloorEn : FeedbackStage0MissedFloor,
                         AmberWarningColor);
                 }
             }
@@ -1276,7 +1373,7 @@ namespace Simulation
                     MarkRepSucceeded(
                         PostSuccessShortTicks,
                         sceneFeedbackTexts.slideSuccessText,
-                        FeedbackStage0SlideSuccess,
+                        isEn ? FeedbackStage0SlideSuccessEn : FeedbackStage0SlideSuccess,
                         EmeraldSuccessColor);
                     return;
                 }
@@ -1286,7 +1383,7 @@ namespace Simulation
                     ScheduleRetryRespawn(
                         RetryRespawnDelayTicks,
                         sceneFeedbackTexts.needSlideText,
-                        FeedbackStage0NeedSlide,
+                        isEn ? FeedbackStage0NeedSlideEn : FeedbackStage0NeedSlide,
                         AmberWarningColor);
                 }
             }
@@ -1404,14 +1501,17 @@ namespace Simulation
             }
             lastObservedDedicatedSpikeAction = activeMode;
 
+            bool isEn = IsEnglishSelected();
             if (CurrentPhaseIndex == 0)
             {
                 bool ready = activeMode == SpikeAction.SpikeLight;
                 ActivatePhaseTextMetadata(
                     0,
                     useSecondaryReadyText: ready,
-                    TitleStage1Phase0,
-                    ready ? InstrStage1Phase0Ready : InstrStage1Phase0Select);
+                    isEn ? TitleStage1Phase0En : TitleStage1Phase0,
+                    ready
+                        ? (isEn ? InstrStage1Phase0ReadyEn : InstrStage1Phase0Ready)
+                        : (isEn ? InstrStage1Phase0SelectEn : InstrStage1Phase0Select));
             }
             else if (CurrentPhaseIndex == 1)
             {
@@ -1419,8 +1519,10 @@ namespace Simulation
                 ActivatePhaseTextMetadata(
                     1,
                     useSecondaryReadyText: ready,
-                    TitleStage1Phase1,
-                    ready ? InstrStage1Phase1Ready : InstrStage1Phase1Select);
+                    isEn ? TitleStage1Phase1En : TitleStage1Phase1,
+                    ready
+                        ? (isEn ? InstrStage1Phase1ReadyEn : InstrStage1Phase1Ready)
+                        : (isEn ? InstrStage1Phase1SelectEn : InstrStage1Phase1Select));
             }
             else
             {
@@ -1428,8 +1530,10 @@ namespace Simulation
                 ActivatePhaseTextMetadata(
                     2,
                     useSecondaryReadyText: ready,
-                    TitleStage1Phase2,
-                    ready ? InstrStage1Phase2Ready : InstrStage1Phase2Select);
+                    isEn ? TitleStage1Phase2En : TitleStage1Phase2,
+                    ready
+                        ? (isEn ? InstrStage1Phase2ReadyEn : InstrStage1Phase2Ready)
+                        : (isEn ? InstrStage1Phase2SelectEn : InstrStage1Phase2Select));
             }
         }
 
@@ -1472,29 +1576,30 @@ namespace Simulation
             Text retryTemplate;
             string retryFallback;
 
+            bool isEn = IsEnglishSelected();
             if (CurrentPhaseIndex == 0)
             {
                 targetSimAction = SimActionState.SpikeLight;
                 successTemplate = sceneFeedbackTexts.spikeLightSuccessText;
-                successFallback = FeedbackStage1LightSuccess;
+                successFallback = isEn ? FeedbackStage1LightSuccessEn : FeedbackStage1LightSuccess;
                 retryTemplate = sceneFeedbackTexts.retryLightText;
-                retryFallback = FeedbackStage1RetryLight;
+                retryFallback = isEn ? FeedbackStage1RetryLightEn : FeedbackStage1RetryLight;
             }
             else if (CurrentPhaseIndex == 1)
             {
                 targetSimAction = SimActionState.SpikeMedium;
                 successTemplate = sceneFeedbackTexts.spikeMediumSuccessText;
-                successFallback = FeedbackStage1MediumSuccess;
+                successFallback = isEn ? FeedbackStage1MediumSuccessEn : FeedbackStage1MediumSuccess;
                 retryTemplate = sceneFeedbackTexts.retryMediumText;
-                retryFallback = FeedbackStage1RetryMedium;
+                retryFallback = isEn ? FeedbackStage1RetryMediumEn : FeedbackStage1RetryMedium;
             }
             else
             {
                 targetSimAction = SimActionState.SpikeStrong;
                 successTemplate = sceneFeedbackTexts.spikeStrongSuccessText;
-                successFallback = FeedbackStage1StrongSuccess;
+                successFallback = isEn ? FeedbackStage1StrongSuccessEn : FeedbackStage1StrongSuccess;
                 retryTemplate = sceneFeedbackTexts.retryStrongText;
-                retryFallback = FeedbackStage1RetryStrong;
+                retryFallback = isEn ? FeedbackStage1RetryStrongEn : FeedbackStage1RetryStrong;
             }
 
             bool ballMoved =
@@ -1607,7 +1712,8 @@ namespace Simulation
 
             if (CurrentPhaseIndex == 0)
             {
-                ActivatePhaseTextMetadata(0, useSecondaryReadyText: false, TitleStage2Phase0, InstrStage2Phase0);
+                GetDefaultPhaseTitleAndInstruction(2, 0, out string t20, out string i20);
+                ActivatePhaseTextMetadata(0, useSecondaryReadyText: false, t20, i20);
                 if (isInitialPhaseEntry || IsPlayerOutsideLeftCourtSafeZone())
                 {
                     SpikeNativeBridge.TrySetEntityPosition(PlayerEntityId, Stage2PhaseAPlayerStartSimX, FloorSimY);
@@ -1625,7 +1731,8 @@ namespace Simulation
             }
             else
             {
-                ActivatePhaseTextMetadata(1, useSecondaryReadyText: false, TitleStage2Phase1, InstrStage2Phase1);
+                GetDefaultPhaseTitleAndInstruction(2, 1, out string t21, out string i21);
+                ActivatePhaseTextMetadata(1, useSecondaryReadyText: false, t21, i21);
                 if ((isInitialPhaseEntry && CompletedRepsInPhase == 0) || IsPlayerOutsideLeftCourtSafeZone())
                 {
                     SpikeNativeBridge.TrySetEntityPosition(PlayerEntityId, Stage2PhaseBPlayerStartSimX, FloorSimY);
@@ -1727,7 +1834,7 @@ namespace Simulation
                     MarkRepSucceeded(
                         PostSuccessShortTicks,
                         sceneFeedbackTexts.netSmashSuccessText,
-                        FeedbackStage2NetSmashSuccess,
+                        IsEnglishSelected() ? FeedbackStage2NetSmashSuccessEn : FeedbackStage2NetSmashSuccess,
                         EmeraldSuccessColor);
                     return;
                 }
@@ -1737,7 +1844,7 @@ namespace Simulation
                     ScheduleRetryRespawn(
                         RetryRespawnDelayTicks,
                         sceneFeedbackTexts.needJumpSpikeText,
-                        FeedbackStage2NeedJumpSpike,
+                        IsEnglishSelected() ? FeedbackStage2NeedJumpSpikeEn : FeedbackStage2NeedJumpSpike,
                         AmberWarningColor);
                     return;
                 }
@@ -1747,7 +1854,7 @@ namespace Simulation
                     ScheduleRetryRespawn(
                         RetryRespawnDelayTicks,
                         sceneFeedbackTexts.hitNetRetryText,
-                        FeedbackStage2HitNetRetry,
+                        IsEnglishSelected() ? FeedbackStage2HitNetRetryEn : FeedbackStage2HitNetRetry,
                         AmberWarningColor);
                 }
             }
@@ -1803,7 +1910,7 @@ namespace Simulation
                     MarkRepSucceeded(
                         PostSuccessShortTicks,
                         sceneFeedbackTexts.sweetSpotSuccessText,
-                        FeedbackStage2SweetSpotSuccess,
+                        IsEnglishSelected() ? FeedbackStage2SweetSpotSuccessEn : FeedbackStage2SweetSpotSuccess,
                         EmeraldSuccessColor);
                     return;
                 }
@@ -1820,12 +1927,13 @@ namespace Simulation
 
                 if (hitWithNonSpike || droppedOrStalled)
                 {
+                    bool isEn = IsEnglishSelected();
                     Text retryTemplate = currentAttemptHadValidSpikeContact
                         ? sceneFeedbackTexts.hitNetRetryText
                         : sceneFeedbackTexts.sweetSpotRetryText;
                     string retryFallback = currentAttemptHadValidSpikeContact
-                        ? FeedbackStage2HitNetRetry
-                        : FeedbackStage2SweetSpotRetry;
+                        ? (isEn ? FeedbackStage2HitNetRetryEn : FeedbackStage2HitNetRetry)
+                        : (isEn ? FeedbackStage2SweetSpotRetryEn : FeedbackStage2SweetSpotRetry);
                     ScheduleRetryRespawn(RetryRespawnDelayTicks, retryTemplate, retryFallback, AmberWarningColor);
                 }
             }
@@ -2075,6 +2183,7 @@ namespace Simulation
                 (SpikeMetaSession.CustomSceneLoader != null ||
                  Application.CanStreamedLevelBeLoaded(SpikeMetaSession.GetTutorialStageSceneName(clampedTarget))))
             {
+                UnsubscribeLanguageChanged();
                 UnsubscribeTick();
                 IsActive = false;
                 activeIntroState = PrePhaseIntroState.None;
@@ -2167,6 +2276,7 @@ namespace Simulation
             }
 
             IsActive = false;
+            UnsubscribeLanguageChanged();
             UnsubscribeTick();
             ForceRestoreNativeAndCameraState();
             HideAllPhaseIntroPanels();
@@ -2247,7 +2357,10 @@ namespace Simulation
                 courtVisualGuides.SetGuideTarget(false, 0f, FloorSimY, TutorialGhostPose.StandReady, 0f, showFloorRing: false);
             }
 
-            SetTitleAndInstruction(TitleCompleted, InstrCompleted);
+            bool isEn = IsEnglishSelected();
+            SetTitleAndInstruction(
+                isEn ? TitleCompletedEn : TitleCompleted,
+                isEn ? InstrCompletedEn : InstrCompleted);
             SetLegacyFeedback(string.Empty, EmeraldSuccessColor);
             RefreshChecklistAndProgressLabels();
 
@@ -2462,6 +2575,113 @@ namespace Simulation
             }
         }
 
+        private static bool IsEnglishSelected()
+        {
+            SpikeSettingsService svc = SpikeSettingsService.Instance;
+            return svc != null && svc.IsEnglish;
+        }
+
+        private void SubscribeLanguageChanged()
+        {
+            UnsubscribeLanguageChanged();
+            SpikeSettingsService svc = SpikeSettingsService.Instance;
+            if (svc != null)
+            {
+                svc.OnLanguageChanged += HandleLanguageChanged;
+                subscribedSettingsService = svc;
+            }
+        }
+
+        private void UnsubscribeLanguageChanged()
+        {
+            if (subscribedSettingsService != null)
+            {
+                subscribedSettingsService.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettingsService = null;
+            }
+        }
+
+        private void RefreshAllOverlayLocalizedTexts()
+        {
+            if (overlayCanvas == null)
+            {
+                return;
+            }
+
+            SpikeLocalizedText[] localizedNodes = overlayCanvas.GetComponentsInChildren<SpikeLocalizedText>(includeInactive: true);
+            for (int i = 0; i < localizedNodes.Length; i++)
+            {
+                if (localizedNodes[i] != null)
+                {
+                    localizedNodes[i].RefreshNow();
+                }
+            }
+        }
+
+        private void HandleLanguageChanged(string _)
+        {
+            RefreshAllOverlayLocalizedTexts();
+            RefreshProgressLabel();
+
+            if (!IsActive && !IsTutorialCompleted)
+            {
+                return;
+            }
+
+            if (IsTutorialCompleted)
+            {
+                bool isEn = IsEnglishSelected();
+                SetTitleAndInstruction(
+                    isEn ? TitleCompletedEn : TitleCompleted,
+                    isEn ? InstrCompletedEn : InstrCompleted);
+                return;
+            }
+
+            if (CurrentStageIndex == 1)
+            {
+                RefreshStage1DynamicSelectorPrompt(forceUpdate: true);
+            }
+            else
+            {
+                GetDefaultPhaseTitleAndInstruction(CurrentStageIndex, CurrentPhaseIndex, out string defTitle, out string defInstr);
+                ActivatePhaseTextMetadata(CurrentPhaseIndex, useSecondaryReadyText: false, defTitle, defInstr);
+            }
+
+            if (microToastRootGo != null && microToastRootGo.activeSelf)
+            {
+                Text activeToast = FindCurrentlyActiveToastText();
+                if (activeToast != null && !string.IsNullOrEmpty(activeToast.text))
+                {
+                    CurrentFeedbackText = activeToast.text;
+                }
+            }
+        }
+
+        private Text FindCurrentlyActiveToastText()
+        {
+            if (IsToastNodeActive(sceneFeedbackTexts.cleanBumpText)) return sceneFeedbackTexts.cleanBumpText;
+            if (IsToastNodeActive(sceneFeedbackTexts.holdBumpTipText)) return sceneFeedbackTexts.holdBumpTipText;
+            if (IsToastNodeActive(sceneFeedbackTexts.missedFloorText)) return sceneFeedbackTexts.missedFloorText;
+            if (IsToastNodeActive(sceneFeedbackTexts.lowStaminaShankText)) return sceneFeedbackTexts.lowStaminaShankText;
+            if (IsToastNodeActive(sceneFeedbackTexts.lowStaminaHeldText)) return sceneFeedbackTexts.lowStaminaHeldText;
+            if (IsToastNodeActive(sceneFeedbackTexts.slideSuccessText)) return sceneFeedbackTexts.slideSuccessText;
+            if (IsToastNodeActive(sceneFeedbackTexts.needSlideText)) return sceneFeedbackTexts.needSlideText;
+            if (IsToastNodeActive(sceneFeedbackTexts.spikeLightSuccessText)) return sceneFeedbackTexts.spikeLightSuccessText;
+            if (IsToastNodeActive(sceneFeedbackTexts.spikeMediumSuccessText)) return sceneFeedbackTexts.spikeMediumSuccessText;
+            if (IsToastNodeActive(sceneFeedbackTexts.spikeStrongSuccessText)) return sceneFeedbackTexts.spikeStrongSuccessText;
+            if (IsToastNodeActive(sceneFeedbackTexts.retryLightText)) return sceneFeedbackTexts.retryLightText;
+            if (IsToastNodeActive(sceneFeedbackTexts.retryMediumText)) return sceneFeedbackTexts.retryMediumText;
+            if (IsToastNodeActive(sceneFeedbackTexts.retryStrongText)) return sceneFeedbackTexts.retryStrongText;
+            if (IsToastNodeActive(sceneFeedbackTexts.netSmashSuccessText)) return sceneFeedbackTexts.netSmashSuccessText;
+            if (IsToastNodeActive(sceneFeedbackTexts.needJumpSpikeText)) return sceneFeedbackTexts.needJumpSpikeText;
+            if (IsToastNodeActive(sceneFeedbackTexts.hitNetRetryText)) return sceneFeedbackTexts.hitNetRetryText;
+            if (IsToastNodeActive(sceneFeedbackTexts.sweetSpotSuccessText)) return sceneFeedbackTexts.sweetSpotSuccessText;
+            if (IsToastNodeActive(sceneFeedbackTexts.sweetSpotRetryText)) return sceneFeedbackTexts.sweetSpotRetryText;
+            return null;
+        }
+
+        private static bool IsToastNodeActive(Text node) => node != null && node.gameObject.activeSelf;
+
         // =====================================================================
         // 4-LAYER SCENE-BAKED UI BINDING + RUNTIME FALLBACK (ZERO UIButtonInputTest!)
         // =====================================================================
@@ -2491,41 +2711,52 @@ namespace Simulation
                 }
                 if (skipButton != null)
                 {
-                    skipButton.onClick.RemoveListener(SkipCurrentPhaseOrStage);
-                    skipButton.onClick.RemoveListener(HandleSkipPhaseUiButtonClicked);
+                    skipButton.onClick = new Button.ButtonClickedEvent();
                     skipButton.onClick.AddListener(HandleSkipPhaseUiButtonClicked);
                 }
                 if (scenePhaseIntros != null)
                 {
                     for (int i = 0; i < scenePhaseIntros.Length; i++)
                     {
+                        Button stripBtn = scenePhaseIntros[i].dialogueStripBtn;
+                        if (stripBtn == null && scenePhaseIntros[i].dialogueRoot != null)
+                        {
+                            stripBtn = scenePhaseIntros[i].dialogueRoot.GetComponent<Button>();
+                        }
+                        if (stripBtn != null)
+                        {
+                            stripBtn.onClick = new Button.ButtonClickedEvent();
+                            stripBtn.onClick.AddListener(AdvancePrePhaseDialogueToSpotlight);
+                        }
+
                         Button advBtn = scenePhaseIntros[i].advanceDialogueBtn;
                         if (advBtn != null)
                         {
-                            advBtn.onClick.RemoveListener(AdvancePrePhaseDialogueToSpotlight);
+                            advBtn.onClick = new Button.ButtonClickedEvent();
                             advBtn.onClick.AddListener(AdvancePrePhaseDialogueToSpotlight);
                         }
+
                         Button skipSpotBtn = scenePhaseIntros[i].skipSpotlightBtn;
                         if (skipSpotBtn != null)
                         {
-                            skipSpotBtn.onClick.RemoveListener(SkipPrePhaseSpotlightImmediate);
+                            skipSpotBtn.onClick = new Button.ButtonClickedEvent();
                             skipSpotBtn.onClick.AddListener(SkipPrePhaseSpotlightImmediate);
                         }
                     }
                 }
                 if (exitButton != null)
                 {
-                    exitButton.onClick.RemoveListener(HandleFinishAndExitClicked);
+                    exitButton.onClick = new Button.ButtonClickedEvent();
                     exitButton.onClick.AddListener(HandleFinishAndExitClicked);
                 }
                 if (replayStage1Button != null)
                 {
-                    replayStage1Button.onClick.RemoveListener(HandleReplayStage1Clicked);
+                    replayStage1Button.onClick = new Button.ButtonClickedEvent();
                     replayStage1Button.onClick.AddListener(HandleReplayStage1Clicked);
                 }
                 if (finishAndExitButton != null)
                 {
-                    finishAndExitButton.onClick.RemoveListener(HandleFinishAndExitClicked);
+                    finishAndExitButton.onClick = new Button.ButtonClickedEvent();
                     finishAndExitButton.onClick.AddListener(HandleFinishAndExitClicked);
                 }
                 return;
@@ -2803,26 +3034,51 @@ namespace Simulation
             out string title,
             out string instruction)
         {
+            bool isEn = IsEnglishSelected();
             if (stageIndex == 0)
             {
-                if (phaseIndex == 0) { title = TitleStage0Phase0; instruction = InstrStage0Phase0; return; }
-                if (phaseIndex == 1) { title = TitleStage0Phase1; instruction = InstrStage0Phase1; return; }
-                title = TitleStage0Phase2; instruction = InstrStage0Phase2; return;
+                if (phaseIndex == 0)
+                {
+                    title = isEn ? TitleStage0Phase0En : TitleStage0Phase0;
+                    instruction = isEn ? InstrStage0Phase0En : InstrStage0Phase0;
+                    return;
+                }
+                if (phaseIndex == 1)
+                {
+                    title = isEn ? TitleStage0Phase1En : TitleStage0Phase1;
+                    instruction = isEn ? InstrStage0Phase1En : InstrStage0Phase1;
+                    return;
+                }
+                title = isEn ? TitleStage0Phase2En : TitleStage0Phase2;
+                instruction = isEn ? InstrStage0Phase2En : InstrStage0Phase2;
+                return;
             }
             if (stageIndex == 1)
             {
-                if (phaseIndex == 0) { title = TitleStage1Phase0; instruction = InstrStage1Phase0Select; return; }
-                if (phaseIndex == 1) { title = TitleStage1Phase1; instruction = InstrStage1Phase1Select; return; }
-                title = TitleStage1Phase2; instruction = InstrStage1Phase2Select; return;
+                if (phaseIndex == 0)
+                {
+                    title = isEn ? TitleStage1Phase0En : TitleStage1Phase0;
+                    instruction = isEn ? InstrStage1Phase0SelectEn : InstrStage1Phase0Select;
+                    return;
+                }
+                if (phaseIndex == 1)
+                {
+                    title = isEn ? TitleStage1Phase1En : TitleStage1Phase1;
+                    instruction = isEn ? InstrStage1Phase1SelectEn : InstrStage1Phase1Select;
+                    return;
+                }
+                title = isEn ? TitleStage1Phase2En : TitleStage1Phase2;
+                instruction = isEn ? InstrStage1Phase2SelectEn : InstrStage1Phase2Select;
+                return;
             }
             if (phaseIndex == 0)
             {
-                title = TitleStage2Phase0;
-                instruction = InstrStage2Phase0;
+                title = isEn ? TitleStage2Phase0En : TitleStage2Phase0;
+                instruction = isEn ? InstrStage2Phase0En : InstrStage2Phase0;
                 return;
             }
-            title = TitleStage2Phase1;
-            instruction = InstrStage2Phase1;
+            title = isEn ? TitleStage2Phase1En : TitleStage2Phase1;
+            instruction = isEn ? InstrStage2Phase1En : InstrStage2Phase1;
         }
 
         // =====================================================================
@@ -2925,8 +3181,8 @@ namespace Simulation
             bannerRect.anchorMin = new Vector2(0.5f, 1f);
             bannerRect.anchorMax = new Vector2(0.5f, 1f);
             bannerRect.pivot = new Vector2(0.5f, 1f);
-            bannerRect.anchoredPosition = new Vector2(0f, -96f);
-            bannerRect.sizeDelta = new Vector2(1180f, 146f);
+            bannerRect.anchoredPosition = new Vector2(0f, -92f);
+            bannerRect.sizeDelta = new Vector2(1340f, 196f);
 
             Image panelBg = topBannerRootGo.AddComponent<Image>();
             panelBg.color = PanelDarkGlassColor;
@@ -2934,16 +3190,22 @@ namespace Simulation
 
             CreateSolidDecorRect(bannerRect, "GoldTopAccent", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -3f), new Vector2(0f, 3f), GoldAccentColor);
 
-            string[] tabTitles =
+            string[] tabTitlesVi =
             {
                 "1. Đỡ bóng & Thể lực",
                 "2. Quỹ đạo Đập bóng",
                 "3. Nhảy Đập & Điểm Ngọt"
             };
+            string[] tabTitlesEn =
+            {
+                "1. Defense & Stamina",
+                "2. Spike Trajectories",
+                "3. Jump Spike & Timing"
+            };
 
             float tabStartX = 14f;
-            const float tabWidth = 228f;
-            const float tabHeight = 32f;
+            const float tabWidth = 258f;
+            const float tabHeight = 42f;
             const float tabGap = 8f;
 
             for (int i = 0; i < StageCount; i++)
@@ -2953,8 +3215,8 @@ namespace Simulation
                     bannerRect,
                     "StageTab_" + i,
                     font,
-                    tabTitles[i],
-                    14,
+                    tabTitlesVi[i],
+                    18,
                     new Vector2(0f, 1f),
                     new Vector2(0f, 1f),
                     new Vector2(0f, 1f),
@@ -2965,6 +3227,7 @@ namespace Simulation
                     out Image bgImg,
                     out Text txt);
 
+                AttachRuntimeLocalizedText(txt, tabTitlesVi[i], tabTitlesEn[i]);
                 btn.onClick.AddListener(() => RequestStageChange(capturedStage));
                 stageTabButtons[i] = btn;
                 stageTabBackgrounds[i] = bgImg;
@@ -2975,32 +3238,33 @@ namespace Simulation
                 bannerRect,
                 "ProgressBadge",
                 font,
-                "TIẾN ĐỘ: 0/2",
-                15,
+                IsEnglishSelected() ? "PROGRESS: 0/2" : "TIẾN ĐỘ: 0/2",
+                20,
                 FontStyle.Bold,
                 TextAnchor.MiddleRight,
                 GoldAccentColor,
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(-254f, -10f),
-                new Vector2(168f, 32f));
+                new Vector2(-312f, -10f),
+                new Vector2(204f, 42f));
 
             skipButton = CreateStandardButton(
                 bannerRect,
                 "SkipPhaseBtn",
                 font,
-                "Bỏ qua bước ▸",
-                14,
+                "Bỏ qua ▸",
+                19,
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(-114f, -10f),
-                new Vector2(130f, 32f),
+                new Vector2(-146f, -10f),
+                new Vector2(156f, 42f),
                 new Color32(36, 48, 66, 245),
                 new Color32(236, 242, 250, 255),
                 out _,
-                out _);
+                out Text skipBtnLabel);
+            AttachRuntimeLocalizedText(skipBtnLabel, "Bỏ qua ▸", "Skip ▸");
             skipButton.onClick.AddListener(HandleSkipPhaseUiButtonClicked);
 
             exitButton = CreateStandardButton(
@@ -3008,16 +3272,17 @@ namespace Simulation
                 "ExitTutorialBtn",
                 font,
                 "✕ Thoát",
-                14,
+                19,
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(-14f, -10f),
-                new Vector2(92f, 32f),
+                new Vector2(124f, 42f),
                 new Color32(118, 32, 42, 242),
                 Color.white,
                 out _,
-                out _);
+                out Text exitBtnLabel);
+            AttachRuntimeLocalizedText(exitBtnLabel, "✕ Thoát", "✕ Exit");
             exitButton.onClick.AddListener(HandleFinishAndExitClicked);
 
             titleLabel = CreateNonRaycastText(
@@ -3025,30 +3290,30 @@ namespace Simulation
                 "StageTitleText",
                 font,
                 string.Empty,
-                17,
+                24,
                 FontStyle.Bold,
                 TextAnchor.MiddleLeft,
                 GoldAccentColor,
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(0f, -48f),
-                new Vector2(-32f, 26f));
+                new Vector2(0f, -60f),
+                new Vector2(-32f, 34f));
 
             instructionLabel = CreateNonRaycastText(
                 bannerRect,
                 "StageInstructionText",
                 font,
                 string.Empty,
-                16,
+                22,
                 FontStyle.Normal,
                 TextAnchor.UpperLeft,
                 new Color32(242, 246, 252, 255),
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(0f, -76f),
-                new Vector2(-32f, 62f));
+                new Vector2(0f, -98f),
+                new Vector2(-32f, 86f));
 
             feedbackPillGo = new GameObject("LiveFeedbackPill");
             feedbackPillGo.transform.SetParent(bannerRect, worldPositionStays: false);
@@ -3056,8 +3321,8 @@ namespace Simulation
             pillRect.anchorMin = new Vector2(0.5f, 0f);
             pillRect.anchorMax = new Vector2(0.5f, 0f);
             pillRect.pivot = new Vector2(0.5f, 1f);
-            pillRect.anchoredPosition = new Vector2(0f, -6f);
-            pillRect.sizeDelta = new Vector2(1080f, 38f);
+            pillRect.anchoredPosition = new Vector2(0f, -8f);
+            pillRect.sizeDelta = new Vector2(1040f, 58f);
 
             Image pillBg = feedbackPillGo.AddComponent<Image>();
             pillBg.color = FeedbackPillBgColor;
@@ -3068,7 +3333,7 @@ namespace Simulation
                 "FeedbackText",
                 font,
                 string.Empty,
-                15,
+                23,
                 FontStyle.Bold,
                 TextAnchor.MiddleCenter,
                 CyanFeedbackColor,
@@ -3083,15 +3348,15 @@ namespace Simulation
 
         private void BuildCompletionCard(RectTransform parent, Font font)
         {
-            completionCardRootGo = new GameObject("TutorialCompletionCard");
+            completionCardRootGo = new GameObject("StageCompleteCard");
             completionCardRootGo.transform.SetParent(parent, worldPositionStays: false);
 
             RectTransform cardRect = completionCardRootGo.AddComponent<RectTransform>();
             cardRect.anchorMin = new Vector2(0.5f, 0.5f);
             cardRect.anchorMax = new Vector2(0.5f, 0.5f);
             cardRect.pivot = new Vector2(0.5f, 0.5f);
-            cardRect.anchoredPosition = new Vector2(0f, -18f);
-            cardRect.sizeDelta = new Vector2(690f, 260f);
+            cardRect.anchoredPosition = new Vector2(0f, -12f);
+            cardRect.sizeDelta = new Vector2(740f, 350f);
 
             Image cardBg = completionCardRootGo.AddComponent<Image>();
             cardBg.color = new Color(0.05f, 0.068f, 0.095f, 0.96f);
@@ -3099,12 +3364,12 @@ namespace Simulation
 
             CreateSolidDecorRect(cardRect, "CompletionGoldTop", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -4f), new Vector2(0f, 4f), GoldAccentColor);
 
-            CreateNonRaycastText(
+            Text headerTxt = CreateNonRaycastText(
                 cardRect,
                 "CompletionHeader",
                 font,
-                TitleCompleted,
-                24,
+                TitleCompletedViShort,
+                34,
                 FontStyle.Bold,
                 TextAnchor.MiddleCenter,
                 GoldAccentColor,
@@ -3112,66 +3377,82 @@ namespace Simulation
                 new Vector2(1f, 1f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0f, -24f),
-                new Vector2(-40f, 38f));
+                new Vector2(-40f, 48f));
+            AttachRuntimeLocalizedText(headerTxt, TitleCompletedViShort, TitleCompletedEn);
 
-            CreateNonRaycastText(
+            Text summaryTxt = CreateNonRaycastText(
                 cardRect,
                 "CompletionSummary",
                 font,
-                "Bạn đã hoàn thành đầy đủ 3 màn huấn luyện thực chiến:\n• Đỡ bóng (Bump), Kiểm soát Thể lực thấp & Cứu bóng xa (Slide)\n• 3 Quỹ đạo tấn công: Spike Light / Spike Medium / Spike Strong\n• Nhảy đập sát lưới & Đón 5 đường chuyền Điểm Ngọt từ phía sau!",
-                16,
+                InstrCompletedViShort,
+                24,
                 FontStyle.Normal,
                 TextAnchor.MiddleCenter,
                 new Color32(230, 236, 245, 255),
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(0f, -70f),
-                new Vector2(-48f, 106f));
+                new Vector2(0f, -86f),
+                new Vector2(-48f, 150f));
+            summaryTxt.lineSpacing = 1.15f;
+            AttachRuntimeLocalizedText(summaryTxt, InstrCompletedViShort, InstrCompletedEn);
 
             replayStage1Button = CreateStandardButton(
                 cardRect,
                 "ReplayStage1Btn",
                 font,
-                "↺ Chơi Lại Màn 1",
-                16,
+                "↺ Tập Lại Màn 1",
+                23,
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
                 new Vector2(1f, 0f),
-                new Vector2(-12f, 22f),
-                new Vector2(230f, 46f),
+                new Vector2(-14f, 24f),
+                new Vector2(230f, 58f),
                 new Color32(34, 46, 64, 255),
                 Color.white,
                 out _,
-                out _);
+                out Text replayBtnLabel);
+            AttachRuntimeLocalizedText(replayBtnLabel, "↺ Tập Lại Màn 1", "↺ Replay Stage 1");
             replayStage1Button.onClick.AddListener(HandleReplayStage1Clicked);
 
             finishAndExitButton = CreateStandardButton(
                 cardRect,
                 "FinishAndExitBtn",
                 font,
-                "✓ Hoàn Tất & Thoát",
-                16,
+                "✓ Hoàn Tất",
+                23,
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0f, 0f),
-                new Vector2(12f, 22f),
-                new Vector2(240f, 46f),
+                new Vector2(14f, 24f),
+                new Vector2(230f, 58f),
                 ActiveTabBgColor,
                 ActiveTabTextColor,
                 out _,
-                out _);
+                out Text finishBtnLabel);
+            AttachRuntimeLocalizedText(finishBtnLabel, "✓ Hoàn Tất", "✓ Finish");
             finishAndExitButton.onClick.AddListener(HandleFinishAndExitClicked);
 
             completionCardRootGo.SetActive(false);
         }
 
-        private void HandleReplayStage1Clicked()
+        private static void AttachRuntimeLocalizedText(Text target, string viText, string enText)
+        {
+            if (target == null) return;
+            SpikeLocalizedText loc = target.gameObject.GetComponent<SpikeLocalizedText>();
+            if (loc == null)
+            {
+                loc = target.gameObject.AddComponent<SpikeLocalizedText>();
+            }
+            loc.Configure(target, viText, enText);
+        }
+
+        public void HandleReplayStage1Clicked()
         {
             RequestStageChange(0);
         }
 
-        private void HandleFinishAndExitClicked()
+        public void HandleFinishAndExitClicked()
         {
             if (SpikeMetaSession.Mode == MetaMatchMode.Tutorial)
             {
@@ -3259,17 +3540,20 @@ namespace Simulation
 
             int c = Mathf.Clamp(CompletedRepsInPhase, 0, 5);
             int r = Mathf.Clamp(RequiredRepsInPhase, 0, 5);
-            progressBadgeLabel.text = PrebuiltProgressLabels[c, r];
+            progressBadgeLabel.text = IsEnglishSelected()
+                ? PrebuiltProgressLabelsEn[c, r]
+                : PrebuiltProgressLabels[c, r];
         }
 
-        private static string[,] BuildProgressLookupTable()
+        private static string[,] BuildProgressLookupTable(bool isEnglish)
         {
+            string prefix = isEnglish ? "PROGRESS: " : "TIẾN ĐỘ: ";
             string[,] table = new string[6, 6];
             for (int c = 0; c <= 5; c++)
             {
                 for (int r = 0; r <= 5; r++)
                 {
-                    table[c, r] = "TIẾN ĐỘ: " + c + "/" + r;
+                    table[c, r] = prefix + c + "/" + r;
                 }
             }
             return table;

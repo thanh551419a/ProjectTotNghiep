@@ -181,6 +181,13 @@ namespace Spike.UI.Meta
         private Image pauseSpikeAssistBoxFill;
         private Text pauseSpikeAssistTickText;
         private Text pauseSpikeAssistStateText;
+        private Text pauseSpikeAssistTitleLabel;
+        private RectTransform pauseLanguageRowRoot;
+        private Button pauseLanguageToggleBtn;
+        private Image pauseLanguageToggleBtnBg;
+        private Text pauseLanguageLabelText;
+        private Text pauseLanguageValueText;
+        private SpikeSettingsService subscribedSettings;
         private RectTransform pauseInteractiveTutorialBtnRoot;
         private Button pauseInteractiveTutorialBtn;
         private Image pauseInteractiveTutorialBtnBg;
@@ -234,6 +241,7 @@ namespace Spike.UI.Meta
         public Button PauseSfxMuteBtn => pauseSfxMuteBtn;
         public Button PauseResumeBtn => pauseResumeBtn;
         public Button PauseGuideBtn => pauseGuideBtn;
+        public Button PauseLanguageToggleBtn => pauseLanguageToggleBtn;
         public Button PauseInteractiveTutorialBtn => pauseInteractiveTutorialBtn;
         public Button PauseCustomHudBtn => pauseCustomHudBtn;
         public Button PauseRestartBtn => pauseRestartBtn;
@@ -370,6 +378,12 @@ namespace Spike.UI.Meta
         {
             Instance = this;
             SpikeSceneRouter.RegisterEscapeHandler(this);
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
             teamHeadersInitialized = false;
             lastPointBannerScorer = int.MinValue;
             staminaSnapshotSeeded = false;
@@ -377,12 +391,35 @@ namespace Spike.UI.Meta
             TryBindSimulationTable();
             RefreshTeamHeaders();
             SyncUtilityAndPauseVisuals(force: true);
+            RefreshLocalizedPauseAndResultButtons();
         }
 
         private void OnDisable()
         {
             SpikeSceneRouter.UnregisterEscapeHandler(this);
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             UnbindSimulationTable();
+        }
+
+        private void HandleLanguageChanged(string _)
+        {
+            teamHeadersInitialized = false;
+            lastTouchCount = uint.MaxValue;
+            lastPointBannerScorer = int.MinValue;
+            RefreshTeamHeaders();
+            if (boundTable != null && boundTable.IsInitialized)
+            {
+                HandleSnapshotCommitted(boundTable.CurrentTick);
+            }
+            SyncPauseSpikeAssistVisual();
+            SyncPauseLanguageVisual();
+            SyncPauseActionButtons();
+            RefreshLocalizedPauseAndResultButtons();
+            RefreshActiveMatchResultLocalization();
         }
 
         public bool TryHandleEscape()
@@ -464,10 +501,13 @@ namespace Spike.UI.Meta
                     {
                         pauseModalRoot.gameObject.SetActive(true);
                         EnsurePauseSpikeAssistCheckboxRow();
+                        EnsurePauseLanguageRow();
                         HideLegacyPauseInteractiveTutorialButtonIfPresent();
                         SyncPauseMixerControls(mgr);
                         SyncPauseSpikeAssistVisual();
+                        SyncPauseLanguageVisual();
                         SyncPauseActionButtons();
+                        RefreshLocalizedPauseAndResultButtons();
                         pauseModalAnimator?.PlayEntrance();
                     }
                     else if (mgr.IsTutorialActive || mgr.IsMetaResultActive || hideForCustomLayout)
@@ -561,10 +601,11 @@ namespace Spike.UI.Meta
             lastRawPlayerName = rawPlayer;
             lastRawOpponentName = rawOpponent;
 
-            string leftDisplay = isMeta ? ShortName(rawPlayer, "YOU") : "YOU";
+            string defaultYou = SpikeLocalization.Tr("BẠN", "YOU");
+            string leftDisplay = isMeta ? ShortName(rawPlayer, defaultYou) : defaultYou;
             string rightDisplay = isTutorial
-                ? "TUTORIAL"
-                : (isMeta ? ShortName(rawOpponent, "RIVAL") : "CPU");
+                ? SpikeLocalization.TutorialBadgeLabel
+                : (isMeta ? ShortName(rawOpponent, SpikeLocalization.Tr("ĐỐI THỦ", "RIVAL")) : "CPU");
 
             if (leftTeamLabel != null && !string.Equals(leftTeamLabel.text, leftDisplay, StringComparison.Ordinal))
             {
@@ -657,35 +698,46 @@ namespace Spike.UI.Meta
 
             if (statusChanged && rallyStatusText != null)
             {
+                bool isEn = SpikeLocalization.IsEnglish;
                 if (isTutorial)
                 {
-                    rallyStatusText.text = "<color=#F0B64C>TUTORIAL</color>";
+                    rallyStatusText.text = isEn
+                        ? "<color=#F0B64C>TUTORIAL</color>"
+                        : "<color=#F0B64C>HƯỚNG DẪN</color>";
                 }
                 else if (match.finished)
                 {
                     rallyStatusText.text = match.matchWinner == 0
-                        ? "<color=#63D297>VICTORY!</color>"
-                        : "<color=#E45858>FINISHED</color>";
+                        ? (isEn ? "<color=#63D297>VICTORY!</color>" : "<color=#63D297>CHIẾN THẮNG!</color>")
+                        : (isEn ? "<color=#E45858>FINISHED</color>" : "<color=#E45858>KẾT THÚC</color>");
                 }
                 else if (!hasBall)
                 {
-                    rallyStatusText.text = "READY";
+                    rallyStatusText.text = isEn ? "READY" : "SẴN SÀNG";
                 }
                 else if (ballState == 0 && match.servingTeam == 0)
                 {
-                    rallyStatusText.text = "<color=#F0B64C>YOUR SERVE</color>";
+                    rallyStatusText.text = isEn
+                        ? "<color=#F0B64C>YOUR SERVE</color>"
+                        : "<color=#F0B64C>BẠN GIAO BÓNG</color>";
                 }
                 else if (ballState == 0 && match.servingTeam == 1)
                 {
-                    rallyStatusText.text = "<color=#C6CBD2>CPU SERVE</color>";
+                    rallyStatusText.text = isEn
+                        ? "<color=#C6CBD2>CPU SERVE</color>"
+                        : "<color=#C6CBD2>ĐỐI THỦ GIAO</color>";
                 }
                 else if (ballState > 0)
                 {
-                    rallyStatusText.text = "<color=#F0B64C>POINT!</color>";
+                    rallyStatusText.text = isEn
+                        ? "<color=#F0B64C>POINT!</color>"
+                        : "<color=#F0B64C>GHI ĐIỂM!</color>";
                 }
                 else
                 {
-                    rallyStatusText.text = $"TOUCH <color=#F0B64C>{match.touchCount}/3</color>";
+                    rallyStatusText.text = isEn
+                        ? $"TOUCH <color=#F0B64C>{match.touchCount}/3</color>"
+                        : $"CHẠM <color=#F0B64C>{match.touchCount}/3</color>";
                 }
             }
 
@@ -703,9 +755,10 @@ namespace Spike.UI.Meta
                 if (showPointBanner && pointBannerText != null)
                 {
                     bool isMeta = SpikeMetaSession.IsMetaMatchActive;
+                    bool isEn = SpikeLocalization.IsEnglish;
                     string rawScorerName = lastScorerTeam == 0
-                        ? (isMeta ? SpikeMetaSession.PlayerName : "PLAYER")
-                        : (isMeta ? SpikeMetaSession.OpponentName : "OPPONENT");
+                        ? (isMeta ? SpikeMetaSession.PlayerName : (isEn ? "PLAYER" : "BẠN"))
+                        : (isMeta ? SpikeMetaSession.OpponentName : (isEn ? "OPPONENT" : "ĐỐI THỦ"));
                     if (lastPointBannerScorer != lastScorerTeam ||
                         lastPointBannerMetaActive != isMeta ||
                         !string.Equals(rawScorerName, lastPointBannerRawName, StringComparison.Ordinal))
@@ -713,9 +766,10 @@ namespace Spike.UI.Meta
                         lastPointBannerScorer = lastScorerTeam;
                         lastPointBannerMetaActive = isMeta;
                         lastPointBannerRawName = rawScorerName;
+                        string scoreVerb = isEn ? "SCORES!" : "GHI ĐIỂM!";
                         pointBannerText.text = lastScorerTeam == 0
-                            ? $"<color=#67B7E8>{ShortName(rawScorerName, "YOU")} SCORES!</color>"
-                            : $"<color=#E45858>{ShortName(rawScorerName, "CPU")} SCORES!</color>";
+                            ? $"<color=#67B7E8>{ShortName(rawScorerName, isEn ? "YOU" : "BẠN")} {scoreVerb}</color>"
+                            : $"<color=#E45858>{ShortName(rawScorerName, "CPU")} {scoreVerb}</color>";
                     }
                 }
                 else if (!showPointBanner)
@@ -1134,8 +1188,8 @@ namespace Spike.UI.Meta
             if (cachedPauseRestartLabel != null)
             {
                 cachedPauseRestartLabel.text = lockRestartForPvp
-                    ? LockedPvpRestartLabel
-                    : DefaultPauseRestartLabel;
+                    ? SpikeLocalization.Tr("🔒  KHÓA CHƠI LẠI (PvP)", LockedPvpRestartLabel)
+                    : SpikeLocalization.Tr("↻  CHƠI LẠI", DefaultPauseRestartLabel);
                 cachedPauseRestartLabel.color = lockRestartForPvp
                     ? SpikeMetaVisualFactory.TextMuted
                     : defaultPauseRestartLabelColor;
@@ -1279,6 +1333,15 @@ namespace Spike.UI.Meta
 
         private void SyncPauseSpikeAssistVisual()
         {
+            if (pauseSpikeAssistTitleLabel == null && pauseSpikeAssistRowRoot != null)
+            {
+                Transform lblTr = pauseSpikeAssistRowRoot.Find("Label_SpikeAssist");
+                if (lblTr != null) pauseSpikeAssistTitleLabel = lblTr.GetComponent<Text>();
+            }
+            if (pauseSpikeAssistTitleLabel != null)
+            {
+                pauseSpikeAssistTitleLabel.text = SpikeLocalization.SpikeAssistFieldLabel;
+            }
             SpikeSettingsData cfg = SpikeSettingsService.Instance.Current;
             bool enabled = cfg == null || cfg.enableSpikeAssist;
             SpikeSharedModalsPresenter.ApplySpikeAssistCheckboxVisual(
@@ -1297,6 +1360,202 @@ namespace Spike.UI.Meta
             SpikeSettingsService.Instance.SetSpikeAssistEnabled(next, autoSave: true);
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             SyncPauseSpikeAssistVisual();
+        }
+
+        private void EnsurePauseLanguageRow()
+        {
+            if (pauseModalRoot == null) return;
+            if (pauseLanguageToggleBtn != null && pauseLanguageRowRoot != null) return;
+
+            Transform existing = SpikeSharedModalsPresenter.FindDescendantByName(
+                pauseModalRoot,
+                SpikeSharedModalsPresenter.LanguageRowObjectName);
+            if (existing != null)
+            {
+                pauseLanguageRowRoot = existing as RectTransform;
+                Transform lblTr = existing.Find("Label_Language");
+                if (lblTr != null) pauseLanguageLabelText = lblTr.GetComponent<Text>();
+                Transform btnTr = existing.Find("Btn_LanguageToggle");
+                if (btnTr != null)
+                {
+                    pauseLanguageToggleBtn = btnTr.GetComponent<Button>();
+                    pauseLanguageToggleBtnBg = btnTr.GetComponent<Image>();
+                    Transform valTr = btnTr.Find("LanguageValueText");
+                    if (valTr != null) pauseLanguageValueText = valTr.GetComponent<Text>();
+                }
+                if (pauseLanguageToggleBtn != null)
+                {
+                    pauseLanguageToggleBtn.onClick.RemoveListener(OnClickTogglePauseLanguage);
+                    pauseLanguageToggleBtn.onClick.AddListener(OnClickTogglePauseLanguage);
+                }
+                SyncPauseLanguageVisual();
+                return;
+            }
+
+            RectTransform refAbove = pauseSpikeAssistRowRoot != null
+                ? pauseSpikeAssistRowRoot
+                : (pauseSfxSlider != null
+                    ? pauseSfxSlider.transform as RectTransform
+                    : (pauseBgmSlider != null ? pauseBgmSlider.transform as RectTransform : null));
+            RectTransform refBelow = pauseResumeBtn != null
+                ? pauseResumeBtn.transform as RectTransform
+                : (pauseRestartBtn != null ? pauseRestartBtn.transform as RectTransform : null);
+            RectTransform cardRt = SpikeSharedModalsPresenter.ResolveModalCardRect(pauseModalRoot, refAbove);
+            Font font = pauseBgmPctText != null && pauseBgmPctText.font != null
+                ? pauseBgmPctText.font
+                : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            const float PauseLangRowHeight = 46f;
+            const float PauseLangButtonWidth = 264f;
+
+            VerticalLayoutGroup vlg = refAbove != null ? refAbove.GetComponentInParent<VerticalLayoutGroup>() : null;
+            if (vlg != null && !vlg.transform.IsChildOf(pauseModalRoot))
+            {
+                vlg = null;
+            }
+
+            if (vlg != null)
+            {
+                RectTransform vlgRt = vlg.transform as RectTransform;
+                RectTransform aboveItem = SpikeSharedModalsPresenter.FindDirectChildContaining(vlgRt, refAbove);
+                if (cardRt != null && cardRt != pauseModalRoot)
+                {
+                    cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + PauseLangRowHeight + Mathf.Max(8f, vlg.spacing));
+                }
+                pauseLanguageRowRoot = SpikeSharedModalsPresenter.BuildLanguageRowWidgets(
+                    SpikeSharedModalsPresenter.LanguageRowObjectName,
+                    vlgRt,
+                    font,
+                    PauseLangButtonWidth,
+                    PauseLangRowHeight,
+                    OnClickTogglePauseLanguage,
+                    out pauseLanguageToggleBtn,
+                    out pauseLanguageToggleBtnBg,
+                    out pauseLanguageLabelText,
+                    out pauseLanguageValueText);
+                pauseLanguageRowRoot.sizeDelta = new Vector2(aboveItem != null ? aboveItem.sizeDelta.x : 0f, PauseLangRowHeight);
+                LayoutElement le = pauseLanguageRowRoot.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = PauseLangRowHeight;
+                le.preferredHeight = PauseLangRowHeight;
+                if (aboveItem != null)
+                {
+                    pauseLanguageRowRoot.SetSiblingIndex(aboveItem.GetSiblingIndex() + 1);
+                }
+            }
+            else if (cardRt != null && cardRt != pauseModalRoot && refAbove != null)
+            {
+                SpikeSharedModalsPresenter.OpenVerticalSlotAndPlaceLanguageRow(
+                    cardRt,
+                    refAbove,
+                    refBelow,
+                    56f,
+                    PauseLangRowHeight,
+                    PauseLangButtonWidth,
+                    SpikeSharedModalsPresenter.LanguageRowObjectName,
+                    font,
+                    OnClickTogglePauseLanguage,
+                    out pauseLanguageRowRoot,
+                    out pauseLanguageToggleBtn,
+                    out pauseLanguageToggleBtnBg,
+                    out pauseLanguageLabelText,
+                    out pauseLanguageValueText);
+            }
+
+            SyncPauseLanguageVisual();
+        }
+
+        private void SyncPauseLanguageVisual()
+        {
+            if (pauseLanguageLabelText != null)
+            {
+                pauseLanguageLabelText.text = SpikeLocalization.LanguageFieldLabel;
+            }
+            SpikeSharedModalsPresenter.ApplyLanguageToggleVisual(
+                pauseLanguageToggleBtnBg,
+                pauseLanguageValueText,
+                SpikeLocalization.CurrentLanguageCode);
+        }
+
+        public void OnClickTogglePauseLanguage()
+        {
+            SpikeSettingsService.Instance.ToggleLanguage(autoSave: true);
+            SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
+            SyncPauseLanguageVisual();
+            RefreshLocalizedPauseAndResultButtons();
+        }
+
+        private void RefreshLocalizedPauseAndResultButtons()
+        {
+            SetButtonChildLabel(pauseResumeBtn, SpikeLocalization.Tr("▶  TIẾP TỤC", "▶  RESUME"));
+            SetButtonChildLabel(pauseGuideBtn, SpikeLocalization.Tr("?  HƯỚNG DẪN", "?  CONTROLS"));
+            SetButtonChildLabel(pauseCustomHudBtn, SpikeLocalization.Tr("⚙  TÙY CHỈNH NÚT", "⚙  CUSTOM HUD"));
+            SetButtonChildLabel(pauseMainMenuBtn, SpikeLocalization.Tr("⌂  TRANG CHỦ", "⌂  MAIN MENU"));
+
+            SetButtonChildLabel(pveVictoryMenuBtn, SpikeLocalization.Tr("TRANG CHỦ", "MAIN MENU"));
+            SetButtonChildLabel(pveVictoryRetryBtn, SpikeLocalization.Tr("CHƠI LẠI", "RETRY"));
+            SetButtonChildLabel(pveDefeatMenuBtn, SpikeLocalization.Tr("TRANG CHỦ", "MAIN MENU"));
+            SetButtonChildLabel(pveDefeatUpgradeBtn, SpikeLocalization.Tr("NÂNG CẤP", "UPGRADE"));
+            SetButtonChildLabel(pveDefeatRetryBtn, SpikeLocalization.Tr("THỬ LẠI", "RETRY"));
+            SetButtonChildLabel(pvpMenuBtn, SpikeLocalization.Tr("TRANG CHỦ", "MAIN MENU"));
+            SetButtonChildLabel(pvpLobbyBtn, SpikeLocalization.Tr("ĐẤU TRƯỜNG", "ARENA LOBBY"));
+
+            SyncModalHeaderBannerText(pveVictoryRoot, "VICTORY", "CHIẾN THẮNG", SpikeLocalization.Tr("CHIẾN THẮNG", "VICTORY"));
+            SyncModalHeaderBannerText(pveDefeatRoot, "DEFEAT", "THẤT BẠI", SpikeLocalization.Tr("THẤT BẠI", "DEFEAT"));
+            SyncModalHeaderBannerText(pauseModalRoot, "PAUSED", "TẠM DỪNG", SpikeLocalization.Tr("TẠM DỪNG", "PAUSED"));
+        }
+
+        private static void SetButtonChildLabel(Button btn, string text)
+        {
+            if (btn == null) return;
+            Text lbl = btn.GetComponentInChildren<Text>(true);
+            if (lbl != null)
+            {
+                lbl.text = text;
+            }
+        }
+
+        private void SyncModalHeaderBannerText(RectTransform modalRoot, string enToken, string viToken, string localizedText)
+        {
+            if (modalRoot == null) return;
+            Text[] texts = modalRoot.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                Text candidate = texts[i];
+                if (candidate == null ||
+                    ReferenceEquals(candidate, pveVictoryStageText) ||
+                    ReferenceEquals(candidate, pveDefeatStageText) ||
+                    ReferenceEquals(candidate, pvpTitleText))
+                {
+                    continue;
+                }
+
+                string clean = (candidate.text ?? string.Empty).Trim();
+                if (string.Equals(clean, enToken, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(clean, viToken, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(clean, enToken + "!", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(clean, viToken + "!", StringComparison.OrdinalIgnoreCase))
+                {
+                    candidate.text = localizedText;
+                    break;
+                }
+            }
+        }
+
+        private void RefreshActiveMatchResultLocalization()
+        {
+            SpikeMetaDataService svc = SpikeMetaDataService.Instance;
+            if (pvpSettlementRoot != null && pvpSettlementRoot.gameObject.activeSelf && SpikeMetaSession.LastPvPSettlement != null)
+            {
+                BindAndShowPvPSettlement(SpikeMetaSession.LastPvPSettlement);
+            }
+            else if (pveVictoryRoot != null && pveVictoryRoot.gameObject.activeSelf && SpikeMetaSession.LastPvESettlement != null)
+            {
+                BindAndShowPvEVictory(svc, SpikeMetaSession.LastPvESettlement);
+            }
+            else if (pveDefeatRoot != null && pveDefeatRoot.gameObject.activeSelf && SpikeMetaSession.LastPvESettlement != null)
+            {
+                BindAndShowPvEDefeat(svc, SpikeMetaSession.LastPvESettlement);
+            }
         }
 
         private void HideLegacyPauseInteractiveTutorialButtonIfPresent()
@@ -1933,12 +2192,14 @@ namespace Spike.UI.Meta
         private void BindAndShowPvEVictory(SpikeMetaDataService svc, MatchSettlementResult res)
         {
             if (pveVictoryRoot == null) return;
+            RefreshLocalizedPauseAndResultButtons();
+            bool isEn = SpikeLocalization.IsEnglish;
             StageBaseData stage = svc.BaseData.GetStage(res.stageId);
             if (pveVictoryStageText != null)
             {
                 pveVictoryStageText.text = stage != null
-                    ? $"STAGE {stage.stageNumber:00}  •  {stage.title.ToUpperInvariant()}"
-                    : (IsInteractiveTutorialMode() ? "TUTORIAL" : "PvE CAMPAIGN MATCH");
+                    ? $"{SpikeLocalization.StageLabel} {stage.stageNumber:00}  •  {SpikeLocalization.LocalizeStageTitle(stage).ToUpperInvariant()}"
+                    : (IsInteractiveTutorialMode() ? SpikeLocalization.TutorialBadgeLabel : SpikeLocalization.Tr("TRẬN CHIẾN DỊCH PvE", "PvE CAMPAIGN MATCH"));
             }
             if (pveVictoryScoreText != null)
             {
@@ -1946,19 +2207,24 @@ namespace Spike.UI.Meta
             }
             pveVictoryStars.SetStars(res.starsEarned);
 
-            if (pveReward1ValueText != null) pveReward1ValueText.text = $"+{res.goldEarned} GOLD";
+            if (pveReward1ValueText != null)
+            {
+                pveReward1ValueText.text = isEn ? $"+{res.goldEarned} GOLD" : $"+{res.goldEarned} VÀNG";
+            }
             if (pveReward2ValueText != null)
             {
                 pveReward2ValueText.text = res.starsEarned >= 2
-                    ? $"+{res.upgradeExpEarned} EXP (+{res.accountExpEarned} ACC)"
-                    : "LOCKED (LOSE <= 6)";
+                    ? (isEn ? $"+{res.upgradeExpEarned} EXP (+{res.accountExpEarned} ACC)" : $"+{res.upgradeExpEarned} EXP (+{res.accountExpEarned} TK)")
+                    : (isEn ? "LOCKED (LOSE <= 6)" : "KHÓA (THUA <= 6)");
             }
             if (pveReward3ValueText != null)
             {
                 bool gotFirst = res.firstThreeStarDiamondEarned > 0;
                 pveReward3ValueText.text = gotFirst
-                    ? $"+{res.firstThreeStarDiamondEarned} DIAMOND [NEW!]"
-                    : (res.starsEarned == 3 ? "3★ BONUS CLAIMED" : "WIN 11-0 FOR +1 ◆");
+                    ? (isEn ? $"+{res.firstThreeStarDiamondEarned} DIAMOND [NEW!]" : $"+{res.firstThreeStarDiamondEarned} KIM CƯƠNG [MỚI!]")
+                    : (res.starsEarned == 3
+                        ? (isEn ? "3★ BONUS CLAIMED" : "ĐÃ NHẬN THƯỞNG 3★")
+                        : (isEn ? "WIN 11-0 FOR +1 ◆" : "THẮNG 11-0 ĐỂ NHẬN +1 ◆"));
             }
 
             int curLv = svc.PlayerData.accountLevel;
@@ -1971,8 +2237,9 @@ namespace Spike.UI.Meta
                 SpikeSceneRouter.QueuePendingAccountLevelUp(res.newAccountLevel, gainedDiamonds);
                 if (pveVictoryAccountText != null)
                 {
-                    pveVictoryAccountText.text =
-                        $"★ <color=#F0B64C>LEVEL UP! LV.{res.newAccountLevel} (+{gainedDiamonds} ◆)</color> ★   (LV.{res.previousAccountLevel} → LV.{res.newAccountLevel})";
+                    pveVictoryAccountText.text = isEn
+                        ? $"★ <color=#F0B64C>LEVEL UP! LV.{res.newAccountLevel} (+{gainedDiamonds} ◆)</color> ★   (LV.{res.previousAccountLevel} → LV.{res.newAccountLevel})"
+                        : $"★ <color=#F0B64C>LÊN CẤP! LV.{res.newAccountLevel} (+{gainedDiamonds} ◆)</color> ★   (LV.{res.previousAccountLevel} → LV.{res.newAccountLevel})";
                 }
                 if (pveVictoryAccountFill != null)
                 {
@@ -1983,7 +2250,9 @@ namespace Spike.UI.Meta
             {
                 if (pveVictoryAccountText != null)
                 {
-                    pveVictoryAccountText.text = $"COACH ACCOUNT LV.{curLv}   •   {curExp} / {reqExp} EXP";
+                    pveVictoryAccountText.text = isEn
+                        ? $"COACH ACCOUNT LV.{curLv}   •   {curExp} / {reqExp} EXP"
+                        : $"TÀI KHOẢN HLV LV.{curLv}   •   {curExp} / {reqExp} EXP";
                 }
                 if (pveVictoryAccountFill != null)
                 {
@@ -1992,7 +2261,9 @@ namespace Spike.UI.Meta
             }
             if (pveVictoryNextLabel != null)
             {
-                pveVictoryNextLabel.text = svc.BaseData.GetNextStage(res.stageId) != null ? "NEXT STAGE >" : "CAMPAIGN MAP";
+                pveVictoryNextLabel.text = svc.BaseData.GetNextStage(res.stageId) != null
+                    ? SpikeLocalization.Tr("MÀN TIẾP >", "NEXT STAGE >")
+                    : SpikeLocalization.Tr("BẢN ĐỒ CHIẾN DỊCH", "CAMPAIGN MAP");
             }
 
             pveVictoryRoot.SetAsLastSibling();
@@ -2094,12 +2365,13 @@ namespace Spike.UI.Meta
         private void BindAndShowPvEDefeat(SpikeMetaDataService svc, MatchSettlementResult res)
         {
             if (pveDefeatRoot == null) return;
+            RefreshLocalizedPauseAndResultButtons();
             StageBaseData stage = svc.BaseData.GetStage(res.stageId);
             if (pveDefeatStageText != null)
             {
                 pveDefeatStageText.text = stage != null
-                    ? $"STAGE {stage.stageNumber:00}  •  {stage.title.ToUpperInvariant()}"
-                    : (IsInteractiveTutorialMode() ? "TUTORIAL" : "PvE CAMPAIGN MATCH");
+                    ? $"{SpikeLocalization.StageLabel} {stage.stageNumber:00}  •  {SpikeLocalization.LocalizeStageTitle(stage).ToUpperInvariant()}"
+                    : (IsInteractiveTutorialMode() ? SpikeLocalization.TutorialBadgeLabel : SpikeLocalization.Tr("TRẬN CHIẾN DỊCH PvE", "PvE CAMPAIGN MATCH"));
             }
             if (pveDefeatScoreText != null)
             {
@@ -2114,34 +2386,41 @@ namespace Spike.UI.Meta
         private void BindAndShowPvPSettlement(PvPSettlementResult pvp)
         {
             if (pvpSettlementRoot == null) return;
+            RefreshLocalizedPauseAndResultButtons();
+            bool isEn = SpikeLocalization.IsEnglish;
+            string diaUnit = isEn ? "DIAMONDS" : "KIM CƯƠNG";
             bool won = pvp.playerWon;
             Color accent = won ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Crimson;
 
             if (pvpTopStripe != null) pvpTopStripe.color = accent;
             if (pvpTitleText != null)
             {
-                pvpTitleText.text = won ? "ARENA VICTORY" : "ARENA DEFEAT";
+                pvpTitleText.text = won
+                    ? SpikeLocalization.Tr("CHIẾN THẮNG ĐẤU TRƯỜNG", "ARENA VICTORY")
+                    : SpikeLocalization.Tr("THẤT BẠI ĐẤU TRƯỜNG", "ARENA DEFEAT");
                 pvpTitleText.color = accent;
             }
             if (pvpScoreText != null)
             {
                 pvpScoreText.text = $"{SpikeMetaSession.PlayerName}   <color=#F6F3EC>{pvp.playerScore}  :  {pvp.opponentScore}</color>   {SpikeMetaSession.OpponentName}";
             }
-            if (pvpStakeValueText != null) pvpStakeValueText.text = $"{pvp.stakeDiamonds} DIAMONDS";
-            if (pvpPotValueText != null) pvpPotValueText.text = $"{pvp.stakeDiamonds * 2} DIAMONDS";
-            if (pvpNetLabelText != null) pvpNetLabelText.text = won ? "NET GAIN" : "NET LOSS";
+            if (pvpStakeValueText != null) pvpStakeValueText.text = $"{pvp.stakeDiamonds} {diaUnit}";
+            if (pvpPotValueText != null) pvpPotValueText.text = $"{pvp.stakeDiamonds * 2} {diaUnit}";
+            if (pvpNetLabelText != null) pvpNetLabelText.text = won ? SpikeLocalization.Tr("LÃI RÒNG", "NET GAIN") : SpikeLocalization.Tr("THUA CƯỢC", "NET LOSS");
             if (pvpNetValueText != null)
             {
-                pvpNetValueText.text = won ? $"+{pvp.stakeDiamonds} DIAMONDS" : $"-{pvp.stakeDiamonds} DIAMONDS";
+                pvpNetValueText.text = won ? $"+{pvp.stakeDiamonds} {diaUnit}" : $"-{pvp.stakeDiamonds} {diaUnit}";
                 pvpNetValueText.color = accent;
             }
-            if (pvpBalanceValueText != null) pvpBalanceValueText.text = $"{pvp.remainingDiamonds} DIAMONDS";
+            if (pvpBalanceValueText != null) pvpBalanceValueText.text = $"{pvp.remainingDiamonds} {diaUnit}";
 
             bool canAfford = pvp.remainingDiamonds >= pvp.stakeDiamonds;
             if (pvpRematchBtn != null) pvpRematchBtn.interactable = canAfford;
             if (pvpRematchLabel != null)
             {
-                pvpRematchLabel.text = canAfford ? $"REMATCH ({pvp.stakeDiamonds} ◆)" : $"NEED {pvp.stakeDiamonds} ◆";
+                pvpRematchLabel.text = canAfford
+                    ? (isEn ? $"REMATCH ({pvp.stakeDiamonds} ◆)" : $"TÁI ĐẤU ({pvp.stakeDiamonds} ◆)")
+                    : (isEn ? $"NEED {pvp.stakeDiamonds} ◆" : $"CẦN {pvp.stakeDiamonds} ◆");
             }
 
             pvpSettlementRoot.SetAsLastSibling();

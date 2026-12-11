@@ -60,6 +60,11 @@ namespace Presentation.CameraSystem
         [Tooltip("World-unit amplitude of the Spike floor-impact / point-scored camera shake.")]
         [Min(0f)]
         [SerializeField] private float spikeImpactShakeWorld = 0.14f;
+        [Header("Spike Contact 1-Beat Camera Punch")]
+        [Tooltip("Maximum world-meter displacement of the subtle 1-beat directional camera punch on spike contact (~0.105m = 8.4 Sim px).")]
+        [SerializeField, Range(0f, 0.35f)] private float spikeHitPunchMaxAmplitudeMeters = 0.105f;
+        [Tooltip("Duration in seconds of the 1-beat directional camera punch on spike contact.")]
+        [SerializeField, Range(0.04f, 0.30f)] private float spikeHitPunchDurationSeconds = 0.11f;
         [Tooltip("Fallback directional Z-roll tilt amplitude (degrees) during ground-impact shake when no external tilt presenter is active (+deg right side, -deg left side).")]
         [Range(0f, 16f)]
         [SerializeField] private float fallbackImpactShakeTiltDegrees = DefaultFallbackImpactShakeTiltDegrees;
@@ -325,6 +330,8 @@ namespace Presentation.CameraSystem
         public bool IsFixedCameraOverrideActive => isFixedCameraOverrideActive;
         public Vector2 FixedCameraOverrideWorldXY => fixedCameraOverrideWorldXY;
         public float FixedCameraOverrideOrthoSize => fixedCameraOverrideOrthoSize;
+        public bool IsSpikeHitPunchActive => spikeHitPunchActive;
+        public Vector3 LastSpikeHitPunchOffset => currentSpikeHitPunchOffset;
         public bool LogCameraDiagnostics
         {
             get => logCameraDiagnostics;
@@ -449,6 +456,12 @@ namespace Presentation.CameraSystem
         private bool isFixedCameraOverrideActive;
         private Vector2 fixedCameraOverrideWorldXY;
         private float fixedCameraOverrideOrthoSize;
+        private bool spikeHitPunchActive;
+        private Vector2 spikeHitPunchDir = Vector2.right;
+        private float spikeHitPunchAmplitude;
+        private float spikeHitPunchElapsed;
+        private Vector3 currentSpikeHitPunchOffset;
+        private bool suppressSpikeHitPunchApply;
 
         private struct VCamAppliedStateCache
         {
@@ -577,6 +590,7 @@ namespace Presentation.CameraSystem
 
         private void OnDisable()
         {
+            ClearSpikeHitScreenPunch();
             ClearSelfImpactRollIfNeeded();
             if (subscribedTable != null)
             {
@@ -587,6 +601,8 @@ namespace Presentation.CameraSystem
 
         private void OnValidate()
         {
+            spikeHitPunchMaxAmplitudeMeters = Mathf.Clamp(spikeHitPunchMaxAmplitudeMeters, 0f, 0.35f);
+            spikeHitPunchDurationSeconds = Mathf.Clamp(spikeHitPunchDurationSeconds, 0.04f, 0.30f);
             fallbackImpactShakeTiltDegrees = Mathf.Clamp(fallbackImpactShakeTiltDegrees, 0f, MaxFallbackImpactShakeTiltDegrees);
             targetOrthographicSize = Mathf.Max(0.01f, targetOrthographicSize);
             slowMoZoomDuration = Mathf.Max(0.05f, slowMoZoomDuration);
@@ -631,6 +647,8 @@ namespace Presentation.CameraSystem
                 UpdateFraming(0f);
                 return;
             }
+
+            AdvanceSpikeHitScreenPunch(Time.deltaTime);
 
             float dt = Time.unscaledDeltaTime > 0.0001f
                 ? Time.unscaledDeltaTime
@@ -679,6 +697,7 @@ namespace Presentation.CameraSystem
 
             shakeTimer = 0f;
             LastShakeOffset = Vector3.zero;
+            ClearSpikeHitScreenPunch();
             ClearSelfImpactRollIfNeeded();
             powerClimaxImpulseElapsed = -1f;
             powerClimaxSawLiveFlight = false;
@@ -729,6 +748,7 @@ namespace Presentation.CameraSystem
             hasBallZoomVCamPos = true;
             shakeTimer = 0f;
             LastShakeOffset = Vector3.zero;
+            ClearSpikeHitScreenPunch();
             ResetSlowMotionCameraFreezeState();
 
             if (lastBaseOrthographicSize > 0.01f && cam != null && cam.orthographicSize > 0.01f)
@@ -786,7 +806,16 @@ namespace Presentation.CameraSystem
             if (cam == null) cam = GetComponent<Camera>();
             BindSceneTable();
             IsPausedWithSimulation = IsSimulationLayerPaused();
-            UpdateFraming(IsPausedWithSimulation ? 0f : Mathf.Max(0f, dt));
+            bool prevSuppress = suppressSpikeHitPunchApply;
+            suppressSpikeHitPunchApply = true;
+            try
+            {
+                UpdateFraming(IsPausedWithSimulation ? 0f : Mathf.Max(0f, dt));
+            }
+            finally
+            {
+                suppressSpikeHitPunchApply = prevSuppress;
+            }
         }
 
         /// <summary>
@@ -819,6 +848,72 @@ namespace Presentation.CameraSystem
             shakeTimer = shakeDurationSeconds;
             currentShakeMagnitude = GetSpikeTierShakeWorld(rallyLastSpikeTier, spikeImpactShakeWorld);
             ImpactShakeCount++;
+        }
+
+        /// <summary>
+        /// Triggers a subtle 1-beat directional screen punch on airborne spike ball contact.
+        /// Advances via Time.deltaTime in LateUpdate without modifying SlowMoFrozenPosition or P03 slow-mo freeze tests.
+        /// </summary>
+        public void TriggerSpikeHitScreenPunch(Vector2 worldDirection, float intensity01 = 1.0f)
+        {
+            if (isFixedCameraOverrideActive || spikeHitPunchMaxAmplitudeMeters <= 0.0001f)
+            {
+                ClearSpikeHitScreenPunch();
+                return;
+            }
+
+            float sqrMag = worldDirection.sqrMagnitude;
+            Vector2 dir = sqrMag > 1e-6f ? (worldDirection / Mathf.Sqrt(sqrMag)) : Vector2.right;
+            float clampedIntensity = Mathf.Clamp(intensity01, 0.15f, 1.35f);
+
+            spikeHitPunchDir = dir;
+            spikeHitPunchAmplitude = spikeHitPunchMaxAmplitudeMeters * clampedIntensity;
+            spikeHitPunchElapsed = 0f;
+            currentSpikeHitPunchOffset = Vector3.zero;
+            spikeHitPunchActive = spikeHitPunchAmplitude > 1e-5f;
+        }
+
+        private void AdvanceSpikeHitScreenPunch(float deltaTime)
+        {
+            if (!spikeHitPunchActive)
+            {
+                currentSpikeHitPunchOffset = Vector3.zero;
+                return;
+            }
+
+            float duration = Mathf.Max(0.04f, spikeHitPunchDurationSeconds);
+            if (deltaTime > 0f)
+            {
+                spikeHitPunchElapsed += deltaTime;
+            }
+
+            float t = spikeHitPunchElapsed / duration;
+            if (t >= 1f)
+            {
+                ClearSpikeHitScreenPunch();
+                return;
+            }
+
+            float wave = Mathf.Sin(t * Mathf.PI) * (1f - t);
+            Vector2 primary = spikeHitPunchDir * (spikeHitPunchAmplitude * wave);
+            float perpMag = 0f;
+            if (t < 0.5f)
+            {
+                float halfBeatT = t * 2f;
+                perpMag = spikeHitPunchAmplitude * 0.18f * Mathf.Sin(halfBeatT * Mathf.PI) * (1f - halfBeatT);
+            }
+
+            Vector2 perpDir = new Vector2(-spikeHitPunchDir.y, spikeHitPunchDir.x);
+            Vector2 totalOffset = primary + (perpDir * perpMag);
+            currentSpikeHitPunchOffset = new Vector3(totalOffset.x, totalOffset.y, 0f);
+        }
+
+        private void ClearSpikeHitScreenPunch()
+        {
+            spikeHitPunchActive = false;
+            spikeHitPunchElapsed = 0f;
+            spikeHitPunchAmplitude = 0f;
+            currentSpikeHitPunchOffset = Vector3.zero;
         }
 
         /// <summary>
@@ -1009,6 +1104,7 @@ namespace Presentation.CameraSystem
                 powerClimaxStepGuard = false;
                 shakeTimer = 0f;
                 LastShakeOffset = Vector3.zero;
+                ClearSpikeHitScreenPunch();
                 ClearSelfImpactRollIfNeeded();
             }
 
@@ -1270,7 +1366,6 @@ namespace Presentation.CameraSystem
                 GroundLockedY = finalPosition.y;
             }
 
-            transform.position = finalPosition;
             lastAppliedCameraWorldPos = finalPosition;
             hasLastAppliedCameraWorldPos = true;
             Vector3 courtVCamSyncPos = (isFixedCameraOverrideActive || (freezeCameraDuringSlowMo && (isSlowMoCameraFrozen || isPostSlowMoReattaching)))
@@ -1287,7 +1382,24 @@ namespace Presentation.CameraSystem
                 courtVCamSyncPos = ClampCenterToRotatedBounds(courtVCamSyncPos, rotHalfW, rotHalfH, bgBounds);
                 ballVCamSyncPos = ClampCenterToRotatedBounds(ballVCamSyncPos, rotHalfW, rotHalfH, bgBounds);
             }
-            SyncCinemachineVirtualCameras(courtVCamSyncPos, ballVCamSyncPos, effectiveBaseHalfHeight);
+
+            Vector3 renderedFinalPos = finalPosition;
+            Vector3 renderedCourtVCamPos = courtVCamSyncPos;
+            Vector3 renderedBallVCamPos = ballVCamSyncPos;
+            if (spikeHitPunchActive && !suppressSpikeHitPunchApply && !isFixedCameraOverrideActive)
+            {
+                renderedFinalPos = ClampCenterToRotatedBounds(finalPosition + currentSpikeHitPunchOffset, rotHalfW, rotHalfH, bgBounds);
+                renderedCourtVCamPos = ClampCenterToRotatedBounds(courtVCamSyncPos + currentSpikeHitPunchOffset, rotHalfW, rotHalfH, bgBounds);
+                renderedBallVCamPos = ClampCenterToRotatedBounds(ballVCamSyncPos + currentSpikeHitPunchOffset, rotHalfW, rotHalfH, bgBounds);
+                LastRotatedFrustumWorldAABB = new Rect(
+                    renderedFinalPos.x - rotHalfW,
+                    renderedFinalPos.y - rotHalfH,
+                    rotHalfW * 2f,
+                    rotHalfH * 2f);
+            }
+
+            transform.position = renderedFinalPos;
+            SyncCinemachineVirtualCameras(renderedCourtVCamPos, renderedBallVCamPos, effectiveBaseHalfHeight);
             appliedOrthographicSize = halfHeight;
             cam.orthographicSize = halfHeight;
 
@@ -2502,7 +2614,9 @@ namespace Presentation.CameraSystem
 
         private void BeginSlowMotionCameraFreeze(bool drivenByTable, bool isFreshRetrigger = false)
         {
-            Vector3 currentCamPos = GetCurrentCameraWorldPos();
+            Vector3 currentCamPos = hasLastAppliedCameraWorldPos
+                ? new Vector3(lastAppliedCameraWorldPos.x, lastAppliedCameraWorldPos.y, cameraZInitialized ? cameraZ : transform.position.z)
+                : GetCurrentCameraWorldPos();
             if (!isSlowMoCameraFrozen || isFreshRetrigger)
             {
                 slowMoFrozenWorldPos = currentCamPos;
@@ -2587,6 +2701,7 @@ namespace Presentation.CameraSystem
                 cinemachineBlendProgress = 0f;
                 courtVCamPriority = VCamBaseCourtPriority;
                 ballZoomVCamPriority = VCamInactiveBallZoomPriority;
+                ClearSpikeHitScreenPunch();
                 ResetSlowMotionCameraFreezeState();
                 if (lastBaseOrthographicSize > 0.01f)
                 {
@@ -3097,6 +3212,7 @@ namespace Presentation.CameraSystem
                     CurrentPowerClimaxOrthoScale = 1f;
                     wasPowerClimaxActiveLastFrame = false;
                     LastShakeOffset = Vector3.zero;
+                    ClearSpikeHitScreenPunch();
                     ClearSelfImpactRollIfNeeded();
                 }
                 return;

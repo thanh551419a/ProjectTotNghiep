@@ -81,6 +81,7 @@ namespace Spike.UI.Meta
 
         private int selectedStageIndex;
         private SpikeMetaDataService subscribedService;
+        private SpikeSettingsService subscribedSettings;
 
         public CampaignStageTileRefs[] StageTiles => stageTiles;
         public Button OppDetailsBtn => oppDetailsBtn;
@@ -145,6 +146,13 @@ namespace Spike.UI.Meta
             subscribedService.OnPlayerDataChanged -= Refresh;
             subscribedService.OnPlayerDataChanged += Refresh;
 
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
+
             selectedStageIndex = ResolveInitialStageIndex(subscribedService);
             if (oppDetailsModalRoot != null) oppDetailsModalRoot.gameObject.SetActive(false);
             Refresh();
@@ -153,10 +161,24 @@ namespace Spike.UI.Meta
         private void OnDisable()
         {
             SpikeSceneRouter.UnregisterEscapeHandler(this);
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
+            }
+        }
+
+        private void HandleLanguageChanged(string _)
+        {
+            Refresh();
+            if (IsOpponentDetailsModalOpen)
+            {
+                OnClickOpenOpponentDetails();
             }
         }
 
@@ -291,7 +313,7 @@ namespace Spike.UI.Meta
                     {
                         if (stg.isTutorialStage)
                         {
-                            tile.statusTagText.text = "TUTORIAL";
+                            tile.statusTagText.text = SpikeLocalization.TutorialBadgeLabel;
                         }
                         else
                         {
@@ -313,7 +335,7 @@ namespace Spike.UI.Meta
 
             if (progressSummaryText != null)
             {
-                progressSummaryText.text = $"STAGE <color=#FCFAF5>{unlockedCount}/{stages.Count}</color>   ·   <color=#E5A93C>{totalStars}/{stages.Count * 3} ★</color>";
+                progressSummaryText.text = $"{SpikeLocalization.StageLabel} <color=#FCFAF5>{unlockedCount}/{stages.Count}</color>   ·   <color=#E5A93C>{totalStars}/{stages.Count * 3} ★</color>";
             }
 
             StageProgressData selProg = svc.GetStageProgress(selectedStage.id);
@@ -571,9 +593,9 @@ namespace Spike.UI.Meta
 
             if (!unlocked)
             {
-                if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>STAGE</size>\n{stg.stageNumber:00}";
+                if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>{SpikeLocalization.StageLabel}</size>\n{stg.stageNumber:00}";
                 if (dossierTitleText != null) dossierTitleText.text = "???";
-                if (dossierEnvText != null) dossierEnvText.text = "LOCKED";
+                if (dossierEnvText != null) dossierEnvText.text = SpikeLocalization.LockedLabel;
                 if (difficultyValueText != null)
                 {
                     difficultyValueText.text = "???";
@@ -612,20 +634,20 @@ namespace Spike.UI.Meta
                 }
                 if (startStageLabel != null)
                 {
-                    startStageLabel.text = "LOCKED";
+                    startStageLabel.text = SpikeLocalization.LockedLabel;
                     startStageLabel.color = SpikeMetaVisualFactory.TextMuted;
                 }
                 return;
             }
 
-            if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>STAGE</size>\n{stg.stageNumber:00}";
-            if (dossierTitleText != null) dossierTitleText.text = stg.title.ToUpperInvariant();
-            if (dossierEnvText != null) dossierEnvText.text = stg.environment.ToUpperInvariant();
+            if (dossierStageCodeText != null) dossierStageCodeText.text = $"<size=19>{SpikeLocalization.StageLabel}</size>\n{stg.stageNumber:00}";
+            if (dossierTitleText != null) dossierTitleText.text = SpikeLocalization.LocalizeStageTitle(stg).ToUpperInvariant();
+            if (dossierEnvText != null) dossierEnvText.text = SpikeLocalization.LocalizeEnvironment(stg.environment);
 
             ResolveDifficultyVisual(stg.difficulty, stg.stageNumber, out float diffRatio, out Color diffCol);
             if (difficultyValueText != null)
             {
-                difficultyValueText.text = string.IsNullOrWhiteSpace(stg.difficulty) ? "NORMAL" : stg.difficulty.ToUpperInvariant();
+                difficultyValueText.text = SpikeLocalization.LocalizeDifficulty(stg.difficulty);
                 difficultyValueText.color = diffCol;
             }
             if (difficultyBarFill != null)
@@ -650,7 +672,8 @@ namespace Spike.UI.Meta
             int heightCm = 176 + ((stg.stageNumber * 3 + stg.opponentJerseyNumber) % 21);
             if (oppPositionText != null)
             {
-                oppPositionText.text = $"{bossProfile.classFullLabel}  ·  {bossProfile.jerseyTag}";
+                string localizedBossRole = SpikeLocalization.LocalizeClassFullLabel(bossProfile.classCode, bossProfile.classFullLabel);
+                oppPositionText.text = $"{localizedBossRole}  ·  {bossProfile.jerseyTag}";
                 oppPositionText.color = Color.Lerp(stageAura, SpikeMetaVisualFactory.TextPrimary, 0.28f);
             }
             if (oppNameText != null) oppNameText.text = stg.opponentName;
@@ -680,7 +703,7 @@ namespace Spike.UI.Meta
             }
             if (startStageLabel != null)
             {
-                startStageLabel.text = "▶  PLAY";
+                startStageLabel.text = SpikeLocalization.PlayLabel;
                 startStageLabel.color = new Color32(24, 18, 10, 255);
             }
         }
@@ -761,11 +784,13 @@ namespace Spike.UI.Meta
 
             if (!unlocked)
             {
-                if (modalOppTitleText != null) modalOppTitleText.text = $"STAGE {stg.stageNumber:00}  ·  ???";
-                if (modalOppSubText != null) modalOppSubText.text = "LOCKED";
+                if (modalOppTitleText != null) modalOppTitleText.text = $"{SpikeLocalization.StageLabel} {stg.stageNumber:00}  ·  ???";
+                if (modalOppSubText != null) modalOppSubText.text = SpikeLocalization.LockedLabel;
                 if (modalMysteryNoticeText != null)
                 {
-                    modalMysteryNoticeText.text = "???\nClear previous stage to unlock!";
+                    modalMysteryNoticeText.text = SpikeLocalization.Tr(
+                        "???\nVượt màn trước để mở khóa!",
+                        "???\nClear previous stage to unlock!");
                 }
             }
             else
@@ -776,12 +801,18 @@ namespace Spike.UI.Meta
                 if (modalOppTitleText != null) modalOppTitleText.text = $"{stg.opponentName}  [{stg.opponentRarity}]";
                 if (modalOppSubText != null)
                 {
-                    modalOppSubText.text = $"{bossProfile.classFullLabel}  ·  {bossProfile.jerseyTag}  ·  {heightCm} CM  ·  BT +{symbolicBt}";
+                    string localizedRole = SpikeLocalization.LocalizeClassFullLabel(bossProfile.classCode, bossProfile.classFullLabel);
+                    modalOppSubText.text = $"{localizedRole}  ·  {bossProfile.jerseyTag}  ·  {heightCm} CM  ·  BT +{symbolicBt}";
                 }
                 modalAtkBar.Bind(stg.opponentAttack, 200);
                 modalDefBar.Bind(stg.opponentDefense, 200);
                 modalSpdBar.Bind(stg.opponentSpeed, 200);
                 modalJmpBar.Bind(stg.opponentJump, 200);
+            }
+            if (modalCloseBtn != null)
+            {
+                Text closeLbl = modalCloseBtn.GetComponentInChildren<Text>(true);
+                if (closeLbl != null) closeLbl.text = SpikeLocalization.Tr("ĐÓNG", "CLOSE");
             }
 
             oppDetailsModalRoot.SetAsLastSibling();

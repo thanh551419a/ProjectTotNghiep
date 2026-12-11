@@ -91,6 +91,7 @@ namespace Simulation
         private const float MinSpikeOptionWidthScreenPx = 52f;
         private const float PointerMoveEpsilonSq = 1f;
         private const float MillisecondsPerSecond = 1000f;
+        private const int AirborneSpikeBufferWindowTicks = 6;
 
         [SerializeField] private bool enableKeyboard = true;
         [SerializeField] private bool logSpikeMDiagnostics = true;
@@ -118,7 +119,13 @@ namespace Simulation
         private float dedicatedSpikeDownTime;
         private bool dedicatedSpikeHeld;
         private bool dedicatedSpikeSelecting;
+        private bool dedicatedSpikeFiredOnAirborneDown;
         private bool selectorOpen;
+        private int bufferedAirborneSpikeButtonId;
+        private int bufferedAirborneSpikeTicksRemaining;
+        private int bufferedAirborneSpikeActionIndex = -1;
+        private SpikeInputSource bufferedAirborneSpikeSource;
+        private int bufferedAirborneSpikeUiButtonId = NoUiButtonId;
         private SpikeAction? hoveredSpikeOption;
         private int dedicatedSpikePointerId = int.MinValue;
         private Vector2 dedicatedSpikePointerPos;
@@ -182,6 +189,7 @@ namespace Simulation
 
         private void Reset()
         {
+            ClearAirborneSpikeBuffer();
         }
 
         private void OnEnable()
@@ -220,6 +228,7 @@ namespace Simulation
             uiJumpPressedWhileAirborne = false;
             kbJumpPressedWhileAirborne = false;
             LastJumpSubmittedAsJumpSpike = false;
+            ClearAirborneSpikeBuffer();
             if (injectionExclusive)
             {
                 IsAnyInjectionExclusiveActive = false;
@@ -325,6 +334,7 @@ namespace Simulation
             injectedSlide = false;
             uiJumpPressedWhileAirborne = false;
             kbJumpPressedWhileAirborne = false;
+            ClearAirborneSpikeBuffer();
             ResetTraceState();
             CancelDedicatedSpike();
         }
@@ -370,9 +380,71 @@ namespace Simulation
         {
             dedicatedSpikeHeld = false;
             dedicatedSpikeSelecting = false;
+            dedicatedSpikeFiredOnAirborneDown = false;
             ResetDedicatedSpikePointer();
             SetHoveredSpikeOptionInternal(null);
             SetSelectorOpen(false);
+        }
+
+        private void ClearAirborneSpikeBuffer()
+        {
+            bufferedAirborneSpikeButtonId = 0;
+            bufferedAirborneSpikeTicksRemaining = 0;
+            bufferedAirborneSpikeActionIndex = -1;
+            bufferedAirborneSpikeSource = SpikeInputSource.None;
+            bufferedAirborneSpikeUiButtonId = NoUiButtonId;
+        }
+
+        private bool IsPlayerAscendingWithoutCooldown()
+        {
+            var table = SimulationDataTable.Instance;
+            if (table == null || !table.IsInitialized)
+            {
+                return false;
+            }
+
+            if (table.GetEntityAnim(SpikeNativeBridge.ENTITY_PLAYER) != SimAnimId.Jumping)
+            {
+                return false;
+            }
+
+            if (table.TryGetEntityCooldown(SpikeNativeBridge.ENTITY_PLAYER, out _, out float remainMs, out _) &&
+                remainMs > 0f)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool IsBufferedAirborneSpikeAcceptedOrEnded()
+        {
+            var table = SimulationDataTable.Instance;
+            if (table == null || !table.IsInitialized)
+            {
+                return true;
+            }
+
+            SimAnimId anim = table.GetEntityAnim(SpikeNativeBridge.ENTITY_PLAYER);
+            if (anim != SimAnimId.Jumping && anim != SimAnimId.Fall)
+            {
+                return true;
+            }
+
+            if (table.TryGetEntityCooldown(SpikeNativeBridge.ENTITY_PLAYER, out _, out float remainMs, out _) &&
+                remainMs > 0f)
+            {
+                return true;
+            }
+
+            if (table.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord ball) &&
+                ball.hasBallGameplayState &&
+                ball.stateFrame == 0)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         public bool TryGetButtonCooldown(int buttonId, out float remainSeconds, out float normalizedFill)
@@ -760,14 +832,28 @@ namespace Simulation
             OnActiveDedicatedSpikeActionChanged?.Invoke(activeDedicatedSpikeAction);
         }
 
-        /// <summary>Starts a dedicated Spike gesture. Time is unscaled seconds for deterministic EditMode tests.</summary>
+        /// <summary>Starts a dedicated Spike gesture. Fires immediately on PointerDown when airborne; uses hold-drag radial mode switch when grounded.</summary>
         public void BeginDedicatedSpike(float unscaledTime)
         {
             dedicatedSpikeDownTime = unscaledTime;
             dedicatedSpikeHeld = true;
             dedicatedSpikeSelecting = false;
+            dedicatedSpikeFiredOnAirborneDown = false;
             ResetDedicatedSpikePointer();
             SetHoveredSpikeOptionInternal(null);
+            if (IsPlayerAirborne() && !IsLiveBallInResetState())
+            {
+                dedicatedSpikeFiredOnAirborneDown = true;
+                uiPulse[(int)activeDedicatedSpikeAction] = true;
+                pulsedFromDedicatedSpike = true;
+#if UNITY_EDITOR
+                if (ShouldLogSpikeMDiagnostics())
+                {
+                    Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_M_AIRBORNE_POINTER_DOWN_FIRE activeAction={activeDedicatedSpikeAction} willFireSpike=true (instant 0-tick airborne strike) | {FormatPlayerHeightVs80Gate()}");
+                }
+#endif
+                return;
+            }
 #if UNITY_EDITOR
             if (ShouldLogSpikeMDiagnostics())
             {
@@ -776,10 +862,10 @@ namespace Simulation
 #endif
         }
 
-        /// <summary>Opens the strength selector once the gesture reaches the hold threshold.</summary>
+        /// <summary>Opens the strength selector once the grounded gesture reaches the hold threshold.</summary>
         public void AdvanceDedicatedSpikeHold(float heldSeconds)
         {
-            if (!dedicatedSpikeHeld || dedicatedSpikeSelecting || heldSeconds < HoldThresholdSeconds) return;
+            if (!dedicatedSpikeHeld || dedicatedSpikeFiredOnAirborneDown || dedicatedSpikeSelecting || heldSeconds < HoldThresholdSeconds) return;
             dedicatedSpikeSelecting = true;
             SetSelectorOpen(true);
             RefreshDedicatedSpikeHoverFromPointer();
@@ -810,6 +896,23 @@ namespace Simulation
         {
             if (!dedicatedSpikeHeld)
             {
+                dedicatedSpikeFiredOnAirborneDown = false;
+                ResetDedicatedSpikePointer();
+                SetHoveredSpikeOptionInternal(null);
+                SetSelectorOpen(false);
+                return;
+            }
+            if (dedicatedSpikeFiredOnAirborneDown)
+            {
+                float airborneHeldMs = Mathf.Max(0f, unscaledTime - dedicatedSpikeDownTime) * MillisecondsPerSecond;
+                dedicatedSpikeHeld = false;
+                dedicatedSpikeFiredOnAirborneDown = false;
+#if UNITY_EDITOR
+                if (ShouldLogSpikeMDiagnostics())
+                {
+                    Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_M_POINTER_UP heldMs={airborneHeldMs:F1}ms willFireSpike=false (already fired on airborne PointerDown) selectedAction={activeDedicatedSpikeAction} | {FormatPlayerHeightVs80Gate()}");
+                }
+#endif
                 ResetDedicatedSpikePointer();
                 SetHoveredSpikeOptionInternal(null);
                 SetSelectorOpen(false);
@@ -862,6 +965,7 @@ namespace Simulation
             SetActiveDedicatedSpikeAction(action);
             dedicatedSpikeHeld = false;
             dedicatedSpikeSelecting = false;
+            dedicatedSpikeFiredOnAirborneDown = false;
             ResetDedicatedSpikePointer();
             SetHoveredSpikeOptionInternal(null);
             SetSelectorOpen(false);
@@ -1003,6 +1107,16 @@ namespace Simulation
                     }
 #endif
                 }
+                if (Input.GetKeyDown(KeyCode.L))
+                {
+                    keyLatch[(int)activeDedicatedSpikeAction] = true;
+#if UNITY_EDITOR
+                    if (ShouldLogSpikeMDiagnostics())
+                    {
+                        Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SPIKE_KEY_DOWN key=L action={activeDedicatedSpikeAction} (activeDedicatedSpike) | {FormatPlayerHeightVs80Gate()}");
+                    }
+#endif
+                }
             }
             if (Input.GetKeyDown(KeyCode.E)) keySlideLatch = true;
         }
@@ -1053,6 +1167,7 @@ namespace Simulation
             uiJumpPressedWhileAirborne = false;
             kbJumpPressedWhileAirborne = false;
             LastJumpSubmittedAsJumpSpike = false;
+            ClearAirborneSpikeBuffer();
         }
 
         public void TriggerSlide()
@@ -1116,6 +1231,37 @@ namespace Simulation
             ushort currentSubmittedNativeMask = 0;
             NativeSimInput input = NativeSimInput.Empty;
             bool lockLiveSpikeInReset = IsLiveBallInResetState();
+            bool playerAirborneNow = IsPlayerAirborne();
+            bool playerAscendingPre80Candidate = playerAirborneNow && !lockLiveSpikeInReset && IsPlayerAscendingWithoutCooldown();
+
+            int retryBufferedButtonId = 0;
+            int retryBufferedActionIndex = -1;
+            SpikeInputSource retryBufferedSource = SpikeInputSource.None;
+            int retryBufferedUiButtonId = NoUiButtonId;
+            if (bufferedAirborneSpikeTicksRemaining > 0)
+            {
+                if (InjectionExclusive || lockLiveSpikeInReset || IsBufferedAirborneSpikeAcceptedOrEnded())
+                {
+                    ClearAirborneSpikeBuffer();
+                }
+                else
+                {
+                    bool isPulseTick = (bufferedAirborneSpikeTicksRemaining & 1) == 1;
+                    bufferedAirborneSpikeTicksRemaining--;
+                    if (isPulseTick)
+                    {
+                        retryBufferedButtonId = bufferedAirborneSpikeButtonId;
+                        retryBufferedActionIndex = bufferedAirborneSpikeActionIndex;
+                        retryBufferedSource = bufferedAirborneSpikeSource;
+                        retryBufferedUiButtonId = bufferedAirborneSpikeUiButtonId;
+                        if (bufferedAirborneSpikeTicksRemaining == 0)
+                        {
+                            ClearAirborneSpikeBuffer();
+                        }
+                    }
+                }
+            }
+
             for (int i = 0; i < ActionCount; i++)
             {
                 var a = (SpikeAction)i;
@@ -1135,6 +1281,13 @@ namespace Simulation
                     pulsedFromDedicatedSpike = false;
                 }
                 bool held = sources != SpikeInputSource.None;
+                bool isBufferedRetry = false;
+                if (!held && i == retryBufferedActionIndex && retryBufferedButtonId > 0)
+                {
+                    held = true;
+                    sources = retryBufferedSource;
+                    isBufferedRetry = true;
+                }
                 uiPulse[i] = false;
                 keyLatch[i] = false;
                 LastSubmittedActions[i] = held;
@@ -1144,14 +1297,22 @@ namespace Simulation
                     uint buttonId = IdFor(a);
                     if (a == SpikeAction.Jump)
                     {
-                        bool gameplayAirborneJump =
-                            !lockLiveSpikeInReset &&
-                            (((sources & SpikeInputSource.UiPointer) != 0 && uiJumpPressedWhileAirborne) ||
-                             ((sources & SpikeInputSource.Keyboard) != 0 && kbJumpPressedWhileAirborne));
-                        if (gameplayAirborneJump && IsPlayerAirborne())
+                        if (isBufferedRetry && retryBufferedButtonId == (int)mapping.JumpSpikeId)
                         {
                             buttonId = mapping.JumpSpikeId;
                             LastJumpSubmittedAsJumpSpike = true;
+                        }
+                        else
+                        {
+                            bool gameplayAirborneJump =
+                                !lockLiveSpikeInReset &&
+                                (((sources & SpikeInputSource.UiPointer) != 0 && uiJumpPressedWhileAirborne) ||
+                                 ((sources & SpikeInputSource.Keyboard) != 0 && kbJumpPressedWhileAirborne));
+                            if (gameplayAirborneJump && playerAirborneNow)
+                            {
+                                buttonId = mapping.JumpSpikeId;
+                                LastJumpSubmittedAsJumpSpike = true;
+                            }
                         }
                         if (!uiHeld[i])
                         {
@@ -1159,13 +1320,31 @@ namespace Simulation
                         }
                         kbJumpPressedWhileAirborne = false;
                     }
+                    int resolvedUiButtonId = isBufferedRetry
+                        ? retryBufferedUiButtonId
+                        : ((sources & SpikeInputSource.UiPointer) != 0
+                            ? (pulsedFromDedicatedSpike && a == activeDedicatedSpikeAction ? UiDedicatedSpike : UiButtonIdForAction(a))
+                            : NoUiButtonId);
+                    SpikeInputSource liveSources = sources & (SpikeInputSource.UiPointer | SpikeInputSource.Keyboard);
+                    if (!isBufferedRetry &&
+                        liveSources != SpikeInputSource.None &&
+                        playerAscendingPre80Candidate &&
+                        (isTieredSpikeAction || (a == SpikeAction.Jump && LastJumpSubmittedAsJumpSpike)))
+                    {
+                        bufferedAirborneSpikeButtonId = (int)buttonId;
+                        bufferedAirborneSpikeActionIndex = i;
+                        bufferedAirborneSpikeSource = liveSources;
+                        bufferedAirborneSpikeUiButtonId = resolvedUiButtonId;
+                        bufferedAirborneSpikeTicksRemaining = AirborneSpikeBufferWindowTicks;
+                    }
+
                     SetButton(ref input, (int)input.buttonCount, buttonId);
                     input.buttonCount++;
 #if UNITY_EDITOR
                     if (ShouldLogSpikeMDiagnostics() &&
-                        a >= SpikeAction.SpikeLight && a <= SpikeAction.SpikeStrong)
+                        (isTieredSpikeAction || (a == SpikeAction.Jump && LastJumpSubmittedAsJumpSpike)))
                     {
-                        Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT=SUBMITTED_TO_NATIVE action={a} nativeId={buttonId} source={sources} | {FormatPlayerHeightVs80Gate()}");
+                        Debug.Log($"[SPIKE_M_DIAG][INPUT] EVENT={(isBufferedRetry ? "SUBMITTED_BUFFERED_RETRY" : "SUBMITTED_TO_NATIVE")} action={a} nativeId={buttonId} source={sources} bufRemain={bufferedAirborneSpikeTicksRemaining} | {FormatPlayerHeightVs80Gate()}");
                     }
 #endif
 
@@ -1179,14 +1358,11 @@ namespace Simulation
                         string traceButtonName = (a == SpikeAction.Jump && LastJumpSubmittedAsJumpSpike)
                             ? JumpSpikeTraceName
                             : ActionTraceNames[i];
-                        int traceUiButtonId = (sources & SpikeInputSource.UiPointer) != 0
-                            ? (pulsedFromDedicatedSpike && a == activeDedicatedSpikeAction ? UiDedicatedSpike : UiButtonIdForAction(a))
-                            : NoUiButtonId;
                         lastTraceItems[LastTraceCount++] = new InputTraceItem
                         {
                             buttonName = traceButtonName,
                             nativeButtonId = buttonId,
-                            uiButtonId = traceUiButtonId,
+                            uiButtonId = resolvedUiButtonId,
                             source = sources,
                             eventKind = kind
                         };
@@ -1239,7 +1415,7 @@ namespace Simulation
                 uiSlidePulse = false;
             }
 
-            if (dedicatedSpikeHeld && LastTraceCount < MaxTraceItemsPerTick)
+            if (dedicatedSpikeHeld && !dedicatedSpikeFiredOnAirborneDown && LastTraceCount < MaxTraceItemsPerTick)
             {
                 InputEventKind dsKind = prevDedicatedSpikeHeldInTick ? InputEventKind.Hold : InputEventKind.Pressed;
                 string dsName = dedicatedSpikeSelecting ? GetSelectorTraceName(hoveredSpikeOption) : DedicatedSpikeTraceName;

@@ -211,6 +211,17 @@ namespace Presentation.Feedback
         public const float DefaultFlightSonicRingMajorEndScale = 2.88f;
         public const float DefaultSecondFlightSonicRingScaleMultiplier = 0.85f;
 
+        // Stylized The Spike Cross Impact Smoke Puff Pool (Mid-Air Spike Vapor + Floor Impact Dust)
+        public const int ImpactSmokePuffPoolSize = 36;
+        private const int ImpactSmokePuffTextureSize = 128;
+        public const int SpikeLightMidAirSmokePuffCount = 5;
+        public const int SpikeMediumMidAirSmokePuffCount = 7;
+        public const int SpikeStrongMidAirSmokePuffCount = 9;
+        public const float SpikeLightSmokeScaleMultiplier = 0.80f;
+        public const float SpikeMediumSmokeScaleMultiplier = 1.00f;
+        public const float SpikeStrongSmokeScaleMultiplier = 1.35f;
+        public const float HeavyFloorImpactSmokeSpeedThresholdKmh = 75.0f;
+
         // T-09: 3-Tier Spike Sensory Escalation (Light < Medium < Strong)
         public const float SpikeLightTrailWidthMultiplier = 0.85f;
         public const float SpikeMediumTrailWidthMultiplier = 1.00f;
@@ -227,6 +238,19 @@ namespace Presentation.Feedback
         public const float PowerClimaxFlashDurationSeconds = 0.14f;
         private const float PowerClimaxFlashStartScale = 0.52f;
         private const float PowerClimaxFlashEndScale = 2.35f;
+
+        // T-16: 1-Beat Spike Screen Punch, Ball Squash & Stretch, 2-Frame Anime Impact Flash, Guard-Break, Whiff & Secondary Bounces
+        public const float SpikeBallStretchDurationSeconds = 0.085f;
+        public const float FloorBallSquashDurationSeconds = 0.060f;
+        public const float AnimeImpactFlashDurationSeconds = 0.045f;
+        private const float AnimeImpactFlashPeakScale = 1.68f;
+        private const int MaxSecondaryDeadBallBounces = 3;
+        private const float DeadBallAirborneResetHeightAboveFloorPx = 8.0f;
+        private const float DeadBallBounceContactHeightAboveFloorPx = 1.5f;
+        private const float GuardBreakStaminaThresholdPercent = 65.0f;
+        private const int GuardBreakSmokePuffCount = 6;
+        private const int GuardBreakWarningSparkCount = 8;
+        private const int NormalJumpTakeoffDustPuffCount = 4;
 
         // T-15a: Pooled Court Dust, Net Cord Spark & Match Victory Confetti
         public const int LandingDustPuffCount = 5;
@@ -332,6 +356,10 @@ namespace Presentation.Feedback
         [SerializeField, Range(0f, 1f)] private float matchEndFanfareVolume = 0.48f;
         [SerializeField, Range(0f, 1f)] private float hudButtonTickVolume = 0.20f;
         [SerializeField, Range(0f, 2f)] private float jumpSqueakBoomVolume = 1.0f;
+        [SerializeField, Range(0f, 1f)] private float normalJumpTakeoffVolume = 0.52f;
+        [SerializeField, Range(0f, 1f)] private float guardBreakShankVolume = 0.56f;
+        [SerializeField, Range(0f, 1f)] private float spikeWhiffVolume = 0.48f;
+        [SerializeField, Range(0f, 1f)] private float slowMoDropVolume = 0.62f;
         [SerializeField, Min(1)] private int fallbackExhibitionTargetScore = 12;
 
         [Header("Attack Serve Trajectory Preview (Live C++ RAM Tuning)")]
@@ -460,6 +488,10 @@ namespace Presentation.Feedback
         private AudioClip hudButtonTickClip;
         private AudioClip jumpSqueakBoomClip;
         private bool ownsJumpSqueakBoomClip;
+        private AudioClip normalJumpTakeoffClip;
+        private AudioClip guardBreakShankClip;
+        private AudioClip spikeWhiffWhooshClip;
+        private AudioClip slowMoDropClip;
         private AudioClip arenaBgmClip;
         private Material feedbackMaterial;
         private SimulationEntityReader entityReader;
@@ -507,6 +539,7 @@ namespace Presentation.Feedback
         private SpriteRenderer boomJumpRingRenderer;
         private Camera cachedMainCamera;
         private Presentation.CameraSystem.CameraFollow cachedMainCameraFollow;
+        private bool attemptedLazyCameraFollowLookup;
         private NetView cachedSceneNetView;
         private CourtLineRenderer cachedSceneCourtLineRenderer;
         private readonly Behaviour[] cachedCharacterAnimBinders = new Behaviour[6];
@@ -611,6 +644,46 @@ namespace Presentation.Feedback
         private Transform powerClimaxRingTransform;
         private SpriteRenderer powerClimaxRingRenderer;
         private float powerClimaxRingElapsed = -1f;
+        private Texture2D animeImpactFlashTexture;
+        private Sprite animeImpactFlashSprite;
+        private Transform animeImpactFlashTransform;
+        private SpriteRenderer animeImpactFlashRenderer;
+        private float animeImpactFlashElapsed = -1f;
+        private float animeImpactFlashScaleMul = 1f;
+        private bool isBallSquashStretchActive;
+        private float ballSquashStretchElapsed;
+        private float ballSquashStretchDuration;
+        private Vector2 ballSquashStretchPeakScale = Vector2.one;
+        private float ballSquashStretchRotationDeg;
+        private Vector2 currentBallSquashStretchScale = Vector2.one;
+        private bool deadBallWasAirborneAboveFloor;
+        private int deadBallSecondaryBounceCount;
+        private int prevSlowMoFramesRemaining;
+
+        private struct ImpactSmokePuffEntry
+        {
+            public Transform transform;
+            public SpriteRenderer renderer;
+            public Vector2 position;
+            public Vector2 velocity;
+            public float drag;
+            public float angleDeg;
+            public float angularVelocity;
+            public float elapsed;
+            public float duration;
+            public float startScale;
+            public float endScale;
+            public Color baseColor;
+            public bool active;
+        }
+
+        private Transform impactSmokePuffPoolRoot;
+        private Texture2D impactSmokePuffTexture;
+        private Sprite impactSmokePuffSprite;
+        private readonly ImpactSmokePuffEntry[] impactSmokePuffs = new ImpactSmokePuffEntry[ImpactSmokePuffPoolSize];
+        private int nextImpactSmokePuffCursor;
+        private int activeImpactSmokePuffCount;
+        private uint impactSmokeDeterministicCounter;
         private Texture2D softPuffParticleTexture;
         private Material softPuffParticleMaterial;
         private ParticleSystem courtDustParticles;
@@ -706,6 +779,8 @@ namespace Presentation.Feedback
         public int GroundImpactEventCount { get; private set; }
         public int GroundImpactSoundCount { get; private set; }
         public int GroundExplosionBurstCount { get; private set; }
+        public int ImpactSmokePuffSpawnCount { get; private set; }
+        public int ActiveImpactSmokePuffCount => activeImpactSmokePuffCount;
         public int BoomJumpEventCount { get; private set; }
         public int BoomJumpSoundCount { get; private set; }
         public int SpikeSoundCount { get; private set; }
@@ -720,6 +795,12 @@ namespace Presentation.Feedback
         public int PointCheerSoundCount { get; private set; }
         public int MatchEndSoundCount { get; private set; }
         public int HudButtonTickSoundCount { get; private set; }
+        public int NormalJumpTakeoffSoundCount { get; private set; }
+        public int GuardBreakShankCount { get; private set; }
+        public int SpikeWhiffSoundCount { get; private set; }
+        public int SecondaryGroundBounceCount { get; private set; }
+        public int SlowMoDropSoundCount { get; private set; }
+        public int AnimeImpactFlashCount { get; private set; }
         public AudioClip LastPlayedSpikeClip { get; private set; }
         public float LastPlayedSfxPitch { get; private set; } = 1f;
         public float LastPlayedSfxFinalGain { get; private set; }
@@ -797,6 +878,10 @@ namespace Presentation.Feedback
         public AudioClip MatchVictoryClip => matchVictoryClip;
         public AudioClip MatchDefeatClip => matchDefeatClip;
         public AudioClip HudButtonTickClip => hudButtonTickClip;
+        public AudioClip NormalJumpTakeoffClip => normalJumpTakeoffClip;
+        public AudioClip GuardBreakShankClip => guardBreakShankClip;
+        public AudioClip SpikeWhiffWhooshClip => spikeWhiffWhooshClip;
+        public AudioClip SlowMoDropClip => slowMoDropClip;
         public bool IsAudioPausedByTimeScale => isAudioPausedByTimeScale;
         public bool HasBoundTable => boundTable != null;
         public bool ProceduralAudioReady =>
@@ -815,7 +900,11 @@ namespace Presentation.Feedback
             whistleClip != null &&
             pointCheerClip != null &&
             matchVictoryClip != null &&
-            matchDefeatClip != null;
+            matchDefeatClip != null &&
+            normalJumpTakeoffClip != null &&
+            guardBreakShankClip != null &&
+            spikeWhiffWhooshClip != null &&
+            slowMoDropClip != null;
         public float SpikeVolume => spikeVolume;
         public float BumpVolume => bumpVolume;
         public float GroundImpactVolume => groundImpactVolume;
@@ -1088,6 +1177,64 @@ namespace Presentation.Feedback
             cachedIronSphereSprite.name = IronSphereSpriteName;
             cachedIronSphereSprite.hideFlags = HideFlags.HideAndDontSave;
             return cachedIronSphereSprite;
+        }
+
+        public static bool TryGetActiveBallSquashStretch(out Vector2 scaleMultiplier, out float rotationDeg)
+        {
+            BallFeedbackPresenter inst = Instance;
+            if (inst != null && inst.isBallSquashStretchActive)
+            {
+                scaleMultiplier = inst.currentBallSquashStretchScale;
+                rotationDeg = inst.ballSquashStretchRotationDeg;
+                return true;
+            }
+
+            scaleMultiplier = Vector2.one;
+            rotationDeg = 0f;
+            return false;
+        }
+
+        private void TriggerBallSquashStretch(Vector2 peakScale, float rotationDeg, float durationSeconds)
+        {
+            if (durationSeconds <= 0.0001f)
+            {
+                ClearBallSquashStretch();
+                return;
+            }
+
+            isBallSquashStretchActive = true;
+            ballSquashStretchElapsed = 0f;
+            ballSquashStretchDuration = durationSeconds;
+            ballSquashStretchPeakScale = peakScale;
+            ballSquashStretchRotationDeg = rotationDeg;
+            currentBallSquashStretchScale = peakScale;
+        }
+
+        private void UpdateBallSquashStretch(float dt)
+        {
+            if (!isBallSquashStretchActive) return;
+
+            ballSquashStretchElapsed += dt;
+            if (ballSquashStretchDuration <= 0.0001f || ballSquashStretchElapsed >= ballSquashStretchDuration)
+            {
+                ClearBallSquashStretch();
+                return;
+            }
+
+            float t = Mathf.Clamp01(ballSquashStretchElapsed / ballSquashStretchDuration);
+            float inv = 1f - t;
+            float cubicEase = inv * inv * inv;
+            currentBallSquashStretchScale = Vector2.LerpUnclamped(Vector2.one, ballSquashStretchPeakScale, cubicEase);
+        }
+
+        private void ClearBallSquashStretch()
+        {
+            isBallSquashStretchActive = false;
+            ballSquashStretchElapsed = 0f;
+            ballSquashStretchDuration = 0f;
+            ballSquashStretchPeakScale = Vector2.one;
+            ballSquashStretchRotationDeg = 0f;
+            currentBallSquashStretchScale = Vector2.one;
         }
 
         private void Awake()
@@ -1366,6 +1513,7 @@ namespace Presentation.Feedback
         {
             Instance = this;
             useGUILayout = false;
+            attemptedLazyCameraFollowLookup = false;
             hasSyncedAttackServeConfigFromCppRam = false;
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigChanged;
             SpikeNativeBridge.OnAttackServeConfigRamChanged += HandleExternalAttackServeConfigChanged;
@@ -1408,6 +1556,7 @@ namespace Presentation.Feedback
             }
             isAudioPausedByTimeScale = false;
             wasBgmPausedByTimeScale = false;
+            ClearBallSquashStretch();
             Array.Clear(pausedPolyphonicChannels, 0, pausedPolyphonicChannels.Length);
             if (!Application.isPlaying) return;
             if (boundTable != null)
@@ -1449,6 +1598,10 @@ namespace Presentation.Feedback
             {
                 DestroyOwned(jumpSqueakBoomClip);
             }
+            DestroyOwned(normalJumpTakeoffClip);
+            DestroyOwned(guardBreakShankClip);
+            DestroyOwned(spikeWhiffWhooshClip);
+            DestroyOwned(slowMoDropClip);
             DestroyOwned(arenaBgmClip);
             DestroyOwned(feedbackMaterial);
             DestroyOwned(strikeSpriteMaterial);
@@ -1460,6 +1613,14 @@ namespace Presentation.Feedback
             DestroyOwned(flightSonicRingTexture);
             DestroyOwned(powerClimaxRingSprite);
             DestroyOwned(powerClimaxRingTexture);
+            if (animeImpactFlashTransform != null)
+            {
+                DestroyOwned(animeImpactFlashTransform.gameObject);
+            }
+            DestroyOwned(animeImpactFlashSprite);
+            DestroyOwned(animeImpactFlashTexture);
+            DestroyOwned(impactSmokePuffSprite);
+            DestroyOwned(impactSmokePuffTexture);
             DestroyOwned(softPuffParticleMaterial);
             DestroyOwned(softPuffParticleTexture);
             DestroyOwned(spikeAssistHollowRingSprite);
@@ -1720,6 +1881,11 @@ namespace Presentation.Feedback
                 UpdateStrikeExplosionsAndFlightRings(Time.deltaTime);
             }
 
+            if (isBallSquashStretchActive)
+            {
+                UpdateBallSquashStretch(Time.deltaTime);
+            }
+
             if (isAttackServePreviewActive)
             {
                 if (isAttackServeAtMaxApex)
@@ -1950,13 +2116,47 @@ namespace Presentation.Feedback
                 }
             }
 
-            if (hasPreviousBall && IsGroundImpactTransition(previousBall, ball, maxTouchEndedThisTick,
-                    CourtGeometry.FloorY))
+            bool primaryGroundImpactThisTick = hasPreviousBall && IsGroundImpactTransition(previousBall, ball, maxTouchEndedThisTick,
+                    CourtGeometry.FloorY);
+            if (primaryGroundImpactThisTick)
             {
                 isHighSpeedServeFlight = false;
                 DisarmStrikeFlightSonicTracking();
                 EmitGroundImpact(ball, tick);
             }
+
+            if (!ball.hasBallGameplayState || ball.stateFrame <= 0)
+            {
+                deadBallWasAirborneAboveFloor = false;
+                deadBallSecondaryBounceCount = 0;
+            }
+            else if (!primaryGroundImpactThisTick)
+            {
+                float floorSimY = CourtGeometry.FloorY;
+                if (ball.posY > floorSimY + DeadBallAirborneResetHeightAboveFloorPx)
+                {
+                    deadBallWasAirborneAboveFloor = true;
+                }
+                else if (deadBallWasAirborneAboveFloor && ball.posY <= floorSimY + DeadBallBounceContactHeightAboveFloorPx)
+                {
+                    deadBallWasAirborneAboveFloor = false;
+                    if (deadBallSecondaryBounceCount < MaxSecondaryDeadBallBounces)
+                    {
+                        deadBallSecondaryBounceCount++;
+                        EmitSecondaryDeadBallFloorBounce(ball, deadBallSecondaryBounceCount);
+                    }
+                }
+            }
+
+            int currentSlowMoFrames = boundTable != null ? boundTable.SlowMoFramesRemaining : 0;
+            if (prevSlowMoFramesRemaining == 0 && currentSlowMoFrames > 0)
+            {
+                if (PlayPolyphonicSfx(slowMoDropClip, slowMoDropVolume, 1.0f, allowPitchVariation: false))
+                {
+                    SlowMoDropSoundCount++;
+                }
+            }
+            prevSlowMoFramesRemaining = currentSlowMoFrames;
 
             if (serveOrReset || teleported)
             {
@@ -2413,7 +2613,22 @@ namespace Presentation.Feedback
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
                             if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
                             ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
-                            if (PlayOneShot(bumpClip, bumpVolume))
+                            bool isLowStaminaBump = table != null &&
+                                                    table.GetCharacterStaminaPercent(entityId) < GuardBreakStaminaThresholdPercent;
+                            bool isShankLanding = currentBall.landingX < CourtGeometry.Left9mX ||
+                                                  currentBall.landingX > CourtGeometry.Right9mX;
+                            if (isLowStaminaBump && isShankLanding)
+                            {
+                                AudioClip shankClip = guardBreakShankClip != null ? guardBreakShankClip : bumpClip;
+                                if (PlayPolyphonicSfx(shankClip, guardBreakShankVolume, 1.0f, allowPitchVariation: true))
+                                {
+                                    BumpSoundCount++;
+                                    bumpSoundCountsByEntity[entityId]++;
+                                }
+                                GuardBreakShankCount++;
+                                EmitGuardBreakShatterVfx(character, currentBall);
+                            }
+                            else if (PlayOneShot(bumpClip, bumpVolume))
                             {
                                 BumpSoundCount++;
                                 bumpSoundCountsByEntity[entityId]++;
@@ -2481,6 +2696,13 @@ namespace Presentation.Feedback
                         else
                         {
                             spikeWhiffed = true;
+                            float whiffPitch = state == SimActionState.SpikeLight
+                                ? 1.08f
+                                : (state == SimActionState.SpikeMedium ? 1.00f : 0.92f);
+                            if (PlayPolyphonicSfx(spikeWhiffWhooshClip, spikeWhiffVolume, whiffPitch, allowPitchVariation: true))
+                            {
+                                SpikeWhiffSoundCount++;
+                            }
                         }
                     }
                 }
@@ -2602,6 +2824,7 @@ namespace Presentation.Feedback
             float jumpStat = ResolveCharacterJumpStat(character.entityId);
             if (jumpStat < BoomJumpMinJumpStatThreshold)
             {
+                EmitCharacterNormalJumpTakeoff(character);
                 return;
             }
 
@@ -2787,6 +3010,24 @@ namespace Presentation.Feedback
             }
             spikeLightningEndWorldPos = spikeOriginWorldPos + initialFlashDir * SpikeContactFlashLengthMeters;
 
+            // 1-Beat subtle directional camera punch strictly on real Spike ball contact (never on whiffs)
+            float punchIntensity = activeSpikeTier == 1 ? 0.48f : (activeSpikeTier == 2 ? 0.75f : 1.00f);
+            GetCachedCameraFollow()?.TriggerSpikeHitScreenPunch(new Vector2(initialFlashDir.x, initialFlashDir.y), punchIntensity);
+
+            // Velocity-aligned ball stretch on Spike contact (decaying back to 1x1 over 0.085s via cubic 1-t ease)
+            Vector2 spikePeakStretch = activeSpikeTier == 1
+                ? new Vector2(1.20f, 0.84f)
+                : (activeSpikeTier == 2 ? new Vector2(1.26f, 0.79f) : new Vector2(1.34f, 0.74f));
+            float spikeStretchAngleDeg = Mathf.Atan2(initialFlashDir.y, initialFlashDir.x) * Mathf.Rad2Deg;
+            TriggerBallSquashStretch(spikePeakStretch, spikeStretchAngleDeg, SpikeBallStretchDurationSeconds);
+
+            // 2-Frame high-contrast dark-rimmed anime impact flash on Tier 3 SpikeStrong/Spike (1.0x) and Tier 2 SpikeMedium (0.65x)
+            if (activeSpikeTier >= 2)
+            {
+                float flashScaleMul = activeSpikeTier >= 3 ? 1.00f : 0.65f;
+                TriggerAnimeImpactFlash(burstPos + initialFlashDir * 0.06f, spikeStretchAngleDeg, flashScaleMul);
+            }
+
             if (spikeLaserBeam != null)
             {
                 Gradient beamGrad = activeSpikeTier == 1
@@ -2829,6 +3070,14 @@ namespace Presentation.Feedback
                     isSpikeAction: true,
                     hasValidCharacter: true,
                     precomputedSpeedKmh: displayedSpeedKmh);
+                strikeExplosionTriggeredThisTick = true;
+            }
+            if (state == SimActionState.Spike ||
+                state == SimActionState.SpikeLight ||
+                state == SimActionState.SpikeMedium ||
+                state == SimActionState.SpikeStrong)
+            {
+                EmitMidAirSpikeSmokePuffs(burstPos, initialFlashDir, state);
                 strikeExplosionTriggeredThisTick = true;
             }
             float realityMult = Mathf.Max(0.01f, SpikeNativeBridge.GetMultiplierReality());
@@ -2919,12 +3168,18 @@ namespace Presentation.Feedback
             Vector3 center = SimulationEntityReader.AnchorWorld(ball);
             Vector3 contact = new Vector3(center.x, CourtGeometry.ToWorldY(CourtGeometry.FloorY), center.z);
             LastImpactWorldPosition = contact;
+            deadBallWasAirborneAboveFloor = false;
+            deadBallSecondaryBounceCount = 0;
 
             // 100% spawn rate on every ball ground impact:
             // Spawn the smooth perspective-flattened glowing white + cyan-halo elliptical shockwave rings
             // AND always (100% probability) rotate the screen (Camera.main) & scene objects proportionally to ball speed:
             // TiltAngleDegrees = 10.0 deg * (speedKmh / 100.0 km/h)
             bool isJumpSpikeOrSpikeLanding = activeSpikeTier > 0 || hadSlowMoDuringCurrentFlight;
+            Vector2 floorPeakSquash = isJumpSpikeOrSpikeLanding
+                ? new Vector2(1.26f, 0.76f)
+                : new Vector2(1.12f, 0.89f);
+            TriggerBallSquashStretch(floorPeakSquash, 0f, FloorBallSquashDurationSeconds);
             activeGroundSonicMaxRadius = Mathf.Max(groundSonicWaveMaxRadius, jumpSpikeGroundSonicWaveMaxRadius);
             groundSonicWaveTimer = groundSonicWaveDuration;
             groundCrossRingTimer = groundSonicWaveDuration;
@@ -2980,6 +3235,7 @@ namespace Presentation.Feedback
             LastSpikeImpactKmh = Mathf.RoundToInt(speedKmhForTilt);
 
             UpdateOverlayVisuals(0f);
+            EmitFloorImpactSmokePuffs(contact, isJumpSpikeOrSpikeLanding, speedKmhForTilt);
 
             if (impactParticles != null)
             {
@@ -3424,6 +3680,160 @@ namespace Presentation.Feedback
             matchDefeatClip = CreateMatchDefeatResolveClip("P04_Match_Defeat");
             hudButtonTickClip = CreateHudButtonTickClip("P04_HudButton_Tick");
             jumpSqueakBoomClip = LoadOrCreateBoomJumpClip("BoomJump");
+            normalJumpTakeoffClip = CreateNormalJumpTakeoffClip("P04_Character_NormalJumpTakeoff");
+            guardBreakShankClip = CreateGuardBreakShankClip("P04_Stamina_GuardBreakShank");
+            spikeWhiffWhooshClip = CreateSpikeWhiffWhooshClip("P04_Spike_WhiffWhoosh");
+            slowMoDropClip = CreateSlowMoSubBassDropClip("P04_SlowMo_SubBassDrop");
+        }
+
+        private static AudioClip CreateNormalJumpTakeoffClip(string clipName)
+        {
+            // ~0.095s crisp rubber sneaker court-squeak chirp (1.7kHz -> 2.4kHz) mixed with warm wood-floor push-off thud (140Hz -> 70Hz)
+            const float duration = 0.095f;
+            int count = Mathf.CeilToInt(duration * SfxSynthesisSampleRate);
+            var samples = new float[count];
+            var rng = new System.Random(7411);
+            float squeakPhase = 0f;
+            float thudPhase = 0f;
+            float lpNoise = 0f;
+            float invRate = 1f / SfxSynthesisSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+
+                float squeak = 0f;
+                if (t < 0.062f)
+                {
+                    float st = t / 0.062f;
+                    float chirpFreq = Mathf.Lerp(1700f, 2400f, Mathf.Sin(st * Mathf.PI * 0.85f));
+                    squeakPhase += 2f * Mathf.PI * chirpFreq * invRate;
+                    float chirpEnv = Mathf.Sin(st * Mathf.PI) * Mathf.Exp(-st * 1.15f);
+                    squeak = (Mathf.Sin(squeakPhase) * 0.76f + Mathf.Sin(squeakPhase * 2.0f) * 0.24f) * chirpEnv * 0.34f;
+                }
+
+                float thudFreq = Mathf.Lerp(140f, 70f, Mathf.Clamp01(t / 0.078f));
+                thudPhase += 2f * Mathf.PI * thudFreq * invRate;
+                float thudEnv = Mathf.Exp(-t * 28f);
+                float woodThud = (Mathf.Sin(thudPhase) * 0.82f + Mathf.Sin(thudPhase * 1.85f) * 0.18f) * thudEnv * 0.64f;
+
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lpNoise += (raw - lpNoise) * 0.26f;
+                float soleScuff = (raw - lpNoise) * Mathf.Exp(-t * 58f) * 0.18f;
+
+                samples[i] = squeak + woodThud + soleScuff;
+            }
+
+            return FinalizeGameplaySfxClip(clipName, samples, SfxSynthesisSampleRate, 0.74f);
+        }
+
+        private static AudioClip CreateGuardBreakShankClip(string clipName)
+        {
+            // ~0.19s punchy low-mid impact crack + metallic/glassy guard-shatter overtone (920Hz -> 310Hz) + heavy sub-thud
+            const float duration = 0.19f;
+            int count = Mathf.CeilToInt(duration * SfxSynthesisSampleRate);
+            var samples = new float[count];
+            var rng = new System.Random(7523);
+            float subPhase = 0f;
+            float shatterPhaseA = 0f;
+            float shatterPhaseB = 0f;
+            float lpNoise = 0f;
+            float bpNoise = 0f;
+            float invRate = 1f / SfxSynthesisSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+
+                float subFreq = Mathf.Lerp(195f, 64f, Mathf.Clamp01(t / 0.11f));
+                subPhase += 2f * Mathf.PI * subFreq * invRate;
+                float subThud = Mathf.Sin(subPhase) * Mathf.Exp(-t * 17f) * 0.72f;
+
+                float shFreqA = Mathf.Lerp(920f, 310f, Mathf.Clamp01(t / 0.145f));
+                float shFreqB = shFreqA * 1.618f;
+                shatterPhaseA += 2f * Mathf.PI * shFreqA * invRate;
+                shatterPhaseB += 2f * Mathf.PI * shFreqB * invRate;
+                float shatterEnv = Mathf.Exp(-t * 21f);
+                float shatterOvertone = (Mathf.Sin(shatterPhaseA) * 0.62f +
+                                         Mathf.Sin(shatterPhaseB) * 0.38f +
+                                         Mathf.Sin(shatterPhaseA * 2.73f) * 0.24f) * shatterEnv * 0.56f;
+
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lpNoise += (raw - lpNoise) * 0.22f;
+                bpNoise += ((raw - lpNoise) - bpNoise) * 0.48f;
+                float crackBurst = bpNoise * Mathf.Exp(-t * 48f) * 0.66f;
+
+                samples[i] = (float)Math.Tanh((subThud + shatterOvertone + crackBurst) * 1.45f);
+            }
+
+            return FinalizeGameplaySfxClip(clipName, samples, SfxSynthesisSampleRate, 0.82f);
+        }
+
+        private static AudioClip CreateSpikeWhiffWhooshClip(string clipName)
+        {
+            // ~0.095s smooth band-limited air-cut whoosh envelope sweeping 650Hz -> 240Hz
+            const float duration = 0.095f;
+            int count = Mathf.CeilToInt(duration * SfxSynthesisSampleRate);
+            var samples = new float[count];
+            var rng = new System.Random(7639);
+            float tonePhase = 0f;
+            float lpLow = 0f;
+            float lpHigh = 0f;
+            float invRate = 1f / SfxSynthesisSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+                float u = Mathf.Clamp01(t / duration);
+                float whooshEnv = Mathf.Sin(u * Mathf.PI) * Mathf.Pow(1f - u * 0.45f, 1.3f);
+
+                float sweepHz = Mathf.Lerp(650f, 240f, u * u * (3f - 2f * u));
+                tonePhase += 2f * Mathf.PI * sweepHz * invRate;
+                float airBody = Mathf.Sin(tonePhase) * 0.24f;
+
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float cutHigh = Mathf.Clamp01(2f * Mathf.PI * (sweepHz * 1.65f) * invRate);
+                float cutLow = Mathf.Clamp01(2f * Mathf.PI * (sweepHz * 0.55f) * invRate);
+                lpHigh += (raw - lpHigh) * cutHigh;
+                lpLow += (lpHigh - lpLow) * cutLow;
+                float bandAir = (lpHigh - lpLow) * 1.35f;
+
+                samples[i] = (bandAir + airBody) * whooshEnv;
+            }
+
+            return FinalizeGameplaySfxClip(clipName, samples, SfxSynthesisSampleRate, 0.68f);
+        }
+
+        private static AudioClip CreateSlowMoSubBassDropClip(string clipName)
+        {
+            // ~0.14s clean sub-bass pitch drop (135Hz -> 42Hz) + soft air inhale
+            const float duration = 0.14f;
+            int count = Mathf.CeilToInt(duration * SfxSynthesisSampleRate);
+            var samples = new float[count];
+            var rng = new System.Random(7747);
+            float subPhase = 0f;
+            float airLp = 0f;
+            float invRate = 1f / SfxSynthesisSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+                float u = Mathf.Clamp01(t / duration);
+
+                float subFreq = Mathf.Lerp(42f, 135f, Mathf.Exp(-t * 21f));
+                subPhase += 2f * Mathf.PI * subFreq * invRate;
+                float subEnv = Mathf.Sin(Mathf.Min(1f, t / 0.012f) * Mathf.PI * 0.5f) * Mathf.Exp(-t * 9.5f);
+                float subWave = (Mathf.Sin(subPhase) * 0.86f + Mathf.Sin(subPhase * 2f) * 0.14f) * subEnv * 0.82f;
+
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                airLp += (raw - airLp) * 0.14f;
+                float inhaleEnv = Mathf.Sin(u * Mathf.PI) * 0.22f;
+                float softInhale = airLp * inhaleEnv;
+
+                samples[i] = subWave + softInhale;
+            }
+
+            return FinalizeGameplaySfxClip(clipName, samples, SfxSynthesisSampleRate, 0.78f);
         }
 
         private static AudioClip FinalizeGameplaySfxClip(string clipName, float[] samples, int sampleRate, float peakTarget)
@@ -4537,6 +4947,30 @@ namespace Presentation.Feedback
             }
         }
 
+        private Presentation.CameraSystem.CameraFollow GetCachedCameraFollow()
+        {
+            if (cachedMainCameraFollow != null)
+            {
+                return cachedMainCameraFollow;
+            }
+            if (!Application.isPlaying)
+            {
+                return null;
+            }
+
+            Camera mainCam = GetCachedMainCamera();
+            if (mainCam != null)
+            {
+                cachedMainCameraFollow = mainCam.GetComponent<Presentation.CameraSystem.CameraFollow>();
+            }
+            if (cachedMainCameraFollow == null && !attemptedLazyCameraFollowLookup)
+            {
+                attemptedLazyCameraFollowLookup = true;
+                cachedMainCameraFollow = UnityEngine.Object.FindAnyObjectByType<Presentation.CameraSystem.CameraFollow>(FindObjectsInactive.Include);
+            }
+            return cachedMainCameraFollow;
+        }
+
         private Camera GetCachedMainCamera()
         {
             if (cachedMainCamera != null && cachedMainCamera.isActiveAndEnabled)
@@ -4617,6 +5051,7 @@ namespace Presentation.Feedback
             cachedTiltableCameras = camList.ToArray();
 
             cachedMainCameraFollow = null;
+            attemptedLazyCameraFollowLookup = false;
             Camera mainCam = GetCachedMainCamera();
             if (mainCam != null)
             {
@@ -5117,6 +5552,7 @@ namespace Presentation.Feedback
             HideAttackServeTrajectoryPreviewDots();
             HideSpikeAssistTargetRing();
             DisableAllStrikeExplosionsAndFlightRings();
+            ClearBallSquashStretch();
             ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
         }
 
@@ -6199,6 +6635,10 @@ namespace Presentation.Feedback
             ClearTrail();
             StopAudio();
             DisableOverlayVisuals();
+            ClearBallSquashStretch();
+            deadBallWasAirborneAboveFloor = false;
+            deadBallSecondaryBounceCount = 0;
+            prevSlowMoFramesRemaining = 0;
             if (impactParticles != null)
                 impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (!resetHistory) return;
@@ -6515,6 +6955,64 @@ namespace Presentation.Feedback
                 resolvedOrderBase + 7,
                 out powerClimaxRingTransform);
             powerClimaxRingElapsed = -1f;
+
+            if (animeImpactFlashSprite == null)
+            {
+                animeImpactFlashSprite = CreateAnimeImpactFlashSprite();
+            }
+            animeImpactFlashRenderer = GetOrCreatePooledStrikeSpriteRenderer(
+                strikeExplosionWorldRootTransform,
+                "P04_AnimeImpactFlash",
+                animeImpactFlashSprite,
+                sharedSpriteMat,
+                resolvedLayerId,
+                resolvedOrderBase + 8,
+                out animeImpactFlashTransform);
+            if (animeImpactFlashTransform != null)
+            {
+                animeImpactFlashTransform.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            }
+            animeImpactFlashElapsed = -1f;
+            animeImpactFlashScaleMul = 1f;
+
+            if (impactSmokePuffSprite == null)
+            {
+                impactSmokePuffSprite = CreateStylizedAnimeSmokePuffSprite();
+            }
+            if (impactSmokePuffPoolRoot == null)
+            {
+                Transform existingSmokePool = strikeExplosionWorldRootTransform.Find("P04_ImpactSmokePuffPool");
+                GameObject smokePoolObj = existingSmokePool != null
+                    ? existingSmokePool.gameObject
+                    : new GameObject("P04_ImpactSmokePuffPool");
+                if ((gameObject.hideFlags & HideFlags.HideAndDontSave) != 0)
+                {
+                    smokePoolObj.hideFlags = gameObject.hideFlags;
+                }
+                impactSmokePuffPoolRoot = smokePoolObj.transform;
+                impactSmokePuffPoolRoot.SetParent(strikeExplosionWorldRootTransform, false);
+                impactSmokePuffPoolRoot.localPosition = Vector3.zero;
+                impactSmokePuffPoolRoot.localRotation = Quaternion.identity;
+                impactSmokePuffPoolRoot.localScale = Vector3.one;
+            }
+            for (int i = 0; i < ImpactSmokePuffPoolSize; i++)
+            {
+                SpriteRenderer smokeSr = GetOrCreatePooledStrikeSpriteRenderer(
+                    impactSmokePuffPoolRoot,
+                    "P04_ImpactSmokePuff_" + i,
+                    impactSmokePuffSprite,
+                    sharedSpriteMat,
+                    resolvedLayerId,
+                    resolvedOrderBase + 4,
+                    out Transform smokeTr);
+                impactSmokePuffs[i] = new ImpactSmokePuffEntry
+                {
+                    transform = smokeTr,
+                    renderer = smokeSr,
+                    active = false
+                };
+            }
+            activeImpactSmokePuffCount = 0;
 
             EnsureAmbientCourtAndCelebrationParticlePools(strikeExplosionWorldRootTransform, resolvedLayerId, resolvedOrderBase);
         }
@@ -6998,6 +7496,8 @@ namespace Presentation.Feedback
         private bool HasActiveStrikeExplosionOrFlightRing()
         {
             if (powerClimaxRingElapsed >= 0f) return true;
+            if (animeImpactFlashElapsed >= 0f) return true;
+            if (activeImpactSmokePuffCount > 0) return true;
             for (int i = 0; i < HandStrikeExplosionPoolSize; i++)
             {
                 if (handExplosionActive[i]) return true;
@@ -7017,6 +7517,12 @@ namespace Presentation.Feedback
                 EvaluatePowerClimaxFlashRing();
             }
 
+            if (animeImpactFlashElapsed >= 0f)
+            {
+                animeImpactFlashElapsed += dt;
+                EvaluateAnimeImpactFlash();
+            }
+
             for (int i = 0; i < HandStrikeExplosionPoolSize; i++)
             {
                 if (!handExplosionActive[i]) continue;
@@ -7029,6 +7535,15 @@ namespace Presentation.Feedback
                 if (!flightSonicRingActive[i]) continue;
                 flightSonicRingElapsed[i] += dt;
                 EvaluateFlightSonicRingEntry(i);
+            }
+
+            if (activeImpactSmokePuffCount > 0)
+            {
+                for (int i = 0; i < ImpactSmokePuffPoolSize; i++)
+                {
+                    if (!impactSmokePuffs[i].active) continue;
+                    AdvanceAndEvaluateImpactSmokePuffEntry(i, dt);
+                }
             }
         }
 
@@ -7144,6 +7659,8 @@ namespace Presentation.Feedback
             DisarmStrikeFlightSonicTracking();
             powerClimaxRingElapsed = -1f;
             if (powerClimaxRingRenderer != null) powerClimaxRingRenderer.enabled = false;
+            animeImpactFlashElapsed = -1f;
+            if (animeImpactFlashRenderer != null) animeImpactFlashRenderer.enabled = false;
             for (int i = 0; i < HandStrikeExplosionPoolSize; i++)
             {
                 handExplosionActive[i] = false;
@@ -7157,6 +7674,431 @@ namespace Presentation.Feedback
                 flightSonicRingElapsed[i] = 0f;
                 if (flightSonicRingRenderers[i] != null) flightSonicRingRenderers[i].enabled = false;
             }
+            activeImpactSmokePuffCount = 0;
+            for (int i = 0; i < ImpactSmokePuffPoolSize; i++)
+            {
+                impactSmokePuffs[i].active = false;
+                impactSmokePuffs[i].elapsed = 0f;
+                if (impactSmokePuffs[i].renderer != null)
+                {
+                    impactSmokePuffs[i].renderer.enabled = false;
+                }
+            }
+        }
+
+        private float NextImpactSmokeUnit01()
+        {
+            impactSmokeDeterministicCounter++;
+            uint h = (uint)lastProcessedTick * 747796405u + impactSmokeDeterministicCounter * 2891336453u + 1013904223u;
+            h ^= h >> 16;
+            h *= 2246822519u;
+            h ^= h >> 13;
+            return (h & 0xFFFFu) * (1f / 65535f);
+        }
+
+        private void EmitMidAirSpikeSmokePuffs(Vector3 burstPos, Vector3 initialFlashDir, SimActionState state)
+        {
+            if (!Application.isPlaying && strikeExplosionWorldRootTransform == null)
+            {
+                return;
+            }
+            if (strikeExplosionWorldRootTransform == null || impactSmokePuffs[0].renderer == null)
+            {
+                int sortingLayerId = trail != null ? trail.sortingLayerID : 0;
+                int baseOrder = trail != null ? trail.sortingOrder : 1;
+                EnsureStrikeExplosionAndFlightRingPools(sortingLayerId, baseOrder);
+            }
+
+            int tier = state == SimActionState.SpikeLight
+                ? 1
+                : (state == SimActionState.SpikeMedium ? 2 : 3);
+            int totalCount = tier == 1
+                ? SpikeLightMidAirSmokePuffCount
+                : (tier == 2 ? SpikeMediumMidAirSmokePuffCount : SpikeStrongMidAirSmokePuffCount);
+            int backBlastCount = tier >= 3 ? 3 : 2;
+            int coneVaporCount = totalCount - backBlastCount;
+            float tierScale = tier == 1
+                ? SpikeLightSmokeScaleMultiplier
+                : (tier == 2 ? SpikeMediumSmokeScaleMultiplier : SpikeStrongSmokeScaleMultiplier);
+
+            Vector2 forwardDir = new Vector2(initialFlashDir.x, initialFlashDir.y);
+            if (forwardDir.sqrMagnitude < 0.0001f)
+            {
+                forwardDir = new Vector2(spikeDirectionSign * 0.85f, -0.52f).normalized;
+            }
+            else
+            {
+                forwardDir.Normalize();
+            }
+            float baseForwardDeg = Mathf.Atan2(forwardDir.y, forwardDir.x) * Mathf.Rad2Deg;
+
+            // Warm anime vapor ivory tint with subtle tier accent, alpha 0.88 -> 0.0
+            Color smokeColor = tier == 1
+                ? new Color(0.945f, 0.988f, 1.000f, 0.88f)
+                : (tier == 2
+                    ? new Color(0.996f, 0.988f, 0.961f, 0.88f)
+                    : new Color(1.000f, 0.976f, 0.929f, 0.88f));
+
+            Vector2 origin2D = new Vector2(burstPos.x, burstPos.y);
+
+            // 1) 2-3 fast back-blast / radial puffs bursting perpendicular & slightly behind -initialFlashDir
+            for (int i = 0; i < backBlastCount; i++)
+            {
+                float u0 = NextImpactSmokeUnit01();
+                float u1 = NextImpactSmokeUnit01();
+                float u2 = NextImpactSmokeUnit01();
+                float relDeg;
+                if (backBlastCount == 2)
+                {
+                    float sign = i == 0 ? 1f : -1f;
+                    relDeg = sign * Mathf.Lerp(112f, 148f, u0);
+                }
+                else
+                {
+                    relDeg = i == 0
+                        ? Mathf.Lerp(108f, 138f, u0)
+                        : (i == 1 ? -Mathf.Lerp(108f, 138f, u0) : Mathf.Lerp(164f, 196f, u0));
+                }
+
+                float rad = (baseForwardDeg + relDeg) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+                float speed = Mathf.Lerp(2.4f, 4.8f, u1) * Mathf.Lerp(0.92f, 1.12f, (tier - 1) * 0.5f);
+                float drag = Mathf.Lerp(7.2f, 7.9f, u2);
+                float startScale = Mathf.Lerp(0.24f, 0.34f, u0) * tierScale;
+                float endScale = Mathf.Lerp(0.68f, 1.02f, u1) * tierScale;
+                float duration = Mathf.Lerp(0.24f, 0.34f, u2);
+                float angVel = ((i & 1) == 0 ? 1f : -1f) * Mathf.Lerp(105f, 175f, u1);
+                float startAngle = u0 * 360f;
+
+                SpawnImpactSmokePuff(
+                    origin2D + dir * 0.05f,
+                    dir * speed,
+                    drag,
+                    startAngle,
+                    angVel,
+                    duration,
+                    startScale,
+                    endScale,
+                    smokeColor);
+            }
+
+            // 2) 3-6 shock-ring vapor puffs fanning along the strike cone (+-35..+-115 deg from initialFlashDir)
+            for (int i = 0; i < coneVaporCount; i++)
+            {
+                float u0 = NextImpactSmokeUnit01();
+                float u1 = NextImpactSmokeUnit01();
+                float u2 = NextImpactSmokeUnit01();
+                float sideSign = (i & 1) == 0 ? 1f : -1f;
+                int pairIdx = i >> 1;
+                int pairMax = Mathf.Max(1, (coneVaporCount + 1) >> 1);
+                float bandT = pairMax > 1 ? pairIdx / (float)(pairMax - 1) : 0.5f;
+                float coneAbsDeg = Mathf.Clamp(Mathf.Lerp(38f, 108f, bandT) + Mathf.Lerp(-8f, 8f, u0), 35f, 115f);
+                float rad = (baseForwardDeg + sideSign * coneAbsDeg) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+
+                float speed = Mathf.Lerp(2.2f, 4.5f, u1) * Mathf.Lerp(0.90f, 1.15f, (tier - 1) * 0.5f);
+                float drag = Mathf.Lerp(7.1f, 7.8f, u2);
+                float startScale = Mathf.Lerp(0.22f, 0.34f, u0) * tierScale;
+                float endScale = Mathf.Lerp(0.62f, 1.05f, u1) * tierScale;
+                float duration = Mathf.Lerp(0.25f, 0.36f, u2);
+                float angVel = -sideSign * Mathf.Lerp(90f, 180f, u0);
+                float startAngle = u1 * 360f;
+
+                SpawnImpactSmokePuff(
+                    origin2D + dir * 0.07f,
+                    dir * speed,
+                    drag,
+                    startAngle,
+                    angVel,
+                    duration,
+                    startScale,
+                    endScale,
+                    smokeColor);
+            }
+        }
+
+        private void EmitFloorImpactSmokePuffs(Vector3 contact, bool isJumpSpikeOrSpikeLanding, float speedKmhForTilt)
+        {
+            if (!Application.isPlaying && strikeExplosionWorldRootTransform == null)
+            {
+                return;
+            }
+            if (strikeExplosionWorldRootTransform == null || impactSmokePuffs[0].renderer == null)
+            {
+                int sortingLayerId = trail != null ? trail.sortingLayerID : 0;
+                int baseOrder = trail != null ? trail.sortingOrder : 1;
+                EnsureStrikeExplosionAndFlightRingPools(sortingLayerId, baseOrder);
+            }
+
+            bool isHeavySlam = isJumpSpikeOrSpikeLanding || speedKmhForTilt >= HeavyFloorImpactSmokeSpeedThresholdKmh;
+            float forwardSign = Mathf.Abs(spikeDirectionSign) > 0.01f ? Mathf.Sign(spikeDirectionSign) : 1f;
+
+            if (isHeavySlam)
+            {
+                int puffCount = (speedKmhForTilt >= 100f || activeSpikeTier >= 3) ? 10 : 8;
+                int halfCount = puffCount >> 1;
+                // Warm chalk-ivory tint #FAF6EE, alpha 0.85 -> 0
+                Color floorSmokeCol = new Color(0.980f, 0.965f, 0.933f, 0.85f);
+
+                for (int i = 0; i < puffCount; i++)
+                {
+                    float sideSign = i < halfCount ? -1f : 1f;
+                    int sideIdx = i < halfCount ? i : (i - halfCount);
+                    float layerT = halfCount > 1 ? sideIdx / (float)(halfCount - 1) : 0.5f;
+                    float u0 = NextImpactSmokeUnit01();
+                    float u1 = NextImpactSmokeUnit01();
+                    float u2 = NextImpactSmokeUnit01();
+
+                    bool isForwardSkidSide = (sideSign * forwardSign) > 0f;
+                    float forwardBias = isForwardSkidSide ? 1.25f : 1.00f;
+
+                    float vxMag = Mathf.Lerp(1.85f, 4.60f, Mathf.Clamp01(layerT * 0.78f + u0 * 0.22f)) * forwardBias;
+                    float vy = Mathf.Lerp(0.35f, 1.15f, Mathf.Clamp01((1f - layerT) * 0.65f + u1 * 0.35f));
+                    float drag = Mathf.Lerp(5.2f, 5.8f, u2);
+                    float spawnX = contact.x + sideSign * Mathf.Lerp(0.06f, 0.24f, layerT) * forwardBias;
+                    float spawnY = contact.y + Mathf.Lerp(0.06f, 0.17f, u0);
+                    float startScale = Mathf.Lerp(0.24f, 0.30f, u1) * (isForwardSkidSide ? 1.12f : 1.00f);
+                    float endScale = Mathf.Lerp(0.85f, 1.25f, Mathf.Clamp01(layerT * 0.60f + u2 * 0.40f)) *
+                                     (isForwardSkidSide ? 1.18f : 1.00f);
+                    float duration = Mathf.Lerp(0.34f, 0.48f, u1);
+                    float angVel = -sideSign * Mathf.Lerp(95f, 168f, u0);
+
+                    SpawnImpactSmokePuff(
+                        new Vector2(spawnX, spawnY),
+                        new Vector2(sideSign * vxMag, vy),
+                        drag,
+                        u2 * 360f,
+                        angVel,
+                        duration,
+                        startScale,
+                        endScale,
+                        floorSmokeCol);
+                }
+            }
+            else
+            {
+                // Normal non-spike floor drop: 4 subtle compact floor dust puffs
+                Color lightFloorSmokeCol = new Color(0.980f, 0.965f, 0.933f, 0.58f);
+                for (int i = 0; i < 4; i++)
+                {
+                    float sideSign = i < 2 ? -1f : 1f;
+                    int sideIdx = i & 1;
+                    float u0 = NextImpactSmokeUnit01();
+                    float u1 = NextImpactSmokeUnit01();
+                    float vxMag = Mathf.Lerp(1.05f, 1.95f, sideIdx * 0.65f + u0 * 0.35f);
+                    float vy = Mathf.Lerp(0.20f, 0.48f, u1);
+                    float spawnX = contact.x + sideSign * Mathf.Lerp(0.04f, 0.14f, sideIdx);
+                    float spawnY = contact.y + Mathf.Lerp(0.05f, 0.10f, u0);
+                    float angVel = -sideSign * Mathf.Lerp(85f, 135f, u1);
+
+                    SpawnImpactSmokePuff(
+                        new Vector2(spawnX, spawnY),
+                        new Vector2(sideSign * vxMag, vy),
+                        5.5f,
+                        u0 * 360f,
+                        angVel,
+                        0.24f,
+                        0.16f,
+                        0.46f,
+                        lightFloorSmokeCol);
+                }
+            }
+        }
+
+        private void SpawnImpactSmokePuff(
+            Vector2 worldPos,
+            Vector2 velocity,
+            float drag,
+            float initialAngleDeg,
+            float angularVelocityDeg,
+            float duration,
+            float startScale,
+            float endScale,
+            Color baseColor)
+        {
+            int idx = nextImpactSmokePuffCursor;
+            nextImpactSmokePuffCursor = (idx + 1) % ImpactSmokePuffPoolSize;
+
+            ref ImpactSmokePuffEntry entry = ref impactSmokePuffs[idx];
+            if (entry.renderer == null || entry.transform == null)
+            {
+                return;
+            }
+
+            if (!entry.active)
+            {
+                activeImpactSmokePuffCount++;
+            }
+
+            entry.position = worldPos;
+            entry.velocity = velocity;
+            entry.drag = Mathf.Max(0.1f, drag);
+            entry.angleDeg = initialAngleDeg;
+            entry.angularVelocity = angularVelocityDeg;
+            entry.elapsed = 0f;
+            entry.duration = Mathf.Max(0.05f, duration);
+            entry.startScale = Mathf.Max(0.02f, startScale);
+            entry.endScale = Mathf.Max(entry.startScale, endScale);
+            entry.baseColor = baseColor;
+            entry.active = true;
+            ImpactSmokePuffSpawnCount++;
+
+            ApplyImpactSmokePuffVisual(ref entry);
+        }
+
+        private void AdvanceAndEvaluateImpactSmokePuffEntry(int idx, float dt)
+        {
+            ref ImpactSmokePuffEntry entry = ref impactSmokePuffs[idx];
+            if (entry.renderer == null || entry.transform == null)
+            {
+                if (entry.active)
+                {
+                    entry.active = false;
+                    activeImpactSmokePuffCount = Mathf.Max(0, activeImpactSmokePuffCount - 1);
+                }
+                return;
+            }
+
+            entry.elapsed += dt;
+            if (entry.elapsed >= entry.duration)
+            {
+                entry.renderer.enabled = false;
+                entry.active = false;
+                activeImpactSmokePuffCount = Mathf.Max(0, activeImpactSmokePuffCount - 1);
+                return;
+            }
+
+            if (dt > 0f)
+            {
+                float damping = Mathf.Exp(-entry.drag * dt);
+                float stepFactor = entry.drag > 0.001f ? (1f - damping) / entry.drag : dt;
+                entry.position += entry.velocity * stepFactor;
+                entry.velocity *= damping;
+                entry.angleDeg += entry.angularVelocity * dt;
+            }
+
+            ApplyImpactSmokePuffVisual(ref entry);
+        }
+
+        private static void ApplyImpactSmokePuffVisual(ref ImpactSmokePuffEntry entry)
+        {
+            float u = Mathf.Clamp01(entry.elapsed / entry.duration);
+            float inv = 1f - u;
+            float cubicEaseOut = 1f - inv * inv * inv;
+            float scale = Mathf.Lerp(entry.startScale, entry.endScale, cubicEaseOut);
+
+            float fadeT = u <= 0.14f ? 1f : Mathf.Clamp01(1f - (u - 0.14f) / 0.86f);
+            float alpha = entry.baseColor.a * (fadeT * fadeT);
+
+            entry.transform.position = new Vector3(entry.position.x, entry.position.y, 0f);
+            entry.transform.localRotation = Quaternion.Euler(0f, 0f, entry.angleDeg);
+            entry.transform.localScale = new Vector3(scale, scale, 1f);
+            entry.renderer.color = new Color(entry.baseColor.r, entry.baseColor.g, entry.baseColor.b, alpha);
+            entry.renderer.enabled = alpha > 0.004f;
+        }
+
+        private Sprite CreateStylizedAnimeSmokePuffSprite()
+        {
+            const int N = ImpactSmokePuffTextureSize;
+            impactSmokePuffTexture = new Texture2D(N, N, TextureFormat.RGBA32, false)
+            {
+                name = "P04_StylizedAnimeSmokePuffTex",
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            // 5 overlapping round cloud lobes forming a crisp 2D anime smoke/dust silhouette (not a blurry circle)
+            Vector2 c0 = new Vector2(0.00f, 0.04f);
+            Vector2 c1 = new Vector2(-0.34f, 0.16f);
+            Vector2 c2 = new Vector2(0.33f, 0.18f);
+            Vector2 c3 = new Vector2(-0.27f, -0.22f);
+            Vector2 c4 = new Vector2(0.29f, -0.20f);
+            const float r0 = 0.50f;
+            const float r1 = 0.40f;
+            const float r2 = 0.38f;
+            const float r3 = 0.36f;
+            const float r4 = 0.37f;
+
+            Color brightWarmIvory = new Color(1.000f, 0.992f, 0.972f, 1f);
+            Color midCreamWhite = new Color(0.955f, 0.958f, 0.965f, 1f);
+            Color coolGrayBelly = new Color(0.765f, 0.796f, 0.839f, 1f);
+            Color crispRimContour = new Color(0.665f, 0.702f, 0.757f, 1f);
+
+            for (int y = 0; y < N; y++)
+            {
+                float ny = (y - (N - 1) * 0.5f) / (N * 0.5f);
+                for (int x = 0; x < N; x++)
+                {
+                    float nx = (x - (N - 1) * 0.5f) / (N * 0.5f);
+                    Vector2 p = new Vector2(nx, ny);
+
+                    float u0 = Vector2.Distance(p, c0) / r0;
+                    float u1 = Vector2.Distance(p, c1) / r1;
+                    float u2 = Vector2.Distance(p, c2) / r2;
+                    float u3 = Vector2.Distance(p, c3) / r3;
+                    float u4 = Vector2.Distance(p, c4) / r4;
+
+                    float minU = u0;
+                    if (u1 < minU) minU = u1;
+                    if (u2 < minU) minU = u2;
+                    if (u3 < minU) minU = u3;
+                    if (u4 < minU) minU = u4;
+
+                    if (minU >= 1.0f)
+                    {
+                        impactSmokePuffTexture.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    // Crisp 85% -> 100% soft-feathered anime cloud edge
+                    float alpha;
+                    if (minU <= 0.85f)
+                    {
+                        alpha = 1.0f;
+                    }
+                    else
+                    {
+                        float edgeT = Mathf.Clamp01((1.0f - minU) / 0.15f);
+                        alpha = edgeT * edgeT * (3f - 2f * edgeT);
+                    }
+
+                    // Upper-lit anime 2-tone cel volume + subtle cool-gray bottom shading & lobe contour
+                    float domeHeight = Mathf.Clamp01(1.0f - minU * minU);
+                    float lightTerm = Mathf.Clamp01(0.56f + ny * 0.52f + domeHeight * 0.28f);
+                    Color bodyCol;
+                    if (lightTerm >= 0.68f)
+                    {
+                        float hiT = Mathf.Clamp01((lightTerm - 0.68f) / 0.32f);
+                        bodyCol = Color.Lerp(midCreamWhite, brightWarmIvory, hiT);
+                    }
+                    else
+                    {
+                        float lowT = Mathf.Clamp01(lightTerm / 0.68f);
+                        bodyCol = Color.Lerp(coolGrayBelly, midCreamWhite, lowT * lowT * (3f - 2f * lowT));
+                    }
+
+                    // Subtle outer contour shading near 80%..98% radius so puffs read crisply on bright wood floors too
+                    if (minU > 0.78f)
+                    {
+                        float rimT = Mathf.Clamp01((minU - 0.78f) / 0.20f) * 0.34f;
+                        bodyCol = Color.Lerp(bodyCol, crispRimContour, rimT);
+                    }
+
+                    bodyCol.a = alpha;
+                    impactSmokePuffTexture.SetPixel(x, y, bodyCol);
+                }
+            }
+
+            impactSmokePuffTexture.Apply();
+            Sprite sp = Sprite.Create(
+                impactSmokePuffTexture,
+                new Rect(0, 0, N, N),
+                new Vector2(0.5f, 0.5f),
+                N);
+            sp.name = "P04_StylizedAnimeSmokePuffSprite";
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            return sp;
         }
 
         public void TriggerPowerClimaxPresentation(Vector3 strikeWorldPos)
@@ -7186,18 +8128,325 @@ namespace Presentation.Feedback
 
             if (Application.isPlaying)
             {
-                if (cachedMainCameraFollow == null)
+                GetCachedCameraFollow()?.TriggerPowerClimaxImpulse();
+            }
+        }
+
+        private void TriggerAnimeImpactFlash(Vector3 worldPos, float baseAngleDeg, float scaleMul)
+        {
+            if (!Application.isPlaying && strikeExplosionWorldRootTransform == null)
+            {
+                animeImpactFlashElapsed = 0f;
+                animeImpactFlashScaleMul = scaleMul;
+                AnimeImpactFlashCount++;
+                return;
+            }
+
+            if (strikeExplosionWorldRootTransform == null || animeImpactFlashRenderer == null)
+            {
+                int sortingLayerId = trail != null ? trail.sortingLayerID : 0;
+                int baseOrder = trail != null ? trail.sortingOrder : 1;
+                EnsureStrikeExplosionAndFlightRingPools(sortingLayerId, baseOrder);
+            }
+
+            if (animeImpactFlashTransform != null && animeImpactFlashRenderer != null)
+            {
+                strikeDeterministicCounter++;
+                float jitterDeg = ((strikeDeterministicCounter & 3u) - 1.5f) * 9.5f;
+                animeImpactFlashTransform.position = new Vector3(worldPos.x, worldPos.y, 0f);
+                animeImpactFlashTransform.localRotation = Quaternion.Euler(0f, 0f, baseAngleDeg + jitterDeg);
+                animeImpactFlashElapsed = 0f;
+                animeImpactFlashScaleMul = Mathf.Max(0.25f, scaleMul);
+                AnimeImpactFlashCount++;
+                EvaluateAnimeImpactFlash();
+            }
+        }
+
+        private void EvaluateAnimeImpactFlash()
+        {
+            if (animeImpactFlashRenderer == null || animeImpactFlashTransform == null)
+            {
+                animeImpactFlashElapsed = -1f;
+                return;
+            }
+
+            if (animeImpactFlashElapsed < 0f || animeImpactFlashElapsed >= AnimeImpactFlashDurationSeconds)
+            {
+                animeImpactFlashElapsed = -1f;
+                animeImpactFlashRenderer.enabled = false;
+                return;
+            }
+
+            float u = Mathf.Clamp01(animeImpactFlashElapsed / AnimeImpactFlashDurationSeconds);
+            float peakScale = AnimeImpactFlashPeakScale * animeImpactFlashScaleMul;
+            float scale;
+            float alpha;
+            if (u < 0.42f)
+            {
+                // Frame 1: Full high-contrast dark-rimmed white-gold burst
+                float popT = u / 0.42f;
+                scale = peakScale * Mathf.Lerp(0.88f, 1.00f, popT);
+                alpha = 1.0f;
+            }
+            else
+            {
+                // Frame 2-3: Rapid star collapse & fade
+                float collapseT = (u - 0.42f) / 0.58f;
+                float inv = 1f - collapseT;
+                scale = peakScale * Mathf.Lerp(0.24f, 1.00f, inv * inv);
+                alpha = inv * inv;
+            }
+
+            animeImpactFlashTransform.localScale = new Vector3(scale, scale, 1f);
+            animeImpactFlashRenderer.color = new Color(1f, 1f, 1f, alpha);
+            animeImpactFlashRenderer.enabled = alpha > 0.005f;
+        }
+
+        private Sprite CreateAnimeImpactFlashSprite()
+        {
+            const int N = StrikeExplosionTextureSize;
+            animeImpactFlashTexture = new Texture2D(N, N, TextureFormat.RGBA32, false)
+            {
+                name = "P04_AnimeImpactFlashTex",
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            // 8-ray asymmetric anime impact flash with crisp dark outer rim + blazing white-gold core
+            float[] rayTipRadii = { 0.98f, 0.66f, 0.89f, 0.61f, 0.96f, 0.70f, 0.87f, 0.63f };
+            float[] rayAngleShifts = { 0.00f, 0.035f, -0.025f, 0.045f, -0.015f, 0.030f, -0.035f, 0.020f };
+            const int RayCount = 8;
+            const float ValleyRadius = 0.19f;
+            Color darkOuterRim = new Color(0.08f, 0.04f, 0.03f, 0.96f);
+            Color solarGoldCore = new Color(1.00f, 0.88f, 0.32f, 1.00f);
+            Color blazingWhiteCore = new Color(1.00f, 0.99f, 0.96f, 1.00f);
+
+            var pixels = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            {
+                float ny = (y - (N - 1) * 0.5f) / (N * 0.5f);
+                int rowOffset = y * N;
+                for (int x = 0; x < N; x++)
                 {
-                    Camera mainCam = GetCachedMainCamera();
-                    if (mainCam != null)
+                    float nx = (x - (N - 1) * 0.5f) / (N * 0.5f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    if (r > 1.0f)
                     {
-                        cachedMainCameraFollow = mainCam.GetComponent<Presentation.CameraSystem.CameraFollow>();
+                        pixels[rowOffset + x] = new Color32(0, 0, 0, 0);
+                        continue;
                     }
+
+                    float angle01 = (Mathf.Atan2(ny, nx) + Mathf.PI) / (2f * Mathf.PI);
+                    float scaled = angle01 * RayCount;
+                    int rayIdx = Mathf.FloorToInt(scaled) % RayCount;
+                    if (rayIdx < 0) rayIdx += RayCount;
+                    float frac = Mathf.Clamp01((scaled - Mathf.Floor(scaled)) + rayAngleShifts[rayIdx]);
+                    float distFromTip = Mathf.Abs(frac - 0.5f) * 2f;
+                    float outerRadius = Mathf.Lerp(rayTipRadii[rayIdx], ValleyRadius, Mathf.Pow(distFromTip, 0.46f));
+                    float signedInside = outerRadius - r;
+                    if (signedInside <= 0f)
+                    {
+                        pixels[rowOffset + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    float edgeAlpha = Mathf.Clamp01(signedInside / 0.028f);
+                    float rimToGold = Mathf.Clamp01((signedInside - 0.022f) / 0.055f);
+                    float goldToWhite = Mathf.Clamp01((signedInside - 0.075f) / 0.110f);
+                    float centerHotspot = Mathf.Clamp01(1f - r / 0.24f);
+                    Color col = Color.Lerp(darkOuterRim, solarGoldCore, rimToGold);
+                    col = Color.Lerp(col, blazingWhiteCore, Mathf.Max(goldToWhite, centerHotspot));
+                    col.a *= edgeAlpha;
+                    pixels[rowOffset + x] = col;
                 }
-                if (cachedMainCameraFollow != null)
+            }
+
+            animeImpactFlashTexture.SetPixels32(pixels);
+            animeImpactFlashTexture.Apply(false, false);
+            Sprite sp = Sprite.Create(animeImpactFlashTexture, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+            sp.name = "P04_AnimeImpactFlashSprite";
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            return sp;
+        }
+
+        private void EmitCharacterNormalJumpTakeoff(SimulationEntityRecord character)
+        {
+            if (PlayPolyphonicSfx(normalJumpTakeoffClip, normalJumpTakeoffVolume, 1.0f, allowPitchVariation: true))
+            {
+                NormalJumpTakeoffSoundCount++;
+            }
+
+            if (!Application.isPlaying && strikeExplosionWorldRootTransform == null && courtDustParticles == null)
+            {
+                return;
+            }
+            if (strikeExplosionWorldRootTransform == null || impactSmokePuffs[0].renderer == null || courtDustParticles == null)
+            {
+                int sortingLayerId = trail != null ? trail.sortingLayerID : 0;
+                int baseOrder = trail != null ? trail.sortingOrder : 1;
+                EnsureStrikeExplosionAndFlightRingPools(sortingLayerId, baseOrder);
+            }
+
+            float footX = character.hasPosition ? SimulationEntityReader.AnchorWorld(character).x : 0f;
+            float footY = CourtGeometry.ToWorldY(CourtGeometry.FloorY) + 0.04f;
+            Color takeoffPuffCol = new Color(0.97f, 0.95f, 0.90f, 0.64f);
+
+            for (int i = 0; i < NormalJumpTakeoffDustPuffCount; i++)
+            {
+                float sideSign = i < 2 ? -1f : 1f;
+                int layerIdx = i & 1;
+                float u0 = NextImpactSmokeUnit01();
+                float u1 = NextImpactSmokeUnit01();
+                float vx = sideSign * Mathf.Lerp(0.85f, 1.65f, layerIdx * 0.6f + u0 * 0.4f);
+                float vy = Mathf.Lerp(0.18f, 0.42f, u1);
+                SpawnImpactSmokePuff(
+                    new Vector2(footX + sideSign * (0.05f + layerIdx * 0.07f), footY),
+                    new Vector2(vx, vy),
+                    5.8f,
+                    u0 * 360f,
+                    -sideSign * Mathf.Lerp(90f, 145f, u1),
+                    0.22f,
+                    0.14f,
+                    0.38f,
+                    takeoffPuffCol);
+            }
+
+            if (courtDustParticles != null)
+            {
+                courtDustParticles.Play(true);
+                for (int i = 0; i < 3; i++)
                 {
-                    cachedMainCameraFollow.TriggerPowerClimaxImpulse();
+                    float u = i - 1f;
+                    var emit = new ParticleSystem.EmitParams
+                    {
+                        position = new Vector3(footX + u * 0.11f, footY, 0f),
+                        velocity = new Vector3(u * 0.72f, 0.24f, 0f),
+                        startLifetime = 0.22f,
+                        startSize = 0.14f,
+                        startColor = takeoffPuffCol
+                    };
+                    courtDustParticles.Emit(emit, 1);
                 }
+            }
+        }
+
+        private void EmitGuardBreakShatterVfx(SimulationEntityRecord character, SimulationEntityRecord ball)
+        {
+            Vector3 ballWorld = ball.hasPosition ? SimulationEntityReader.AnchorWorld(ball) : currentBallWorldPos;
+            Vector3 contactPos = ballWorld;
+            if (character.hasPosition && character.hasSize)
+            {
+                Vector3 charAnchor = SimulationEntityReader.AnchorWorld(character);
+                Vector3 forearmPos = new Vector3(
+                    charAnchor.x,
+                    charAnchor.y + SimulationEntityReader.ToWorldLength(character.sizeY) * 0.58f,
+                    0f);
+                contactPos = Vector3.Lerp(forearmPos, ballWorld, 0.60f);
+            }
+
+            Color crimsonCol = new Color(1.000f, 0.353f, 0.212f, 0.92f); // #FF5A36
+            Color amberCol = new Color(1.000f, 0.702f, 0.278f, 0.90f);   // #FFB347
+
+            if (Application.isPlaying || strikeExplosionWorldRootTransform != null)
+            {
+                if (strikeExplosionWorldRootTransform == null || impactSmokePuffs[0].renderer == null)
+                {
+                    int sortingLayerId = trail != null ? trail.sortingLayerID : 0;
+                    int baseOrder = trail != null ? trail.sortingOrder : 1;
+                    EnsureStrikeExplosionAndFlightRingPools(sortingLayerId, baseOrder);
+                }
+
+                Vector2 center2D = new Vector2(contactPos.x, contactPos.y);
+                for (int i = 0; i < GuardBreakSmokePuffCount; i++)
+                {
+                    float u0 = NextImpactSmokeUnit01();
+                    float u1 = NextImpactSmokeUnit01();
+                    float angleRad = ((i / (float)GuardBreakSmokePuffCount) * 2f * Mathf.PI) + (u0 - 0.5f) * 0.35f;
+                    Vector2 dir = new Vector2(Mathf.Cos(angleRad), Mathf.Sin(angleRad));
+                    float speed = Mathf.Lerp(2.10f, 3.85f, u1);
+                    Color puffCol = (i & 1) == 0 ? crimsonCol : amberCol;
+                    SpawnImpactSmokePuff(
+                        center2D + dir * 0.06f,
+                        dir * speed,
+                        6.8f,
+                        u0 * 360f,
+                        ((i & 1) == 0 ? 1f : -1f) * Mathf.Lerp(120f, 195f, u1),
+                        0.28f,
+                        0.20f,
+                        0.64f,
+                        puffCol);
+                }
+            }
+
+            if (impactParticles != null)
+            {
+                impactParticles.Play(true);
+                for (int i = 0; i < GuardBreakWarningSparkCount; i++)
+                {
+                    float angleRad = (i / (float)GuardBreakWarningSparkCount) * Mathf.PI * 2f + 0.22f;
+                    float speed = (i & 1) == 0 ? 2.45f : 1.75f;
+                    Vector3 dir3 = new Vector3(Mathf.Cos(angleRad), Mathf.Sin(angleRad), 0f);
+                    var emit = new ParticleSystem.EmitParams
+                    {
+                        position = contactPos + dir3 * 0.05f,
+                        velocity = dir3 * speed,
+                        startLifetime = 0.24f,
+                        startSize = (i & 1) == 0 ? 0.17f : 0.13f,
+                        startColor = (i & 1) == 0 ? crimsonCol : amberCol
+                    };
+                    impactParticles.Emit(emit, 1);
+                }
+            }
+        }
+
+        private void EmitSecondaryDeadBallFloorBounce(SimulationEntityRecord ball, int secondaryBounceIndex)
+        {
+            float bounceVol = secondaryBounceIndex == 1
+                ? 0.42f
+                : (secondaryBounceIndex == 2 ? 0.22f : 0.11f);
+            float bouncePitch = 1.03f + secondaryBounceIndex * 0.04f;
+            if (PlayPolyphonicSfx(groundClip, bounceVol, bouncePitch, allowPitchVariation: true))
+            {
+                SecondaryGroundBounceCount++;
+            }
+
+            TriggerBallSquashStretch(new Vector2(1.12f, 0.89f), 0f, FloorBallSquashDurationSeconds);
+
+            if (!Application.isPlaying && strikeExplosionWorldRootTransform == null)
+            {
+                return;
+            }
+            if (strikeExplosionWorldRootTransform == null || impactSmokePuffs[0].renderer == null)
+            {
+                int sortingLayerId = trail != null ? trail.sortingLayerID : 0;
+                int baseOrder = trail != null ? trail.sortingOrder : 1;
+                EnsureStrikeExplosionAndFlightRingPools(sortingLayerId, baseOrder);
+            }
+
+            Vector3 anchor = SimulationEntityReader.AnchorWorld(ball);
+            float floorWorldY = CourtGeometry.ToWorldY(CourtGeometry.FloorY) + 0.03f;
+            int puffCount = secondaryBounceIndex == 1 ? 3 : 2;
+            float attenScale = secondaryBounceIndex == 1 ? 1.0f : (secondaryBounceIndex == 2 ? 0.82f : 0.68f);
+            Color microDustCol = new Color(0.98f, 0.96f, 0.92f, 0.48f * attenScale);
+
+            for (int i = 0; i < puffCount; i++)
+            {
+                float sideSign = (i == 0) ? -1f : ((i == 1) ? 1f : (ball.ballSpeed >= 0f ? 1f : -1f));
+                float u0 = NextImpactSmokeUnit01();
+                float u1 = NextImpactSmokeUnit01();
+                float vx = sideSign * Mathf.Lerp(0.65f, 1.25f, u0) * attenScale;
+                float vy = Mathf.Lerp(0.12f, 0.28f, u1) * attenScale;
+                SpawnImpactSmokePuff(
+                    new Vector2(anchor.x + sideSign * 0.05f, floorWorldY),
+                    new Vector2(vx, vy),
+                    6.0f,
+                    u0 * 360f,
+                    -sideSign * 95f,
+                    0.20f,
+                    0.12f * attenScale,
+                    0.32f * attenScale,
+                    microDustCol);
             }
         }
 

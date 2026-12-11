@@ -57,6 +57,7 @@ namespace Spike.UI.Meta
         [SerializeField] private Text inventoryStonesHintText;
 
         private SpikeMetaDataService subscribedService;
+        private SpikeSettingsService subscribedSettings;
         private string lastBoundEquippedCharacterId;
         private RectTransform interactiveTutorialBtnRoot;
         private Button interactiveTutorialBtn;
@@ -137,17 +138,34 @@ namespace Spike.UI.Meta
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
             subscribedService.OnPlayerDataChanged += Refresh;
+
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
             Refresh();
         }
 
         private void OnDisable()
         {
             lastBoundEquippedCharacterId = null;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
             }
+        }
+
+        private void HandleLanguageChanged(string _)
+        {
+            Refresh();
         }
 
         public void Refresh()
@@ -183,7 +201,7 @@ namespace Spike.UI.Meta
                 }
                 if (featuredPosterSubText != null)
                 {
-                    featuredPosterSubText.text = $"{featProfile.classCode}  ·  {featProfile.jerseyTag}  ·  SCOUT ›";
+                    featuredPosterSubText.text = $"{featProfile.classCode}  ·  {featProfile.jerseyTag}  ·  {SpikeLocalization.ScoutLinkLabel}";
                 }
             }
 
@@ -235,7 +253,8 @@ namespace Spike.UI.Meta
                 }
                 if (equippedMetaSubText != null)
                 {
-                    equippedMetaSubText.text = $"{eqProfile.classFullLabel}  ·  {eqProfile.jerseyTag}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
+                    string localizedClass = SpikeLocalization.LocalizeClassFullLabel(eqProfile.classCode, eqProfile.classFullLabel);
+                    equippedMetaSubText.text = $"{localizedClass}  ·  {eqProfile.jerseyTag}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
                 }
                 if (equippedStatsText != null)
                 {
@@ -251,7 +270,7 @@ namespace Spike.UI.Meta
                 int stars = stgProg != null ? stgProg.bestStars : 0;
                 if (playPvEStageSubText != null)
                 {
-                    playPvEStageSubText.text = $"STAGE {highestStage.stageNumber:00}";
+                    playPvEStageSubText.text = $"{SpikeLocalization.StageLabel} {highestStage.stageNumber:00}";
                 }
                 playPvEStageStars.SetStars(stars);
             }
@@ -267,7 +286,24 @@ namespace Spike.UI.Meta
                 if (playLblTf != null)
                 {
                     Text playLblTxt = playLblTf.GetComponent<Text>();
-                    if (playLblTxt != null) playLblTxt.text = "PvE";
+                    if (playLblTxt != null) playLblTxt.text = SpikeLocalization.CampaignShortLabel;
+                }
+            }
+            if (playPvPCardBtn != null)
+            {
+                Text[] pvpTexts = playPvPCardBtn.GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < pvpTexts.Length; i++)
+                {
+                    Text t = pvpTexts[i];
+                    if (t == null || ReferenceEquals(t, playPvPStakeBadgeText)) continue;
+                    string cur = (t.text ?? string.Empty).Trim();
+                    if (string.Equals(cur, "PvP", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cur, "PVP ARENA", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cur, "ĐẤU TRƯỜNG", StringComparison.OrdinalIgnoreCase))
+                    {
+                        t.text = SpikeLocalization.PvpArenaShortLabel;
+                        break;
+                    }
                 }
             }
 

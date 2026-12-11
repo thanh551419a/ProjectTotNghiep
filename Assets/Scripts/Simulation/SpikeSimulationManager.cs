@@ -1567,7 +1567,9 @@ namespace Simulation
             state = RunState.Failed;
             fatalError = reason;
             fatalErrorText = "Simulation stopped\n" + reason;
-            // Debug.LogError("[SpikeSimulationManager] FATAL: " + reason, this);
+            Debug.LogError("[SpikeSimulationManager] FATAL scene=" +
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name +
+                " stage=" + (SpikeMetaSession.StageId ?? "none") + ": " + reason, this);
         }
 
         private void Update()

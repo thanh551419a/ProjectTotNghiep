@@ -12,6 +12,7 @@ namespace Spike.Meta
     public sealed class SpikeMetaDataService
     {
         public const string BaseDataFileName = "base_data.json";
+        public const string BaseDataResourcePath = "MetaData/base_data";
         public const string PlayerSaveFileName = "player_data.json";
         public const string DefaultStarterEquippedId = "char_k_tanaka";
         public const string DefaultStarterSecondaryId = "char_m_sato";
@@ -113,7 +114,19 @@ namespace Spike.Meta
                     string json = ReadStreamingAssetBaseDataSync();
                     baseData = !string.IsNullOrWhiteSpace(json)
                         ? JsonUtility.FromJson<BaseDataRoot>(json)
-                        : new BaseDataRoot();
+                        : null;
+                    if (baseData == null || baseData.stages == null || baseData.stages.Count == 0)
+                    {
+                        TextAsset fallbackTa = Resources.Load<TextAsset>(BaseDataResourcePath);
+                        if (fallbackTa != null && !string.IsNullOrWhiteSpace(fallbackTa.text))
+                        {
+                            BaseDataRoot resourceRoot = JsonUtility.FromJson<BaseDataRoot>(fallbackTa.text);
+                            if (resourceRoot != null)
+                            {
+                                baseData = resourceRoot;
+                            }
+                        }
+                    }
                     if (baseData == null) baseData = new BaseDataRoot();
                 }
 
@@ -153,21 +166,72 @@ namespace Spike.Meta
 
         private static string ReadStreamingAssetBaseDataSync()
         {
-            string streamingPath = Path.Combine(Application.streamingAssetsPath, BaseDataFileName);
-            if (!streamingPath.Contains("://") && !streamingPath.Contains(":///") && File.Exists(streamingPath))
+            try
             {
-                return File.ReadAllText(streamingPath, Encoding.UTF8);
-            }
-
-            using (UnityWebRequest request = UnityWebRequest.Get(streamingPath))
-            {
-                UnityWebRequestAsyncOperation op = request.SendWebRequest();
-                while (!op.isDone) { }
-                if (request.result == UnityWebRequest.Result.Success)
+                string streamingPath = Path.Combine(Application.streamingAssetsPath, BaseDataFileName);
+                if (!string.IsNullOrEmpty(streamingPath) &&
+                    !streamingPath.Contains("://") &&
+                    !streamingPath.Contains(":///") &&
+                    File.Exists(streamingPath))
                 {
-                    return request.downloadHandler.text;
+                    string diskJson = File.ReadAllText(streamingPath, Encoding.UTF8);
+                    if (!string.IsNullOrWhiteSpace(diskJson))
+                    {
+                        return diskJson;
+                    }
                 }
             }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeMetaDataService] Direct StreamingAssets read failed: " + ex.Message);
+            }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var act = up.GetStatic<AndroidJavaObject>("currentActivity"))
+                {
+                    if (act != null)
+                    {
+                        using (var am = act.Call<AndroidJavaObject>("getAssets"))
+                        {
+                            if (am != null)
+                            {
+                                using (var stream = am.Call<AndroidJavaObject>("open", BaseDataFileName))
+                                using (var isr = new AndroidJavaObject("java.io.InputStreamReader", stream, "UTF-8"))
+                                using (var br = new AndroidJavaObject("java.io.BufferedReader", isr))
+                                {
+                                    var sb = new StringBuilder(32768);
+                                    while (true)
+                                    {
+                                        string line = br.Call<string>("readLine");
+                                        if (line == null) break;
+                                        sb.AppendLine(line);
+                                    }
+                                    string apkJson = sb.ToString();
+                                    if (!string.IsNullOrWhiteSpace(apkJson))
+                                    {
+                                        return apkJson;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SpikeMetaDataService] Android AssetManager read failed, falling back to Resources: " + ex.Message);
+            }
+#endif
+
+            TextAsset ta = Resources.Load<TextAsset>(BaseDataResourcePath);
+            if (ta != null && !string.IsNullOrWhiteSpace(ta.text))
+            {
+                return ta.text;
+            }
+
             return string.Empty;
         }
 
@@ -201,9 +265,9 @@ namespace Spike.Meta
             {
                 bool migrated = playerData.saveVersion < PlayerSaveData.CurrentSaveVersion;
                 bool recoveredEscrow = RecoverStrandedPvpEscrowOnStartup(playerData);
-                SanitizeLoadedPlayerData(playerData);
+                bool stageProgressMutated = SanitizeLoadedPlayerData(playerData);
                 initialized = true;
-                if ((migrated || recoveredFromBackup || recoveredEscrow) && persistToDisk)
+                if ((migrated || recoveredFromBackup || recoveredEscrow || stageProgressMutated) && persistToDisk)
                 {
                     WritePlayerDataToDisk();
                     OnPlayerDataChanged?.Invoke();
@@ -317,14 +381,14 @@ namespace Spike.Meta
             return fresh;
         }
 
-        private void SanitizeLoadedPlayerData(PlayerSaveData save)
+        private bool SanitizeLoadedPlayerData(PlayerSaveData save)
         {
-            NormalizeLoadedPlayerData(save);
+            return NormalizeLoadedPlayerData(save);
         }
 
-        public void NormalizeLoadedPlayerData(PlayerSaveData save)
+        public bool NormalizeLoadedPlayerData(PlayerSaveData save)
         {
-            if (save == null) return;
+            if (save == null) return false;
             bool isLegacySave = save.saveVersion < PlayerSaveData.CurrentSaveVersion;
 
             if (save.accountLevel < 1) save.accountLevel = 1;
@@ -431,7 +495,7 @@ namespace Spike.Meta
             }
 
             save.saveVersion = PlayerSaveData.CurrentSaveVersion;
-            EnsureStageProgressEntries(save);
+            bool stageProgressMutated = EnsureStageProgressEntries(save);
             if (isLegacySave && !save.hasCompletedTutorial && save.stageProgress != null)
             {
                 for (int i = 0; i < save.stageProgress.Count; i++)
@@ -444,6 +508,7 @@ namespace Spike.Meta
                     }
                 }
             }
+            return stageProgressMutated;
         }
 
         private int GetConfiguredStepPoints()
@@ -470,32 +535,67 @@ namespace Spike.Meta
             return (value / step) * step;
         }
 
-        private void EnsureStageProgressEntries(PlayerSaveData save)
+        private bool EnsureStageProgressEntries(PlayerSaveData save)
         {
-            if (baseData?.stages == null) return;
+            if (save == null || baseData?.stages == null) return false;
+            if (save.stageProgress == null)
+            {
+                save.stageProgress = new List<StageProgressData>();
+            }
+
+            bool hasUnlockedNonTutorialStage = false;
+            for (int i = 0; i < baseData.stages.Count; i++)
+            {
+                StageBaseData candidate = baseData.stages[i];
+                if (candidate == null || candidate.isTutorialStage) continue;
+                StageProgressData existingNonTut = save.FindStageProgress(candidate.id);
+                if (existingNonTut != null && (existingNonTut.unlocked || existingNonTut.bestStars > 0 || existingNonTut.clearCount > 0))
+                {
+                    hasUnlockedNonTutorialStage = true;
+                    break;
+                }
+            }
+
+            bool mutated = false;
             for (int i = 0; i < baseData.stages.Count; i++)
             {
                 StageBaseData stage = baseData.stages[i];
                 if (stage == null) continue;
-                StageProgressData prevProgress = i > 0 ? save.FindStageProgress(baseData.stages[i - 1].id) : null;
-                bool previousCleared = prevProgress != null && prevProgress.bestStars >= 1;
+                StageProgressData prevProgress = i > 0 && baseData.stages[i - 1] != null
+                    ? save.FindStageProgress(baseData.stages[i - 1].id)
+                    : null;
+                bool previousCleared = prevProgress != null && (prevProgress.bestStars > 0 || prevProgress.clearCount > 0);
+                bool unlockPrecedingTutorial = stage.isTutorialStage && hasUnlockedNonTutorialStage;
                 StageProgressData progress = save.FindStageProgress(stage.id);
                 if (progress == null)
                 {
                     save.stageProgress.Add(new StageProgressData
                     {
                         stageId = stage.id,
-                        unlocked = i == 0 || previousCleared,
+                        unlocked = i == 0 || previousCleared || unlockPrecedingTutorial,
                         bestStars = 0,
                         threeStarDiamondClaimed = false,
                         clearCount = 0
                     });
+                    mutated = true;
                 }
                 else
                 {
-                    progress.unlocked = i == 0 || progress.unlocked || previousCleared || progress.bestStars >= 1;
+                    bool shouldUnlock = i == 0 ||
+                                        progress.unlocked ||
+                                        previousCleared ||
+                                        progress.bestStars > 0 ||
+                                        progress.clearCount > 0 ||
+                                        unlockPrecedingTutorial;
+                    if (shouldUnlock != progress.unlocked)
+                    {
+                        progress.unlocked = shouldUnlock;
+                        mutated = true;
+                    }
                 }
             }
+
+            return mutated;
         }
 
         public void SavePlayerData()
@@ -574,6 +674,21 @@ namespace Spike.Meta
         public void UpdateSettings(bool bgmMuted, bool sfxMuted, float bgmVolume, float sfxVolume, bool useTouchControls, bool enableSpikeAssist)
         {
             EnsureInitialized();
+            SpikeSettingsData existingSettings = SpikeSettingsService.Instance.UserSettings;
+            string languageCode = existingSettings != null ? existingSettings.languageCode : SpikeSettingsService.LangEn;
+            UpdateSettings(bgmMuted, sfxMuted, bgmVolume, sfxVolume, useTouchControls, enableSpikeAssist, languageCode);
+        }
+
+        public void UpdateSettings(
+            bool bgmMuted,
+            bool sfxMuted,
+            float bgmVolume,
+            float sfxVolume,
+            bool useTouchControls,
+            bool enableSpikeAssist,
+            string languageCode)
+        {
+            EnsureInitialized();
             float clampedBgm = Mathf.Clamp01(bgmVolume);
             float clampedSfx = Mathf.Clamp01(sfxVolume);
             playerData.bgmVolume = clampedBgm;
@@ -588,6 +703,7 @@ namespace Spike.Meta
                 clampedSfx,
                 useTouchControls,
                 enableSpikeAssist,
+                languageCode,
                 autoSave: saveSettingsToDisk);
 
             SavePlayerData();
