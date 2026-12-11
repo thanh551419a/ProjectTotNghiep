@@ -227,6 +227,14 @@ SIM_API float Sim_GetLastSpikeContactHeight();
 SPIKE_API SystemConfig::SimAttackServeConfig* Sim_GetAttackServeConfigPtr();
 SIM_API float Sim_GetMultiplierReality(void);
 SIM_API void Sim_SetMultiplierReality(float value);
+SIM_API void Sim_SetSpikeAssistEnabled(int32_t enabled);
+SIM_API int32_t Sim_GetSpikeAssistEnabled(void);
+SIM_API void Sim_SetTutorialMode(int32_t enabled, int32_t disableBot, int32_t freezeScoreAndAutoReset);
+SIM_API int32_t Sim_GetTutorialMode(void);
+SIM_API int32_t Sim_SetTutorialBallStationary(float ballPosX, float ballPosY, int32_t touchTeam);
+SIM_API int32_t Sim_LaunchTutorialBall(float startPosX, float startPosY, float targetPosX, float targetPosY, float apexC, float speedAbsPxPerTick, int32_t touchTeam, int32_t lastActionCode);
+SIM_API int32_t Sim_SetEntityPosition(uint32_t entityId, float posX, float posY);
+SIM_API int32_t Sim_SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent);
 
 } // extern "C"
 #if defined(__clang__)

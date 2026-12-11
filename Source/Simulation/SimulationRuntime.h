@@ -9,12 +9,14 @@
 #include "../System/AIInputSystem.h"
 #include "../System/UpdateCharacterActionStateSystem.h"
 #include "../System/JumpStartSystem.h"
+#include "../System/WorldImpactIntentSystem.h"
 #include "../System/UpdateTrajectory.h"
 #include "../System/VelocityIntentSystem.h"
 #include "../System/GameRuleEvaluationSystem.h"
 #include "Diagnostics/SimDiagnostics.h"
 #include "Diagnostics/SimSnapshotJson.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -43,6 +45,8 @@ public:
     static const std::string& GetSchemaJson();  // static schema
 
     const ComponentStorage& GetComponentStorage() const { return _storage; }
+    // Axmol MainScene: RectSystem cần con trỏ storage để VẼ (chỉ đọc, gọi sau Update).
+    ComponentStorage* GetStorageForRender() { return &_storage; }
     const IntentStorage& GetIntentStorage() const { return _intentStorage; }
 
     bool GetCharacterStats(uint32_t entityId, float* outAttack, float* outDefense, float* outSpeed, float* outJump) const
@@ -62,7 +66,29 @@ public:
         ++_stateVersion;
     }
 
+    void SetTutorialMode(bool enabled, bool disableBot, bool freezeScoreAndAutoReset);
+    int32_t GetTutorialMode() const { return _storage.IsTutorialModeEnabled() ? 1 : 0; }
+    bool SetTutorialBallStationary(float ballPosX, float ballPosY, int32_t touchTeam);
+    bool LaunchTutorialBall(float startPosX,
+                            float startPosY,
+                            float targetPosX,
+                            float targetPosY,
+                            float apexC,
+                            float speedAbsPxPerTick,
+                            int32_t touchTeam,
+                            int32_t lastActionCode);
+    bool SetEntityPosition(uint32_t entityId, float posX, float posY);
+    bool SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent);
+
     SimDiagnostics& Diagnostics() { return _diag; }
+
+    // ---------------- [Train] dùng cho MatchRunner (môi trường tự sinh dữ liệu) ----------------
+    // Bot điều khiển luôn sân TRÁI (PLAYER) thay cho input người chơi -> bot-vs-bot.
+    void SetLeftBotEnabled(bool enabled);
+    bool IsLeftBotEnabled() const { return _aiLeftInputSystem != nullptr; }
+    // Gọi mỗi tick SAU khi mọi hệ thống đã sinh intent/quỹ đạo và TRƯỚC bước Apply* -
+    // đúng chỗ DatasetLogger được gọi ở bản Axmol cũ (giữ nguyên quy ước label_shift của repo AI).
+    void SetPreApplyHook(std::function<void(uint64_t tick)> hook) { _preApplyHook = std::move(hook); }
 
     // Test-only: run the original, untraced call path (UpdateTrajectory wrapper +
     // ApplyIntentToComponent) to prove the traced path is behaviour-identical.
@@ -84,8 +110,11 @@ private:
     std::unique_ptr<FramePreparationSystem> _framePreparationSystem;
     std::unique_ptr<PlayerInputSystem> _playerInputSystem;
     std::unique_ptr<AIInputSystem> _aiInputSystem;
+    std::unique_ptr<AIInputSystem> _aiLeftInputSystem;  // [Train] bot sân trái, null = người chơi
+    std::function<void(uint64_t)> _preApplyHook;
     std::unique_ptr<UpdateCharacterActionStateSystem> _updateCharacterActionStateSystem;
     std::unique_ptr<JumpStartSystem> _jumpStartSystem;
+    std::unique_ptr<WorldImpactIntentSystem> _worldImpactIntentSystem;
     // Same two sub-systems the UpdateTrajectory wrapper calls (FromIntent, then ByCollision),
     // owned directly so each step can be traced individually.
     std::unique_ptr<UpdateTrajectoryFromIntent> _updateTrajectoryFromIntent;

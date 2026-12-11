@@ -1,6 +1,8 @@
 #include "PlayerInputSystem.h"
+#include "Trajectory/TrajectoryMath.h"
 #include "../Utils/SimLog.h"
 #include <algorithm>
+#include <cmath>
 
 PlayerInputSystem::PlayerInputSystem(IntentStorage* intentStorage, ComponentStorage* componentStorage)
 {
@@ -18,12 +20,27 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
     auto& posPool    = _componentStorage->GetCharacterPositionPool();
     auto* playerPos  = posPool.get(GameConfig::PLAYER);
     auto* playerJump = _componentStorage->GetJumpUpFramePool().get(GameConfig::PLAYER);
-    const float playerJumpStat = _componentStorage ? _componentStorage->GetCharacterJumpingStat(GameConfig::PLAYER)
+    const float playerJumpStat = _componentStorage ? _componentStorage->GetEffectiveCharacterJumpingStat(GameConfig::PLAYER)
                                                    : 0.0f;
     const float fullJumpDuration = SystemConfig::ComputeJumpUpDurationSeconds(playerJumpStat);
     const float maxRemainingJumpTimeForUnlock =
         (1.0f - SystemConfig::JUMP_FAST_TIME_RATIO) * fullJumpDuration;
     const bool isGrounded = (playerPos && playerPos->position.y <= SystemConfig::MIN_Y + 0.1f);
+    auto* ballState  = _componentStorage ? _componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH) : nullptr;
+    auto* matchState = _componentStorage ? _componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH) : nullptr;
+    auto* wi         = _componentStorage ? _componentStorage->GetWorldImpactPool().get(GameConfig::PLAYER) : nullptr;
+
+    // Reset assisted-jump state as soon as player is grounded or ball leaves Alive state (even during landing cooldown)
+    if (wi != nullptr && (isGrounded || ballState == nullptr || ballState->stateFrame != BallStateFrame::Alive))
+    {
+        if (wi->assistActive != 0 || wi->assistRemainTicks != 0 || wi->assistMoveDir != 0)
+        {
+            wi->assistActive      = 0;
+            wi->assistRemainTicks = 0;
+            wi->assistMoveDir     = 0;
+        }
+    }
+
     // Trong 80% thời gian bay lên đầu tiên (đang trong Cooldown của ActionState::Jump hoặc jumpUpTime > 20% fullJumpDuration):
     // Cho phép tạo intent di chuyển trái/phải, nhưng chặn toàn bộ các hành động khác do đang trong thời gian Cooldown nhảy.
     const auto& mapping   = InputMapping::GetInstance();
@@ -49,31 +66,45 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
     intent.finalIntent = FinalIntent::None;
 
     const float baseSpeed = SystemConfig::BASE_SPEED_STAT;
-    const float statSpeed = _componentStorage ? _componentStorage->GetCharacterSpeedStat(GameConfig::PLAYER) : 0.0f;
+    const float statSpeed = _componentStorage ? _componentStorage->GetEffectiveCharacterSpeedStat(GameConfig::PLAYER) : 0.0f;
     float speed           = mapping.GetPlayerSpeed() * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
 
-    // Analog axis input takes precedence if provided, otherwise check digital buttons
-    if (input.moveAxisX != 0.0f)
+    // While airborne under Assisted Jump (assistActive != 0), 100% disable manual MoveLeft/MoveRight and emit timed assist steps
+    if (!isGrounded && wi != nullptr && wi->assistActive != 0)
     {
-        intent.moveX = input.moveAxisX * speed;
+        if (wi->assistRemainTicks > 0)
+        {
+            intent.moveX = static_cast<float>(wi->assistMoveDir) * speed;
+            wi->assistRemainTicks -= 1;
+        }
+        else
+        {
+            intent.moveX = 0.0f;
+        }
     }
     else
     {
-        if (mapping.IsActionTriggered(input.holdingButtons, GameAction::MoveLeft))
+        // Analog axis input takes precedence if provided, otherwise check digital buttons
+        if (input.moveAxisX != 0.0f)
         {
-            intent.moveX -= speed;
+            intent.moveX = input.moveAxisX * speed;
         }
-        if (mapping.IsActionTriggered(input.holdingButtons, GameAction::MoveRight))
+        else
         {
-            intent.moveX += speed;
+            if (mapping.IsActionTriggered(input.holdingButtons, GameAction::MoveLeft))
+            {
+                intent.moveX -= speed;
+            }
+            if (mapping.IsActionTriggered(input.holdingButtons, GameAction::MoveRight))
+            {
+                intent.moveX += speed;
+            }
         }
     }
 
     const bool canTriggerGroundedAction = isGrounded && !isOnActionCooldown;
     const bool canTriggerAirborneAction = !isGrounded && !isOnActionCooldown && !isAscendingBelow80Percent;
 
-    auto* ballState  = _componentStorage ? _componentStorage->GetBallGameplayStatePool().get(DEFAULT_MATCH) : nullptr;
-    auto* matchState = _componentStorage ? _componentStorage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH) : nullptr;
     const bool isPlayerServeReset = (ballState != nullptr && ballState->stateFrame == BallStateFrame::Reset &&
                                      matchState != nullptr && matchState->servingTeam == Team::LEFT);
     if (!isPlayerServeReset && _componentStorage != nullptr)
@@ -222,6 +253,51 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
                 intent.finalIntent = FinalIntent::PrepareAttackServe;
             }
         }
+    }
+
+    // Assisted Jump-To-Sweet-Spot (grounded takeoff) & post-strike drift stop (airborne Spike*):
+    if (isGrounded && intent.finalIntent == FinalIntent::Jump && _componentStorage != nullptr &&
+        wi != nullptr && playerPos != nullptr && speed > 1e-4f)
+    {
+        float sweetCx      = 0.0f;
+        float sweetCy      = 0.0f;
+        float targetPlayerX = 0.0f;
+        int ticksToSweet   = 0;
+        if (TrySolvePlayerSpikeAssistSweetSpot(*_componentStorage, sweetCx, sweetCy, targetPlayerX, ticksToSweet))
+        {
+            const float delta    = targetPlayerX - playerPos->position.x;
+            const float absDelta = std::fabs(delta);
+            if (absDelta <= SystemConfig::SPIKE_ASSIST_MAX_CAPTURE_DX_PX)
+            {
+                const int dir         = (delta >= 0.0f) ? 1 : -1;
+                const float k         = 0.5f * speed;
+                const float effJump   = (playerJumpStat > 1.0f) ? playerJumpStat : SystemConfig::BASE_JUMP_STAT;
+                const int jumpUpTicks = std::max(1, SystemConfig::ComputeJumpUpFrames(effJump));
+                const int maxAirTicks = std::max(
+                    0,
+                    std::min(ticksToSweet - 1,
+                             jumpUpTicks + SystemConfig::JUMP_APEX_HANG_FRAMES + 4));
+                const int idealMTicks = static_cast<int>(std::lround(absDelta / k));
+                const int mTicks      = std::min(idealMTicks, maxAirTicks);
+                const float phanDuX   = delta - static_cast<float>(dir) * (static_cast<float>(mTicks) * k);
+
+                wi->pendingDx         = phanDuX;
+                wi->pendingDy         = 0.0f;
+                wi->assistActive      = 1;
+                wi->assistMoveDir     = (mTicks > 0) ? dir : 0;
+                wi->assistRemainTicks = mTicks;
+                intent.moveX          = 0.0f; // Takeoff tick X shift comes exclusively from WorldImpactIntent.dx
+            }
+        }
+    }
+    else if (!isGrounded && wi != nullptr && wi->assistActive != 0 &&
+             (intent.finalIntent == FinalIntent::Spike ||
+              intent.finalIntent == FinalIntent::SpikeLight ||
+              intent.finalIntent == FinalIntent::SpikeMedium ||
+              intent.finalIntent == FinalIntent::SpikeStrong))
+    {
+        wi->assistRemainTicks = 0;
+        intent.moveX          = 0.0f;
     }
 
     if (intent.moveX != 0.0f || intent.finalIntent != FinalIntent::None)

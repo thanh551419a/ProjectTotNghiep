@@ -1,0 +1,14 @@
+# Vector do kho cua bot (gia tri duoi day = rookie_balanced).
+# Doi ten thanh bot_profile.txt de game dung, roi mo lai game.
+version=1
+actThreshold=0.55
+temperature=5.0
+decisionIntervalFrames=3
+reactionDelayFrames=9
+landingErrorPx=70
+modelDecidesJump=0
+modelJumpThreshold=0.30
+jumpAfterSetProbability=0.10
+weightBump=1.0
+weightSet=1.0
+weightSpike=1.0

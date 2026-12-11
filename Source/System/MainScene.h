@@ -4,57 +4,30 @@
 using namespace ax;
 #include "../Config/System/SystemConf.h"
 #include "../UI/RectSystem.h"
-#include "../ECSCore/ComponentStorage/ComponentStorage.h"
 #include "../Input/InputListener.h"
-#include "../Utils/GenerateIntent.h"
-#include "../ECSCore/IntentStorage/IntentStorage.h"
-#include "../Utils/ApplyIntentToComponent.h"
-#include "GameRuleEvaluationSystem.h"
-#include "FramePreparationSystem.h"
-#include "UpdateCharacterActionStateSystem.h"
-#include <string>
-#include <chrono>
-#include <ctime>
-#include <sstream>
-#include <iomanip>
-#include "../System/TestTrajectory/TestTrajectorySystem.h"
-class ComponentStorage;
-class RectRenderSystem;
+#include "../Simulation/SimulationRuntime.h"
+#include <memory>
+
+// MainScene = vỏ Axmol bọc quanh core mô phỏng (SimulationRuntime, không phụ thuộc Axmol).
+// Vòng đời mỗi frame:
+//   1. InputListener (Axmol) -> bitmask nút  -> SimulationRuntime::SetInput
+//   2. SimulationRuntime::Update(FIXED_DT)  -> toàn bộ pipeline ECS (AI, quỹ đạo, luật, điểm)
+//   3. RectSystem vẽ lại từ ComponentStorage -> Axmol render (luôn ở CUỐI frame)
 class MainScene : public ax::Scene
 {
 public:
     bool init() override;
-
     void update(float delta) override;
+    void onExit() override;
 
-    Point RecLT;
-    Rect BigRect;
-    Point ArchorPointBigRect;
-
-    RectSystem* _rectSystem = nullptr;
     CREATE_FUNC(MainScene);
-    uint64_t frame = 0;
-
-    std::string _logFileName;
-    std::ofstream _logFile;
-
-    void OpenLogFile(const std::string& fileName);
-    void CloseLogFile();
-    std::string CreateLogFileName();
-    void EnsureLogDirectoryExists(const std::string& dirPath);
-    std::string GetLogDirectory();
-
 
 private:
-    ComponentStorage* _storage;
-    IntentStorage* _intentStorage;
-    GenerateIntent* _generateIntent = nullptr;
-    RectRenderSystem* _render;
-    InputListener* _input = nullptr;
-    FramePreparationSystem* _framePrearationSystem      = nullptr;
-    GameRuleEvaluationSystem* _gameRuleEvaluationSystem = nullptr;
-    UpdateCharacterActionStateSystem* _updateCharacterActionStateSystem = nullptr;
+    void SeedMatchCharacterStats();
+    SimInputFrame ReadKeyboard() const;
 
-    TestTrajectorySystem* _testTrajectorySystem = nullptr;
+    std::unique_ptr<SimulationRuntime> _runtime;
+    RectSystem* _rectSystem = nullptr;
+    InputListener* _input   = nullptr;
+    int _victoryHoldFrames  = 0;  // đếm frame đứng hình sau khi có đội thắng, rồi tự sang trận mới
 };
-

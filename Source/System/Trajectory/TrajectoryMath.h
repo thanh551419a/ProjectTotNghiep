@@ -8,6 +8,8 @@
 #include "../../SimMath/Vec2.h"
 #include "../../SimMath/Size.h"
 
+class ComponentStorage;
+
 using namespace TrajectoryConfig;
 
 // =====================================================
@@ -78,6 +80,12 @@ float ComputeIncomingBallFlightSpeedKmh(const BallTrajectoryComponent* ballTraje
 
 BallTrajectoryComponent BuildGuardBreakShankTrajectory(const SimMath::Vec2& ballPos,
                                                        Team receiverTeam);
+
+bool TrySolvePlayerSpikeAssistSweetSpot(const ComponentStorage& storage,
+                                        float& outSweetBallCenterX,
+                                        float& outSweetBallCenterY,
+                                        float& outTargetPlayerX,
+                                        int& outTicksToSweet);
 
 float CalculateC(float v0, float decreaseCPercent = 0.0f);
 float CalculateB(float a, float c, float x0, float y0, int direction, int isSpike);

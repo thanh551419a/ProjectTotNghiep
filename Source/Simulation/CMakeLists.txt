@@ -29,6 +29,10 @@ set(SIM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/Trajectory/RallyStateUtils.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/Trajectory/UpdateTrajectoryFromIntent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../System/Trajectory/UpdateTrajectoryByCollision.cpp
+    # [AI] AIInputSystem giờ là AI ML của bản Axmol cũ: cần feature, model file, profile.
+    ${CMAKE_CURRENT_SOURCE_DIR}/../AI/MlFeaturesV1.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../AI/MlFeaturesV2.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../AI/ModelFile.cpp
 )
 
 # 0. One compilation of the simulation core, shared by the shared library and the

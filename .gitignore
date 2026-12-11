@@ -232,3 +232,7 @@ tests/*-tests/build_*
 
 .gitee
 release_note_draft.txt
+
+# Du lieu train va header model sinh tu dong (self-play)
+/Logs/
+Source/AI/GeneratedAuto/

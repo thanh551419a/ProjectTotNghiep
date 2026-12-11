@@ -159,6 +159,7 @@ namespace
 
         // Reset character action states & jump timers
         componentStorage->ClearAllSlideStates();
+        componentStorage->ClearAllWorldImpacts();
         auto& actionPool   = componentStorage->GetCharacterActionStatePool();
         auto& airbornePool = componentStorage->GetCharacterAirborneStatePool();
         auto& jumpUpPool   = componentStorage->GetJumpUpFramePool();
@@ -253,111 +254,122 @@ void FramePreparationSystem::update()
     if (_prevStateFrame != BallStateFrame::Reset && stateFrame == BallStateFrame::Reset)
     {
         _componentStorage->ClearAllSlideStates();
-        _componentStorage->RefillAllCharacterStamina();
-        const float left   = SystemConfig::offsetX;
-        const float bottom = SystemConfig::offsetY;
-        const float netX   = left + BigRect::RECT_WIDTH * 0.5f;
-        const float floorY = bottom;
-        constexpr float spacing = 180.0f;
-
-        float targetX[ChunkConfig::CHARACTER_PER_MATCH]{};
-
-        // Vị trí đứng chuẩn đội LEFT (0, 1, 2)
+        _componentStorage->ClearAllWorldImpacts();
+        if (_componentStorage->IsTutorialScoreAndAutoResetFrozen())
         {
-            int serve = matchState->leftServingEntity - GameConfig::PLAYER;
-            Entity order[3] = {
-                static_cast<Entity>(GameConfig::PLAYER + serve),
-                static_cast<Entity>(GameConfig::PLAYER + (serve + 2) % 3),
-                static_cast<Entity>(GameConfig::PLAYER + (serve + 1) % 3)
-            };
-            for (int slot = 0; slot < 3; ++slot)
+            for (int e = 0; e < ChunkConfig::CHARACTER_PER_MATCH; ++e)
             {
-                targetX[order[slot]] = clampf(BigRect::LEFT_9M_LINE_X, netX - 400.0f + slot * spacing, SystemConfig::MAX_X_LEFT);
+                _walkBackTicksRemaining[e] = 0;
             }
         }
-
-        // Vị trí đứng chuẩn đội RIGHT (3, 4, 5)
+        else
         {
-            int serve = matchState->rightServingEntity - GameConfig::OPPONENT_1;
-            Entity order[3] = {
-                static_cast<Entity>(GameConfig::OPPONENT_1 + (serve + 1) % 3),
-                static_cast<Entity>(GameConfig::OPPONENT_1 + (serve + 2) % 3),
-                static_cast<Entity>(GameConfig::OPPONENT_1 + serve)
-            };
-            for (int slot = 0; slot < 3; ++slot)
-            {
-                targetX[order[slot]] = clampf(SystemConfig::MIN_X_RIGHT, netX + 120.0f + slot * spacing, BigRect::RIGHT_9M_LINE_X);
-            }
-        }
+            _componentStorage->RefillAllCharacterStamina();
+            const float left   = SystemConfig::offsetX;
+            const float bottom = SystemConfig::offsetY;
+            const float netX   = left + BigRect::RECT_WIDTH * 0.5f;
+            const float floorY = bottom;
+            constexpr float spacing = 180.0f;
 
-        // Xác định cầu thủ phát bóng (Ver2 contract: PLAYER phát cho LEFT, OPPONENT_1 phát cho RIGHT)
-        const Entity servingEntity = (matchState->servingTeam == Team::LEFT) ? GameConfig::PLAYER : GameConfig::OPPONENT_1;
-        const float servingX       = (matchState->servingTeam == Team::LEFT) ? BigRect::LEFT_POSITION_RESET_X : BigRect::RIGHT_POSITION_RESET_X;
-        targetX[servingEntity]     = servingX;
+            float targetX[ChunkConfig::CHARACTER_PER_MATCH]{};
 
-        constexpr int kMaxWalkBackTicks = (400 * SystemConfig::TICK_RATE) / 1000; // 400ms = 24 ticks (at 60Hz)
-        const auto& mapping = InputMapping::GetInstance();
-
-        for (int e = 0; e < ChunkConfig::CHARACTER_PER_MATCH; ++e)
-        {
-            auto* pos = positionPool.get(e);
-            if (pos)
+            // Vị trí đứng chuẩn đội LEFT (0, 1, 2)
             {
-                // Bước 1: Đầu tiên teleport Y cho bằng với ground
-                pos->position.y = floorY;
-            }
-            if (auto* action = actionPool.get(e))
-            {
-                action->status     = ActionState::None;
-                action->remainTime = 0.0f;
-            }
-            if (auto* airborne = airbornePool.get(e))
-            {
-                airborne->status = AirborneState::Grounded;
-            }
-            if (auto* jumpUp = jumpUpPool.get(e))
-            {
-                jumpUp->remainingFrames = 0;
-                jumpUp->jumpUpTime      = 0.0f;
-                jumpUp->apexHangTime    = 0.0f;
+                int serve = matchState->leftServingEntity - GameConfig::PLAYER;
+                Entity order[3] = {
+                    static_cast<Entity>(GameConfig::PLAYER + serve),
+                    static_cast<Entity>(GameConfig::PLAYER + (serve + 2) % 3),
+                    static_cast<Entity>(GameConfig::PLAYER + (serve + 1) % 3)
+                };
+                for (int slot = 0; slot < 3; ++slot)
+                {
+                    targetX[order[slot]] = clampf(BigRect::LEFT_9M_LINE_X, netX - 400.0f + slot * spacing, SystemConfig::MAX_X_LEFT);
+                }
             }
 
-            if (!pos)
+            // Vị trí đứng chuẩn đội RIGHT (3, 4, 5)
             {
-                _walkBackTicksRemaining[e] = 0;
-                continue;
+                int serve = matchState->rightServingEntity - GameConfig::OPPONENT_1;
+                Entity order[3] = {
+                    static_cast<Entity>(GameConfig::OPPONENT_1 + (serve + 1) % 3),
+                    static_cast<Entity>(GameConfig::OPPONENT_1 + (serve + 2) % 3),
+                    static_cast<Entity>(GameConfig::OPPONENT_1 + serve)
+                };
+                for (int slot = 0; slot < 3; ++slot)
+                {
+                    targetX[order[slot]] = clampf(SystemConfig::MIN_X_RIGHT, netX + 120.0f + slot * spacing, BigRect::RIGHT_9M_LINE_X);
+                }
             }
 
-            // Bước 2: Với vị trí phát bóng vẫn giữ nguyên teleport
-            if (static_cast<Entity>(e) == servingEntity)
-            {
-                pos->position.x            = targetX[e];
-                _walkBackTargetX[e]        = targetX[e];
-                _walkBackTicksRemaining[e] = 0;
-                continue;
-            }
+            // Xác định cầu thủ phát bóng (Ver2 contract: PLAYER phát cho LEFT, OPPONENT_1 phát cho RIGHT)
+            const Entity servingEntity = (matchState->servingTeam == Team::LEFT) ? GameConfig::PLAYER : GameConfig::OPPONENT_1;
+            const float servingX       = (matchState->servingTeam == Team::LEFT) ? BigRect::LEFT_POSITION_RESET_X : BigRect::RIGHT_POSITION_RESET_X;
+            targetX[servingEntity]     = servingX;
 
-            // Bước 3: Các cầu thủ trong sân (không phải người phát bóng) — tính toán trước khả năng di chuyển trong 400ms
-            const float baseCfgSpeed = (e < 3) ? mapping.GetPlayerSpeed() : mapping.GetAISpeed();
-            const float baseStatSpd  = SystemConfig::BASE_SPEED_STAT;
-            const float curStatSpd   = _componentStorage->GetCharacterSpeedStat(e);
-            const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 0.0f);
+            constexpr int kMaxWalkBackTicks = (400 * SystemConfig::TICK_RATE) / 1000; // 400ms = 24 ticks (at 60Hz)
+            const auto& mapping = InputMapping::GetInstance();
 
-            const float dist             = std::fabs(targetX[e] - pos->position.x);
-            const float maxReachableDist = speedPerTick * static_cast<float>(kMaxWalkBackTicks);
+            for (int e = 0; e < ChunkConfig::CHARACTER_PER_MATCH; ++e)
+            {
+                auto* pos = positionPool.get(e);
+                if (pos)
+                {
+                    // Bước 1: Đầu tiên teleport Y cho bằng với ground
+                    pos->position.y = floorY;
+                }
+                if (auto* action = actionPool.get(e))
+                {
+                    action->status     = ActionState::None;
+                    action->remainTime = 0.0f;
+                }
+                if (auto* airborne = airbornePool.get(e))
+                {
+                    airborne->status = AirborneState::Grounded;
+                }
+                if (auto* jumpUp = jumpUpPool.get(e))
+                {
+                    jumpUp->remainingFrames = 0;
+                    jumpUp->jumpUpTime      = 0.0f;
+                    jumpUp->apexHangTime    = 0.0f;
+                }
 
-            if (dist > maxReachableDist || dist <= 0.01f || speedPerTick <= 0.0f)
-            {
-                // Không kịp về trong 400ms (hoặc đã đứng sẵn ở đó) -> teleport về vị trí cần đứng
-                pos->position.x            = targetX[e];
-                _walkBackTargetX[e]        = targetX[e];
-                _walkBackTicksRemaining[e] = 0;
-            }
-            else
-            {
-                // Kịp về trong <= 400ms -> truyền event MoveLeft / MoveRight mỗi tick
-                _walkBackTargetX[e]        = targetX[e];
-                _walkBackTicksRemaining[e] = kMaxWalkBackTicks;
+                if (!pos)
+                {
+                    _walkBackTicksRemaining[e] = 0;
+                    continue;
+                }
+
+                // Bước 2: Với vị trí phát bóng vẫn giữ nguyên teleport
+                if (static_cast<Entity>(e) == servingEntity)
+                {
+                    pos->position.x            = targetX[e];
+                    _walkBackTargetX[e]        = targetX[e];
+                    _walkBackTicksRemaining[e] = 0;
+                    continue;
+                }
+
+                // Bước 3: Các cầu thủ trong sân (không phải người phát bóng) — tính toán trước khả năng di chuyển trong 400ms
+                const float baseCfgSpeed = (e < 3) ? mapping.GetPlayerSpeed() : mapping.GetAISpeed();
+                const float baseStatSpd  = SystemConfig::BASE_SPEED_STAT;
+                const float curStatSpd   = _componentStorage->GetEffectiveCharacterSpeedStat(e);
+                const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 0.0f);
+
+                const float dist             = std::fabs(targetX[e] - pos->position.x);
+                const float maxReachableDist = speedPerTick * static_cast<float>(kMaxWalkBackTicks);
+
+                if (dist > maxReachableDist || dist <= 0.01f || speedPerTick <= 0.0f)
+                {
+                    // Không kịp về trong 400ms (hoặc đã đứng sẵn ở đó) -> teleport về vị trí cần đứng
+                    pos->position.x            = targetX[e];
+                    _walkBackTargetX[e]        = targetX[e];
+                    _walkBackTicksRemaining[e] = 0;
+                }
+                else
+                {
+                    // Kịp về trong <= 400ms -> truyền event MoveLeft / MoveRight mỗi tick
+                    _walkBackTargetX[e]        = targetX[e];
+                    _walkBackTicksRemaining[e] = kMaxWalkBackTicks;
+                }
             }
         }
     }
@@ -365,7 +377,11 @@ void FramePreparationSystem::update()
     // Thực thi di chuyển dần về vị trí đứng trong <= 400ms bằng cách truyền CharacterIntent (MoveLeft / MoveRight)
     if (stateFrame == BallStateFrame::Reset)
     {
-        _componentStorage->RefillAllCharacterStamina();
+        _componentStorage->ClearAllWorldImpacts();
+        if (!_componentStorage->IsTutorialScoreAndAutoResetFrozen())
+        {
+            _componentStorage->RefillAllCharacterStamina();
+        }
         const auto& mapping = InputMapping::GetInstance();
         auto& intentPool    = _intentStorage->GetCharacterIntentPool();
 
@@ -383,7 +399,7 @@ void FramePreparationSystem::update()
 
             const float baseCfgSpeed = (e < 3) ? mapping.GetPlayerSpeed() : mapping.GetAISpeed();
             const float baseStatSpd  = SystemConfig::BASE_SPEED_STAT;
-            const float curStatSpd   = _componentStorage->GetCharacterSpeedStat(e);
+            const float curStatSpd   = _componentStorage->GetEffectiveCharacterSpeedStat(e);
             const float speedPerTick = baseCfgSpeed * (baseStatSpd > 0.0f ? (curStatSpd / baseStatSpd) : 0.0f);
 
             const float dx   = _walkBackTargetX[e] - pos->position.x;

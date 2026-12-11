@@ -32,7 +32,7 @@ void JumpStartSystem::update(float delta)
         
         if (intent.finalIntent == Jump && pos->position.y == SystemConfig::MIN_Y)
         {
-            const float jumping = _componentStorage->GetCharacterJumpingStat(entity);
+            const float jumping = _componentStorage->GetEffectiveCharacterJumpingStat(entity);
             if (jumping <= 0.0f)
             {
                 SIM_LOG("[WARN] JumpStartSystem: Character %u has jump stat <= 0 (CharacterStatsComponent not set).", entity);

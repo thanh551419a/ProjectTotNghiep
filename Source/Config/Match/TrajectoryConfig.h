@@ -41,6 +41,8 @@ namespace TrajectoryConfig
 
     constexpr float NET_BOUNCE_A_BASE                = -0.005f;
     constexpr float NET_TOP_BOUNCE_OFFSET_Y_BASE     = 70.0f;
+    constexpr float NET_SIDE_BOUNCE_SPEED_RATIO      = 0.40f; // Giữ 40% tốc độ ngang khi đập trúng thân lưới để bóng rơi gần chân lưới
+    constexpr float DEAD_BALL_NET_SIDE_DAMPING       = 0.35f; // Giảm chấn ngang khi bóng chết (stateFrame > 0) nảy chạm thân lưới
     constexpr float LINEAR_FALLBACK_PARABOLIC_A_BASE = -0.005f;
 
     // =====================================================

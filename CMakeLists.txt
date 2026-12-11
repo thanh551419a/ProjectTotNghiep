@@ -48,15 +48,18 @@ include(AXGameEngineSetup)
 file(GLOB_RECURSE GAME_HEADER
   Source/*.h Source/*.hpp
 )
-list(FILTER GAME_HEADER EXCLUDE REGEX "[/\\\\]Source[/\\\\]Simulation[/\\\\]")
+# Core Simulation chạy TRONG Scene Axmol (MainScene giữ một SimulationRuntime).
+# Chỉ bỏ test, tool và các thư mục build Android/DLL của core.
+list(FILTER GAME_HEADER EXCLUDE REGEX "[/\\\\]Source[/\\\\]Simulation[/\\\\](Tools|build[^/\\\\]*)[/\\\\]|[/\\\\]Source[/\\\\]Simulation[/\\\\][^/\\\\]*Test\\.cpp$")
 
 file(GLOB_RECURSE GAME_SOURCE
   Source/*.cpp Source/*.c
 )
-list(FILTER GAME_SOURCE EXCLUDE REGEX "[/\\\\]Source[/\\\\]Simulation[/\\\\]")
+list(FILTER GAME_SOURCE EXCLUDE REGEX "[/\\\\]Source[/\\\\]Simulation[/\\\\](Tools|build[^/\\\\]*)[/\\\\]|[/\\\\]Source[/\\\\]Simulation[/\\\\][^/\\\\]*Test\\.cpp$")
 
 set(GAME_INC_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+  "${_AX_ROOT}/axmol"
 )
 
 set(content_folder
@@ -117,9 +120,78 @@ endif()
 
 # Add any libraries you need to link to the project after this point
 target_compile_definitions(${APP_NAME} PRIVATE AXMOL_ENABLED)
+target_compile_definitions(${APP_NAME} PRIVATE AXLOG=AXLOGI GAME_VERSION="merged" SIM_BUILD_DLL)
 
 # Default Platform-specific setup
 include(AXGamePlatformSetup)
 
 # Make sure the AXGameFinalSetup is included at the end of this file
 include(AXGameFinalSetup)
+
+# ---------------------------------------------------------------------------------------------
+# [Train] MatchRunner: môi trường tự sinh dữ liệu cho repo AI (Headless/MatchRunner.cpp).
+# Exe console KHÔNG dùng Axmol: chỉ lõi SimulationRuntime (đúng danh sách file của DLL Unity,
+# Source/Simulation/CMakeLists.txt) + AI + DatasetLogger. Bot luật (trái) vs bot ML (phải), log schema v3.
+# Model biên dịch sẵn: Source/AI/GeneratedAuto/ (vòng tự học ghi đè), chưa có thì Source/AI/Generated/.
+# Model đọc lúc chạy: biến môi trường SPIKE_MODEL_FILE=<file .bin> (ưu tiên hơn header).
+# ---------------------------------------------------------------------------------------------
+option(SPIKE_BUILD_MATCH_RUNNER "Build MatchRunner (bot-vs-bot khong cua so, khong Axmol)" ON)
+if(SPIKE_BUILD_MATCH_RUNNER)
+  set(_core "${CMAKE_CURRENT_SOURCE_DIR}/Source")
+  set(MATCH_RUNNER_SOURCES
+    Headless/MatchRunner.cpp
+    ${_core}/System/DatasetLogger.cpp
+    ${_core}/AI/MlFeaturesV1.cpp
+    ${_core}/AI/MlFeaturesV2.cpp
+    ${_core}/AI/ModelFile.cpp
+    ${_core}/Simulation/SpikeNativeApi.cpp
+    ${_core}/Simulation/SimulationApi.cpp
+    ${_core}/Simulation/SimulationRuntime.cpp
+    ${_core}/Simulation/Diagnostics/SimSnapshotJson.cpp
+    ${_core}/Simulation/Diagnostics/SimDiagnostics.cpp
+    ${_core}/Input/InputMapping.cpp
+    ${_core}/ECSCore/ComponentStorage/ComponentStorage.cpp
+    ${_core}/System/FramePreparationSystem.cpp
+    ${_core}/System/PlayerInputSystem.cpp
+    ${_core}/System/Player2InputSystem.cpp
+    ${_core}/System/AIInputSystem.cpp
+    ${_core}/System/UpdateCharacterActionStateSystem.cpp
+    ${_core}/System/JumpStartSystem.cpp
+    ${_core}/System/UpdateTrajectory.cpp
+    ${_core}/System/VelocityIntentSystem.cpp
+    ${_core}/System/GameRuleEvaluationSystem.cpp
+    ${_core}/System/Trajectory/TrajectoryMath.cpp
+    ${_core}/System/Trajectory/TrajectoryUpdate.cpp
+    ${_core}/System/Trajectory/RallyStateUtils.cpp
+    ${_core}/System/Trajectory/UpdateTrajectoryFromIntent.cpp
+    ${_core}/System/Trajectory/UpdateTrajectoryByCollision.cpp
+  )
+  add_executable(MatchRunner ${MATCH_RUNNER_SOURCES})
+  set_target_properties(MatchRunner PROPERTIES
+    CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/runner")
+  target_include_directories(MatchRunner PRIVATE "${_core}" "${_core}/ThirdParty")
+
+  execute_process(
+    COMMAND git rev-parse --short HEAD
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE GAME_GIT_SHA
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  if(NOT GAME_GIT_SHA)
+    set(GAME_GIT_SHA "unknown")
+  endif()
+
+  set(_auto_model "${_core}/AI/GeneratedAuto/spike_ai_action_random_forest.h")
+  if(NOT EXISTS "${_auto_model}")
+    set(_auto_model "${_core}/AI/Generated/spike_ai_action_random_forest.h")
+  endif()
+  target_compile_definitions(MatchRunner PRIVATE
+    SIM_BUILD_DLL _CRT_SECURE_NO_WARNINGS
+    GAME_VERSION="core-${GAME_GIT_SHA}-runner"
+    SPIKE_AI_ACTION_MODEL_HEADER="${_auto_model}")
+  if(MSVC)
+    target_compile_options(MatchRunner PRIVATE /utf-8 /bigobj)
+  endif()
+  message(STATUS "MatchRunner model = ${_auto_model}")
+endif()

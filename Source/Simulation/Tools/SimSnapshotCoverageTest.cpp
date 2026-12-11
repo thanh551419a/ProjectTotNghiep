@@ -38,6 +38,8 @@ static_assert(SimSchema::AggregateFieldCount<CharacterIntent>() == 2);
 static_assert(SimSchema::AggregateFieldCount<BallIntent>() == 2);
 static_assert(SimSchema::AggregateFieldCount<VelocityIntent>() == 2);
 static_assert(SimSchema::AggregateFieldCount<CharacterStatsComponent>() == 4);
+static_assert(SimSchema::AggregateFieldCount<WorldImpactComponent>() == 5);
+static_assert(SimSchema::AggregateFieldCount<WorldImpactIntent>() == 2);
 
 namespace
 {
@@ -225,6 +227,21 @@ namespace
         o.F("spd", c.spd);
         o.F("jump", c.jump);
     }
+    void Check(Obj o, const WorldImpactComponent& c)
+    {
+        o.Members(5);
+        o.F("pendingDx", c.pendingDx);
+        o.F("pendingDy", c.pendingDy);
+        o.I("assistRemainTicks", c.assistRemainTicks);
+        o.I("assistMoveDir", c.assistMoveDir);
+        o.I("assistActive", c.assistActive);
+    }
+    void Check(Obj o, const WorldImpactIntent& c)
+    {
+        o.Members(2);
+        o.F("dx", c.dx);
+        o.F("dy", c.dy);
+    }
 
     const Value* FindEntity(const Value& doc, uint32_t id)
     {
@@ -346,6 +363,7 @@ namespace
         checkEntityPool("ballTrajectoryPool", cs.ballTrajectoryPool);
         checkEntityPool("characterActionStatePool", cs.characterActionStatePool);
         checkEntityPool("characterStatsPool", cs.characterStatsPool);
+        checkEntityPool("worldImpactPool", cs.worldImpactPool);
 
         for (const auto& ent : doc["entities"].GetArray())
         {
@@ -353,7 +371,8 @@ namespace
             unsigned expected = 0;
             expected += cs.characterPositionPool.has(id) + cs.characterSizePool.has(id) + cs.ballPositionPool.has(id) +
                         cs.jumpUpFramePool.has(id) + cs.ballTrajectoryPool.has(id) +
-                        cs.characterActionStatePool.has(id) + cs.characterStatsPool.has(id);
+                        cs.characterActionStatePool.has(id) + cs.characterStatsPool.has(id) +
+                        cs.worldImpactPool.has(id);
             if (ent["components"].MemberCount() != expected)
                 Fail(at + "entity " + std::to_string(id) + ": unexpected component count");
         }
@@ -422,6 +441,7 @@ namespace
         checkIntentPool("characterIntentPool", is.characterIntentPool);
         checkIntentPool("ballIntentPool", is.ballIntentPool);
         checkIntentPool("velocityIntentPool", is.velocityIntentPool);
+        checkIntentPool("worldImpactIntentPool", is.worldImpactIntentPool);
 
         // ---- globals ----
         const TestTrajectory& tt = TestTrajectory::getInstance();
@@ -516,6 +536,13 @@ int main(int argc, char** argv)
     tick(0);
     VerifyCheckpoint("afterResetTick1");
 
+    // Exercise Assisted Jump-To-Sweet-Spot takeoff via public C API so worldImpactIntentPool is non-empty & compared
+    Sim_SetCharacterStats(GameConfig::PLAYER, 180.0f, 100.0f, 100.0f, 170.0f);
+    Sim_SetEntityPosition(GameConfig::PLAYER, 991.3f, SystemConfig::MIN_Y);
+    Sim_LaunchTutorialBall(950.0f, 620.0f, 1210.0f, SystemConfig::MIN_Y, 680.0f, 6.0f, 0, 6);
+    tick(SIM_BUTTON_JUMP_SPIKE); // Grounded JumpSpike -> FinalIntent::Jump -> assisted takeoff emits WorldImpactIntent!
+    VerifyCheckpoint("assistedJumpTakeoff");
+
     // Schema must list every type
     {
         int32_t req = 0;
@@ -524,7 +551,7 @@ int main(int argc, char** argv)
         Sim_GetSchemaJson(buf.data(), req, &req);
         rapidjson::Document sd;
         sd.Parse(buf.data());
-        if (sd.HasParseError() || sd["types"].Size() != 12)
+        if (sd.HasParseError() || sd["types"].Size() != 14)
             Fail("schema types count");
     }
 
@@ -549,12 +576,14 @@ int main(int argc, char** argv)
         {"BallTrajectoryComponent", SimSchema::AggregateFieldCount<BallTrajectoryComponent>(), Leaves<BallTrajectoryComponent>()},
         {"CharacterActionState", SimSchema::AggregateFieldCount<CharacterActionState>(), Leaves<CharacterActionState>()},
         {"CharacterStatsComponent", SimSchema::AggregateFieldCount<CharacterStatsComponent>(), Leaves<CharacterStatsComponent>()},
+        {"WorldImpactComponent", SimSchema::AggregateFieldCount<WorldImpactComponent>(), Leaves<WorldImpactComponent>()},
         {"BallGamePlayState", SimSchema::AggregateFieldCount<BallGamePlayState>(), Leaves<BallGamePlayState>()},
         {"MatchState", SimSchema::AggregateFieldCount<MatchState>(), Leaves<MatchState>()},
         {"RallyState", SimSchema::AggregateFieldCount<RallyState>(), Leaves<RallyState>()},
         {"CharacterIntent", SimSchema::AggregateFieldCount<CharacterIntent>(), Leaves<CharacterIntent>()},
         {"BallIntent", SimSchema::AggregateFieldCount<BallIntent>(), Leaves<BallIntent>()},
         {"VelocityIntent", SimSchema::AggregateFieldCount<VelocityIntent>(), Leaves<VelocityIntent>()},
+        {"WorldImpactIntent", SimSchema::AggregateFieldCount<WorldImpactIntent>(), Leaves<WorldImpactIntent>()},
     };
 
     std::vector<std::string> unaccounted;

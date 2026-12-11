@@ -23,7 +23,9 @@ namespace SimLogControl
 
 #if defined(AXMOL_ENABLED)
 #   include <axmol.h>
-#   define SIM_LOG(...) AXLOG(__VA_ARGS__)
+// AXLOG của Axmol đang cài dùng fmt ("{}") nên không nhận chuỗi printf ("%s") của core.
+// Trong bản game, log của core đi qua printf và mặc định TẮT (bật bằng SimLogControl::Enabled() = true).
+#   define SIM_LOG(format, ...) do { if (SimLogControl::Enabled()) std::printf("[SIM] " format "\n", ##__VA_ARGS__); } while (0)
 #elif defined(__ANDROID__)
 #   include <android/log.h>
 #   define SIM_LOG(format, ...) do { if (SimLogControl::Enabled()) __android_log_print(ANDROID_LOG_INFO, "SpikeCrossCore", "[SIM] " format, ##__VA_ARGS__); } while (0)

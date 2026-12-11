@@ -1,241 +1,120 @@
 #include "MainScene.h"
-#include "../UI/DrawBigRect.h"
-#include <iostream>
-#include <fstream>
-#include <filesystem>
-#ifdef _WIN32
-#    include <windows.h>
-#endif
+#include "../Config/Match/RunMode.h"
+#include "../Config/Match/MatchRuleConfig.h"
+#include <algorithm>
 
-using namespace std;
 using namespace ax;
 
 namespace
 {
-void SeedStandaloneMatchCharacterStats(ComponentStorage* storage)
+// Sau khi có đội đạt SCORE_TO_WIN, giữ màn hình 2 giây rồi bắt đầu trận mới.
+constexpr int VICTORY_HOLD_FRAMES = SystemConfig::TICK_RATE * 2;
+}  // namespace
+
+void MainScene::SeedMatchCharacterStats()
 {
-    if (!storage)
-        return;
-    storage->SetCharacterStats(GameConfig::PLAYER,     180.0f, 100.0f, 100.0f, 170.0f);
-    storage->SetCharacterStats(GameConfig::TEAMMATE_1,  92.0f, 100.0f, 100.0f, 100.0f);
-    storage->SetCharacterStats(GameConfig::TEAMMATE_2, 180.0f, 100.0f, 100.0f, 100.0f);
-    storage->SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
-    storage->SetCharacterStats(GameConfig::OPPONENT_2,  97.0f, 100.0f, 100.0f, 100.0f);
-    storage->SetCharacterStats(GameConfig::OPPONENT_3, 175.0f, 100.0f, 100.0f, 100.0f);
+    // Chỉ số nhân vật cho bản chạy độc lập (giữ đúng như MainScene của core).
+    _runtime->SetCharacterStats(GameConfig::PLAYER,     180.0f, 100.0f, 100.0f, 170.0f);
+    _runtime->SetCharacterStats(GameConfig::TEAMMATE_1,  92.0f, 100.0f, 100.0f, 100.0f);
+    _runtime->SetCharacterStats(GameConfig::TEAMMATE_2, 180.0f, 100.0f, 100.0f, 100.0f);
+    _runtime->SetCharacterStats(GameConfig::OPPONENT_1, 180.0f, 100.0f, 100.0f, 100.0f);
+    _runtime->SetCharacterStats(GameConfig::OPPONENT_2,  97.0f, 100.0f, 100.0f, 100.0f);
+    _runtime->SetCharacterStats(GameConfig::OPPONENT_3, 175.0f, 100.0f, 100.0f, 100.0f);
 }
-} // namespace
-
-void MainScene::OpenLogFile(const std::string& fileName)
-{
-    if (_logFile.is_open())
-        _logFile.close();
-
-    _logFile.open(fileName.c_str(), std::ios::out);
-
-    if (!_logFile.is_open())
-    {
-        AXLOG("Cannot open file: %s", fileName.c_str());
-    }
-    _logFile << "Frame,"
-             << "PlayerPosX,"
-             << "PlayerPosY,"
-             << "PlayerEvent,"
-             << "BotPosX,"
-             << "BotPosY,"
-             << "BotEvent" << '\n';
-}
-
-std::string MainScene::GetLogDirectory()
-{
-    namespace fs = std::filesystem;
-
-    fs::path cwd = fs::current_path();
-    fs::path baseDir;
-
-    if (cwd.filename() == "Content")
-    {
-        // Debug: CWD đang là .../bin/MyGame/Debug/Content -> lùi 1 cấp
-        baseDir = cwd.parent_path();
-        AXLOG("[MainScene] CWD is Content, base dir set to parent: %s", baseDir.string().c_str());
-    }
-    else
-    {
-        // Release: CWD đã là .../bin/MyGame/Release rồi -> dùng luôn
-        baseDir = cwd;
-        AXLOG("[MainScene] CWD is not Content, base dir stays: %s", baseDir.string().c_str());
-    }
-
-    return (baseDir / "Logs").string();
-}
-
-void MainScene::EnsureLogDirectoryExists(const std::string& dirPath)
-{
-    std::error_code ec;
-
-    if (!std::filesystem::exists(dirPath, ec))
-    {
-        if (std::filesystem::create_directories(dirPath, ec))
-        {
-            AXLOG("[MainScene] Created log directory: %s", dirPath.c_str());
-        }
-        else
-        {
-            AXLOG("[MainScene] Failed to create log directory: %s, error: %s", dirPath.c_str(), ec.message().c_str());
-        }
-    }
-    else if (ec)
-    {
-        AXLOG("[MainScene] Error checking log directory: %s, error: %s", dirPath.c_str(), ec.message().c_str());
-    }
-}
-
-void MainScene::CloseLogFile()
-{
-    if (_logFile.is_open())
-    {
-        _logFile.close();
-    }
-}
-
-std::string MainScene::CreateLogFileName()
-{
-    auto now      = std::chrono::system_clock::now();
-    std::time_t t = std::chrono::system_clock::to_time_t(now);
-
-    std::tm tm{};
-
-#ifdef _WIN32
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-
-    std::ostringstream oss;
-    oss << std::setfill('0') << std::setw(4) << (tm.tm_year + 1900) << "-" << std::setw(2) << (tm.tm_mon + 1) << "-"
-        << std::setw(2) << tm.tm_mday << "_" << std::setw(2) << tm.tm_hour << "-" << std::setw(2) << tm.tm_min << "-"
-        << std::setw(2) << tm.tm_sec << ".csv";
-
-    return oss.str();
-}
-
-// inline void WritePlayer1Data(ComponentStorage* storage)
-//{
-//     if (!_logFile.is_open())
-//         return;
-//
-//     auto* player = storage->GetCharacterPositionPool().get(GameConfig::PLAYER);
-//
-//     _logFile << "Player1 " << player->position.x << ' ' << player->position.y << '\n';
-// }
-//
-// inline void WritePlayer2Data(ComponentStorage* storage)
-//{
-//     if (!_logFile.is_open())
-//         return;
-//
-//     auto* player = storage->GetCharacterPositionPool().get(GameConfig::OPPONENT_1);
-//
-//     _logFile << "Player2 " << player->position.x << ' ' << player->position.y << '\n';
-// }
 
 bool MainScene::init()
 {
-    // Super init
     if (!Scene::init())
+        return false;
+
+    // ---- AI (giữ từ bản Axmol cũ): model + độ khó đọc từ file lúc chạy ----
+    // Content/ai/spike_model.bin nếu có, không thì dùng header model biên dịch sẵn.
+    auto* fu = FileUtils::getInstance();
+    if (fu->isFileExist("ai/spike_model.bin"))
+        RunMode::Get().modelFile = fu->fullPathForFilename("ai/spike_model.bin");
+    // Content/ai/bot_profile.txt, trừ khi biến môi trường đã chọn. File hỏng thì dùng mức dễ.
+    auto& mode = RunMode::Get();
+    if (!mode.botProfile && !mode.expertOriginal && fu->isFileExist("ai/bot_profile.txt") &&
+        !RunMode::UseProfileFile(mode, fu->fullPathForFilename("ai/bot_profile.txt")))
+        mode.botProfile = BotProfiles::Find("rookie_balanced");
+
+    // ---- Core mô phỏng ----
+    _runtime = std::make_unique<SimulationRuntime>();
+    if (!_runtime->Initialize(nullptr))
     {
+        AXLOG("[MainScene] SimulationRuntime::Initialize that bai");
         return false;
     }
-    _input = InputListener::Create(this);  // có init được nhưng không chạy
+    SeedMatchCharacterStats();
 
-    // =========================
-    // Init code
-    // =========================
+    // ---- Axmol: input + render ----
+    _input      = InputListener::Create(this);
+    _rectSystem = new RectSystem(this, _runtime->GetStorageForRender());
 
-    // Đảm bảo thư mục Logs tồn tại, hoạt động độc lập giữa Debug và Release
-    std::string logDir = GetLogDirectory();
-    EnsureLogDirectoryExists(logDir);
-
-    auto visibleSize = Director::getInstance()->getVisibleSize();
-
-    //DrawBigRect(this, SystemConfig::offsetX, SystemConfig::offsetY);
-    // Required for update()
-    // Create _logFileName
-    _logFileName = logDir + "/" + CreateLogFileName();
-    OpenLogFile(_logFileName);
-
-    // 1. tạo storage
-    _storage = new ComponentStorage();
-    _storage->InitComponent();
-    SeedStandaloneMatchCharacterStats(_storage);
-
-    _intentStorage  = new IntentStorage();
-    _generateIntent = new GenerateIntent(_intentStorage, _storage);
-
-    _updateCharacterActionStateSystem = new UpdateCharacterActionStateSystem(_storage);
-
-    _testTrajectorySystem = new TestTrajectorySystem(_intentStorage, _storage);
-    // 2. truyền ref xuống render system
-    auto& CharacterIntentPool = _intentStorage->GetCharacterIntentPool();
-    AXLOG("[MainScene] CharacterIntentPool addr = %p", &CharacterIntentPool);
-    _rectSystem = new RectSystem(this, _storage);  // đối tượng giữ ref của 8 rect cần nhận input trong này và xử lý
-    _gameRuleEvaluationSystem = new GameRuleEvaluationSystem(_storage, _intentStorage);
-    _framePrearationSystem    = new FramePreparationSystem(_storage, _intentStorage);
-    AXLOG("Current Path : %s", std::filesystem::current_path().string().c_str());
-
-    AXLOG("Log File : %s", _logFileName.c_str());
-
-    AXLOG("Absolute : %s", std::filesystem::absolute(_logFileName).string().c_str());
     scheduleUpdate();
-
     return true;
 }
 
-void MainScene::update(float delta)
+SimInputFrame MainScene::ReadKeyboard() const
 {
-    
-    // AXLOG("MAIN SCENE UPDATE");
-    auto matchState = _storage->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
-    // AXLOG("[outCheck]Left Score %d and RightScore %d ", matchState->leftScore, matchState->rightScore);
-    // AXLOG("Update MainScene");
-    if (matchState->leftScore >= SCORE_TO_WIN || matchState->rightScore >= SCORE_TO_WIN)
+    // Cùng bảng phím như PlayerInputSystem::update(InputFrame) của core.
+    SimInputFrame f;
+    const auto& in = _input->GetFrameInput();
+    auto held = [&](EventKeyboard::KeyCode k) {
+        return std::find(in.holdingKeys.begin(), in.holdingKeys.end(), k) != in.holdingKeys.end();
+    };
+    auto pressed = [&](EventKeyboard::KeyCode k) {
+        return std::find(in.pressedKeys.begin(), in.pressedKeys.end(), k) != in.pressedKeys.end();
+    };
+    auto bit = [](SimButton b) { return static_cast<uint32_t>(b); };
+
+    if (held(EventKeyboard::KeyCode::KEY_A))          f.holdingButtons |= bit(SimButton::MoveLeft);
+    if (held(EventKeyboard::KeyCode::KEY_D))          f.holdingButtons |= bit(SimButton::MoveRight);
+    if (held(EventKeyboard::KeyCode::KEY_LEFT_SHIFT)) f.holdingButtons |= bit(SimButton::Bump);
+
+    if (pressed(EventKeyboard::KeyCode::KEY_SPACE)) f.pressedButtons |= bit(SimButton::JumpSpike);
+    if (pressed(EventKeyboard::KeyCode::KEY_S))     f.pressedButtons |= bit(SimButton::Set);
+    if (pressed(EventKeyboard::KeyCode::KEY_T))     f.pressedButtons |= bit(SimButton::Serve);
+    if (pressed(EventKeyboard::KeyCode::KEY_J))     f.pressedButtons |= bit(SimButton::SpikeLight);
+    if (pressed(EventKeyboard::KeyCode::KEY_K))     f.pressedButtons |= bit(SimButton::SpikeMedium);
+    if (pressed(EventKeyboard::KeyCode::KEY_L))     f.pressedButtons |= bit(SimButton::SpikeStrong);
+
+    const bool left  = (f.holdingButtons & bit(SimButton::MoveLeft)) != 0;
+    const bool right = (f.holdingButtons & bit(SimButton::MoveRight)) != 0;
+    f.moveAxisX      = (left == right) ? 0.0f : (left ? -1.0f : 1.0f);
+    return f;
+}
+
+void MainScene::update(float /*delta*/)
+{
+    // 1. Input: SetInput tự suy ra pressed/released từ cạnh lên/xuống của mask, nên gộp
+    //    nút "nhấn" (Space, S, T, J, K, L) vào mask của frame này.
+    const SimInputFrame f = ReadKeyboard();
+    _runtime->SetInput(GameConfig::PLAYER, f.holdingButtons | f.pressedButtons, f.moveAxisX);
+
+    // 2. Mô phỏng 1 tick cố định (AppDelegate đặt animationInterval = FIXED_DT).
+    _runtime->Update(SystemConfig::FIXED_DT);
+
+    // Hết trận: core đóng băng thế giới; giữ màn hình một lúc rồi sang trận mới.
+    const auto* match = _runtime->GetStorageForRender()->GetMatchGamePlayStatePool().get(DEFAULT_MATCH);
+    if (match && match->finished)
     {
-        AXLOG("Reset Lien tuc");
-        _storage->Reset();
-        _storage->InitComponent();
-        SeedStandaloneMatchCharacterStats(_storage);
-        _intentStorage->clear();
-
-        CloseLogFile();
-
-        std::string logDir = GetLogDirectory();
-        EnsureLogDirectoryExists(logDir);  // phòng trường hợp folder bị xoá giữa chừng
-        _logFileName = logDir + "/" + CreateLogFileName();
-
-        OpenLogFile(_logFileName);
-        AXLOG("[InCheck]Left Score %d and RightScore %d ", matchState->leftScore, matchState->rightScore);
-        return;  // Kết thúc frame này
-    }
-    // AXLOG("Ket thuc Reset");
-    // AXLOG("Frame hien tai la : %d", frame);
-    float FIXED_TIME = delta * 1000;
-    if (_storage->GetSlowMoFramesRemaining() > 0)
-    {
-        const int remaining = _storage->DecrementSlowMoFrames();
-        if ((remaining % SystemConfig::SLOW_MO_SPEED_DIVISOR) != 0)
+        if (++_victoryHoldFrames >= VICTORY_HOLD_FRAMES)
         {
-            _rectSystem->update(FIXED_TIME);
-            return;
+            AXLOG("[MainScene] Ket thuc tran %d - %d, sang tran moi", match->leftScore, match->rightScore);
+            _runtime->Reset();
+            SeedMatchCharacterStats();
+            _victoryHoldFrames = 0;
         }
     }
-    _intentStorage->clear();
-    _framePrearationSystem->update();
-    // xóa intent cũ trước khi nhận intent mới
-    //_input->update(delta);// update input
-    InputListener::InputFrame input = _input->GetFrameInput();  // nhận input
-    _testTrajectorySystem->update(delta, input);
-    _generateIntent->update(FIXED_TIME, input, &_logFile);      // Xử lý input và ghi data vào trong component storage
-    ApplyIntentToComponent(_intentStorage, _storage,
-                           &_logFile);  // Áp dụng intent vào component storage (thay đổi data)
-    _gameRuleEvaluationSystem->update();
-    _rectSystem->update(FIXED_TIME);  // Ve rect dựa trên data trong component storage
+
+    // 3. Render ở CUỐI frame, từ trạng thái vừa mô phỏng xong.
+    _rectSystem->update(SystemConfig::FIXED_DT * 1000.0f);
+}
+
+void MainScene::onExit()
+{
+    if (_runtime)
+        _runtime->Shutdown();
+    Scene::onExit();
 }
