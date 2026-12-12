@@ -644,6 +644,7 @@ namespace Spike.UI.Meta
             {
                 tenCardsFullyVisible = false;
                 if (tenAgainBtn != null) tenAgainBtn.interactable = false;
+                if (tenCloseBtn != null) tenCloseBtn.interactable = false;
                 if (tenRevealGate != null) StopCoroutine(tenRevealGate);
                 EnsureTenRevealCacheAndSkipCatcher();
                 tenResultRoot.SetAsLastSibling();
@@ -819,6 +820,7 @@ namespace Spike.UI.Meta
             }
             tenCardsFullyVisible = true;
             if (tenAgainBtn != null) tenAgainBtn.interactable = true;
+            if (tenCloseBtn != null) tenCloseBtn.interactable = true;
             tenRevealGate = null;
         }
 
@@ -894,6 +896,7 @@ namespace Spike.UI.Meta
 
         public void OnClickCloseTenResult()
         {
+            if (!tenCardsFullyVisible) return;
             NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
             if (tenRevealGate != null) StopCoroutine(tenRevealGate);
             tenRevealGate = null;
