@@ -36,3 +36,6 @@
 - `BinarySync`: Windows `.dll` & Android `.so` SHA256 status (if applicable)
 - `SummaryLogs`: Exact `[P02_...]`, `[P03_...]`, `[P04_...]`, `P02InputContractTest` / `UnityDecoderHarness` pass/fail counts
 - `CompletedAt`: `YYYY-MM-DD HH:MM:SS`
+## 2026-12-10 Android repro gate
+- Build scenes: `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\ProjectSettings\EditorBuildSettings.asset` (46 lines, SHA256 `a4fbd108ee0d174930247848077665b47376b8c76a31110e29de42ce43212691`) includes `GameplayStage` and `TutorialStage1..3`. Stage configuration: `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Resources\MetaData\base_data.json` (752 lines, SHA256 `e6044f107ba10ec7e15d2373aabc0567677aa3b7146be1a5ad19327441d4142a`, lines 406-500): stage 1 tutorial uses `TutorialStage1`; stage number 4 (`stage_01`) uses default `GameplayStage`.
+- No APK or Android Player log is present in the workspace; `adb` unavailable on PATH at discovery. Capture Android exception/native signal for both entry paths before assigning cause. Log-only QA, zero screenshots/video, and `0 FAIL` still apply.

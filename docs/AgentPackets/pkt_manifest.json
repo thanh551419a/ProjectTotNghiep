@@ -92,6 +92,19 @@
       "controlsAndTrace": "Immediate 60Hz start (showPreMatchStartScreen=false); 'Bump' button hold/release; 'Spike Medium' default DedicatedSpike hold-drag (>=0.22s/0.25s) mode switcher without firing on drag-release + direct Action_5..7 taps; 55%..260% movement slider in CUSTOM UI; zero-alloc InputTraceItem[10] + top-left INPUT TRACE HUD & [INPUT_TRACE] Console log (PRESSED vs coalesced HOLD)"
     }
   },
+  "focusedDiscovery": {
+    "date": "2026-12-10",
+    "issue": "Android crash entering TutorialStage1; PvE stages from stage number 4 unplayable",
+    "status": "ROUTING_VERIFIED_DEVICE_LOG_PENDING",
+    "stageNumber4Id": "stage_01",
+    "stageNumber4Scene": "GameplayStage",
+    "tutorial1Scene": "TutorialStage1",
+    "buildScenesEnabled": true,
+    "androidArm64NativePluginPresent": true,
+    "androidPlayerLogPresent": false,
+    "masterDoc": "docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md",
+    "affectedPackets": ["spike_contract_engineer", "spike_presentation_a", "spike_unity_guardian", "spike_cpp_guardian", "spike_qa_release"]
+  },
   "agentFolders": {
     "spike_presentation_a": {
       "docPath": "docs/AgentPackets/spike_presentation_a/AGENT_DOC.md",

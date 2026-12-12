@@ -31,3 +31,5 @@
 ## 3. WORKFLOW & REPORT FORMAT (`<= 15` LINES)
 - Put all tunables as `const` or `[SerializeField]` at class top; zero hot-loop allocations/lookups; never write entity `Transform` outside `SimulationEntityReader`.
 - Return: `Task` & `FilesChanged` | `Before -> After` | `TestCase` | `Escalation` | `GameFeelPrompt` (`"I am spike_presentation_a, I need you test <what changed>, happen when <in-game trigger>."`).
+## 2026-12-10 court scene routing context
+- `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Meta\SpikeMetaSession.cs` (547 lines, SHA256 `1b526bbadedc49e100f38de67d43df0998c3a7977788ffe08572977a235e2fca`, `ConfigurePvEMatch` 241-268, `LoadGameplayScene` 505-517) routes tutorial 1 to `TutorialStage1`, and stage number 4 (`stage_01`) to `GameplayStage`. Check camera/HUD presentation only after Android court initialization succeeds.

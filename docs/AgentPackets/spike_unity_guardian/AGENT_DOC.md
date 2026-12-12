@@ -29,3 +29,5 @@ Inspect the worker's diff and **immediately return `REJECTED`** with an exact `f
 - `Verdict`: `APPROVED` or `REJECTED`
 - `CheckedFiles`: `<list of file:line ranges>`
 - `Violations`: `NONE` or exact `Invariant # + file:line + required fix`
+## 2026-12-10 review context
+- Stage routing lives in `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Meta\SpikeMetaSession.cs` (547 lines, SHA256 `1b526bbadedc49e100f38de67d43df0998c3a7977788ffe08572977a235e2fca`, lines 241-268, 505-517). Android initialization lives in `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\SpikeSimulationManager.cs` (3291 lines, SHA256 `6974262da3c94b0d14b8ac3119d57574e3ca1a8ebf3d7c84c16a96b98a5909f5`, lines 516-638). Require device log evidence and preserve native source-of-truth flow when reviewing fixes.

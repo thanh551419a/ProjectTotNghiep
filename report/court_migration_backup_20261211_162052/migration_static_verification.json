@@ -1,0 +1,38 @@
+[
+  {
+    "unrelatedYamlChanges": 0,
+    "preservedObjects": 9,
+    "removedComponents": 9,
+    "configEntries": 9,
+    "nullRendererMaterials": 0,
+    "removedEmbeddedMonoScripts": 1,
+    "scene": "GameplayStage"
+  },
+  {
+    "unrelatedYamlChanges": 0,
+    "preservedObjects": 9,
+    "removedComponents": 9,
+    "configEntries": 9,
+    "nullRendererMaterials": 6,
+    "removedEmbeddedMonoScripts": 1,
+    "scene": "TutorialStage1"
+  },
+  {
+    "unrelatedYamlChanges": 0,
+    "preservedObjects": 9,
+    "removedComponents": 9,
+    "configEntries": 9,
+    "nullRendererMaterials": 6,
+    "removedEmbeddedMonoScripts": 1,
+    "scene": "TutorialStage2"
+  },
+  {
+    "unrelatedYamlChanges": 0,
+    "preservedObjects": 9,
+    "removedComponents": 9,
+    "configEntries": 9,
+    "nullRendererMaterials": 4,
+    "removedEmbeddedMonoScripts": 1,
+    "scene": "TutorialStage3"
+  }
+]

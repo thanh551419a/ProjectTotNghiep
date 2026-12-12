@@ -1,3 +1,7 @@
 id,value,source,verified
 sim-tick-rate-hz,60 Hz,core-os-lib/Source/Config/System/SystemConf.h#TICK_RATE,
 sim-tick-duration-ms,16.67 ms,"derived: 1000 / 60, core-os-lib/Source/Config/System/SystemConf.h#TICK_RATE",
+reported-full-qa-failures-20261206,0,GAME_COMPLETION_IMPLEMENTATION_REPORT.md#3.3,
+reported-decoder-sections-20261206,19/19,GAME_COMPLETION_IMPLEMENTATION_REPORT.md#3.3,
+reported-unity-observation-frames-20261206,180 frames,GAME_COMPLETION_IMPLEMENTATION_REPORT.md#3.2,
+reported-unity-observation-fps-20261206,60.05 FPS,GAME_COMPLETION_IMPLEMENTATION_REPORT.md#3.2,

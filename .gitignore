@@ -18,6 +18,9 @@ RapidJson/
 Build/
 build_win/
 build_android_arm64/
+Release/
+report/session/qa_android_20261210/
+report/session/*BurstDebugInformation_DoNotShip/
 Diagnostics/
 Logs/
 Temp/
@@ -34,6 +37,8 @@ Temp/
 *.pdb
 *.ipch
 *.tmp
+*.apk
+*.aab
 *.locked_old
 *.locked_old.meta
 editor.lock

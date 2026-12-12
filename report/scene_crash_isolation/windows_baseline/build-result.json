@@ -1,0 +1,13 @@
+{
+    "runId": "baseline01",
+    "originalScene": "Assets/Scenes/GameplayStage.unity",
+    "targetIndex": 8,
+    "bootstrapSubstitution": "build index 0 -> Assets/Scripts/Diagnostics/GeneratedScenes/Bootstrap_baseline01.unity",
+    "output": "Y:\\Learn\\ProjectTotNghiep\\report\\scene_crash_isolation\\windows_baseline\\baseline.exe",
+    "target": "StandaloneWindows64",
+    "development": true,
+    "temporaryStandaloneIl2Cpp": true,
+    "removedKeys": [],
+    "status": "BUILD_FAILED",
+    "error": "System.InvalidOperationException: BuildPipeline result: Failed\r\n  at Diagnostics.SceneCrashIsolationBuilder.BuildFromCommandLine () [0x00435] in Y:\\Learn\\ProjectTotNghiep\\presentation layer\\TheSpike\\My project\\Assets\\Editor\\Diagnostics\\SceneCrashIsolationBuilder.cs:158 "
+}

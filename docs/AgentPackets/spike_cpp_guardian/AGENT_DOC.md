@@ -33,3 +33,5 @@
 - `Verdict`: `NO_CPP_CHANGE_REQUIRED` | `READ_DIAGNOSIS_COMPLETE` | `APPROVED` | `REJECTED`
 - `Evidence`: Exact `file:line` citation + `P02InputContractTest` / `.dll` & `.so` SHA256 if built
 - `Notes`: Root cause, math verification, or ABI check result
+## 2026-12-10 Android binary triage
+- `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Plugins\Android\libs\arm64-v8a\libSpikeCrossCore.so` (binary, SHA256 `f6b0e3694219bb4a1bc7850c2343c9445e07acd6bceb41715eece72f001c15fc`) is AArch64 and exports `Sim_Initialize`, `Get_data`, and tutorial calls. Verify crash signal and deployed binary identity from device logs before C++ diagnosis. `core-os-lib/Source/**` remains read-only absent Owner ALLOW.

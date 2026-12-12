@@ -1,0 +1,13 @@
+{
+    "runId": "baseline_android_gameplaystage",
+    "originalScene": "Assets/Scenes/GameplayStage.unity",
+    "targetIndex": 8,
+    "bootstrapSubstitution": "build index 0 -> Assets/Scripts/Diagnostics/GeneratedScenes/Bootstrap_baseline_android_gameplaystage.unity",
+    "output": "Y:\\Learn\\ProjectTotNghiep\\report\\scene_crash_isolation\\android_baseline\\GameplayStage\\baseline.apk",
+    "target": "Android",
+    "development": true,
+    "temporaryStandaloneIl2Cpp": false,
+    "removedKeys": [],
+    "status": "BUILD_OK",
+    "error": ""
+}

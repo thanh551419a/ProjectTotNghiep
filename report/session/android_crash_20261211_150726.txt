@@ -1,0 +1,329 @@
+12-11 15:07:16.091  2049  2295 I am_proc_start: [0,10003,10343,com.projecttotnghiep.thespikecross,next-top-activity,{com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity}]
+12-11 15:07:16.091  2049  2295 I ActivityManager: Start proc 10003:com.projecttotnghiep.thespikecross/u0a343 for next-top-activity {com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity}
+12-11 15:07:17.000 10003 10003 I wm_on_create_called: [255750631,com.unity3d.player.UnityPlayerGameActivity,performCreate]
+12-11 15:07:17.081 10003 10003 I wm_on_start_called: [255750631,com.unity3d.player.UnityPlayerGameActivity,handleStartActivity]
+12-11 15:07:17.084 10003 10003 I wm_on_resume_called: [255750631,com.unity3d.player.UnityPlayerGameActivity,RESUME_ACTIVITY]
+12-11 15:07:17.134 10003 10003 I wm_on_top_resumed_gained_called: [255750631,com.unity3d.player.UnityPlayerGameActivity,topStateChangedWhenResumed]
+12-11 15:07:17.148 10003 10867 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-11 15:07:17.184 10003 10867 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-11 15:07:17.190 10003 10867 I Unity   : Handle cmd APP_CMD_CONTENT_RECT_CHANGED(5)
+12-11 15:07:17.206 10003 10867 I Unity   : Handle cmd APP_CMD_INIT_WINDOW(1)
+12-11 15:07:17.208 10003 10003 D BufferQueueProducer: [VRI[UnityPlayerGameActivity]#0(BLAST Consumer)0](id:271300000000,api:2,p:10003,c:10003) connect: api=2 producerControlledByApp=true
+12-11 15:07:17.227 10003 10867 I Unity   : MemoryManager: Using 'Dynamic Heap' Allocator.
+12-11 15:07:17.227 10003 10867 D Unity   : [UnityMemory] Configuration Parameters - Can be set up in boot.config
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-cloud-worker=32768"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-audio-worker=65536"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-allocator-temp-initial-block-size-main=262144"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-allocator-temp-initial-block-size-worker=262144"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-preload-manager=262144"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-gfx=262144"
+12-11 15:07:17.227 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-background-worker=32768"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-job-worker=262144"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-bucket-allocator-granularity=16"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-bucket-allocator-bucket-count=8"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-bucket-allocator-block-size=4194304"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-bucket-allocator-block-count=1"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-main-allocator-block-size=16777216"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-thread-allocator-block-size=16777216"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-main-allocator-mimalloc-enabled=0"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-gfx-main-allocator-block-size=16777216"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-gfx-thread-allocator-block-size=16777216"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-cache-allocator-block-size=4194304"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-typetree-allocator-block-size=2097152"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-profiler-bucket-allocator-granularity=16"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-profiler-bucket-allocator-bucket-count=8"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-profiler-bucket-allocator-block-size=4194304"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-profiler-bucket-allocator-block-count=1"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-profiler-allocator-block-size=16777216"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-profiler-editor-allocator-block-size=1048576"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-temp-allocator-size-main=4194304"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-job-temp-allocator-block-size=2097152"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-job-temp-allocator-block-size-background=1048576"
+12-11 15:07:17.228 10003 10867 D Unity   :     "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+12-11 15:07:17.233 10003 10003 D VRI[UnityPlayerGameActivity]: draw finished.
+12-11 15:07:17.249 10003 10003 D VRI[UnityPlayerGameActivity]: onFocusEvent true
+12-11 15:07:17.290 10003 10867 D Unity   : Enabling Unity systrace
+12-11 15:07:17.291 10003 10867 D Unity   : Starting Unity systrace
+12-11 15:07:17.304 10003 10003 D VRI[UnityPlayerGameActivity]: draw finished.
+12-11 15:07:17.306 10003 10003 I Unity   : windowFocusChanged: true
+12-11 15:07:17.373 10003 10867 I Unity   : SetGameState: isLoading: true, mode: UNKNOWN, label: -2, quality: -1
+12-11 15:07:17.393 10003 10867 D Unity   : [VFS] Mount /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/base.apk
+12-11 15:07:17.418 10003 10867 E Unity   : java.lang.ClassNotFoundException: Didn't find class "com.google.android.play.core.assetpacks.AssetPackManager" on path: DexPathList[[zip file "/data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/base.apk"],nativeLibraryDirectories=[/data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64, /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]
+12-11 15:07:17.439 10003 10867 I Unity   : SystemInfo CPU = ARM64 FP ASIMD AES, Cores = 8, Memory = 7618mb
+12-11 15:07:17.439 10003 10867 I Unity   : SystemInfo ARM big.LITTLE configuration: 4 big (mask: 0xf0), 4 little (mask: 0xf)
+12-11 15:07:17.440 10003 10867 I Unity   : ApplicationInfo 'com.projecttotnghiep.thespikecross', Version '1.0', Min API Level '26', Target API Level '36'
+12-11 15:07:17.440 10003 10867 I Unity   : Built from '6000.5/staging' branch, Version '6000.5.8f1 (5cb7df797b7d)', Build type 'Development', Scripting Backend 'il2cpp', CPU 'arm64-v8a', Stripping 'Enabled'
+12-11 15:07:17.440 10003 10867 I Unity   : Device Model 'OPPO CPH2333', OS 'Android OS 13 (API 33)'
+12-11 15:07:17.442 10003 10867 D Unity   : Determine if il2cpp resources need to be extracted:
+12-11 15:07:17.446 10003 10867 D Unity   :     il2cpp resources are up to date, not extracting
+12-11 15:07:17.828 10003 10867 D Unity   : CodeReloadManager initialized
+12-11 15:07:17.828 10003 10867 D Unity   : InitializeScriptEngine OK (0x7b71613f40)
+12-11 15:07:17.828 10003 10867 D Unity   : [EGL] Attaching window :0xb400007acb591010
+12-11 15:07:17.830 10003 10867 D Unity   : Found 3 interfaces on host :
+12-11 15:07:17.830 10003 10867 D Unity   :  0) 9.123.95.43
+12-11 15:07:17.830 10003 10867 D Unity   :  1) 10.222.125.45
+12-11 15:07:17.830 10003 10867 D Unity   :  2) 192.168.68.133
+12-11 15:07:17.830 10003 10867 D Unity   : 
+12-11 15:07:17.838 10003 10867 D Unity   : Player connection [527400156208]  Target information:
+12-11 15:07:17.838 10003 10867 D Unity   : 
+12-11 15:07:17.839 10003 10867 D Unity   : Player connection [527400156208]  * "[IP] 9.123.95.43 [Port] 55000 [Flags] 2 [Guid] 2302834074 [EditorId] 2404620855 [Version] 1048832 [Id] AndroidPlayer(11,OPPO_CPH2333@192.168.68.133) [Debug] 0 [PackageName] AndroidPlayer [ProjectName] The Spike Cross" 
+12-11 15:07:17.839 10003 10867 D Unity   : 
+12-11 15:07:17.839 10003 10867 D Unity   : Player connection [527400156208]  * "[IP] 10.222.125.45 [Port] 55000 [Flags] 2 [Guid] 2302834074 [EditorId] 2404620855 [Version] 1048832 [Id] AndroidPlayer(11,OPPO_CPH2333@192.168.68.133) [Debug] 0 [PackageName] AndroidPlayer [ProjectName] The Spike Cross" 
+12-11 15:07:17.839 10003 10867 D Unity   : 
+12-11 15:07:17.839 10003 10867 D Unity   : Player connection [527400156208]  * "[IP] 192.168.68.133 [Port] 55000 [Flags] 2 [Guid] 2302834074 [EditorId] 2404620855 [Version] 1048832 [Id] AndroidPlayer(11,OPPO_CPH2333@192.168.68.133) [Debug] 0 [PackageName] AndroidPlayer [ProjectName] The Spike Cross" 
+12-11 15:07:17.839 10003 10867 D Unity   : 
+12-11 15:07:17.839 10003 10867 D Unity   : Player connection [527400156208] Started UDP target info broadcast (1) on [225.0.0.222:54997].
+12-11 15:07:17.839 10003 10867 D Unity   : 
+12-11 15:07:17.860 10003 10867 D Unity   : Input System module state changed to: Initialized.
+12-11 15:07:17.867 10003 10867 D Unity   : [Physics::Module] Initialized fallback backend.
+12-11 15:07:17.867 10003 10867 D Unity   : [Physics::Module] Id: 0xdecafbad
+12-11 15:07:17.872 10003 10867 D Unity   : PlayerInitEngineNoGraphics OK
+12-11 15:07:17.872 10003 10867 I Unity   : Company Name: SpikeCrossStudio
+12-11 15:07:17.872 10003 10867 I Unity   : Product Name: The Spike Cross
+12-11 15:07:17.872 10003 10867 D Unity   : AndroidGraphics::Startup window =  0xb400007acb591010
+12-11 15:07:17.872 10003 10867 D Unity   : [EGL] Attaching window :0xb400007acb591010
+12-11 15:07:17.878 10003 10867 D Unity   : [Subsystems] Discovering subsystems at path /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/base.apk/assets/bin/Data/UnitySubsystems
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: count=12
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_debug_report [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_swapchain_colorspace [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_GOOGLE_surfaceless_query [enabled=0, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_android_surface [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_device_group_creation [enabled=0, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_fence_capabilities [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_memory_capabilities [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_semaphore_capabilities [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_get_physical_device_properties2 [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_get_surface_capabilities2 [enabled=0, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_surface [enabled=1, external=0]
+12-11 15:07:17.889 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_surface_protected_capabilities [enabled=0, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] SelectPhysicalDevice requestedDeviceIndex=-1 xrDevice=0x0
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] Physical Device 0xb400007acae2a2f0 [0]: "Adreno (TM) 610" deviceType=1 vendorID=5143 deviceID=6010001
+12-11 15:07:17.917 10003 10867 D Unity   : [VULKAN] Android Device Info:
+12-11 15:07:17.917 10003 10867 D Unity   : {"Vendor": "Qualcomm","Device Name": "Adreno (TM) 610","Brand": "OPPO","Product Name": "CPH2333T2","Android OS Version": "13","Vulkan API Version": "Variant: 0 major.minor.patch:1.1.128","Driver Version": "2149539840"}
+12-11 15:07:17.917 10003 10867 D Unity   : Vulkan detection: 2
+12-11 15:07:17.917 10003 10867 D Unity   : GfxDevice: creating device client; kGfxThreadingModeThreaded
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: count=12
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_debug_report [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_swapchain_colorspace [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_GOOGLE_surfaceless_query [enabled=0, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_android_surface [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_device_group_creation [enabled=0, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_fence_capabilities [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_memory_capabilities [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_semaphore_capabilities [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_get_physical_device_properties2 [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_get_surface_capabilities2 [enabled=0, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_surface [enabled=1, external=0]
+12-11 15:07:17.917 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_surface_protected_capabilities [enabled=0, external=0]
+12-11 15:07:17.931 10003 10867 D Unity   : [Vulkan init] SelectPhysicalDevice requestedDeviceIndex=-1 xrDevice=0x0
+12-11 15:07:17.931 10003 10867 D Unity   : [Vulkan init] Physical Device 0xb400007acae2a300 [0]: "Adreno (TM) 610" deviceType=1 vendorID=5143 deviceID=6010001
+12-11 15:07:17.931 10003 10867 D Unity   : [Vulkan init] Selected physical device 0xb400007acae2a300
+12-11 15:07:17.931 10003 10867 D Unity   : [Vulkan init] Graphics queue count=1
+12-11 15:07:17.954 10003 10867 D Unity   : SwappyWrapper: InitSwappyWrapper() succeeded.
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: count=54
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_ANDROID_external_memory_android_hardware_buffer [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_device_memory_report [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_global_priority [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_hdr_metadata [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_host_query_reset [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_index_type_uint8 [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_line_rasterization [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_pipeline_creation_cache_control [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_pipeline_creation_feedback [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_queue_family_foreign [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_scalar_block_layout [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_separate_stencil_usage [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_subgroup_size_control [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_EXT_vertex_attribute_divisor [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_GOOGLE_display_timing [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_bind_memory2 [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_buffer_device_address [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_create_renderpass2 [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_dedicated_allocation [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_descriptor_update_template [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_device_group [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_draw_indirect_count [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_driver_properties [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_fence [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_fence_fd [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_memory [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_memory_fd [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_semaphore [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_external_semaphore_fd [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_get_memory_requirements2 [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_image_format_list [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_incremental_present [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_maintenance1 [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_maintenance2 [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_maintenance3 [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_multiview [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_push_descriptor [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_relaxed_block_layout [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_sampler_mirror_clamp_to_edge [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_sampler_ycbcr_conversion [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_separate_depth_stencil_layouts [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_shader_draw_parameters [enabled=0, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_shader_float16_int8 [enabled=1, external=0]
+12-11 15:07:17.955 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_shader_float_controls [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_shader_subgroup_extended_types [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_shared_presentable_image [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_spirv_1_4 [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_storage_buffer_storage_class [enabled=1, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_swapchain [enabled=1, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_uniform_buffer_standard_layout [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_variable_pointers [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_KHR_vulkan_memory_model [enabled=0, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_QCOM_render_pass_shader_resolve [enabled=1, external=0]
+12-11 15:07:17.956 10003 10867 D Unity   : [Vulkan init] extensions: name=VK_QCOM_render_pass_store_ops [enabled=1, external=0]
+12-11 15:07:17.957 10003 10867 D Unity   : Vulkan API version 1.1.0 (1.1.128 supported by driver, 1.1.0 requested)
+12-11 15:07:17.957 10003 10867 D Unity   : Vulkan vendor=[Qualcomm] id=[5143]
+12-11 15:07:17.957 10003 10867 D Unity   : Vulkan renderer=[Adreno (TM) 610] id=[6010001]
+12-11 15:07:17.957 10003 10867 D Unity   : Vulkan device type 1
+12-11 15:07:17.957 10003 10867 D Unity   : Vulkan driverversion=[512.502.0 (0x801f6000)] uint=[-2145427456]
+12-11 15:07:17.957 10003 10867 D Unity   : Vulkan driverLibraryString=[Qualcomm Technologies Inc. Adreno Vulkan Driver (8), Driver Build: 3d24e2bbef, I3c0bc64a9d, 1636541542
+12-11 15:07:17.957 10003 10867 D Unity   : Date: 11/10/21
+12-11 15:07:17.957 10003 10867 D Unity   : Compiler Version: EV031.32.02.16
+12-11 15:07:17.957 10003 10867 D Unity   : Driver Branch: 
+12-11 15:07:17.957 10003 10867 D Unity   : ]
+12-11 15:07:17.990 10003 10867 D Unity   : VK use pretransform: 0
+12-11 15:07:18.008 10003 10867 D Unity   : Vulkan PSO: cache data not found [path=/storage/emulated/0/Android/data/com.projecttotnghiep.thespikecross/cache/vulkan_pso_cache.bin]
+12-11 15:07:18.019 10003 10867 D Unity   : [EGL] Attaching window :0x0
+12-11 15:07:18.019 10003 10867 D Unity   : AndroidDisplayManagerVulkan::AttachWindow(0xb400007acb591010, 0)
+12-11 15:07:18.022 10003 10867 D Unity   : InitializeOrResetSwapChain 2412x1080 hdr=0 samples=0
+12-11 15:07:18.023 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) connect: api=1 producerControlledByApp=true
+12-11 15:07:18.025 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) disconnect: api 1
+12-11 15:07:18.025 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) connect: api=1 producerControlledByApp=true
+12-11 15:07:18.059 10003 10867 D Unity   : AndroidDisplayManagerVulkan::AttachWindow(0xb400007acb591010, 0)
+12-11 15:07:18.059 10003 10867 D Unity   : Initialize engine version: 6000.5.8f1 (5cb7df797b7d)
+12-11 15:07:18.307 10003 10867 D Unity   : [Physics::Module] Selected backend.
+12-11 15:07:18.307 10003 10867 D Unity   : [Physics::Module] Name: PhysX
+12-11 15:07:18.307 10003 10867 D Unity   : [Physics::Module] Id: 0xf2b8ea05
+12-11 15:07:18.307 10003 10867 D Unity   : [Physics::Module] SDK Version: 4.1.2
+12-11 15:07:18.307 10003 10867 D Unity   : [Physics::Module] Integration Version: 1.0.0
+12-11 15:07:18.307 10003 10867 D Unity   : [Physics::Module] Threading Mode: Multi-Threaded
+12-11 15:07:18.841 10003 10867 D Unity   : PlayerInitEngineGraphics OK
+12-11 15:07:18.850 10003 10867 D Unity   : Found 22 native sensors
+12-11 15:07:18.852 10003 10867 D Unity   : Sensor :        Accelerometer ( 1) ; 0.004786 / 0.00s ; bma4xy Accelerometer Non-wakeup / BOSCH 
+12-11 15:07:18.853 10003 10867 D Unity   : Sensor :        Accelerometer ( 1) ; 0.004786 / 0.00s ; bma4xy Accelerometer Non-wakeup / BOSCH 
+12-11 15:07:18.853 10003 10867 D Unity   : enabled Accelerometer sensor
+12-11 15:07:18.854 10003 10867 I Unity   : SetGameState: isLoading: false, mode: UNKNOWN, label: -1, quality: 0
+12-11 15:07:18.855 10003 10867 I Unity   :     HasWindow = 1, HasFocus = 0
+12-11 15:07:18.855 10003 10867 I Unity   : Handle cmd APP_CMD_WINDOW_RESIZED(3)
+12-11 15:07:18.855 10003 10867 D Unity   : NativeWindow resized 2412x1080
+12-11 15:07:18.856 10003 10867 I Unity   : Handle cmd APP_CMD_WINDOW_REDRAW_NEEDED(4)
+12-11 15:07:18.856 10003 10867 I Unity   : Handle cmd APP_CMD_GAINED_FOCUS(7)
+12-11 15:07:18.856 10003 10867 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-11 15:07:18.856 10003 10867 I Unity   : Handle cmd APP_CMD_WINDOW_INSETS_CHANGED(17)
+12-11 15:07:18.858 10003 10867 D Unity   : InitializeOrResetSwapChain 2412x1080 hdr=0 samples=0
+12-11 15:07:18.865 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) disconnect: api 1
+12-11 15:07:18.865 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) connect: api=1 producerControlledByApp=true
+12-11 15:07:18.867 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) disconnect: api 1
+12-11 15:07:18.867 10003 10867 D BufferQueueProducer: [SurfaceView[com.projecttotnghiep.thespikecross/com.unity3d.player.UnityPlayerGameActivity]#1(BLAST Consumer)1](id:271300000001,api:1,p:10003,c:10003) connect: api=1 producerControlledByApp=true
+12-11 15:07:18.972 10003 10867 I Unity   : SetGameState: isLoading: true, mode: UNKNOWN, label: 0, quality: 0
+12-11 15:07:19.099 10003 10867 D Unity   : UnloadTime: 1.499792 ms
+12-11 15:07:19.600 10003 10867 I Unity   : SetGameState: isLoading: false, mode: UNKNOWN, label: 0, quality: 0
+12-11 15:07:19.646 10003 10867 D Unity   : Sensor :        Accelerometer ( 1) ; 0.004786 / 0.00s ; bma4xy Accelerometer Non-wakeup / BOSCH 
+12-11 15:07:19.646 10003 10867 D Unity   : Using NDK Choreographer.
+12-11 15:07:19.649 10003 10867 D Unity   : Stopping Unity systrace
+12-11 15:07:24.555 10003 10867 I Unity   : SetGameState: isLoading: true, mode: UNKNOWN, label: 2, quality: 0
+12-11 15:07:24.580 10003 10926 D Unity   : Unloading 12 Unused Serialized files (Serialized files now loaded: 0)
+12-11 15:07:24.589 10003 10867 D Unity   : UnloadTime: 7.242969 ms
+12-11 15:07:24.617 10003 10867 I Unity   : SetGameState: isLoading: false, mode: UNKNOWN, label: 2, quality: 0
+12-11 15:07:24.624 10003 10867 D Unity   : Unloading 7 unused Assets / (1.4 MB). Loaded Objects now: 4659.
+12-11 15:07:24.624 10003 10867 D Unity   : Memory consumption went from 91.6 MB to 90.2 MB.
+12-11 15:07:24.624 10003 10867 D Unity   : Total: 6.774271 ms (FindLiveObjects: 0.899896 ms CreateObjectMapping: 1.015677 ms MarkObjects: 4.680053 ms  DeleteObjects: 0.175000 ms)
+12-11 15:07:24.624 10003 10867 D Unity   : 
+12-11 15:07:26.008 10003 10867 I Unity   : Handle cmd APP_CMD_LOW_MEMORY(10)
+12-11 15:07:26.724 10003 10867 I Unity   : SetGameState: isLoading: true, mode: UNKNOWN, label: 8, quality: 0
+12-11 15:07:26.944 10003 10926 E Unity   : The file '/data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/base.apk/assets/bin/Data/level8' is corrupted! Remove it and launch unity again!
+12-11 15:07:26.944 10003 10926 E Unity   : [Position out of bounds!]
+12-11 15:07:26.957 10003 10926 E CRASH   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-11 15:07:26.957 10003 10926 E CRASH   : Version '6000.5.8f1 (5cb7df797b7d)', Build type 'Development', Scripting Backend 'il2cpp', CPU 'arm64-v8a', Stripping 'Enabled'
+12-11 15:07:26.957 10003 10926 E CRASH   : Build fingerprint: 'OPPO/CPH2333T2/OP530DL1:13/TP1A.220905.001/R.2377edd-5ffdd_aee7:user/release-keys'
+12-11 15:07:26.957 10003 10926 E CRASH   : Revision: '0'
+12-11 15:07:26.957 10003 10926 E CRASH   : ABI: 'arm64'
+12-11 15:07:26.957 10003 10926 E CRASH   : Timestamp: 2026-12-11 15:07:26.957108234+0700
+12-11 15:07:26.957 10003 10926 E CRASH   : pid: 10003, tid: 10926, name: Loading.Preload  >>> com.projecttotnghiep.thespikecross <<<
+12-11 15:07:26.957 10003 10926 E CRASH   : uid: 10343
+12-11 15:07:26.957 10003 10926 E CRASH   : signal 5 (SIGTRAP), code -6 (SI_TKILL), fault addr --------
+12-11 15:07:26.957 10003 10926 E CRASH   :     x0  0000000000000000  x1  0000000000002aae  x2  0000000000000005  x3  0000000000000000
+12-11 15:07:26.957 10003 10926 E CRASH   :     x4  36304a756c756b68  x5  36304a756c756b68  x6  36304a756c756b68  x7  7f7f7f7f7f7f7f7f
+12-11 15:07:26.957 10003 10926 E CRASH   :     x8  0000000000000083  x9  0e1f33d28b29852e  x10 00000000000000de  x11 fffffffffffffffd
+12-11 15:07:26.957 10003 10926 E CRASH   :     x12 0000007960e663b0  x13 00000000000000d7  x14 0000007960e663e0  x15 0000007b70cc8ac2
+12-11 15:07:26.957 10003 10926 E CRASH   :     x16 0000007b70d94f28  x17 0000007b70d6eaf0  x18 00000079496f6000  x19 0000007960e67db0
+12-11 15:07:26.957 10003 10926 E CRASH   :     x20 0000000000000000  x21 0000007a5b45eb64  x22 0000007960e67ea0  x23 0000007a5b56a038
+12-11 15:07:26.957 10003 10926 E CRASH   :     x24 0000007960e68f80  x25 0000007960e67d18  x26 0000007a5c935d50  x27 0000007960e67e50
+12-11 15:07:26.957 10003 10926 E CRASH   :     x28 00000079201cda78  x29 0000000000000100
+12-11 15:07:26.957 10003 10926 E CRASH   :     lr  0000007a5c936434  sp  0000007960e67cc0  pc  0000007b70d6eafc  pst 0000000000000000
+12-11 15:07:26.957 10003 10926 E CRASH   : backtrace:
+12-11 15:07:26.957 10003 10926 E CRASH   :       #00 pc 00000000000d0afc  /apex/com.android.runtime/lib64/bionic/libc.so (tgkill+12) (BuildId: 59222d1015276d9a9031ee1ea28c0bcd)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #01 pc 000000000169b430  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (DebugStringToFilePostprocessedStacktrace(DebugStringToFileData const&)+1168) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #02 pc 000000000169b820  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (DebugStringToFile(DebugStringToFileData const&)+736) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #03 pc 000000000067aab0  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void DebugStringToFile<core::basic_string<char, core::StringStorageDefault<char>>>(core::basic_string<char, core::StringStorageDefault<char>> const&, baselib::UnityClassic::source_location, LogMessageFlags)+96) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #04 pc 00000000011188ec  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (CachedReader::OutOfBoundsError(unsigned long, unsigned long)+184) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #05 pc 0000000001118b7c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (CachedReader::UpdateReadCache(void*, unsigned long)+44) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #06 pc 000000000089a634  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void StreamedBinaryRead::Transfer<Vector2f>(Vector2f&, char const*, TransferMetaFlags)+52) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #07 pc 0000000001267770  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void Scripting::AccessPinnedObjectField<void GeneralMonoObject::AccessPinnedObject<void ExecuteSerializationCommands<StreamedBinaryRead>(SerializationCommandProvider&, StreamedBinaryRead&, GeneralMonoObject const&)::'lambda'(GeneralMonoObject const&)>(StreamedBinaryRead) const::'lambda'(char*)>(ScriptingObjectPtr, int, StreamedBinaryRead)+240) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #08 pc 000000000126766c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void GeneralMonoObject::AccessPinnedObject<void ExecuteSerializationCommands<StreamedBinaryRead>(SerializationCommandProvider&, StreamedBinaryRead&, GeneralMonoObject const&)::'lambda'(GeneralMonoObject const&)>(StreamedBinaryRead) const+224) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #09 pc 000000000125ed94  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void TransferScriptingObject<StreamedBinaryRead>(StreamedBinaryRead&, ScriptingObjectPtr, ScriptingClassPtr, SerializationCache::Data*&)+292) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #10 pc 00000000012b1504  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void SerializableManagedRefTransfer::TransferScriptingObjectWithSerializedRefSupport<StreamedBinaryRead>(Object*, SerializableManagedRef&, StreamedBinaryRead&)+164) (BuildId: e7e60a796a778467)
+12-11 15:07:26.957 10003 10926 E CRASH   :       #11 pc 00000000012b0a38  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (SerializableManagedRefTransfer::Transfer(Object*, SerializableManagedRef&, StreamedBinaryRead&, bool)+20) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #12 pc 000000000128df28  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (ManagedObjectHostTransferRedirect<MonoBehaviour>::Transfer(MonoBehaviour&, StreamedBinaryRead&)+64) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #13 pc 00000000012dd49c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (SerializedFile::ReadObject(long, ObjectCreationMode, bool, TypeTree const**, bool*, Object&, CacheReaderBase*) const+1136) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #14 pc 00000000012cf5d4  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PersistentManager::ReadAndActivateObjectThreaded(EntityId, SerializedObjectIdentifier const&, SerializedFile*, bool, bool, PersistentManager::LockFlags)+460) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #15 pc 00000000012d0074  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PersistentManager::LoadFileCompletelyThreaded(core::basic_string_ref<char>, long*, EntityId*, int, PersistentManager::LoadFlags, LoadProgress&, PersistentManager::LockFlags)+1068) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #16 pc 000000000143e6b8  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (LoadSceneOperation::Perform()+1988) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #17 pc 0000000001440630  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PreloadManager::ProcessSingleOperation()+288) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #18 pc 0000000001440314  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PreloadManager::Run()+356) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #19 pc 000000000144019c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PreloadManager::Run(void*)+40) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #20 pc 000000000166562c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (Thread::RunThreadWrapper(void*)+1076) (BuildId: e7e60a796a778467)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #21 pc 00000000000e5a08  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+208) (BuildId: 59222d1015276d9a9031ee1ea28c0bcd)
+12-11 15:07:26.958 10003 10926 E CRASH   :       #22 pc 000000000007f27c  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 59222d1015276d9a9031ee1ea28c0bcd)
+12-11 15:07:27.253 10003 10926 E CRASH   : Forwarding signal 5
+12-11 15:07:27.476 10976 10976 I crash_dump64: obtaining output fd from tombstoned, type: kDebuggerdTombstoneProto
+12-11 15:07:27.903 10976 10976 F DEBUG   : Process name is com.projecttotnghiep.thespikecross, not key_process
+12-11 15:07:27.903 10976 10976 F DEBUG   : keyProcess: 0
+12-11 15:07:27.903 10976 10976 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-11 15:07:27.903 10976 10976 F DEBUG   : Build fingerprint: 'OPPO/CPH2333T2/OP530DL1:13/TP1A.220905.001/R.2377edd-5ffdd_aee7:user/release-keys'
+12-11 15:07:27.903 10976 10976 F DEBUG   : Revision: '0'
+12-11 15:07:27.903 10976 10976 F DEBUG   : ABI: 'arm64'
+12-11 15:07:27.903 10976 10976 F DEBUG   : Timestamp: 2026-12-11 15:07:27.487899693+0700
+12-11 15:07:27.903 10976 10976 F DEBUG   : Process uptime: 40s
+12-11 15:07:27.903 10976 10976 F DEBUG   : Cmdline: com.projecttotnghiep.thespikecross
+12-11 15:07:27.903 10976 10976 F DEBUG   : pid: 10003, tid: 10926, name: Loading.Preload  >>> com.projecttotnghiep.thespikecross <<<
+12-11 15:07:27.903 10976 10976 F DEBUG   : uid: 10343
+12-11 15:07:27.903 10976 10976 F DEBUG   : signal 5 (SIGTRAP), code -6 (SI_TKILL), fault addr --------
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x0  0000000000000000  x1  0000000000002aae  x2  0000000000000005  x3  0000000000000000
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x4  36304a756c756b68  x5  36304a756c756b68  x6  36304a756c756b68  x7  7f7f7f7f7f7f7f7f
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x8  0000000000000083  x9  0e1f33d28b29852e  x10 00000000000000de  x11 fffffffffffffffd
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x12 0000007960e663b0  x13 00000000000000d7  x14 0000007960e663e0  x15 0000007b70cc8ac2
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x16 0000007b70d94f28  x17 0000007b70d6eaf0  x18 00000079496f6000  x19 0000007960e67db0
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x20 0000000000000000  x21 0000007a5b45eb64  x22 0000007960e67ea0  x23 0000007a5b56a038
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x24 0000007960e68f80  x25 0000007960e67d18  x26 0000007a5c935d50  x27 0000007960e67e50
+12-11 15:07:27.903 10976 10976 F DEBUG   :     x28 00000079201cda78  x29 0000000000000100
+12-11 15:07:27.903 10976 10976 F DEBUG   :     lr  0000007a5c936434  sp  0000007960e67cc0  pc  0000007b70d6eafc  pst 0000000000000000
+12-11 15:07:27.903 10976 10976 F DEBUG   : backtrace:
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #00 pc 00000000000d0afc  /apex/com.android.runtime/lib64/bionic/libc.so (tgkill+12) (BuildId: 59222d1015276d9a9031ee1ea28c0bcd)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #01 pc 000000000169b430  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (DebugStringToFilePostprocessedStacktrace(DebugStringToFileData const&)+1168) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #02 pc 000000000169b820  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (DebugStringToFile(DebugStringToFileData const&)+736) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #03 pc 000000000067aab0  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void DebugStringToFile<core::basic_string<char, core::StringStorageDefault<char> > >(core::basic_string<char, core::StringStorageDefault<char> > const&, baselib::UnityClassic::source_location, LogMessageFlags)+96) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #04 pc 00000000011188ec  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (CachedReader::OutOfBoundsError(unsigned long, unsigned long)+184) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #05 pc 0000000001118b7c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (CachedReader::UpdateReadCache(void*, unsigned long)+44) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #06 pc 000000000089a634  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void StreamedBinaryRead::Transfer<Vector2f>(Vector2f&, char const*, TransferMetaFlags)+52) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #07 pc 0000000001267770  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void Scripting::AccessPinnedObjectField<void GeneralMonoObject::AccessPinnedObject<void ExecuteSerializationCommands<StreamedBinaryRead>(SerializationCommandProvider&, StreamedBinaryRead&, GeneralMonoObject const&)::'lambda'(GeneralMonoObject const&)>(StreamedBinaryRead) const::'lambda'(char*)>(ScriptingObjectPtr, int, StreamedBinaryRead)+240) (BuildId: e7e60a796a778467)
+12-11 15:07:27.903 10976 10976 F DEBUG   :       #08 pc 000000000126766c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void GeneralMonoObject::AccessPinnedObject<void ExecuteSerializationCommands<StreamedBinaryRead>(SerializationCommandProvider&, StreamedBinaryRead&, GeneralMonoObject const&)::'lambda'(GeneralMonoObject const&)>(StreamedBinaryRead) const+224) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #09 pc 000000000125ed94  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void TransferScriptingObject<StreamedBinaryRead>(StreamedBinaryRead&, ScriptingObjectPtr, ScriptingClassPtr, SerializationCache::Data*&)+292) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #10 pc 00000000012b1504  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (void SerializableManagedRefTransfer::TransferScriptingObjectWithSerializedRefSupport<StreamedBinaryRead>(Object*, SerializableManagedRef&, StreamedBinaryRead&)+164) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #11 pc 00000000012b0a38  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (SerializableManagedRefTransfer::Transfer(Object*, SerializableManagedRef&, StreamedBinaryRead&, bool)+20) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #12 pc 000000000128df28  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (ManagedObjectHostTransferRedirect<MonoBehaviour>::Transfer(MonoBehaviour&, StreamedBinaryRead&)+64) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #13 pc 00000000012dd49c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (SerializedFile::ReadObject(long, ObjectCreationMode, bool, TypeTree const**, bool*, Object&, CacheReaderBase*) const+1136) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #14 pc 00000000012cf5d4  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PersistentManager::ReadAndActivateObjectThreaded(EntityId, SerializedObjectIdentifier const&, SerializedFile*, bool, bool, PersistentManager::LockFlags)+460) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #15 pc 00000000012d0074  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PersistentManager::LoadFileCompletelyThreaded(core::basic_string_ref<char>, long*, EntityId*, int, PersistentManager::LoadFlags, LoadProgress&, PersistentManager::LockFlags)+1068) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #16 pc 000000000143e6b8  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (LoadSceneOperation::Perform()+1988) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #17 pc 0000000001440630  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PreloadManager::ProcessSingleOperation()+288) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #18 pc 0000000001440314  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PreloadManager::Run()+356) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #19 pc 000000000144019c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (PreloadManager::Run(void*)+40) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #20 pc 000000000166562c  /data/app/~~9KilvmvK17q_PuFTg7hEdg==/com.projecttotnghiep.thespikecross-91IY1F6wUyr_r42p43J_wQ==/lib/arm64/libunity.so (Thread::RunThreadWrapper(void*)+1076) (BuildId: e7e60a796a778467)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #21 pc 00000000000e5a08  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+208) (BuildId: 59222d1015276d9a9031ee1ea28c0bcd)
+12-11 15:07:27.904 10976 10976 F DEBUG   :       #22 pc 000000000007f27c  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 59222d1015276d9a9031ee1ea28c0bcd)

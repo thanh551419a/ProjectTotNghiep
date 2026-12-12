@@ -31,3 +31,6 @@
 ## 3. WORKFLOW & REPORT FORMAT (`<= 15` LINES)
 - Never modify `core-os-lib/Source/**` (return `NEED_CROSS_LAYER: C++ ABI (<reason>)` if needed).
 - Return: `Task` & `FilesChanged` | `Before -> After` | `TestCase` | `Escalation` | `GameFeelPrompt` (`"I am spike_contract_engineer, I need you test <what changed>, happen when <in-game trigger>."`).
+## 2026-12-10 Android court-start investigation
+- Task card files: `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Simulation\SpikeSimulationManager.cs` (3291 lines, SHA256 `6974262da3c94b0d14b8ac3119d57574e3ca1a8ebf3d7c84c16a96b98a5909f5`, `Start`/`CompleteNativeInitialization` 516-638); `Y:\Learn\ProjectTotNghiep\presentation layer\TheSpike\My project\Assets\Scripts\Native\SpikeNativeBridge.cs` (2233 lines, SHA256 `68956e5f5b29f94575c8fce8a2be9c3c0c2b8d70c2ef6a90f509cea61c81904b`, `Sim_Initialize` 1048-1065).
+- Android `StreamingAssets` is copied through `ButtonMappingConfig.Load` before native initialization; confirm device log before changing bridge or ABI. Preserve the 36B/156B/4772B contract and source-of-truth flow.

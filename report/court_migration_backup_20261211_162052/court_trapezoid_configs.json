@@ -1,0 +1,1849 @@
+{
+  "components": [
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/CentreLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1396753916",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1127507405}"
+      },
+      "componentFileID": "1396753920",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1396753917",
+      "meshFilterFileID": "1396753919",
+      "meshRendererFileID": "1396753918",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/RightAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "818198920",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1711207754}"
+      },
+      "componentFileID": "818198924",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "818198921",
+      "meshFilterFileID": "818198923",
+      "meshRendererFileID": "818198922",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/FrontZoneFloor",
+      "configuration": {
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "834054094",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 143804360}"
+      },
+      "componentFileID": "834054098",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-185",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "834054095",
+      "meshFilterFileID": "834054097",
+      "meshRendererFileID": "834054096",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/CourtFloor",
+      "configuration": {
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1941239138",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 143804360}"
+      },
+      "componentFileID": "1941239142",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-190",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1941239139",
+      "meshFilterFileID": "1941239141",
+      "meshRendererFileID": "1941239140",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/LeftAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "871983627",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1401119678}"
+      },
+      "componentFileID": "871983631",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "871983628",
+      "meshFilterFileID": "871983630",
+      "meshRendererFileID": "871983629",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/LeftEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "747235369",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1692399759}"
+      },
+      "componentFileID": "747235373",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "747235370",
+      "meshFilterFileID": "747235372",
+      "meshRendererFileID": "747235371",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/RightEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1184794812",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1415084444}"
+      },
+      "componentFileID": "1184794816",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1184794813",
+      "meshFilterFileID": "1184794815",
+      "meshRendererFileID": "1184794814",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/NearSideLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "580786322",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 966692808}"
+      },
+      "componentFileID": "580786326",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "580786323",
+      "meshFilterFileID": "580786325",
+      "meshRendererFileID": "580786324",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1929689791}",
+      "hierarchyPath": "Court/Generated/FarSideLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1446401985",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1094023230}"
+      },
+      "componentFileID": "1446401989",
+      "scene": "GameplayStage",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1446401986",
+      "meshFilterFileID": "1446401988",
+      "meshRendererFileID": "1446401987",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/NearSideLine/Shadow",
+      "configuration": {
+        "localNearRight": null,
+        "localFarLeft": null,
+        "localFarRight": null,
+        "localNearLeft": null,
+        "vertexTint": null,
+        "sortingOrder": null,
+        "fallbackMaterial": null
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "898587374",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1510910023}"
+      },
+      "componentFileID": "898587378",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "898587375",
+      "meshFilterFileID": "898587377",
+      "meshRendererFileID": "898587376",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}"
+      },
+      "provenance": "recovered from matching hierarchy path in GameplayStage, TutorialStage2, TutorialStage3; renderer order checked"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/FrontZoneFloor",
+      "configuration": {
+        "localNearRight": null,
+        "localFarLeft": null,
+        "localFarRight": null,
+        "localNearLeft": null,
+        "vertexTint": null,
+        "sortingOrder": null,
+        "fallbackMaterial": null
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "445158241",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 449673698}"
+      },
+      "componentFileID": "445158245",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-185",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "445158242",
+      "meshFilterFileID": "445158244",
+      "meshRendererFileID": "445158243",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}"
+      },
+      "provenance": "recovered from matching hierarchy path in GameplayStage, TutorialStage2, TutorialStage3; renderer order checked"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/LeftAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": null,
+        "localFarLeft": null,
+        "localFarRight": null,
+        "localNearLeft": null,
+        "vertexTint": null,
+        "sortingOrder": null,
+        "fallbackMaterial": null
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "765644582",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 822655936}"
+      },
+      "componentFileID": "765644586",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "765644583",
+      "meshFilterFileID": "765644585",
+      "meshRendererFileID": "765644584",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}"
+      },
+      "provenance": "recovered from matching hierarchy path in GameplayStage, TutorialStage2, TutorialStage3; renderer order checked"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/FarSideLine/Shadow",
+      "configuration": {
+        "localNearRight": null,
+        "localFarLeft": null,
+        "localFarRight": null,
+        "localNearLeft": null,
+        "vertexTint": null,
+        "sortingOrder": null,
+        "fallbackMaterial": null
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "254247771",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 571433091}"
+      },
+      "componentFileID": "254247775",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "254247772",
+      "meshFilterFileID": "254247774",
+      "meshRendererFileID": "254247773",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}"
+      },
+      "provenance": "recovered from matching hierarchy path in GameplayStage, TutorialStage2, TutorialStage3; renderer order checked"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/CourtFloor",
+      "configuration": {
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1269068324",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 449673698}"
+      },
+      "componentFileID": "1269068328",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-190",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1269068325",
+      "meshFilterFileID": "1269068327",
+      "meshRendererFileID": "1269068326",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/RightAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": null,
+        "localFarLeft": null,
+        "localFarRight": null,
+        "localNearLeft": null,
+        "vertexTint": null,
+        "sortingOrder": null,
+        "fallbackMaterial": null
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "379613567",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1108757986}"
+      },
+      "componentFileID": "379613571",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "379613568",
+      "meshFilterFileID": "379613570",
+      "meshRendererFileID": "379613569",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}"
+      },
+      "provenance": "recovered from matching hierarchy path in GameplayStage, TutorialStage2, TutorialStage3; renderer order checked"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/LeftEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1868499204",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 461279764}"
+      },
+      "componentFileID": "1868499208",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1868499205",
+      "meshFilterFileID": "1868499207",
+      "meshRendererFileID": "1868499206",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/RightEndLine/Shadow",
+      "configuration": {
+        "localNearRight": null,
+        "localFarLeft": null,
+        "localFarRight": null,
+        "localNearLeft": null,
+        "vertexTint": null,
+        "sortingOrder": null,
+        "fallbackMaterial": null
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "607522664",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1421813579}"
+      },
+      "componentFileID": "607522668",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "607522665",
+      "meshFilterFileID": "607522667",
+      "meshRendererFileID": "607522666",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}"
+      },
+      "provenance": "recovered from matching hierarchy path in GameplayStage, TutorialStage2, TutorialStage3; renderer order checked"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1079374292}",
+      "hierarchyPath": "Court/Generated/CentreLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1736862870",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1955403627}"
+      },
+      "componentFileID": "1736862874",
+      "scene": "TutorialStage1",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1736862871",
+      "meshFilterFileID": "1736862873",
+      "meshRendererFileID": "1736862872",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/FarSideLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1986958007",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1315183701}"
+      },
+      "componentFileID": "1986958011",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1986958008",
+      "meshFilterFileID": "1986958010",
+      "meshRendererFileID": "1986958009",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/CourtFloor",
+      "configuration": {
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "2129580180",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1031538125}"
+      },
+      "componentFileID": "2129580184",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-190",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "2129580181",
+      "meshFilterFileID": "2129580183",
+      "meshRendererFileID": "2129580182",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/RightEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "609303477",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 715276813}"
+      },
+      "componentFileID": "609303481",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "609303478",
+      "meshFilterFileID": "609303480",
+      "meshRendererFileID": "609303479",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/NearSideLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "593482538",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 75524480}"
+      },
+      "componentFileID": "593482542",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "593482539",
+      "meshFilterFileID": "593482541",
+      "meshRendererFileID": "593482540",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/CentreLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "894881341",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 646505833}"
+      },
+      "componentFileID": "894881345",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "894881342",
+      "meshFilterFileID": "894881344",
+      "meshRendererFileID": "894881343",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/RightAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1234997387",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1253607588}"
+      },
+      "componentFileID": "1234997391",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1234997388",
+      "meshFilterFileID": "1234997390",
+      "meshRendererFileID": "1234997389",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/LeftEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1976762530",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1540331241}"
+      },
+      "componentFileID": "1976762534",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1976762531",
+      "meshFilterFileID": "1976762533",
+      "meshRendererFileID": "1976762532",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/LeftAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1755767043",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 157612763}"
+      },
+      "componentFileID": "1755767047",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1755767044",
+      "meshFilterFileID": "1755767046",
+      "meshRendererFileID": "1755767045",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 1855558843}",
+      "hierarchyPath": "Court/Generated/FrontZoneFloor",
+      "configuration": {
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "500212858",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1031538125}"
+      },
+      "componentFileID": "500212862",
+      "scene": "TutorialStage2",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-185",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "500212859",
+      "meshFilterFileID": "500212861",
+      "meshRendererFileID": "500212860",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/RightEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "695223432",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 299804220}"
+      },
+      "componentFileID": "695223436",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "695223433",
+      "meshFilterFileID": "695223435",
+      "meshRendererFileID": "695223434",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.47500038, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.6949997, y: -1.46}",
+        "localFarLeft": "{x: -0.6949997, y: 1.46}",
+        "localFarRight": "{x: -0.47500038, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/LeftEndLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1045644938",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 958071768}"
+      },
+      "componentFileID": "1045644942",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1045644939",
+      "meshFilterFileID": "1045644941",
+      "meshRendererFileID": "1045644940",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.6949997, y: -1.46}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.47500038, y: -1.46}",
+        "localFarLeft": "{x: 0.47500038, y: 1.46}",
+        "localFarRight": "{x: 0.6949997, y: 1.46}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/RightAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1498264907",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1344078205}"
+      },
+      "componentFileID": "1498264911",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1498264908",
+      "meshFilterFileID": "1498264910",
+      "meshRendererFileID": "1498264909",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: 0.101500034, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.28849983, y: -1.35}",
+        "localFarLeft": "{x: -0.28849983, y: 1.35}",
+        "localFarRight": "{x: -0.101500034, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/CentreLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1483355752",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1268757834}"
+      },
+      "componentFileID": "1483355756",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1483355753",
+      "meshFilterFileID": "1483355755",
+      "meshRendererFileID": "1483355754",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.0935, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 0.0935, y: -1.35}",
+        "localFarLeft": "{x: -0.0935, y: 1.35}",
+        "localFarRight": "{x: 0.0935, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/LeftAttackLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "731942986",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 488852875}"
+      },
+      "componentFileID": "731942990",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "731942987",
+      "meshFilterFileID": "731942989",
+      "meshRendererFileID": "731942988",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -0.28849983, y: -1.35}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: -0.101500034, y: -1.35}",
+        "localFarLeft": "{x: 0.101500034, y: 1.35}",
+        "localFarRight": "{x: 0.28849983, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/NearSideLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1378662432",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 860359690}"
+      },
+      "componentFileID": "1378662436",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1378662433",
+      "meshFilterFileID": "1378662435",
+      "meshRendererFileID": "1378662434",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -9.695, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.695, y: -0.110000014}",
+        "localFarLeft": "{x: -9.695, y: 0.110000014}",
+        "localFarRight": "{x: 9.695, y: 0.110000014}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/FrontZoneFloor",
+      "configuration": {
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "663533376",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1550528983}"
+      },
+      "componentFileID": "663533380",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-185",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "663533377",
+      "meshFilterFileID": "663533379",
+      "meshRendererFileID": "663533378",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.56, g: 0.79, b: 0.56, a: 0.16}",
+        "localNearLeft": "{x: -3.195, y: -1.35}",
+        "sortingOrder": "-185",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 3.195, y: -1.35}",
+        "localFarLeft": "{x: -2.805, y: 1.35}",
+        "localFarRight": "{x: 2.805, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/FarSideLine/Shadow",
+      "configuration": {
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "308561016",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1987037042}"
+      },
+      "componentFileID": "308561020",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 0}",
+        "sortingOrder": "-102",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "308561017",
+      "meshFilterFileID": "308561019",
+      "meshRendererFileID": "308561018",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.12, g: 0.16, b: 0.1, a: 0.28}",
+        "localNearLeft": "{x: -8.525, y: -0.110000014}",
+        "sortingOrder": "-102",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 8.525, y: -0.110000014}",
+        "localFarLeft": "{x: -8.525, y: 0.110000014}",
+        "localFarRight": "{x: 8.525, y: 0.110000014}"
+      },
+      "provenance": "scene YAML"
+    },
+    {
+      "componentEnabled": "1",
+      "scriptReference": "{fileID: 933862888}",
+      "hierarchyPath": "Court/Generated/CourtFloor",
+      "configuration": {
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}"
+      },
+      "meshFilterMesh": "{fileID: 0}",
+      "gameObjectFileID": "1475655054",
+      "localTransform": {
+        "scale": "{x: 1, y: 1, z: 1}",
+        "position": "{x: 0, y: 0, z: 0}",
+        "rotation": "{x: 0, y: 0, z: 0, w: 1}",
+        "father": "{fileID: 1550528983}"
+      },
+      "componentFileID": "1475655058",
+      "scene": "TutorialStage3",
+      "renderer": {
+        "sortingLayerID": "0",
+        "enabled": "1",
+        "receiveShadows": "0",
+        "castShadows": "0",
+        "materialReferences": "- {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "sortingOrder": "-190",
+        "sortingLayer": "0"
+      },
+      "activeSelf": "1",
+      "transformFileID": "1475655055",
+      "meshFilterFileID": "1475655057",
+      "meshRendererFileID": "1475655056",
+      "resolvedConfiguration": {
+        "vertexTint": "{r: 0.48, g: 0.73, b: 0.49, a: 0.42}",
+        "localNearLeft": "{x: -9.585, y: -1.35}",
+        "sortingOrder": "-190",
+        "fallbackMaterial": "{fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}",
+        "localNearRight": "{x: 9.585, y: -1.35}",
+        "localFarLeft": "{x: -8.415, y: 1.35}",
+        "localFarRight": "{x: 8.415, y: 1.35}"
+      },
+      "provenance": "scene YAML"
+    }
+  ],
+  "scenes": {
+    "GameplayStage": {
+      "uniquePaths": 9,
+      "visualScriptingVariablesCount": 0,
+      "sceneBytes": 585801,
+      "missing": [],
+      "componentCount": 9,
+      "embeddedMonoScriptObjectCount": 1,
+      "sceneSha256": "1F3CBA80BCD2D1920D715B27E7A8C3B01BA44C316D0C79889210990983EF7C83"
+    },
+    "TutorialStage2": {
+      "uniquePaths": 9,
+      "visualScriptingVariablesCount": 0,
+      "sceneBytes": 873255,
+      "missing": [],
+      "componentCount": 9,
+      "embeddedMonoScriptObjectCount": 1,
+      "sceneSha256": "18D337A401072B12503FDEAEA5291AFD482586EFFD81EDA8FD62A20C2ABDFE30"
+    },
+    "TutorialStage3": {
+      "uniquePaths": 9,
+      "visualScriptingVariablesCount": 0,
+      "sceneBytes": 811396,
+      "missing": [],
+      "componentCount": 9,
+      "embeddedMonoScriptObjectCount": 1,
+      "sceneSha256": "2ACD48F403BD413F2964F195D2D443B192368D01B67F3F9261BE53CF53735A69"
+    },
+    "TutorialStage1": {
+      "uniquePaths": 9,
+      "visualScriptingVariablesCount": 0,
+      "sceneBytes": 874199,
+      "missing": [
+        {
+          "fields": [
+            "localNearLeft",
+            "localNearRight",
+            "localFarRight",
+            "localFarLeft",
+            "vertexTint",
+            "fallbackMaterial",
+            "sortingOrder"
+          ],
+          "component": "898587378",
+          "path": "Shadow"
+        },
+        {
+          "fields": [
+            "localNearLeft",
+            "localNearRight",
+            "localFarRight",
+            "localFarLeft",
+            "vertexTint",
+            "fallbackMaterial",
+            "sortingOrder"
+          ],
+          "component": "445158245",
+          "path": "FrontZoneFloor"
+        },
+        {
+          "fields": [
+            "localNearLeft",
+            "localNearRight",
+            "localFarRight",
+            "localFarLeft",
+            "vertexTint",
+            "fallbackMaterial",
+            "sortingOrder"
+          ],
+          "component": "765644586",
+          "path": "Shadow"
+        },
+        {
+          "fields": [
+            "localNearLeft",
+            "localNearRight",
+            "localFarRight",
+            "localFarLeft",
+            "vertexTint",
+            "fallbackMaterial",
+            "sortingOrder"
+          ],
+          "component": "254247775",
+          "path": "Shadow"
+        },
+        {
+          "fields": [
+            "localNearLeft",
+            "localNearRight",
+            "localFarRight",
+            "localFarLeft",
+            "vertexTint",
+            "fallbackMaterial",
+            "sortingOrder"
+          ],
+          "component": "379613571",
+          "path": "Shadow"
+        },
+        {
+          "fields": [
+            "localNearLeft",
+            "localNearRight",
+            "localFarRight",
+            "localFarLeft",
+            "vertexTint",
+            "fallbackMaterial",
+            "sortingOrder"
+          ],
+          "component": "607522668",
+          "path": "Shadow"
+        }
+      ],
+      "componentCount": 9,
+      "embeddedMonoScriptObjectCount": 1,
+      "sceneSha256": "AEB7156C806E5A2630593CB17E24FDE3E53E11D23CC1E0FFC2012A93DB0FFD8C"
+    }
+  },
+  "recovery": {
+    "count": 6,
+    "method": "exact field consensus across matching hierarchy paths in three complete scenes",
+    "entries": [
+      {
+        "componentFileID": "898587378",
+        "path": "Court/Generated/NearSideLine/Shadow",
+        "scene": "TutorialStage1"
+      },
+      {
+        "componentFileID": "445158245",
+        "path": "Court/Generated/FrontZoneFloor",
+        "scene": "TutorialStage1"
+      },
+      {
+        "componentFileID": "765644586",
+        "path": "Court/Generated/LeftAttackLine/Shadow",
+        "scene": "TutorialStage1"
+      },
+      {
+        "componentFileID": "254247775",
+        "path": "Court/Generated/FarSideLine/Shadow",
+        "scene": "TutorialStage1"
+      },
+      {
+        "componentFileID": "379613571",
+        "path": "Court/Generated/RightAttackLine/Shadow",
+        "scene": "TutorialStage1"
+      },
+      {
+        "componentFileID": "607522668",
+        "path": "Court/Generated/RightEndLine/Shadow",
+        "scene": "TutorialStage1"
+      }
+    ]
+  }
+}
