@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Spike.Meta;
 using UnityEngine;
@@ -124,6 +125,8 @@ namespace Spike.UI.Meta
         private readonly CanvasGroup[] cachedTenCardCanvasGroups = new CanvasGroup[10];
         private bool singleTapCatcherBound;
         private bool tenTapCatcherBound;
+        private Coroutine tenRevealGate;
+        private bool tenCardsFullyVisible;
 
         public Button PrevFeaturedBtn => prevFeaturedBtn;
         public Button NextFeaturedBtn => nextFeaturedBtn;
@@ -614,6 +617,7 @@ namespace Spike.UI.Meta
 
         public void OnClickScoutTen()
         {
+            if (IsTenResultOpen && !tenCardsFullyVisible) return;
             NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
             NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
 
@@ -638,6 +642,9 @@ namespace Spike.UI.Meta
 
             if (tenResultRoot != null)
             {
+                tenCardsFullyVisible = false;
+                if (tenAgainBtn != null) tenAgainBtn.interactable = false;
+                if (tenRevealGate != null) StopCoroutine(tenRevealGate);
                 EnsureTenRevealCacheAndSkipCatcher();
                 tenResultRoot.SetAsLastSibling();
                 tenResultRoot.gameObject.SetActive(true);
@@ -776,6 +783,7 @@ namespace Spike.UI.Meta
                 {
                     tenSummaryText.text = $"NEW <color=#E5A93C>{batch.newCharactersCount}</color>   ·   STONES <color=#6AA688>+{batch.duplicateStonesCount}</color>   ·   LEFT <color=#FCFAF5>{batch.remainingDiamonds} ◆</color>";
                 }
+                tenRevealGate = StartCoroutine(WaitForTenCardsVisible());
             }
             Refresh();
         }
@@ -785,11 +793,33 @@ namespace Spike.UI.Meta
             if (NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.GachaTenScopeId))
             {
                 NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+                CompleteTenRevealGate();
             }
             if (NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.GachaSingleScopeId))
             {
                 NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaSingleScopeId);
             }
+        }
+
+        private IEnumerator WaitForTenCardsVisible()
+        {
+            while (NightTicketUiMotion.HasActiveInScope(NightTicketUiMotion.GachaTenScopeId))
+                yield return null;
+            CompleteTenRevealGate();
+        }
+
+        private void CompleteTenRevealGate()
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                if (tenPullCards == null || i >= tenPullCards.Length || tenPullCards[i].root == null ||
+                    !tenPullCards[i].root.activeInHierarchy || cachedTenCardCanvasGroups[i] == null ||
+                    cachedTenCardCanvasGroups[i].alpha < 0.99f)
+                    return;
+            }
+            tenCardsFullyVisible = true;
+            if (tenAgainBtn != null) tenAgainBtn.interactable = true;
+            tenRevealGate = null;
         }
 
         private void EnsureSingleRevealSkipCatcher()
@@ -865,13 +895,16 @@ namespace Spike.UI.Meta
         public void OnClickCloseTenResult()
         {
             NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+            if (tenRevealGate != null) StopCoroutine(tenRevealGate);
+            tenRevealGate = null;
+            tenCardsFullyVisible = false;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
             MetaModalEntranceAnimator.CloseModal(tenResultRoot, tenResultAnimator);
         }
 
         public void OnClickScoutAgainTen()
         {
-            NightTicketUiMotion.FinishScopeImmediately(NightTicketUiMotion.GachaTenScopeId);
+            if (!tenCardsFullyVisible) return;
             OnClickScoutTen();
         }
     }

@@ -32,6 +32,7 @@ namespace Presentation.Feedback
         private const int NativeCharactersPerSide = 3;
         private const int ImpactParticleCount = 11;
         private const int GroundExplosionSpikeParticleCount = 15;
+        private const int GroundImpactAccentSparkCount = 6;
         private const float TeleportClearDistance = 3.0f;
         private const float TrailTeleportThresholdWorld = 1.15f;
         private const float MaxLaserBeamTailLength = 0.85f;
@@ -68,8 +69,8 @@ namespace Presentation.Feedback
         private const float GroundExplosionDuration = 0.58f;
         private const float GroundSonicWaveStartRadius = 5.40f;
         private const float SingleBoomRingVideoTargetMaxRadius = 13.80f;
-        private const float BoomJumpRingStartRadius = 5.40f;
-        private const float BoomJumpRingMaxRadius = 13.80f;
+        private const float BoomJumpRingStartRadius = 3.60f;
+        private const float BoomJumpRingMaxRadius = 9.20f;
         public const float BoomJumpMinJumpStat = 170.0f;
         private const float BoomJumpMinJumpStatThreshold = 169.99f;
         private const float DefaultFallbackCharacterJumpStat = 100.0f;
@@ -401,7 +402,7 @@ namespace Presentation.Feedback
 
         private const string BoomJumpResourcePath = "Audio/BoomJump";
         private const string BoomJumpRelativeWavPath = "/Resources/Audio/BoomJump.wav";
-        private const float BoomJumpPlaybackVolumeScale = 0.90f;
+        private const float BoomJumpPlaybackVolumeScale = 0.60f;
         public const float MaxBoomJumpFinalGain = 0.90f;
         public const float MaxSfxFinalGain = 0.92f;
         public const float MaxProceduralClipPeak = 0.85f;
@@ -2699,7 +2700,7 @@ namespace Presentation.Feedback
                             float whiffPitch = state == SimActionState.SpikeLight
                                 ? 1.08f
                                 : (state == SimActionState.SpikeMedium ? 1.00f : 0.92f);
-                            if (PlayPolyphonicSfx(spikeWhiffWhooshClip, spikeWhiffVolume, whiffPitch, allowPitchVariation: true))
+                            if (PlayPolyphonicSfx(spikeWhiffWhooshClip, spikeWhiffVolume * 0.5f, whiffPitch, allowPitchVariation: true))
                             {
                                 SpikeWhiffSoundCount++;
                             }
@@ -3277,6 +3278,23 @@ namespace Presentation.Feedback
                         startColor = isVReboundBranch ? goldenReboundCol : whiteFloorGlowCol
                     };
                     impactParticles.Emit(emit, 1);
+                }
+                // A compact second accent layer makes each floor contact readable without enlarging the boom.
+                for (int i = 0; i < GroundImpactAccentSparkCount; i++)
+                {
+                    float angle = (i + 0.5f) * Mathf.PI / GroundImpactAccentSparkCount;
+                    float side = (i & 1) == 0 ? 1f : -1f;
+                    var accent = new ParticleSystem.EmitParams
+                    {
+                        position = contact + new Vector3(side * 0.07f, 0.04f, 0f),
+                        velocity = new Vector3(side * Mathf.Cos(angle) * 1.7f, 0.5f + Mathf.Sin(angle) * 0.9f, 0f),
+                        startLifetime = 0.16f,
+                        startSize = 0.12f,
+                        startColor = (i & 1) == 0
+                            ? new Color(1f, 0.84f, 0.28f, 0.85f)
+                            : new Color(0.72f, 0.96f, 1f, 0.78f)
+                    };
+                    impactParticles.Emit(accent, 1);
                 }
             }
 

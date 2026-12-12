@@ -1728,6 +1728,7 @@ public static class SpikeDedicatedCourtScenesBuilder
     // =========================================================================
     // 2. UPGRADE Assets/Scenes/PvECampaign.unity TO 11 STAGES (4x3 GRID)
     // =========================================================================
+    [MenuItem("Spike/Scenes/Refresh PvE Stage Grid")]
     public static void UpgradePvECampaignSceneTo11Stages()
     {
         if (!File.Exists(PvECampaignScenePath))
@@ -1850,10 +1851,15 @@ public static class SpikeDedicatedCourtScenesBuilder
             }
         }
 
-        // Position all 11 tiles in a clean 4x3 grid & bind persistent OnSelectStageIndex(i) listeners
+        // Fill every row, including the final three-card row, with equal gaps.
         GridLayoutGroup gridLayout = gridParent.GetComponent<GridLayoutGroup>();
-        const float verticalRowGapAnchor = 0.024f;
-        float rowHeightAnchor = (outerMaxY - outerMinY - verticalRowGapAnchor * (PvEGridRows - 1)) / PvEGridRows;
+        if (gridLayout != null)
+        {
+            gridLayout.enabled = false;
+            EditorUtility.SetDirty(gridLayout);
+        }
+        const float tileGapAnchor = 0.012f;
+        float rowHeightAnchor = (1f - tileGapAnchor * (PvEGridRows - 1)) / PvEGridRows;
 
         for (int i = 0; i < TotalPvECampaignStages; i++)
         {
@@ -1862,20 +1868,20 @@ public static class SpikeDedicatedCourtScenesBuilder
 
             tile.button.transform.SetSiblingIndex(i);
 
-            if (gridLayout == null)
             {
                 RectTransform rt = tile.button.transform as RectTransform;
                 if (rt != null)
                 {
                     int col = i % PvEGridColumns;
                     int row = i / PvEGridColumns;
-                    float rowTop = outerMaxY - row * (rowHeightAnchor + verticalRowGapAnchor);
-                    float rowBottom = rowTop - rowHeightAnchor;
+                    int rowColumns = Mathf.Min(PvEGridColumns, TotalPvECampaignStages - row * PvEGridColumns);
+                    float cellWidth = (1f - tileGapAnchor * (rowColumns - 1)) / rowColumns;
+                    float rowTop = 1f - row * (rowHeightAnchor + tileGapAnchor);
 
-                    rt.anchorMin = new Vector2(colAnchorsMinX[col], rowBottom);
-                    rt.anchorMax = new Vector2(colAnchorsMaxX[col], rowTop);
-                    rt.offsetMin = new Vector2(colOffsetsMinX[col], 0f);
-                    rt.offsetMax = new Vector2(colOffsetsMaxX[col], 0f);
+                    rt.anchorMin = new Vector2(col * (cellWidth + tileGapAnchor), rowTop - rowHeightAnchor);
+                    rt.anchorMax = new Vector2(col * (cellWidth + tileGapAnchor) + cellWidth, rowTop);
+                    rt.offsetMin = Vector2.zero;
+                    rt.offsetMax = Vector2.zero;
                     rt.localScale = Vector3.one;
                 }
             }
@@ -1892,19 +1898,6 @@ public static class SpikeDedicatedCourtScenesBuilder
             EditorUtility.SetDirty(tile.button.gameObject);
         }
 
-        if (gridLayout != null)
-        {
-            float availH = gridParent.rect.height;
-            if (availH > 20f)
-            {
-                float padV = gridLayout.padding != null ? gridLayout.padding.vertical : 0f;
-                float spacingY = Mathf.Min(gridLayout.spacing.y, 10f);
-                float fittedCellH = Mathf.Max(48f, Mathf.Floor((availH - padV - (PvEGridRows - 1) * spacingY) / PvEGridRows));
-                gridLayout.spacing = new Vector2(gridLayout.spacing.x, spacingY);
-                gridLayout.cellSize = new Vector2(gridLayout.cellSize.x, fittedCellH);
-                EditorUtility.SetDirty(gridLayout);
-            }
-        }
 
         // Write 11-element stageTiles array & "STAGE 1/11   ·   0/33 ★" progress header via SerializedObject
         SerializedObject presenterSo = new SerializedObject(presenter);

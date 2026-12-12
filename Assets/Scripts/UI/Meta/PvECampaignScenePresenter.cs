@@ -216,6 +216,7 @@ namespace Spike.UI.Meta
 
             List<StageBaseData> stages = svc.BaseData.stages;
             EnsureStageTileCapacity(stages.Count);
+            LayoutStageTiles(stages.Count);
             selectedStageIndex = Mathf.Clamp(selectedStageIndex, 0, stages.Count - 1);
             StageBaseData selectedStage = stages[selectedStageIndex];
             SpikeMetaSession.SelectedStageId = selectedStage.id;
@@ -503,6 +504,38 @@ namespace Spike.UI.Meta
                     float anchoredY = rowTop - (1f - rt.pivot.y) * newH;
                     rt.anchoredPosition = new Vector2(colRef.anchoredPosition.x, anchoredY);
                 }
+            }
+        }
+
+        private void LayoutStageTiles(int stageCount)
+        {
+            if (stageTiles == null || stageTiles.Length == 0 || stageTiles[0].button == null) return;
+            RectTransform gridRoot = stageTiles[0].button.transform.parent as RectTransform;
+            if (gridRoot == null) return;
+            GridLayoutGroup oldGrid = gridRoot.GetComponent<GridLayoutGroup>();
+            if (oldGrid != null) oldGrid.enabled = false;
+
+            const int columns = 4;
+            const float gap = 0.012f;
+            int count = Mathf.Min(stageCount, stageTiles.Length);
+            int rows = Mathf.CeilToInt(count / (float)columns);
+            if (rows <= 0) return;
+            float rowHeight = (1f - gap * (rows - 1)) / rows;
+            for (int i = 0; i < count; i++)
+            {
+                RectTransform tile = stageTiles[i].button != null ? stageTiles[i].button.transform as RectTransform : null;
+                if (tile == null) continue;
+                int row = i / columns;
+                int firstInRow = row * columns;
+                int rowColumns = Mathf.Min(columns, count - firstInRow);
+                int col = i - firstInRow;
+                float cellWidth = (1f - gap * (rowColumns - 1)) / rowColumns;
+                float rowTop = 1f - row * (rowHeight + gap);
+                tile.anchorMin = new Vector2(col * (cellWidth + gap), rowTop - rowHeight);
+                tile.anchorMax = new Vector2(col * (cellWidth + gap) + cellWidth, rowTop);
+                tile.offsetMin = Vector2.zero;
+                tile.offsetMax = Vector2.zero;
+                tile.localScale = Vector3.one;
             }
         }
 

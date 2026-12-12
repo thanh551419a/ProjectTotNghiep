@@ -62,9 +62,9 @@ namespace Presentation.CameraSystem
         [SerializeField] private float spikeImpactShakeWorld = 0.14f;
         [Header("Spike Contact 1-Beat Camera Punch")]
         [Tooltip("Maximum world-meter displacement of the subtle 1-beat directional camera punch on spike contact (~0.105m = 8.4 Sim px).")]
-        [SerializeField, Range(0f, 0.35f)] private float spikeHitPunchMaxAmplitudeMeters = 0.105f;
+        [SerializeField, Range(0f, 0.35f)] private float spikeHitPunchMaxAmplitudeMeters = 0.035f;
         [Tooltip("Duration in seconds of the 1-beat directional camera punch on spike contact.")]
-        [SerializeField, Range(0.04f, 0.30f)] private float spikeHitPunchDurationSeconds = 0.11f;
+        [SerializeField, Range(0.016f, 0.30f)] private float spikeHitPunchDurationSeconds = 0.033f;
         [Tooltip("Fallback directional Z-roll tilt amplitude (degrees) during ground-impact shake when no external tilt presenter is active (+deg right side, -deg left side).")]
         [Range(0f, 16f)]
         [SerializeField] private float fallbackImpactShakeTiltDegrees = DefaultFallbackImpactShakeTiltDegrees;
@@ -602,7 +602,7 @@ namespace Presentation.CameraSystem
         private void OnValidate()
         {
             spikeHitPunchMaxAmplitudeMeters = Mathf.Clamp(spikeHitPunchMaxAmplitudeMeters, 0f, 0.35f);
-            spikeHitPunchDurationSeconds = Mathf.Clamp(spikeHitPunchDurationSeconds, 0.04f, 0.30f);
+            spikeHitPunchDurationSeconds = Mathf.Clamp(spikeHitPunchDurationSeconds, 0.016f, 0.30f);
             fallbackImpactShakeTiltDegrees = Mathf.Clamp(fallbackImpactShakeTiltDegrees, 0f, MaxFallbackImpactShakeTiltDegrees);
             targetOrthographicSize = Mathf.Max(0.01f, targetOrthographicSize);
             slowMoZoomDuration = Mathf.Max(0.05f, slowMoZoomDuration);
@@ -881,7 +881,7 @@ namespace Presentation.CameraSystem
                 return;
             }
 
-            float duration = Mathf.Max(0.04f, spikeHitPunchDurationSeconds);
+            float duration = Mathf.Max(0.016f, spikeHitPunchDurationSeconds);
             if (deltaTime > 0f)
             {
                 spikeHitPunchElapsed += deltaTime;

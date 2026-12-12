@@ -7231,7 +7231,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 500212859}
-  - component: {fileID: 500212862}
   - component: {fileID: 500212861}
   - component: {fileID: 500212860}
   m_Layer: 0
@@ -7313,25 +7312,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 500212858}
   m_Mesh: {fileID: 0}
---- !u!114 &500212862
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 500212858}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -3.195, y: -1.35}
-  localNearRight: {x: 3.195, y: -1.35}
-  localFarRight: {x: 2.805, y: 1.35}
-  localFarLeft: {x: -2.805, y: 1.35}
-  vertexTint: {r: 0.56, g: 0.79, b: 0.56, a: 0.16}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -185
 --- !u!1 &500403588
 GameObject:
   m_ObjectHideFlags: 0
@@ -8907,7 +8887,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 593482539}
-  - component: {fileID: 593482542}
   - component: {fileID: 593482541}
   - component: {fileID: 593482540}
   m_Layer: 0
@@ -8989,25 +8968,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 593482538}
   m_Mesh: {fileID: 0}
---- !u!114 &593482542
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 593482538}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -9.695, y: -0.110000014}
-  localNearRight: {x: 9.695, y: -0.110000014}
-  localFarRight: {x: 9.695, y: 0.110000014}
-  localFarLeft: {x: -9.695, y: 0.110000014}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &595109978
 GameObject:
   m_ObjectHideFlags: 0
@@ -9288,7 +9248,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 609303478}
-  - component: {fileID: 609303481}
   - component: {fileID: 609303480}
   - component: {fileID: 609303479}
   m_Layer: 0
@@ -9370,25 +9329,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 609303477}
   m_Mesh: {fileID: 0}
---- !u!114 &609303481
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 609303477}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: 0.47500038, y: -1.46}
-  localNearRight: {x: 0.6949997, y: -1.46}
-  localFarRight: {x: -0.47500038, y: 1.46}
-  localFarLeft: {x: -0.6949997, y: 1.46}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &616813041
 GameObject:
   m_ObjectHideFlags: 0
@@ -14200,7 +14140,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 894881342}
-  - component: {fileID: 894881345}
   - component: {fileID: 894881344}
   - component: {fileID: 894881343}
   m_Layer: 0
@@ -14282,25 +14221,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 894881341}
   m_Mesh: {fileID: 0}
---- !u!114 &894881345
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 894881341}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -0.0935, y: -1.35}
-  localNearRight: {x: 0.0935, y: -1.35}
-  localFarRight: {x: 0.0935, y: 1.35}
-  localFarLeft: {x: -0.0935, y: 1.35}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &895803488
 GameObject:
   m_ObjectHideFlags: 0
@@ -19208,7 +19128,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1234997388}
-  - component: {fileID: 1234997391}
   - component: {fileID: 1234997390}
   - component: {fileID: 1234997389}
   m_Layer: 0
@@ -19290,25 +19209,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1234997387}
   m_Mesh: {fileID: 0}
---- !u!114 &1234997391
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1234997387}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: 0.101500034, y: -1.35}
-  localNearRight: {x: 0.28849983, y: -1.35}
-  localFarRight: {x: -0.101500034, y: 1.35}
-  localFarLeft: {x: -0.28849983, y: 1.35}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &1235602384
 GameObject:
   m_ObjectHideFlags: 0
@@ -25487,7 +25387,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1755767044}
-  - component: {fileID: 1755767047}
   - component: {fileID: 1755767046}
   - component: {fileID: 1755767045}
   m_Layer: 0
@@ -25569,25 +25468,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1755767043}
   m_Mesh: {fileID: 0}
---- !u!114 &1755767047
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1755767043}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -0.28849983, y: -1.35}
-  localNearRight: {x: -0.101500034, y: -1.35}
-  localFarRight: {x: 0.28849983, y: 1.35}
-  localFarLeft: {x: 0.101500034, y: 1.35}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &1755864922
 GameObject:
   m_ObjectHideFlags: 0
@@ -26876,21 +26756,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1851562482}
   m_CullTransparentMesh: 1
---- !u!115 &1855558843
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: CourtTrapezoidMesh
-  m_Namespace: Simulation
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &1866865749
 GameObject:
   m_ObjectHideFlags: 0
@@ -27841,7 +27706,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1976762531}
-  - component: {fileID: 1976762534}
   - component: {fileID: 1976762533}
   - component: {fileID: 1976762532}
   m_Layer: 0
@@ -27923,25 +27787,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1976762530}
   m_Mesh: {fileID: 0}
---- !u!114 &1976762534
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1976762530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -0.6949997, y: -1.46}
-  localNearRight: {x: -0.47500038, y: -1.46}
-  localFarRight: {x: 0.6949997, y: 1.46}
-  localFarLeft: {x: 0.47500038, y: 1.46}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &1986958007
 GameObject:
   m_ObjectHideFlags: 0
@@ -27951,7 +27796,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1986958008}
-  - component: {fileID: 1986958011}
   - component: {fileID: 1986958010}
   - component: {fileID: 1986958009}
   m_Layer: 0
@@ -28033,25 +27877,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1986958007}
   m_Mesh: {fileID: 0}
---- !u!114 &1986958011
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1986958007}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -8.525, y: -0.110000014}
-  localNearRight: {x: 8.525, y: -0.110000014}
-  localFarRight: {x: 8.525, y: 0.110000014}
-  localFarLeft: {x: -8.525, y: 0.110000014}
-  vertexTint: {r: 0.12, g: 0.16, b: 0.1, a: 0.28}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -102
 --- !u!1 &2005278752
 GameObject:
   m_ObjectHideFlags: 0
@@ -29789,7 +29614,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2129580181}
-  - component: {fileID: 2129580184}
   - component: {fileID: 2129580183}
   - component: {fileID: 2129580182}
   m_Layer: 0
@@ -29871,25 +29695,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2129580180}
   m_Mesh: {fileID: 0}
---- !u!114 &2129580184
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2129580180}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1855558843}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtTrapezoidMesh
-  localNearLeft: {x: -9.585, y: -1.35}
-  localNearRight: {x: 9.585, y: -1.35}
-  localFarRight: {x: 8.415, y: 1.35}
-  localFarLeft: {x: -8.415, y: 1.35}
-  vertexTint: {r: 0.48, g: 0.73, b: 0.49, a: 0.42}
-  fallbackMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  sortingOrder: -190
 --- !u!1 &2136095748
 GameObject:
   m_ObjectHideFlags: 0

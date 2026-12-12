@@ -3,6 +3,27 @@ using UnityEngine;
 
 namespace Simulation
 {
+    [System.Serializable]
+    internal sealed class CourtTrapezoidSceneConfig
+    {
+        public string scene;
+        public CourtTrapezoidEntry[] entries;
+    }
+
+    [System.Serializable]
+    internal sealed class CourtTrapezoidEntry
+    {
+        public string path;
+        public string sourceGameObjectFileID;
+        public string materialGuid;
+        public Vector2 nearLeft;
+        public Vector2 nearRight;
+        public Vector2 farRight;
+        public Vector2 farLeft;
+        public Color tint;
+        public int sortingOrder;
+    }
+
     /// <summary>
     /// Draws the volleyball court and medieval/stadium arena backdrop procedurally.
     /// Every court coordinate comes from the native court configuration mirrored in CourtGeometry and is
@@ -16,144 +37,12 @@ namespace Simulation
     /// Building is idempotent: previously generated children are removed first.
     /// </summary>
     [ExecuteAlways]
-    public sealed class CourtTrapezoidMesh : MonoBehaviour
-    {
-        [SerializeField] private Vector2 localNearLeft;
-        [SerializeField] private Vector2 localNearRight;
-        [SerializeField] private Vector2 localFarRight;
-        [SerializeField] private Vector2 localFarLeft;
-        [SerializeField] private Color vertexTint = Color.white;
-        [SerializeField] private Material fallbackMaterial;
-        [SerializeField] private int sortingOrder = CourtLineRenderer.SortCourt;
-
-        private Mesh runtimeMesh;
-
-        public Color VertexTint
-        {
-            get => vertexTint;
-            set
-            {
-                vertexTint = value;
-                RebuildMesh();
-            }
-        }
-
-        public void Configure(
-            Vector2 nearLeft,
-            Vector2 nearRight,
-            Vector2 farRight,
-            Vector2 farLeft,
-            Color color,
-            Material mat,
-            int order)
-        {
-            localNearLeft = nearLeft;
-            localNearRight = nearRight;
-            localFarRight = farRight;
-            localFarLeft = farLeft;
-            vertexTint = color;
-            fallbackMaterial = mat;
-            sortingOrder = order;
-            EnsureRendered(mat);
-            RebuildMesh();
-        }
-
-        private void OnEnable()
-        {
-            EnsureRendered(fallbackMaterial);
-        }
-
-#if UNITY_EDITOR
-        private void OnValidate()
-        {
-            EnsureRendered(fallbackMaterial);
-            RebuildMesh();
-        }
-#endif
-
-        public void EnsureRendered(Material resolvedMat)
-        {
-            gameObject.hideFlags = HideFlags.None;
-            MeshFilter mf = GetComponent<MeshFilter>();
-            if (mf == null) mf = gameObject.AddComponent<MeshFilter>();
-            MeshRenderer mr = GetComponent<MeshRenderer>();
-            if (mr == null) mr = gameObject.AddComponent<MeshRenderer>();
-
-            if (resolvedMat != null && fallbackMaterial == null && (resolvedMat.hideFlags & HideFlags.DontSave) == 0)
-            {
-                fallbackMaterial = resolvedMat;
-            }
-            if (mr.sharedMaterial == null)
-            {
-                mr.sharedMaterial = LineGeometry.ResolveMaterial(fallbackMaterial != null ? fallbackMaterial : resolvedMat);
-            }
-            mr.sortingOrder = sortingOrder;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-
-            if (mf.sharedMesh == null || runtimeMesh == null)
-            {
-                RebuildMesh();
-            }
-        }
-
-        public void RebuildMesh()
-        {
-            MeshFilter mf = GetComponent<MeshFilter>();
-            if (mf == null) mf = gameObject.AddComponent<MeshFilter>();
-            MeshRenderer mr = GetComponent<MeshRenderer>();
-            if (mr == null) mr = gameObject.AddComponent<MeshRenderer>();
-
-            if (runtimeMesh == null)
-            {
-                runtimeMesh = new Mesh
-                {
-                    name = gameObject.name + "_TrapezoidMesh",
-                    hideFlags = HideFlags.HideAndDontSave
-                };
-            }
-
-            runtimeMesh.Clear();
-            runtimeMesh.vertices = new[]
-            {
-                new Vector3(localNearLeft.x, localNearLeft.y, 0f),
-                new Vector3(localNearRight.x, localNearRight.y, 0f),
-                new Vector3(localFarRight.x, localFarRight.y, 0f),
-                new Vector3(localFarLeft.x, localFarLeft.y, 0f)
-            };
-            runtimeMesh.colors = new[] { vertexTint, vertexTint, vertexTint, vertexTint };
-            runtimeMesh.uv = new[]
-            {
-                new Vector2(0f, 0f),
-                new Vector2(1f, 0f),
-                new Vector2(1f, 1f),
-                new Vector2(0f, 1f)
-            };
-            runtimeMesh.triangles = new[] { 0, 3, 2, 0, 2, 1 };
-            runtimeMesh.RecalculateBounds();
-            mf.sharedMesh = runtimeMesh;
-            mr.sortingOrder = sortingOrder;
-            if (vertexTint.a <= 0.001f)
-            {
-                mr.enabled = false;
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (runtimeMesh != null)
-            {
-                if (Application.isPlaying) Destroy(runtimeMesh);
-                else DestroyImmediate(runtimeMesh);
-                runtimeMesh = null;
-            }
-        }
-    }
-
-    [ExecuteAlways]
     [DefaultExecutionOrder(-50)]
     public class CourtLineRenderer : MonoBehaviour
     {
+        private const string TrapezoidConfigResourceFolder = "CourtTrapezoids/";
+        private const string PreservedTrapezoidMaterialGuid = "9dfc825aed78fcd4ba02077103263b40";
+        private const int PreservedTrapezoidCount = 9;
         public struct Segment
         {
             public string name;
@@ -225,6 +114,8 @@ namespace Simulation
         private readonly Vector3[] centreLineRestLocalPts = new Vector3[5];
         private bool hasCentreLineRestLocalPts;
         private bool isBuilt;
+        private CourtTrapezoidSceneConfig preservedTrapezoids;
+        private bool attemptedTrapezoidConfigLoad;
 
         public IReadOnlyList<Segment> Segments => segments;
         public int LineRendererCount { get; private set; }
@@ -489,6 +380,7 @@ namespace Simulation
             gameObject.hideFlags = HideFlags.None;
             gen.gameObject.hideFlags = HideFlags.None;
             Material mat = LineGeometry.ResolveMaterial(lineMaterial);
+            if (Application.isPlaying) ConfigurePreservedTrapezoids();
 
             if (externalStageBackgroundRenderer != null)
             {
@@ -586,6 +478,69 @@ namespace Simulation
             bool hasBg = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: false);
             SyncBackdropEnabledForCustomBackground(hasBg);
             isBuilt = true;
+        }
+
+        private void ConfigurePreservedTrapezoids()
+        {
+            string sceneName = gameObject.scene.name;
+            if (sceneName != "GameplayStage" && sceneName != "TutorialStage1" &&
+                sceneName != "TutorialStage2" && sceneName != "TutorialStage3") return;
+
+            if (!attemptedTrapezoidConfigLoad)
+            {
+                attemptedTrapezoidConfigLoad = true;
+                TextAsset asset = Resources.Load<TextAsset>(TrapezoidConfigResourceFolder + sceneName);
+                if (asset != null) preservedTrapezoids = JsonUtility.FromJson<CourtTrapezoidSceneConfig>(asset.text);
+            }
+
+            if (preservedTrapezoids == null || preservedTrapezoids.scene != sceneName ||
+                preservedTrapezoids.entries == null || preservedTrapezoids.entries.Length != PreservedTrapezoidCount)
+            {
+                Debug.LogError("Court trapezoid configuration missing or incomplete for " + sceneName, this);
+                return;
+            }
+            if (lineMaterial == null)
+            {
+                Debug.LogError("Court trapezoid material reference missing for " + sceneName, this);
+                return;
+            }
+
+            for (int i = 0; i < preservedTrapezoids.entries.Length; i++)
+            {
+                CourtTrapezoidEntry entry = preservedTrapezoids.entries[i];
+                if (entry.materialGuid != PreservedTrapezoidMaterialGuid)
+                {
+                    Debug.LogError("Court trapezoid material GUID mismatch: " + entry.path, this);
+                    continue;
+                }
+                Transform target = transform.Find(entry.path);
+                if (target == null)
+                {
+                    Debug.LogError("Court trapezoid target missing: " + entry.path, this);
+                    continue;
+                }
+
+                MeshRenderer renderer = target.GetComponent<MeshRenderer>();
+                if (renderer == null)
+                {
+                    Debug.LogError("Court trapezoid renderer missing: " + entry.path, this);
+                    continue;
+                }
+                if (renderer.sharedMaterial != null && renderer.sharedMaterial != lineMaterial)
+                {
+                    Debug.LogError("Court trapezoid renderer material differs from the court material: " + entry.path, this);
+                    continue;
+                }
+                if (renderer.sharedMaterial == null) renderer.sharedMaterial = lineMaterial;
+
+                CourtTrapezoidMesh mesh = target.GetComponent<CourtTrapezoidMesh>();
+                if (mesh == null) mesh = target.gameObject.AddComponent<CourtTrapezoidMesh>();
+                if (!mesh.IsConfigured)
+                {
+                    mesh.Configure(entry.nearLeft, entry.nearRight, entry.farRight, entry.farLeft,
+                        entry.tint, lineMaterial, entry.sortingOrder);
+                }
+            }
         }
 
         private void EnsureInitializedRespectingSceneEdits()

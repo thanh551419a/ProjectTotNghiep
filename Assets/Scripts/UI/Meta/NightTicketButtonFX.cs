@@ -18,6 +18,9 @@ namespace Spike.UI.Meta
         private const float RestEpsilon = 0.0005f;
         private const float AlphaWriteEpsilon = 0.0035f;
         private const float SizeWriteEpsilon = 0.05f;
+        private const float OutlineInset = 2.5f;
+        private const float OutlineLength = 26f;
+        private const float OutlineSpeed = 90f;
 
         [SerializeField] private RectTransform targetRect;
         [SerializeField] private Selectable selectable;
@@ -29,6 +32,7 @@ namespace Spike.UI.Meta
         [SerializeField] private Image foilSweepImg;
         [SerializeField] private Image auraBarImg;
         [SerializeField] private Image leftRailImg;
+        [SerializeField] private Image runningOutlineImg;
         [SerializeField] private RectTransform stampBadgeRect;
         [SerializeField] private RectTransform[] reticleCorners = new RectTransform[4];
         [SerializeField] private Image[] reticleImages = new Image[8];
@@ -243,6 +247,22 @@ namespace Spike.UI.Meta
                 leftRailImg.rectTransform.sizeDelta = new Vector2(3f, 16f);
             }
 
+            if (runningOutlineImg == null)
+            {
+                Transform existingOutline = transform.Find("FX_RunningOutline");
+                runningOutlineImg = existingOutline != null ? existingOutline.GetComponent<Image>() : null;
+                if (runningOutlineImg == null)
+                {
+                    runningOutlineImg = SpikeMetaVisualFactory.CreateImage(
+                        "FX_RunningOutline", transform, SpikeMetaVisualFactory.GetWhiteSprite(),
+                        accentColor, raycastTarget: false);
+                    RectTransform outlineRect = runningOutlineImg.rectTransform;
+                    outlineRect.anchorMin = outlineRect.anchorMax = new Vector2(0.5f, 0.5f);
+                    outlineRect.pivot = new Vector2(0.5f, 0.5f);
+                    outlineRect.sizeDelta = new Vector2(OutlineLength, 2f);
+                }
+            }
+
             UpdateDecoratorsImmediate();
         }
 
@@ -362,7 +382,7 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            bool continuous = effectKind == NightButtonEffectKind.AuraPulse ||
+            bool continuous = runningOutlineImg != null || effectKind == NightButtonEffectKind.AuraPulse ||
                               (isSelected && effectKind == NightButtonEffectKind.CornerReticle);
             float targetScale = !IsInteractable() ? 1f : (isPressed ? PressScale : (isHovered ? HoverScale : 1f));
             float targetHover = (isHovered || isSelected) ? 1f : 0f;
@@ -389,6 +409,7 @@ namespace Spike.UI.Meta
                 topHighlight.color = new Color(1f, 1f, 1f, topA);
                 lastTopHighlightAlpha = topA;
             }
+            UpdateRunningOutline();
             if (effectKind == NightButtonEffectKind.CornerReticle && reticleCorners[0] != null)
             {
                 float alpha = isSelected ? 0.96f : Mathf.Lerp(0.38f, 0.95f, activeAmt);
@@ -455,6 +476,7 @@ namespace Spike.UI.Meta
                     lastTopHighlightAlpha = nextTopAlpha;
                 }
             }
+            UpdateRunningOutline();
 
             if (effectKind == NightButtonEffectKind.FoilWave && foilSweepImg != null)
             {
@@ -540,6 +562,44 @@ namespace Spike.UI.Meta
             }
 
             UpdateNeedsTickState();
+        }
+
+        private void UpdateRunningOutline()
+        {
+            if (runningOutlineImg == null || targetRect == null) return;
+            Rect rect = targetRect.rect;
+            float halfW = Mathf.Max(OutlineLength * 0.5f, rect.width * 0.5f - OutlineInset);
+            float halfH = Mathf.Max(2f, rect.height * 0.5f - OutlineInset);
+            float horizontal = halfW * 2f;
+            float vertical = halfH * 2f;
+            float phase = Mathf.Repeat(Time.unscaledTime * OutlineSpeed, 2f * (horizontal + vertical));
+            Vector2 pos;
+            float angle;
+            if (phase < horizontal)
+            {
+                pos = new Vector2(-halfW + phase, halfH);
+                angle = 0f;
+            }
+            else if ((phase -= horizontal) < vertical)
+            {
+                pos = new Vector2(halfW, halfH - phase);
+                angle = 90f;
+            }
+            else if ((phase -= vertical) < horizontal)
+            {
+                pos = new Vector2(halfW - phase, -halfH);
+                angle = 0f;
+            }
+            else
+            {
+                pos = new Vector2(-halfW, -halfH + phase - horizontal);
+                angle = 90f;
+            }
+            RectTransform outlineRect = runningOutlineImg.rectTransform;
+            outlineRect.anchoredPosition = pos;
+            outlineRect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            runningOutlineImg.color = new Color(accentColor.r, accentColor.g, accentColor.b,
+                IsInteractable() ? (isHovered || isSelected ? 0.95f : 0.62f) : 0.24f);
         }
     }
 }
