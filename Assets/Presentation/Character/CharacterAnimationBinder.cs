@@ -86,7 +86,7 @@ namespace Presentation.Character
         public const int AfterimageGhostPoolSize = 3;
         public const int CourtRingSortingOrder = -95;
         public const float ShockwaveDurationSeconds = 0.48f;
-        public const float BoomJumpRingScaleMultiplier = 4f / 3f;
+        public const float BoomJumpRingScaleMultiplier = 8f / 9f;
         public const float OuterRingMaxScaleX = 2.8f * BoomJumpRingScaleMultiplier;
         public const float InnerRingMaxScaleX = 1.9f * BoomJumpRingScaleMultiplier;
         public const float RingEllipseAspectRatio = 0.36f;

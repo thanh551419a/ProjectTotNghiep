@@ -69,8 +69,8 @@ namespace Presentation.Feedback
         private const float GroundExplosionDuration = 0.58f;
         private const float GroundSonicWaveStartRadius = 0.65f;
         private const float SingleBoomRingVideoTargetMaxRadius = 3.60f;
-        private const float BoomJumpRingStartRadius = 1.80f;
-        private const float BoomJumpRingMaxRadius = 4.60f;
+        private const float BoomJumpRingStartRadius = 1.20f;
+        private const float BoomJumpRingMaxRadius = 9.20f / 3f;
         public const float BoomJumpMinJumpStat = 170.0f;
         private const float BoomJumpMinJumpStatThreshold = 169.99f;
         private const float DefaultFallbackCharacterJumpStat = 100.0f;
