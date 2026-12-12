@@ -82,6 +82,7 @@ namespace Spike.UI.Meta
         private int selectedStageIndex;
         private SpikeMetaDataService subscribedService;
         private SpikeSettingsService subscribedSettings;
+        private bool layingOutStageTiles;
 
         public CampaignStageTileRefs[] StageTiles => stageTiles;
         public Button OppDetailsBtn => oppDetailsBtn;
@@ -509,33 +510,74 @@ namespace Spike.UI.Meta
 
         private void LayoutStageTiles(int stageCount)
         {
-            if (stageTiles == null || stageTiles.Length == 0 || stageTiles[0].button == null) return;
-            RectTransform gridRoot = stageTiles[0].button.transform.parent as RectTransform;
+            if (layingOutStageTiles) return;
+            layingOutStageTiles = true;
+            try
+            {
+                ApplyStageGridLayout(stageTiles, stageCount);
+            }
+            finally
+            {
+                layingOutStageTiles = false;
+            }
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (Application.isPlaying && subscribedService?.BaseData?.stages != null)
+                LayoutStageTiles(subscribedService.BaseData.stages.Count);
+        }
+
+        public static void ApplyStageGridLayout(CampaignStageTileRefs[] tiles, int stageCount)
+        {
+            if (tiles == null || tiles.Length == 0 || tiles[0].button == null) return;
+            RectTransform firstParent = tiles[0].button.transform.parent as RectTransform;
+            RectTransform gridRoot = firstParent != null ? firstParent.parent as RectTransform : null;
             if (gridRoot == null) return;
             GridLayoutGroup oldGrid = gridRoot.GetComponent<GridLayoutGroup>();
             if (oldGrid != null) oldGrid.enabled = false;
 
             const int columns = 4;
-            const float gap = 0.012f;
-            int count = Mathf.Min(stageCount, stageTiles.Length);
+            const float gap = 14f;
+            int count = Mathf.Min(stageCount, tiles.Length);
             int rows = Mathf.CeilToInt(count / (float)columns);
             if (rows <= 0) return;
-            float rowHeight = (1f - gap * (rows - 1)) / rows;
+            float cardWidth = (gridRoot.rect.width - gap * (columns - 1)) / columns;
+            float cardHeight = (gridRoot.rect.height - gap * (rows - 1)) / rows;
+            var usedWrappers = new HashSet<Transform>();
+
             for (int i = 0; i < count; i++)
             {
-                RectTransform tile = stageTiles[i].button != null ? stageTiles[i].button.transform as RectTransform : null;
-                if (tile == null) continue;
+                Button button = tiles[i].button;
+                if (button == null) continue;
+                RectTransform wrapper = button.transform.parent as RectTransform;
+                if (wrapper == null || wrapper.parent != gridRoot || !usedWrappers.Add(wrapper))
+                {
+                    GameObject wrapperObject = new GameObject($"StageCell_{i + 1:00}", typeof(RectTransform));
+                    wrapper = (RectTransform)wrapperObject.transform;
+                    wrapper.SetParent(gridRoot, false);
+                    button.transform.SetParent(wrapper, false);
+                    usedWrappers.Add(wrapper);
+                }
+
+                wrapper.name = $"StageCell_{i + 1:00}";
+                wrapper.SetSiblingIndex(i);
                 int row = i / columns;
-                int firstInRow = row * columns;
-                int rowColumns = Mathf.Min(columns, count - firstInRow);
-                int col = i - firstInRow;
-                float cellWidth = (1f - gap * (rowColumns - 1)) / rowColumns;
-                float rowTop = 1f - row * (rowHeight + gap);
-                tile.anchorMin = new Vector2(col * (cellWidth + gap), rowTop - rowHeight);
-                tile.anchorMax = new Vector2(col * (cellWidth + gap) + cellWidth, rowTop);
-                tile.offsetMin = Vector2.zero;
-                tile.offsetMax = Vector2.zero;
-                tile.localScale = Vector3.one;
+                int col = i % columns;
+                int rowCount = Mathf.Min(columns, count - row * columns);
+                float rowInset = (columns - rowCount) * (cardWidth + gap) * 0.5f;
+                wrapper.anchorMin = wrapper.anchorMax = new Vector2(0f, 1f);
+                wrapper.pivot = new Vector2(0f, 1f);
+                wrapper.sizeDelta = new Vector2(cardWidth, cardHeight);
+                wrapper.anchoredPosition = new Vector2(rowInset + col * (cardWidth + gap), -row * (cardHeight + gap));
+                wrapper.localScale = Vector3.one;
+
+                RectTransform buttonRect = (RectTransform)button.transform;
+                buttonRect.anchorMin = Vector2.zero;
+                buttonRect.anchorMax = Vector2.one;
+                buttonRect.offsetMin = Vector2.zero;
+                buttonRect.offsetMax = Vector2.zero;
+                buttonRect.localScale = Vector3.one;
             }
         }
 

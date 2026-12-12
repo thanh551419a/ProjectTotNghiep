@@ -515,6 +515,13 @@ MonoBehaviour:
   foilSweepImg: {fileID: 0}
   auraBarImg: {fileID: 0}
   leftRailImg: {fileID: 0}
+  perimeterGraphic: {fileID: 0}
+  perimeterThickness: 1.4
+  perimeterSegmentLength: 34
+  perimeterSpeed: 58
+  perimeterOpacity: 0.58
+  perimeterFadeIntensity: 1.55
+  perimeterColor: {r: 0.9411765, g: 0.7137255, b: 0.29803923, a: 1}
   stampBadgeRect: {fileID: 0}
   reticleCorners:
   - {fileID: 0}
@@ -2783,6 +2790,13 @@ MonoBehaviour:
   foilSweepImg: {fileID: 576805837}
   auraBarImg: {fileID: 0}
   leftRailImg: {fileID: 0}
+  perimeterGraphic: {fileID: 0}
+  perimeterThickness: 1.4
+  perimeterSegmentLength: 34
+  perimeterSpeed: 58
+  perimeterOpacity: 0.58
+  perimeterFadeIntensity: 1.55
+  perimeterColor: {r: 0.9411765, g: 0.7137255, b: 0.29803923, a: 1}
   stampBadgeRect: {fileID: 0}
   reticleCorners:
   - {fileID: 0}
@@ -5313,7 +5327,7 @@ MonoBehaviour:
   attackServeBaseA: -13
   attackServeMaxA: -9.5
   attackServeBaseC: 425
-  attackServeMaxC: 736.4667
+  attackServeMaxC: 972.2
   attackServeTotalStep: 60
   attackServeTossV0: 56
   attackServeConfigInitializedFromCpp: 1
@@ -6143,17 +6157,17 @@ MonoBehaviour:
   fastTrailDuration: 0.5
   minimumTrailSpeed: 0.5
   impactColor: {r: 0.88, g: 0.97, b: 1, a: 0.46}
-  groundSonicWaveMaxRadius: 13.8
-  jumpSpikeGroundSonicWaveMaxRadius: 13.8
+  groundSonicWaveMaxRadius: 3.6
+  jumpSpikeGroundSonicWaveMaxRadius: 3.6
   migratedGroundBoom4xScale: 1
-  groundSonicWaveDuration: 0.58
-  groundSonicWavePeakAlpha: 0.62
+  groundSonicWaveDuration: 0.24
+  groundSonicWavePeakAlpha: 0.35
   slowMoTriggerChancePercent: 100
-  groundTiltBaseAngleDeg: 10
+  groundTiltBaseAngleDeg: 1.5
   groundTiltBaseSpeedKmh: 40
-  maxGroundTiltAngleDegrees: 20
-  jumpSpikeGroundTiltPercent: 0.22222222
-  jumpSpikeGroundTiltDuration: 0.9
+  maxGroundTiltAngleDegrees: 2.5
+  jumpSpikeGroundTiltPercent: 0.027777778
+  jumpSpikeGroundTiltDuration: 0.14
   showSimSpeedPopup: 1
   enableBgm: 1
   arenaBgmVolume: 0.16
@@ -6182,7 +6196,7 @@ MonoBehaviour:
   attackServeBaseA: -13
   attackServeMaxA: -9.5
   attackServeBaseC: 425
-  attackServeMaxC: 972.2
+  attackServeMaxC: 736.4667
   attackServeTotalStep: 60
   attackServeTossV0: 56
   cppRamPointerAddress: 0x7FFD762C9028
@@ -7219,6 +7233,13 @@ MonoBehaviour:
   foilSweepImg: {fileID: 0}
   auraBarImg: {fileID: 0}
   leftRailImg: {fileID: 0}
+  perimeterGraphic: {fileID: 0}
+  perimeterThickness: 1.4
+  perimeterSegmentLength: 34
+  perimeterSpeed: 58
+  perimeterOpacity: 0.58
+  perimeterFadeIntensity: 1.55
+  perimeterColor: {r: 0.9411765, g: 0.7137255, b: 0.29803923, a: 1}
   stampBadgeRect: {fileID: 0}
   reticleCorners:
   - {fileID: 0}
@@ -16412,6 +16433,13 @@ MonoBehaviour:
   foilSweepImg: {fileID: 0}
   auraBarImg: {fileID: 0}
   leftRailImg: {fileID: 0}
+  perimeterGraphic: {fileID: 0}
+  perimeterThickness: 1.4
+  perimeterSegmentLength: 34
+  perimeterSpeed: 58
+  perimeterOpacity: 0.58
+  perimeterFadeIntensity: 1.55
+  perimeterColor: {r: 0.9411765, g: 0.7137255, b: 0.29803923, a: 1}
   stampBadgeRect: {fileID: 0}
   reticleCorners:
   - {fileID: 0}
@@ -17555,6 +17583,13 @@ MonoBehaviour:
   foilSweepImg: {fileID: 0}
   auraBarImg: {fileID: 0}
   leftRailImg: {fileID: 0}
+  perimeterGraphic: {fileID: 0}
+  perimeterThickness: 1.4
+  perimeterSegmentLength: 34
+  perimeterSpeed: 58
+  perimeterOpacity: 0.58
+  perimeterFadeIntensity: 1.55
+  perimeterColor: {r: 0.9411765, g: 0.7137255, b: 0.29803923, a: 1}
   stampBadgeRect: {fileID: 0}
   reticleCorners:
   - {fileID: 0}

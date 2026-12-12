@@ -81,17 +81,17 @@ namespace Presentation.Character
         private const int SlideFrameCount = 18;
         private static readonly Vector2 StickmanPivot = new Vector2(0.5f, 0.375f);
 
-        // Boom Jump court shockwave ellipses & afterimage ghost pool parameters (gated on jump >= 170, 4x ring scale)
+        // Boom Jump court shockwave ellipses & afterimage ghost pool parameters (gated on jump >= 170)
         public const int CourtShockwaveRingPoolSize = 2;
         public const int AfterimageGhostPoolSize = 3;
         public const int CourtRingSortingOrder = -95;
         public const float ShockwaveDurationSeconds = 0.48f;
-        public const float BoomJumpRingScaleMultiplier = 8f / 3f;
-        public const float OuterRingMaxScaleX = 2.8f * BoomJumpRingScaleMultiplier;     // 11.2f (4x of 2.8f)
-        public const float InnerRingMaxScaleX = 1.9f * BoomJumpRingScaleMultiplier;     // 7.6f  (4x of 1.9f)
+        public const float BoomJumpRingScaleMultiplier = 4f / 3f;
+        public const float OuterRingMaxScaleX = 2.8f * BoomJumpRingScaleMultiplier;
+        public const float InnerRingMaxScaleX = 1.9f * BoomJumpRingScaleMultiplier;
         public const float RingEllipseAspectRatio = 0.36f;
-        private const float OuterRingStartScaleX = 0.48f * BoomJumpRingScaleMultiplier; // 1.92f (4x of 0.48f)
-        private const float InnerRingStartScaleX = 0.28f * BoomJumpRingScaleMultiplier; // 1.12f (4x of 0.28f)
+        private const float OuterRingStartScaleX = 0.48f * BoomJumpRingScaleMultiplier;
+        private const float InnerRingStartScaleX = 0.28f * BoomJumpRingScaleMultiplier;
         private const float AfterimageLifetimeSeconds = 0.18f;
         private const float AfterimageSpawnIntervalSeconds = 0.045f;
         private static readonly Color AfterimageBaseTint = new Color(0.55f, 0.90f, 1.00f, 0.38f);

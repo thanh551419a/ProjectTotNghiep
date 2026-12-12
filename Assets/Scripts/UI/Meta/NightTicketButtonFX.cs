@@ -9,7 +9,9 @@ namespace Spike.UI.Meta
         IPointerEnterHandler,
         IPointerExitHandler,
         IPointerDownHandler,
-        IPointerUpHandler
+        IPointerUpHandler,
+        ISelectHandler,
+        IDeselectHandler
     {
         private const float HoverScale = 1.014f;
         private const float PressScale = 0.974f;
@@ -18,9 +20,6 @@ namespace Spike.UI.Meta
         private const float RestEpsilon = 0.0005f;
         private const float AlphaWriteEpsilon = 0.0035f;
         private const float SizeWriteEpsilon = 0.05f;
-        private const float OutlineInset = 2.5f;
-        private const float OutlineLength = 26f;
-        private const float OutlineSpeed = 90f;
 
         [SerializeField] private RectTransform targetRect;
         [SerializeField] private Selectable selectable;
@@ -32,7 +31,14 @@ namespace Spike.UI.Meta
         [SerializeField] private Image foilSweepImg;
         [SerializeField] private Image auraBarImg;
         [SerializeField] private Image leftRailImg;
-        [SerializeField] private Image runningOutlineImg;
+        [Header("Selected / Focused Perimeter")]
+        [SerializeField] private PremiumButtonPerimeterGraphic perimeterGraphic;
+        [SerializeField, Range(0.75f, 3f)] private float perimeterThickness = 1.4f;
+        [SerializeField, Range(12f, 80f)] private float perimeterSegmentLength = 34f;
+        [SerializeField, Range(10f, 140f)] private float perimeterSpeed = 58f;
+        [SerializeField, Range(0f, 1f)] private float perimeterOpacity = 0.58f;
+        [SerializeField, Range(0.5f, 3f)] private float perimeterFadeIntensity = 1.55f;
+        [SerializeField] private Color perimeterColor = new Color32(240, 182, 76, 255);
         [SerializeField] private RectTransform stampBadgeRect;
         [SerializeField] private RectTransform[] reticleCorners = new RectTransform[4];
         [SerializeField] private Image[] reticleImages = new Image[8];
@@ -43,6 +49,7 @@ namespace Spike.UI.Meta
         private bool isHovered;
         private bool isPressed;
         private bool isSelected;
+        private bool isFocused;
         private float currentScale = 1f;
         private float hoverBlend;
         private float foilPhase;
@@ -85,6 +92,7 @@ namespace Spike.UI.Meta
             selectable = GetComponent<Selectable>();
             effectKind = kind;
             accentColor = accent;
+            perimeterColor = accent;
             stampBadgeRect = optionalStampTarget;
 
             EnsureVisualDecoratorsBuilt();
@@ -96,6 +104,18 @@ namespace Spike.UI.Meta
             if (isSelected == selected) return;
             isSelected = selected;
             UpdateDecoratorsImmediate();
+            UpdateNeedsTickState();
+        }
+
+        public void OnSelect(BaseEventData eventData)
+        {
+            isFocused = true;
+            UpdateNeedsTickState();
+        }
+
+        public void OnDeselect(BaseEventData eventData)
+        {
+            isFocused = false;
             UpdateNeedsTickState();
         }
 
@@ -247,21 +267,34 @@ namespace Spike.UI.Meta
                 leftRailImg.rectTransform.sizeDelta = new Vector2(3f, 16f);
             }
 
-            if (runningOutlineImg == null)
+            Transform legacyOutline = transform.Find("FX_RunningOutline");
+            if (legacyOutline != null)
             {
-                Transform existingOutline = transform.Find("FX_RunningOutline");
-                runningOutlineImg = existingOutline != null ? existingOutline.GetComponent<Image>() : null;
-                if (runningOutlineImg == null)
+                legacyOutline.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(legacyOutline.gameObject);
+                else DestroyImmediate(legacyOutline.gameObject);
+            }
+            if (perimeterGraphic == null)
+            {
+                Transform existingPerimeter = transform.Find("FX_PerimeterHighlight");
+                perimeterGraphic = existingPerimeter != null
+                    ? existingPerimeter.GetComponent<PremiumButtonPerimeterGraphic>()
+                    : null;
+                if (perimeterGraphic == null)
                 {
-                    runningOutlineImg = SpikeMetaVisualFactory.CreateImage(
-                        "FX_RunningOutline", transform, SpikeMetaVisualFactory.GetWhiteSprite(),
-                        accentColor, raycastTarget: false);
-                    RectTransform outlineRect = runningOutlineImg.rectTransform;
-                    outlineRect.anchorMin = outlineRect.anchorMax = new Vector2(0.5f, 0.5f);
-                    outlineRect.pivot = new Vector2(0.5f, 0.5f);
-                    outlineRect.sizeDelta = new Vector2(OutlineLength, 2f);
+                    GameObject perimeterObject = new GameObject("FX_PerimeterHighlight", typeof(RectTransform),
+                        typeof(CanvasRenderer), typeof(PremiumButtonPerimeterGraphic));
+                    perimeterObject.transform.SetParent(transform, false);
+                    perimeterGraphic = perimeterObject.GetComponent<PremiumButtonPerimeterGraphic>();
+                    RectTransform perimeterRect = (RectTransform)perimeterObject.transform;
+                    perimeterRect.anchorMin = Vector2.zero;
+                    perimeterRect.anchorMax = Vector2.one;
+                    perimeterRect.offsetMin = Vector2.zero;
+                    perimeterRect.offsetMax = Vector2.zero;
                 }
             }
+            perimeterGraphic.Configure(perimeterThickness, perimeterSegmentLength, perimeterSpeed,
+                perimeterOpacity, perimeterColor, perimeterFadeIntensity);
 
             UpdateDecoratorsImmediate();
         }
@@ -359,8 +392,10 @@ namespace Spike.UI.Meta
 
         private void OnDisable()
         {
+            if (perimeterGraphic != null) perimeterGraphic.SetAnimationActive(false);
             isHovered = false;
             isPressed = false;
+            isFocused = false;
             currentScale = 1f;
             lastAppliedScale = 1f;
             hoverBlend = 0f;
@@ -382,10 +417,12 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            bool continuous = runningOutlineImg != null || effectKind == NightButtonEffectKind.AuraPulse ||
+            bool perimeterActive = IsInteractable() && (isHovered || isSelected || isFocused || isPressed);
+            if (perimeterGraphic != null) perimeterGraphic.SetAnimationActive(perimeterActive);
+            bool continuous = perimeterActive || isSelected || isFocused || effectKind == NightButtonEffectKind.AuraPulse ||
                               (isSelected && effectKind == NightButtonEffectKind.CornerReticle);
             float targetScale = !IsInteractable() ? 1f : (isPressed ? PressScale : (isHovered ? HoverScale : 1f));
-            float targetHover = (isHovered || isSelected) ? 1f : 0f;
+            float targetHover = (isHovered || isSelected || isFocused) ? 1f : 0f;
             bool transientActive = isHovered || isPressed || rippleElapsed >= 0f || foilPhase > 0f ||
                                    Mathf.Abs(currentScale - targetScale) > RestEpsilon ||
                                    Mathf.Abs(hoverBlend - targetHover) > RestEpsilon;
@@ -401,7 +438,7 @@ namespace Spike.UI.Meta
             lastLeftRailAlpha = -1f;
             lastStampHoverBlend = -1f;
 
-            float activeAmt = (isHovered || isSelected) ? 1f : 0f;
+            float activeAmt = (isHovered || isSelected || isFocused) ? 1f : 0f;
             if (topHighlight != null)
             {
                 float baseA = effectKind == NightButtonEffectKind.TicketStamp ? 0.45f : 0.12f;
@@ -409,7 +446,6 @@ namespace Spike.UI.Meta
                 topHighlight.color = new Color(1f, 1f, 1f, topA);
                 lastTopHighlightAlpha = topA;
             }
-            UpdateRunningOutline();
             if (effectKind == NightButtonEffectKind.CornerReticle && reticleCorners[0] != null)
             {
                 float alpha = isSelected ? 0.96f : Mathf.Lerp(0.38f, 0.95f, activeAmt);
@@ -459,7 +495,7 @@ namespace Spike.UI.Meta
                 lastAppliedScale = currentScale;
             }
 
-            float targetHover = (isHovered || isSelected) ? 1f : 0f;
+            float targetHover = (isHovered || isSelected || isFocused) ? 1f : 0f;
             hoverBlend = Mathf.MoveTowards(hoverBlend, targetHover, dt * 7.5f);
             if (Mathf.Abs(hoverBlend - targetHover) <= RestEpsilon)
             {
@@ -476,7 +512,6 @@ namespace Spike.UI.Meta
                     lastTopHighlightAlpha = nextTopAlpha;
                 }
             }
-            UpdateRunningOutline();
 
             if (effectKind == NightButtonEffectKind.FoilWave && foilSweepImg != null)
             {
@@ -564,42 +599,5 @@ namespace Spike.UI.Meta
             UpdateNeedsTickState();
         }
 
-        private void UpdateRunningOutline()
-        {
-            if (runningOutlineImg == null || targetRect == null) return;
-            Rect rect = targetRect.rect;
-            float halfW = Mathf.Max(OutlineLength * 0.5f, rect.width * 0.5f - OutlineInset);
-            float halfH = Mathf.Max(2f, rect.height * 0.5f - OutlineInset);
-            float horizontal = halfW * 2f;
-            float vertical = halfH * 2f;
-            float phase = Mathf.Repeat(Time.unscaledTime * OutlineSpeed, 2f * (horizontal + vertical));
-            Vector2 pos;
-            float angle;
-            if (phase < horizontal)
-            {
-                pos = new Vector2(-halfW + phase, halfH);
-                angle = 0f;
-            }
-            else if ((phase -= horizontal) < vertical)
-            {
-                pos = new Vector2(halfW, halfH - phase);
-                angle = 90f;
-            }
-            else if ((phase -= vertical) < horizontal)
-            {
-                pos = new Vector2(halfW - phase, -halfH);
-                angle = 0f;
-            }
-            else
-            {
-                pos = new Vector2(-halfW, -halfH + phase - horizontal);
-                angle = 90f;
-            }
-            RectTransform outlineRect = runningOutlineImg.rectTransform;
-            outlineRect.anchoredPosition = pos;
-            outlineRect.localRotation = Quaternion.Euler(0f, 0f, angle);
-            runningOutlineImg.color = new Color(accentColor.r, accentColor.g, accentColor.b,
-                IsInteractable() ? (isHovered || isSelected ? 0.95f : 0.62f) : 0.24f);
-        }
     }
 }

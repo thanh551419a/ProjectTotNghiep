@@ -30,9 +30,9 @@ namespace Presentation.Feedback
         // emitting a landing cue for the native max-touch terminal branch.
         private const int NativeMaxTouchesPerTeam = 3;
         private const int NativeCharactersPerSide = 3;
-        private const int ImpactParticleCount = 11;
-        private const int GroundExplosionSpikeParticleCount = 15;
-        private const int GroundImpactAccentSparkCount = 6;
+        private const int ImpactParticleCount = 5;
+        private const int GroundExplosionSpikeParticleCount = 7;
+        private const int GroundImpactAccentSparkCount = 2;
         private const float TeleportClearDistance = 3.0f;
         private const float TrailTeleportThresholdWorld = 1.15f;
         private const float MaxLaserBeamTailLength = 0.85f;
@@ -67,36 +67,36 @@ namespace Presentation.Feedback
         private const int SpikeLightningVertexCount = 7;
         private const float GroundCrossRingDuration = 0.58f;
         private const float GroundExplosionDuration = 0.58f;
-        private const float GroundSonicWaveStartRadius = 5.40f;
-        private const float SingleBoomRingVideoTargetMaxRadius = 13.80f;
-        private const float BoomJumpRingStartRadius = 3.60f;
-        private const float BoomJumpRingMaxRadius = 9.20f;
+        private const float GroundSonicWaveStartRadius = 0.65f;
+        private const float SingleBoomRingVideoTargetMaxRadius = 3.60f;
+        private const float BoomJumpRingStartRadius = 1.80f;
+        private const float BoomJumpRingMaxRadius = 4.60f;
         public const float BoomJumpMinJumpStat = 170.0f;
         private const float BoomJumpMinJumpStatThreshold = 169.99f;
         private const float DefaultFallbackCharacterJumpStat = 100.0f;
-        private const float BoomJumpRingDuration = 0.52f;
+        private const float BoomJumpRingDuration = 0.30f;
         private const float GroundSonicWaveStagger = 0.09f;
         private const float GroundSonicWaveSingleLifetime = 0.40f;
         private const int GroundSonicWaveCount = 3;
         private const int ActiveSingleBoomRingCount = 1;
         private const float GroundEllipseAspectY = 0.36f;
-        public const float GroundTiltBaseAngleDeg = 10.0f;
+        public const float GroundTiltBaseAngleDeg = 1.5f;
         public const float GroundTiltBaseSpeedKmh = 40.0f;
         private const float LegacyGroundTiltBaseSpeedKmhThreshold = 95.0f;
-        public const float DefaultMaxGroundTiltAngleDeg = 20.0f;
-        private const float MinGroundTiltMaxAngleDeg = 5.0f;
-        private const float MaxGroundTiltMaxAngleDeg = 25.0f;
+        public const float DefaultMaxGroundTiltAngleDeg = 2.5f;
+        private const float MinGroundTiltMaxAngleDeg = 0.5f;
+        private const float MaxGroundTiltMaxAngleDeg = 2.5f;
         private const float CameraTiltActiveEpsilonDeg = 0.0001f;
         private const float BackgroundEdgeSafetyMarginMeters = 0.04f;
-        private const float DefaultGroundTiltAngleDeg = 20.0f;
+        private const float DefaultGroundTiltAngleDeg = 2.5f;
         private const float DefaultGroundTiltPercent = DefaultGroundTiltAngleDeg / 90.0f;
-        private const float DefaultGroundTiltDuration = 0.90f;
+        private const float DefaultGroundTiltDuration = 0.14f;
         private const float GroundTiltHoldPlateauFraction = 0.25f;
-        private const float GroundExplosionStartScale = 5.04f;
-        private const float GroundExplosionEndScale = 13.80f;
-        private const float GroundFloorGlowStartScale = 4.60f;
-        private const float GroundVStreakStartScale = 6.00f;
-        private const float GroundVStreakEndScale = 10.20f;
+        private const float GroundExplosionStartScale = 0.85f;
+        private const float GroundExplosionEndScale = 2.40f;
+        private const float GroundFloorGlowStartScale = 0.80f;
+        private const float GroundVStreakStartScale = 0.95f;
+        private const float GroundVStreakEndScale = 2.20f;
         private const float SpikeSpeedPopupDuration = 2.35f;
         private const float SimSpeedPopupDurationSeconds = 2.35f;
         private const float SimSpeedPopupPhase1Duration = 0.10f;
@@ -321,14 +321,14 @@ namespace Presentation.Feedback
         [SerializeField, Min(0.2f)] private float groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
         [SerializeField, Min(0.2f)] private float jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
         [SerializeField, HideInInspector] private bool migratedGroundBoom4xScale;
-        [SerializeField, Min(0.1f)] private float groundSonicWaveDuration = 0.58f;
-        [SerializeField, Range(0.05f, 0.85f)] private float groundSonicWavePeakAlpha = 0.62f;
+        [SerializeField, Min(0.08f)] private float groundSonicWaveDuration = 0.24f;
+        [SerializeField, Range(0.05f, 0.85f)] private float groundSonicWavePeakAlpha = 0.35f;
         [SerializeField, Range(0f, 100f)] private float slowMoTriggerChancePercent = 100f;
         [SerializeField, Min(0.1f)] private float groundTiltBaseAngleDeg = GroundTiltBaseAngleDeg;
         [SerializeField, Min(1.0f)] private float groundTiltBaseSpeedKmh = GroundTiltBaseSpeedKmh;
-        [SerializeField, Range(5.0f, 25.0f)] private float maxGroundTiltAngleDegrees = DefaultMaxGroundTiltAngleDeg;
+        [SerializeField, Range(0f, 4f)] private float maxGroundTiltAngleDegrees = DefaultMaxGroundTiltAngleDeg;
         [SerializeField, Range(0f, 0.50f)] private float jumpSpikeGroundTiltPercent = DefaultGroundTiltPercent;
-        [SerializeField, Min(0.1f)] private float jumpSpikeGroundTiltDuration = DefaultGroundTiltDuration;
+        [SerializeField, Min(0.05f)] private float jumpSpikeGroundTiltDuration = DefaultGroundTiltDuration;
         [SerializeField] private bool showSimSpeedPopup = true;
 
         [Header("Audio — BGM vs SFX")]
@@ -456,6 +456,7 @@ namespace Presentation.Feedback
 
         private TrailRenderer trail;
         private ParticleSystem impactParticles;
+        private ParticleSystem whiffParticles;
         private GameObject impactObject;
         private AudioSource audioSource;
         private readonly AudioSource[] sfxPolyphonicPool = new AudioSource[SfxPolyphonyChannelCount];
@@ -1439,37 +1440,19 @@ namespace Presentation.Feedback
 
         private void UpgradeLegacyGroundSonicRadius()
         {
-            // One-time migration to 4x Boom Ring radius (13.80m = 3.45m * 4f) without clamping custom values > 4.5m back down
-            if (!migratedGroundBoom4xScale)
-            {
-                if (groundSonicWaveMaxRadius <= 5.6f || Mathf.Abs(groundSonicWaveMaxRadius - 9.75f) < 0.05f)
-                    groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
-                if (jumpSpikeGroundSonicWaveMaxRadius <= 5.6f || Mathf.Abs(jumpSpikeGroundSonicWaveMaxRadius - 9.75f) < 0.05f)
-                    jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
-                migratedGroundBoom4xScale = true;
-            }
-            else
-            {
-                if (groundSonicWaveMaxRadius <= 2.0f)
-                    groundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
-                if (jumpSpikeGroundSonicWaveMaxRadius <= 2.0f)
-                    jumpSpikeGroundSonicWaveMaxRadius = SingleBoomRingVideoTargetMaxRadius;
-            }
-            // Enforce 20.0 deg screen/object tilt (20 / 90 = 0.2222f) and longer 0.90s sustain duration
-            if (jumpSpikeGroundTiltPercent < 0.21f)
-                jumpSpikeGroundTiltPercent = DefaultGroundTiltPercent;
-            if (jumpSpikeGroundTiltDuration < 0.80f)
-                jumpSpikeGroundTiltDuration = DefaultGroundTiltDuration;
-            if (groundTiltBaseAngleDeg <= 0.1f)
-                groundTiltBaseAngleDeg = GroundTiltBaseAngleDeg;
+            groundSonicWaveMaxRadius = Mathf.Clamp(groundSonicWaveMaxRadius, 0.6f, SingleBoomRingVideoTargetMaxRadius);
+            jumpSpikeGroundSonicWaveMaxRadius = Mathf.Clamp(jumpSpikeGroundSonicWaveMaxRadius, 0.6f, SingleBoomRingVideoTargetMaxRadius);
+            groundSonicWaveDuration = Mathf.Clamp(groundSonicWaveDuration, 0.10f, 0.24f);
+            groundSonicWavePeakAlpha = Mathf.Clamp(groundSonicWavePeakAlpha, 0.05f, 0.35f);
+            migratedGroundBoom4xScale = true;
+            jumpSpikeGroundTiltPercent = Mathf.Min(jumpSpikeGroundTiltPercent, DefaultGroundTiltPercent);
+            jumpSpikeGroundTiltDuration = Mathf.Clamp(jumpSpikeGroundTiltDuration, 0.05f, DefaultGroundTiltDuration);
+            groundTiltBaseAngleDeg = Mathf.Min(groundTiltBaseAngleDeg, GroundTiltBaseAngleDeg);
             if (groundTiltBaseSpeedKmh <= 0.01f || groundTiltBaseSpeedKmh >= LegacyGroundTiltBaseSpeedKmhThreshold)
                 groundTiltBaseSpeedKmh = GroundTiltBaseSpeedKmh;
             if (flightSonicRingMinSpeedKmh >= LegacyFlightSonicRingMinSpeedKmhThreshold)
                 flightSonicRingMinSpeedKmh = DefaultFlightSonicRingMinSpeedKmh;
-            if (maxGroundTiltAngleDegrees < MinGroundTiltMaxAngleDeg)
-                maxGroundTiltAngleDegrees = DefaultMaxGroundTiltAngleDeg;
-            else
-                maxGroundTiltAngleDegrees = Mathf.Clamp(maxGroundTiltAngleDegrees, MinGroundTiltMaxAngleDeg, MaxGroundTiltMaxAngleDeg);
+            maxGroundTiltAngleDegrees = Mathf.Clamp(maxGroundTiltAngleDegrees, MinGroundTiltMaxAngleDeg, MaxGroundTiltMaxAngleDeg);
             if (slowMoTriggerChancePercent < 100f)
                 slowMoTriggerChancePercent = 100f;
             showSimSpeedPopup = true;
@@ -2697,6 +2680,7 @@ namespace Presentation.Feedback
                         else
                         {
                             spikeWhiffed = true;
+                            EmitMissedSpikeCue(character);
                             float whiffPitch = state == SimActionState.SpikeLight
                                 ? 1.08f
                                 : (state == SimActionState.SpikeMedium ? 1.00f : 0.92f);
@@ -3172,10 +3156,7 @@ namespace Presentation.Feedback
             deadBallWasAirborneAboveFloor = false;
             deadBallSecondaryBounceCount = 0;
 
-            // 100% spawn rate on every ball ground impact:
-            // Spawn the smooth perspective-flattened glowing white + cyan-halo elliptical shockwave rings
-            // AND always (100% probability) rotate the screen (Camera.main) & scene objects proportionally to ball speed:
-            // TiltAngleDegrees = 10.0 deg * (speedKmh / 100.0 km/h)
+            // A compact floor cue follows each authoritative ball landing.
             bool isJumpSpikeOrSpikeLanding = activeSpikeTier > 0 || hadSlowMoDuringCurrentFlight;
             Vector2 floorPeakSquash = isJumpSpikeOrSpikeLanding
                 ? new Vector2(1.26f, 0.76f)
@@ -3379,6 +3360,53 @@ namespace Presentation.Feedback
             renderer.sortingOrder = trail != null ? trail.sortingOrder + 2 : 2;
             if (feedbackMaterial != null) renderer.sharedMaterial = feedbackMaterial;
             impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            Transform existingWhiff = transform.Find("P04_WhiffMotes");
+            GameObject whiffObject = existingWhiff != null ? existingWhiff.gameObject : new GameObject("P04_WhiffMotes");
+            whiffObject.transform.SetParent(transform, false);
+            whiffParticles = whiffObject.GetComponent<ParticleSystem>();
+            if (whiffParticles == null) whiffParticles = whiffObject.AddComponent<ParticleSystem>();
+            whiffParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var whiffMain = whiffParticles.main;
+            whiffMain.duration = 0.13f;
+            whiffMain.loop = false;
+            whiffMain.playOnAwake = false;
+            whiffMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            whiffMain.maxParticles = 3;
+            whiffMain.startLifetime = 0.11f;
+            whiffMain.startSpeed = 0f;
+            whiffMain.startSize = 0.07f;
+            whiffMain.gravityModifier = 0f;
+            var whiffEmission = whiffParticles.emission;
+            whiffEmission.enabled = false;
+            var whiffShape = whiffParticles.shape;
+            whiffShape.enabled = false;
+            var whiffRenderer = whiffParticles.GetComponent<ParticleSystemRenderer>();
+            whiffRenderer.sortingLayerID = renderer.sortingLayerID;
+            whiffRenderer.sortingOrder = renderer.sortingOrder;
+            if (feedbackMaterial != null) whiffRenderer.sharedMaterial = feedbackMaterial;
+        }
+
+        private void EmitMissedSpikeCue(in SimulationEntityRecord character)
+        {
+            if (whiffParticles == null) return;
+            float sign = character.facingDirection >= 0 ? 1f : -1f;
+            Vector3 hand = SimulationEntityReader.AnchorWorld(character);
+            hand.x += sign * CourtGeometry.ToWorldLength(character.sizeX * 0.60f);
+            hand.y += CourtGeometry.ToWorldLength(character.sizeY * 0.72f);
+            whiffParticles.Play(true);
+            for (int i = 0; i < 3; i++)
+            {
+                var mote = new ParticleSystem.EmitParams
+                {
+                    position = hand + new Vector3(sign * i * 0.035f, (i - 1) * 0.045f, 0f),
+                    velocity = new Vector3(sign * (0.45f + i * 0.12f), (i - 1) * 0.18f, 0f),
+                    startLifetime = 0.11f,
+                    startSize = 0.07f,
+                    startColor = new Color(1f, 1f, 1f, 0.34f)
+                };
+                whiffParticles.Emit(mote, 1);
+            }
         }
 
         private void CreateAudioSource()
@@ -5384,7 +5412,7 @@ namespace Presentation.Feedback
                 float elapsed = Mathf.Max(0f, groundSonicWaveDuration - groundSonicWaveTimer);
                 float localProgress = Mathf.Clamp01(elapsed / Mathf.Max(0.1f, groundSonicWaveDuration));
 
-                // Render ONLY 1 single Boom Ring (i == 0) matching https://www.youtube.com/watch?v=Qo0kCZF0NWA (3.45m max diameter = 51% half-court)
+                // One restrained ring keeps the contact point readable.
                 for (int i = 0; i < GroundSonicWaveCount; i++)
                 {
                     SpriteRenderer waveRenderer = groundSonicWaveRenderers[i];
@@ -5400,7 +5428,7 @@ namespace Presentation.Feedback
                     float expandCurve = 1f - Mathf.Pow(1f - localProgress, 2.10f);
                     float radius = Mathf.Lerp(GroundSonicWaveStartRadius, activeGroundSonicMaxRadius, expandCurve);
                     float fadeOut = Mathf.Pow(Mathf.Clamp01(1f - localProgress), 0.95f);
-                    float waveAlpha = Mathf.Clamp01(groundSonicWavePeakAlpha * 1.55f * fadeOut);
+                    float waveAlpha = Mathf.Clamp01(groundSonicWavePeakAlpha * fadeOut);
 
                     waveRenderer.enabled = waveAlpha > 0.005f;
                     waveTransform.position = LastImpactWorldPosition + new Vector3(0f, 0.02f, 0f);
@@ -5425,7 +5453,7 @@ namespace Presentation.Feedback
                         floorGlowScale / parentScaleX,
                         (floorGlowScale * GroundEllipseAspectY) / parentScaleY,
                         1f);
-                    groundCrossRingRenderer.color = new Color(1.00f, 1.00f, 1.00f, centerFade * 0.42f);
+                    groundCrossRingRenderer.color = new Color(1.00f, 1.00f, 1.00f, centerFade * 0.22f);
                 }
                 if (groundExplosionBurstRenderer != null && groundExplosionBurstTransform != null)
                 {
@@ -5437,7 +5465,7 @@ namespace Presentation.Feedback
                         (vStreakScale * spikeDirectionSign) / parentScaleX,
                         (vStreakScale * 0.72f) / parentScaleY,
                         1f);
-                    groundExplosionBurstRenderer.color = new Color(1.00f, 0.95f, 0.68f, centerFade * 0.72f);
+                    groundExplosionBurstRenderer.color = new Color(1.00f, 0.95f, 0.68f, centerFade * 0.38f);
                 }
             }
             else
@@ -7853,10 +7881,10 @@ namespace Presentation.Feedback
 
             if (isHeavySlam)
             {
-                int puffCount = (speedKmhForTilt >= 100f || activeSpikeTier >= 3) ? 10 : 8;
+                int puffCount = (speedKmhForTilt >= 100f || activeSpikeTier >= 3) ? 6 : 4;
                 int halfCount = puffCount >> 1;
                 // Warm chalk-ivory tint #FAF6EE, alpha 0.85 -> 0
-                Color floorSmokeCol = new Color(0.980f, 0.965f, 0.933f, 0.85f);
+                Color floorSmokeCol = new Color(0.980f, 0.965f, 0.933f, 0.48f);
 
                 for (int i = 0; i < puffCount; i++)
                 {
@@ -7870,15 +7898,15 @@ namespace Presentation.Feedback
                     bool isForwardSkidSide = (sideSign * forwardSign) > 0f;
                     float forwardBias = isForwardSkidSide ? 1.25f : 1.00f;
 
-                    float vxMag = Mathf.Lerp(1.85f, 4.60f, Mathf.Clamp01(layerT * 0.78f + u0 * 0.22f)) * forwardBias;
-                    float vy = Mathf.Lerp(0.35f, 1.15f, Mathf.Clamp01((1f - layerT) * 0.65f + u1 * 0.35f));
+                    float vxMag = Mathf.Lerp(0.90f, 2.10f, Mathf.Clamp01(layerT * 0.78f + u0 * 0.22f)) * forwardBias;
+                    float vy = Mathf.Lerp(0.20f, 0.65f, Mathf.Clamp01((1f - layerT) * 0.65f + u1 * 0.35f));
                     float drag = Mathf.Lerp(5.2f, 5.8f, u2);
                     float spawnX = contact.x + sideSign * Mathf.Lerp(0.06f, 0.24f, layerT) * forwardBias;
                     float spawnY = contact.y + Mathf.Lerp(0.06f, 0.17f, u0);
-                    float startScale = Mathf.Lerp(0.24f, 0.30f, u1) * (isForwardSkidSide ? 1.12f : 1.00f);
-                    float endScale = Mathf.Lerp(0.85f, 1.25f, Mathf.Clamp01(layerT * 0.60f + u2 * 0.40f)) *
+                    float startScale = Mathf.Lerp(0.12f, 0.18f, u1) * (isForwardSkidSide ? 1.12f : 1.00f);
+                    float endScale = Mathf.Lerp(0.38f, 0.62f, Mathf.Clamp01(layerT * 0.60f + u2 * 0.40f)) *
                                      (isForwardSkidSide ? 1.18f : 1.00f);
-                    float duration = Mathf.Lerp(0.34f, 0.48f, u1);
+                    float duration = Mathf.Lerp(0.18f, 0.27f, u1);
                     float angVel = -sideSign * Mathf.Lerp(95f, 168f, u0);
 
                     SpawnImpactSmokePuff(

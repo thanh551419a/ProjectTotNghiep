@@ -546,13 +546,14 @@ public static class P04BallFeedbackAcceptanceTests
                     midAirSpikeKeptTrail && decreaseCPreservedAllTicks, ref pass, ref fail);
 
                 // (c): Landing-side directional ground-impact tilt sign (> 0f right court posX >= 1370, < 0f left court posX < 1370),
-                //      calibrated GroundTiltBaseSpeedInKmh == 40.0f (54 km/h -> 13.5 deg, 78.004 km/h -> 19.501 deg), MaxGroundTiltAngleDegrees == 20.0f,
+                //      calibrated GroundTiltBaseSpeedInKmh == 40.0f (54 km/h -> 2.025 deg, 78.004 km/h -> 2.925 deg)
+                //      with a restrained 2.5 deg presentation cap,
                 //      FlightSonicRingMinSpeedKmh == 45.0f, and rotated camera frustum inside 48m x 24m ArenaBackground.
                 bool tiltCurveOk = Mathf.Abs(probe.GroundTiltBaseSpeedInKmh - 40.0f) < 0.01f &&
-                                   Mathf.Abs(probe.MaxGroundTiltAngleDegrees - 20.0f) < 0.01f &&
+                                   Mathf.Abs(probe.MaxGroundTiltAngleDegrees - 2.5f) < 0.01f &&
                                    Mathf.Abs(probe.FlightSonicRingMinSpeedKmh - 45.0f) < 0.01f &&
-                                   Mathf.Abs(probe.ComputeGroundTiltAngleDegrees(54.0f) - 13.5f) < 0.01f &&
-                                   Mathf.Abs(probe.ComputeGroundTiltAngleDegrees(78.004f) - 19.501f) < 0.02f;
+                                   Mathf.Abs(probe.ComputeGroundTiltAngleDegrees(54.0f) - 2.025f) < 0.01f &&
+                                   Mathf.Abs(probe.ComputeGroundTiltAngleDegrees(78.004f) - 2.925f) < 0.02f;
 
                 // Right-court landing (posX = 1980 >= 1370 => CurrentJumpSpikeGroundTiltAngleDeg > 0f)
                 snap.tick += 1;

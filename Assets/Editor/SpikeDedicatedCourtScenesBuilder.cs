@@ -1753,85 +1753,20 @@ public static class SpikeDedicatedCourtScenesBuilder
         }
 
         CampaignStageTileRefs templateTile = default;
-        int validExistingCount = 0;
         for (int i = 0; i < currentTiles.Length; i++)
         {
             if (currentTiles[i].button != null)
             {
                 templateTile = currentTiles[i];
-                validExistingCount = i + 1;
             }
         }
 
-        RectTransform gridParent = templateTile.button.transform.parent as RectTransform;
+        RectTransform firstWrapper = currentTiles[0].button.transform.parent as RectTransform;
+        RectTransform gridParent = firstWrapper != null ? firstWrapper.parent as RectTransform : null;
         if (gridParent == null)
         {
             Debug.LogWarning("[SpikeDedicatedCourtScenesBuilder] StageGridPanel parent RectTransform missing in PvECampaign.unity.");
             return;
-        }
-
-        // Preserve original 4-column horizontal geometry and outer vertical bounds before re-laying out 4x3
-        var colAnchorsMinX = new float[PvEGridColumns];
-        var colAnchorsMaxX = new float[PvEGridColumns];
-        var colOffsetsMinX = new float[PvEGridColumns];
-        var colOffsetsMaxX = new float[PvEGridColumns];
-        const float colStep = 1f / PvEGridColumns;
-
-        for (int c = 0; c < PvEGridColumns; c++)
-        {
-            RectTransform colSample = (c < currentTiles.Length && currentTiles[c].button != null)
-                ? currentTiles[c].button.transform as RectTransform
-                : null;
-
-            if (colSample != null && Mathf.Abs(colSample.anchorMax.x - colSample.anchorMin.x) > 0.02f)
-            {
-                colAnchorsMinX[c] = colSample.anchorMin.x;
-                colAnchorsMaxX[c] = colSample.anchorMax.x;
-                colOffsetsMinX[c] = colSample.offsetMin.x;
-                colOffsetsMaxX[c] = colSample.offsetMax.x;
-            }
-            else
-            {
-                colAnchorsMinX[c] = c * colStep + (c == 0 ? 0f : 0.008f);
-                colAnchorsMaxX[c] = (c + 1) * colStep - (c == PvEGridColumns - 1 ? 0f : 0.008f);
-                colOffsetsMinX[c] = 0f;
-                colOffsetsMaxX[c] = 0f;
-            }
-        }
-
-        RectTransform firstTileRt = currentTiles[0].button.transform as RectTransform;
-        int bottomSampleIndex = Mathf.Clamp(validExistingCount - 1, 0, currentTiles.Length - 1);
-        RectTransform lastTileRt = currentTiles[bottomSampleIndex].button != null
-            ? currentTiles[bottomSampleIndex].button.transform as RectTransform
-            : firstTileRt;
-
-        float outerMaxY = (firstTileRt != null && firstTileRt.anchorMax.y > 0.5f) ? firstTileRt.anchorMax.y : 1f;
-        float outerMinY = (lastTileRt != null && lastTileRt.anchorMin.y < outerMaxY - 0.1f) ? lastTileRt.anchorMin.y : 0f;
-        if (outerMaxY - outerMinY < 0.5f)
-        {
-            outerMinY = 0f;
-            outerMaxY = 1f;
-        }
-
-        // Remove any orphaned extra stage cell children not referenced in currentTiles[0..validExistingCount-1]
-        var keptButtons = new HashSet<GameObject>();
-        int copyCount = Mathf.Min(TotalPvECampaignStages, currentTiles.Length);
-        for (int i = 0; i < copyCount; i++)
-        {
-            if (currentTiles[i].button != null)
-            {
-                keptButtons.Add(currentTiles[i].button.gameObject);
-            }
-        }
-        for (int c = gridParent.childCount - 1; c >= 0; c--)
-        {
-            GameObject childGo = gridParent.GetChild(c).gameObject;
-            if (!keptButtons.Contains(childGo) &&
-                (childGo.name.StartsWith("StageCell_", StringComparison.OrdinalIgnoreCase) ||
-                 childGo.name.StartsWith("StageTile_", StringComparison.OrdinalIgnoreCase)))
-            {
-                UnityEngine.Object.DestroyImmediate(childGo);
-            }
         }
 
         var finalTiles = new CampaignStageTileRefs[TotalPvECampaignStages];
@@ -1840,51 +1775,23 @@ public static class SpikeDedicatedCourtScenesBuilder
             if (i < currentTiles.Length && currentTiles[i].button != null)
             {
                 finalTiles[i] = currentTiles[i];
-                finalTiles[i].button.gameObject.name = $"StageCell_{i + 1:00}";
+                finalTiles[i].button.gameObject.name = $"Btn_Stage_{i + 1:00}";
             }
             else
             {
                 GameObject cloneGo = UnityEngine.Object.Instantiate(templateTile.button.gameObject, gridParent, false);
-                cloneGo.name = $"StageCell_{i + 1:00}";
+                cloneGo.name = $"Btn_Stage_{i + 1:00}";
                 cloneGo.SetActive(true);
                 finalTiles[i] = MapClonedCampaignTile(in templateTile, templateTile.button.transform, cloneGo.transform);
             }
         }
 
-        // Fill every row, including the final three-card row, with equal gaps.
-        GridLayoutGroup gridLayout = gridParent.GetComponent<GridLayoutGroup>();
-        if (gridLayout != null)
-        {
-            gridLayout.enabled = false;
-            EditorUtility.SetDirty(gridLayout);
-        }
-        const float tileGapAnchor = 0.012f;
-        float rowHeightAnchor = (1f - tileGapAnchor * (PvEGridRows - 1)) / PvEGridRows;
+        PvECampaignScenePresenter.ApplyStageGridLayout(finalTiles, TotalPvECampaignStages);
 
         for (int i = 0; i < TotalPvECampaignStages; i++)
         {
             CampaignStageTileRefs tile = finalTiles[i];
             if (tile.button == null) continue;
-
-            tile.button.transform.SetSiblingIndex(i);
-
-            {
-                RectTransform rt = tile.button.transform as RectTransform;
-                if (rt != null)
-                {
-                    int col = i % PvEGridColumns;
-                    int row = i / PvEGridColumns;
-                    int rowColumns = Mathf.Min(PvEGridColumns, TotalPvECampaignStages - row * PvEGridColumns);
-                    float cellWidth = (1f - tileGapAnchor * (rowColumns - 1)) / rowColumns;
-                    float rowTop = 1f - row * (rowHeightAnchor + tileGapAnchor);
-
-                    rt.anchorMin = new Vector2(col * (cellWidth + tileGapAnchor), rowTop - rowHeightAnchor);
-                    rt.anchorMax = new Vector2(col * (cellWidth + tileGapAnchor) + cellWidth, rowTop);
-                    rt.offsetMin = Vector2.zero;
-                    rt.offsetMax = Vector2.zero;
-                    rt.localScale = Vector3.one;
-                }
-            }
 
             if (tile.stageNumberText != null)
             {
