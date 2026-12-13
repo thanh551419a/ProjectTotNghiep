@@ -1,21 +1,39 @@
-# BÁO CÁO ĐỒ ÁN TỐT NGHIỆP — BẢN THẢO KỸ THUẬT
+# HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG — KHOA CÔNG NGHỆ THÔNG TIN
 
-**Đề tài theo khung tham chiếu:** Thiết kế và xây dựng lõi mô phỏng bóng chuyền C++20 theo kiến trúc ECS kết hợp ứng dụng khách Unity đa nền tảng (*The Spike Cross Remastered*).  
-**Phạm vi bản thảo:** Lõi mô phỏng, hợp đồng C-ABI, ứng dụng khách Unity, điều khiển, trình diễn và kiểm thử của phiên bản mã nguồn hiện có.  
-**Cơ sở trình bày:** Profile cộng đồng cho Học viện Công nghệ Bưu chính Viễn thông tại `.thesis/profile.md`; đây **không phải** quy định chính thức của Học viện. Quy định của Khoa hoặc giảng viên hướng dẫn, nếu có, được ưu tiên.  
-**Trạng thái:** Bản thảo để nhóm tác giả kiểm tra chứng cứ, bổ sung tài liệu tham khảo và xác nhận lập luận; chưa phải bản nộp.
+## ĐỒ ÁN TỐT NGHIỆP ĐẠI HỌC
 
-## Tóm tắt
+**ĐỀ TÀI:** **XÂY DỰNG GAME BÓNG CHUYỀN 2D TÍCH HỢP BOT AI HỌC TỪ HÀNH VI NGƯỜI CHƠI**  
+*(Bản thảo kỹ thuật phân hệ Lõi mô phỏng C++20 ECS, Hợp đồng C-ABI và Ứng dụng khách Unity 6 — quyển Word đầy đủ đặt tại `report/BAO_CAO_DO_AN_TOT_NGHIEP_SPIKE_CROSS.docx`)*
 
-Đồ án nghiên cứu cách tách luật chơi bóng chuyền hai chiều khỏi vòng lặp dựng hình để cùng một lõi xử lý đầu vào, quỹ đạo bóng, va chạm và tính điểm có thể phục vụ ứng dụng khách cũng như các môi trường không cần hiển thị. Hiện vật chính là lõi C++20 vận hành theo nhịp cố định 60 Hz, tổ chức dữ liệu theo các kho thành phần và kho ý định hành động. Một giao diện nhị phân C chuyển gói đầu vào 36 byte thành bản chụp trạng thái 4.772 byte. Ứng dụng Unity 6 tiếp nhận bản chụp, kiểm tra và công bố trạng thái qua bảng dữ liệu hai bộ đệm, sau đó cập nhật nhân vật, camera, giao diện, hiệu ứng và âm thanh.
+- **Giảng viên hướng dẫn:** `[MISSING: điền học hàm/học vị và họ tên GVHD]`
+- **Sinh viên thực hiện:** `[MISSING: điền họ tên và MSSV 3 thành viên nhóm]`
+- **Hệ đào tạo / Ngành:** Đại học chính quy — Công nghệ thông tin
+- **Cơ sở thể thức:** Theo thông lệ trình bày đồ án tốt nghiệp Khoa CNTT – PTIT (`Tài liệu/Tài liệu viết báo cáo/knowledge/FRONT_MATTER_GUIDE.md`) và hồ sơ cộng đồng `.thesis/profile.md` (quy định chính thức của Khoa hoặc GVHD, nếu có, được ưu tiên).
 
-Bản thảo phân tích mô hình quỹ đạo parabol, lịch thực thi các hệ thống, luật pha bóng, cơ chế giao bóng hai giai đoạn, va chạm lưới quét và nảy bóng sau ghi điểm. Phần ứng dụng khách còn bao gồm điều khiển cảm ứng và bàn phím, tiến trình nhân vật lưu cục bộ, các màn hướng dẫn tương tác và các cảnh giao diện ngoài trận. Kết quả kiểm thử được trình bày theo đúng nguồn chứng cứ: khóa bố cục bộ nhớ và mã kiểm thử là chứng cứ trực tiếp; các số liệu hiệu năng và số lượt kiểm thử trong báo cáo triển khai ngày 06/12/2026 được ghi rõ là kết quả đã báo cáo, chưa được đo lại trong lần biên soạn này. Máy chủ PvP trực tuyến và Bot học máy thuộc định hướng tích hợp; mã nguồn hiện diện trong kho này chưa chứng minh rằng hai nhánh đó đã được triển khai, kết nối và đánh giá trong sản phẩm hiện tại.
+---
 
-**Từ khóa:** mô phỏng tất định; ECS; C-ABI; Unity; bóng chuyền; quỹ đạo parabol.
+## TÓM TẮT ĐỒ ÁN
 
-## Quy ước chứng cứ và thuật ngữ
+Đồ án nghiên cứu và xây dựng kiến trúc trò chơi bóng chuyền đối kháng hai chiều (*The Spike Cross Remastered*) tách rời hoàn toàn luật thi đấu và động học vật lý khỏi vòng lặp dựng hình để cùng một lõi tính toán phục vụ được cả ứng dụng khách đa nền tảng lẫn môi trường mô phỏng không giao diện. Hiện vật trung tâm là thư viện Lõi mô phỏng C++20 vận hành theo nhịp cố định `60 Hz` (`16,67 ms`/nhịp), tổ chức dữ liệu theo Kiến trúc Thực thể – Thành phần – Hệ thống (ECS) dạng tập thưa kết hợp phân tách kho ý định ngắn hạn (`IntentStorage`) khỏi kho trạng thái có thẩm quyền (`ComponentStorage`).
 
-Trong báo cáo, **đã cài đặt** nghĩa là có đường thực thi và cấu hình tương ứng trong mã nguồn hiện tại; **đã báo cáo kiểm thử** nghĩa là có kết quả được ghi trong hồ sơ dự án nhưng chưa được nhóm đối chiếu lại với đầu ra gốc; **định hướng** nghĩa là có thiết kế hoặc giao diện dự kiến nhưng chưa có bằng chứng tích hợp hoạt động. Các ký hiệu `px` là đơn vị mô phỏng, `m` là mét trong thế giới Unity; `tick` là một lần cập nhật mô phỏng, khác với khung hình dựng hình. Ký hiệu `[MISSING: ...]` đánh dấu chứng cứ hoặc quyết định cần nhóm tác giả bổ sung trước khi nộp.
+Qua Hợp đồng giao diện nhị phân C (`C-ABI`, `#pragma pack(4)`), mỗi nhịp truyền gói đầu vào `36 byte` từ C# xuống C++ và xuất ngược bản chụp trạng thái `4.772 byte`. Ứng dụng khách Unity 6 kiểm tra và công bố bản chụp qua bảng dữ liệu hai bộ đệm `SimulationDataTable`, điều phối tuần tự các bộ tiêu thụ cập nhật nhân vật, máy quay Cinemachine, giao diện `12` cảnh song ngữ Việt – Anh, `3` màn hướng dẫn tương tác, tiến trình nhân vật lưu cục bộ nguyên tử, hiệu ứng hình ảnh và âm thanh đa kênh trên Windows `x86_64` cùng Android `arm64-v8a` (IL2CPP).
+
+Kết quả kiểm thử được phân loại trung thực theo nguồn chứng cứ: khóa bố cục bộ nhớ `static_assert`, bốn bộ kiểm thử C++20 gốc, trình giải mã `.NET` độc lập `UnityDecoderHarness` và bộ kiểm thử Unity `P02`–`P05` là chứng cứ trực tiếp trong kho mã; các số đo trong hồ sơ triển khai ngày `06/12/2026` được gắn nhãn kết quả đã báo cáo. Phần dịch vụ máy chủ thu thập nhật ký trận đấu (`Start / Action / End`) và mô hình Bot học bắt chước (`Random Forest`) thuộc ranh giới liên kết với hai thành viên cùng nhóm, được phân tích hợp đồng tích hợp mà không quy kết là tính năng đã ghép nối trong bản dựng chính hiện hành.
+
+**Từ khóa:** Kiến trúc ECS, mô phỏng tất định C++20, giao diện nhị phân C-ABI, Unity 6, bóng chuyền 2D, quỹ đạo parabol.
+
+---
+
+## MỞ ĐẦU
+
+### 1. Lý do chọn đề tài
+
+Trong trò chơi thể thao đối kháng hai chiều có nhịp pha bóng ngắn như bóng chuyền, việc gắn trực tiếp tính toán quỹ đạo, xét va chạm lưới và chấm điểm vào vòng lặp khung hình hiển thị (`MonoBehaviour`) gây ra ba trở ngại kỹ thuật: kết quả va chạm phụ thuộc biến thiên tốc độ khung hình trên thiết bị di động; chi phí khởi tạo bộ dựng hình cản trở chạy mô phỏng tốc độ cao không giao diện phục vụ kiểm thử tự động và học máy; và khó duy trì cùng một tập quy tắc vật lý giữa bản máy tính, bản di động Android cùng công cụ tái tạo dữ liệu. Tách toàn bộ mô phỏng trận đấu thành một thư viện C++20 tất định độc lập công cụ đồ họa là giải pháp phần mềm trực tiếp giải quyết đồng thời ba điểm nghẽn trên.
+
+### 2. Mục tiêu, phạm vi và phương pháp thực hiện
+
+- **Mục tiêu kỹ thuật:** (1) Xây dựng vòng lặp mô phỏng C++20 ECS `60 Hz` theo luồng một chiều `Input -> Intent -> Systems -> Components/State`; (2) Khóa chặt hợp đồng nhị phân `C-ABI` (`36 B / 156 B / 4772 B`) không sinh rác bộ nhớ mỗi nhịp; (3) Phát triển tầng trình diễn và tiến trình người chơi trên Unity 6 chỉ tiêu thụ trạng thái có thẩm quyền; (4) Thiết lập kiểm thử hợp đồng phân tầng và giao diện sẵn sàng tích hợp với phân hệ Server và Bot AI của nhóm.
+- **Phạm vi và quy ước chứng cứ:** Trong tài liệu này, **đã cài đặt** chỉ các đường thực thi có mặt trực tiếp trong mã nguồn hiện tại (thi đấu `1v1` với Bot quy tắc cơ sở, `12` cảnh Unity, đóng gói Windows/Android); **đã báo cáo kiểm thử** chỉ các số liệu ghi nhận trong hồ sơ dự án chờ nhóm chạy đối chiếu lại; **định hướng tích hợp** chỉ phần kết nối máy chủ nhật ký và nạp mô hình học máy từ nhánh thành viên cùng nhóm. Các ký hiệu `px` là đơn vị mô phỏng (`80 px = 1,00 m`), `tick` là một nhịp mô phỏng `1/60 s`, và `[MISSING: ...]` đánh dấu thông tin cần nhóm tác giả điền hoặc xác nhận trước khi nộp.
 
 ---
 

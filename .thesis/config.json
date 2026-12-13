@@ -5,7 +5,14 @@
   "language": "vi",
   "scope": "partial",
   "pages": {"min": null, "max": null},
-  "sources": ["thesis/00-mo-dau.md"],
+  "sources": [
+    "thesis/00-front-va-mo-dau.md",
+    "thesis/01-chuong-1-tong-quan.md",
+    "thesis/02-chuong-2-co-so-ly-thuyet.md",
+    "thesis/03-chuong-3-phan-tich-yeu-cau.md",
+    "thesis/04-chuong-4-thiet-ke-va-xay-dung.md",
+    "thesis/05-chuong-5-kiem-thu-ket-luan-phu-luc.md"
+  ],
   "pdf": "",
   "claims": "evidence/claims.csv",
   "ai_log": "docs/ai-log.md",
