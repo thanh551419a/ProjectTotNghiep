@@ -229,6 +229,7 @@ tests/*-tests/build_*
 
 /cache
 /_cache
+Source/Simulation/build_*/
 
 .gitee
 release_note_draft.txt
