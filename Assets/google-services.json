@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "162479715134",
+    "project_id": "the-spike-99bb9",
+    "storage_bucket": "the-spike-99bb9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:162479715134:android:d22dc52ee66a1aa514b26f",
+        "android_client_info": {
+          "package_name": "com.projecttotnghiep.thespikecross"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDsSkZBVHfv0uL-Exz66mUa6m9qYLA2G6o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
