@@ -1,0 +1,263 @@
+﻿{
+    "generatedAtUtc": "2026-12-13T22:55:26Z",
+    "unityVersion": "6000.5.8f1",
+    "verificationMode": "100% Runtime Scene Component Inspection, EventSystem Pointer Interaction & Numerical Bounds (Zero Screenshots)",
+    "totalAssertions": 26,
+    "passCount": 26,
+    "failCount": 0,
+    "blockedCount": 0,
+    "notTestedCount": 1,
+    "requiresVisualReviewCount": 3,
+    "p05AcceptanceSummary": "P05 Deterministic Suite (M01..M14): pass=60, fail=0",
+    "uiUxExistingSuiteSummary": "",
+    "pvpAssertions": [
+        {
+            "id": "PM-PVP-01",
+            "issueId": "CANDIDATE",
+            "kind": "CANDIDATE",
+            "target": "PvPArena Candidate Pre-Generation",
+            "expected": "Generates 1 independent valid candidate for each of the 4 wager tiers (3, 5, 8, 10)",
+            "actual": "count=4 c3=rival_kai_blocker(OVR 128) c5=rival_phantom_wing(OVR 171) c8=rival_kai_blocker(OVR 138) c10=rival_apex_striker(OVR 149)",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-02",
+            "issueId": "HIDDEN_UI",
+            "kind": "HIDDEN_UI",
+            "target": "PvPArena Hidden Rival & Dice Removal",
+            "expected": "Manual dice hidden/disabled & 0 active texts leak pre-generated rival name before Play",
+            "actual": "diceRemoved=True leakedName=False",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-03",
+            "issueId": "CANDIDATE",
+            "kind": "CANDIDATE",
+            "target": "PvPArena Wager Selection Stability",
+            "expected": "Switching wagers (3->5->8->5) associates pre-generated candidate without regenerating",
+            "actual": "stake=5 epoch=1==1 genId=3==3",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-04",
+            "issueId": "ECONOMY",
+            "kind": "ECONOMY",
+            "target": "PvPArena Insufficient Diamonds Guard",
+            "expected": "2 Diamonds < 5 Stake blocks matchmaking, deducts 0 Diamonds, & opens warning",
+            "actual": "seqActive=False diamonds=2 escrow=0",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-05",
+            "issueId": "MATCH_LOCK",
+            "kind": "MATCH_LOCK",
+            "target": "PvPArena Play Lock & Single Escrow Deduction",
+            "expected": "Play locks candidate & stake=5, deducts 5 Diamonds exactly once (100->95), & blocks duplicate Play/stake changes",
+            "actual": "clicked=True stake=5 diamonds=95 escrow=5 lockedId=rival_phantom_wing",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-06",
+            "issueId": "SLOT_REEL",
+            "kind": "SLOT_REEL",
+            "target": "Vertical Slot-Reel Avatar-Only & Stationary Frame",
+            "expected": "RectMask2D active, 0 Text components in reel, Reveal hidden during spin, 0.0px frame drift, Top->Bottom motion, & PvP non-skippable",
+            "actual": "sawSpin=True mask=True zeroText=True revealHiddenDuringSpin=True frameDrift=0.000px topToBot=True noSkip=True",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-07",
+            "issueId": "SLOT_AUDIO_LAND",
+            "kind": "SLOT_AUDIO_LAND",
+            "target": "Slot-Reel Timing (~2.0s), Exact Center Alignment & Ratchet SFX",
+            "expected": "Completes ~2.0s, centers locked opponent (<=1.5px), plays crossing ticks & exactly 1 stop sound",
+            "actual": "dur=2.09s centerDeltaY=0.00px avatarMatch=True crossings=18 tickSfx=18 stopSfx=1",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-08",
+            "issueId": "RIVAL_REVEAL",
+            "kind": "RIVAL_REVEAL",
+            "target": "In-Place Twin-Frame Post-Stop Rival Reveal Data Integrity",
+            "expected": "Keeps Left Player & Right Rival twin frames visible on opaque black & reveals rival name, rarity, OVR, and ATK/DEF/SPD/JMP in place",
+            "actual": "inPlaceTwin=True sym=True name='PHANTOM WING #02' rar='A+' ovr='OVR 171' statsMatch=True",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-09",
+            "issueId": "GAMEPLAY_INTEGRITY",
+            "kind": "GAMEPLAY_INTEGRITY",
+            "target": "PvP Gameplay Opponent & Native C++ Stats Match Revealed Rival",
+            "expected": "GameplayStage runs with exact revealed rival name & native C++ stats; activated once; all overlays cleaned up",
+            "actual": "opp='PHANTOM WING' native=(176,161,174,174) expected=(176,161,174,174) actCount=1 coords=1",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVP-10",
+            "issueId": "FRESH_CANDIDATES",
+            "kind": "FRESH_CANDIDATES",
+            "target": "New PvP Search Attempt Fresh Non-Repeating Candidate",
+            "expected": "Re-entering PvPArena generates fresh candidate batch & avoids repeating consumed (rivalId, stake=5)",
+            "actual": "newEpoch=6>1 prevRival=rival_phantom_wing newRival=rival_kai_blocker",
+            "status": "PASS"
+        }
+    ],
+    "pveAssertions": [
+        {
+            "id": "PM-PVE-01",
+            "issueId": "PVE_FLOW",
+            "kind": "PVE_FLOW",
+            "target": "PvECampaign Play Enters OpponentReveal Without Slot-Reel",
+            "expected": "Uses selected stage opponent directly, skips Slot-Reel, & enters OpponentReveal",
+            "actual": "clicked=True state=OpponentReveal stage=stage_01 opp=ROOKIE BLOCKER",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-02",
+            "issueId": "PVE_REVEAL",
+            "kind": "PVE_REVEAL",
+            "target": "PvE Stage Opponent Reveal & PvE-Exclusive Skip Visibility",
+            "expected": "Displays exact stage boss in Reveal & exposes active localized Skip button",
+            "actual": "skipAvail=True skipTxt='BỎ QUA ››' revealName='ROOKIE BLOCKER #19'",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-03",
+            "issueId": "PVE_VERSUS",
+            "kind": "PVE_VERSUS",
+            "target": "PvE Shared Versus Introduction Characters",
+            "expected": "Shared Versus displays player & selected PvE stage opponent",
+            "actual": "oppCard='ROOKIE BLOCKER #19'",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-04",
+            "issueId": "PVE_GAMEPLAY",
+            "kind": "PVE_GAMEPLAY",
+            "target": "PvE Unskipped Entry Into Gameplay & Stage Opponent Integrity",
+            "expected": "Zero Slot-Reel states in history, single activation, & exact stage opponent stats in C++ simulation",
+            "actual": "noSlot=True actCount=1 native=(25,75,80,95)",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-05",
+            "issueId": "PVE_SKIP_REVEAL",
+            "kind": "PVE_SKIP_REVEAL",
+            "target": "PvE Skip Button Pointer Click & Idempotency During Reveal",
+            "expected": "Pointer click sets IsPvESkipRequested=true & hides Skip button idempotently",
+            "actual": "clicked=True skipReq=True clickCount=3 btnActive=False",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-06",
+            "issueId": "PVE_SKIP_SAFETY",
+            "kind": "PVE_SKIP_SAFETY",
+            "target": "PvE Skip Bypasses Optional Presentation But Cannot Skip Real Scene Readiness",
+            "expected": "Advances straight to Loading (skipping VersusIntro) & waits safely (<100%, 0 activations) while real readiness is pending",
+            "actual": "state=Loading progress=82.5 % activations=0",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-07",
+            "issueId": "PVE_SKIP_COMPLETE",
+            "kind": "PVE_SKIP_COMPLETE",
+            "target": "PvE Skip Enters Gameplay Once With Intact Match Context",
+            "expected": "Enters GameplayStage with 1 transition, 1 scene activation, & exact locked stage opponent",
+            "actual": "actCount=1 transCount=1 opp='ROOKIE BLOCKER'",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-PVE-08",
+            "issueId": "PVE_SKIP_VERSUS",
+            "kind": "PVE_SKIP_VERSUS",
+            "target": "PvE Skip During Versus Introduction",
+            "expected": "Skip button remains clickable during VersusIntro and advances immediately to Loading",
+            "actual": "clicked=True skipReq=True",
+            "status": "PASS"
+        }
+    ],
+    "sharedAndLoadingAssertions": [
+        {
+            "id": "PM-SHR-01",
+            "issueId": "VERSUS_INTRO",
+            "kind": "VERSUS_INTRO",
+            "target": "Shared Anime Diagonal Versus Composition & Rarity Identity",
+            "expected": "Uses global ResolveRarityColor, differentiates same-rarity sides via mirrored luminance (>=0.04), activates diagonal lightning & VS emblem with 0px overlap",
+            "actual": "rarMatch=True sameRarLumDelta=0.095 lightning=0.89 namesMatch=True ov=(0,0,0)",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-SHR-02",
+            "issueId": "LOADING_GATE",
+            "kind": "LOADING_GATE",
+            "target": "Shared Loading Fake-Progress Constrained by Real Readiness",
+            "expected": "Progress holds in [72%..88%] while scene activation readiness is pending and NEVER reaches 100% early",
+            "actual": "heldProgress=82.8 % maxPreReady=82.8 %",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-SHR-03",
+            "issueId": "AUDIO_CLEANUP",
+            "kind": "AUDIO_CLEANUP",
+            "target": "Audio Mute Respect & Zero Runtime Errors Across PvP/PvE E2E Flows",
+            "expected": "SFX mute state respected & 0 runtime errors/exceptions across full PvP and PvE sequences",
+            "actual": "sfxMuteRespected=True errors=0 firstErr='NONE'",
+            "status": "PASS"
+        }
+    ],
+    "responsiveAssertions": [
+        {
+            "id": "PM-RESP-16:9_FHD",
+            "issueId": "RESPONSIVE",
+            "kind": "RESPONSIVE",
+            "target": "16:9_FHD (1920x1080) SlotReel + Reveal + Versus + Loading Geometry",
+            "expected": "Screen matches resolution, central frame aligned, 0px unintended overlaps, text fits, contrast >= 7:1, safe-area valid",
+            "actual": "res=1920x1080 slotOk=True revOk=True vsOk=True(C=17.8:1) loadOk=True",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-RESP-16:10_WUXGA",
+            "issueId": "RESPONSIVE",
+            "kind": "RESPONSIVE",
+            "target": "16:10_WUXGA (1920x1200) SlotReel + Reveal + Versus + Loading Geometry",
+            "expected": "Screen matches resolution, central frame aligned, 0px unintended overlaps, text fits, contrast >= 7:1, safe-area valid",
+            "actual": "res=1920x1200 slotOk=True revOk=True vsOk=True(C=17.8:1) loadOk=True",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-RESP-4:3_Tablet",
+            "issueId": "RESPONSIVE",
+            "kind": "RESPONSIVE",
+            "target": "4:3_Tablet (2048x1536) SlotReel + Reveal + Versus + Loading Geometry",
+            "expected": "Screen matches resolution, central frame aligned, 0px unintended overlaps, text fits, contrast >= 7:1, safe-area valid",
+            "actual": "res=2048x1536 slotOk=True revOk=True vsOk=True(C=17.8:1) loadOk=True",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-RESP-19.5:9_Mobile",
+            "issueId": "RESPONSIVE",
+            "kind": "RESPONSIVE",
+            "target": "19.5:9_Mobile (2340x1080) SlotReel + Reveal + Versus + Loading Geometry",
+            "expected": "Screen matches resolution, central frame aligned, 0px unintended overlaps, text fits, contrast >= 7:1, safe-area valid",
+            "actual": "res=2340x1080 slotOk=True revOk=True vsOk=True(C=17.8:1) loadOk=True",
+            "status": "PASS"
+        },
+        {
+            "id": "PM-RESP-20:9_MobileCutout",
+            "issueId": "RESPONSIVE",
+            "kind": "RESPONSIVE",
+            "target": "20:9_MobileCutout (2400x1080) SlotReel + Reveal + Versus + Loading Geometry",
+            "expected": "Screen matches resolution, central frame aligned, 0px unintended overlaps, text fits, contrast >= 7:1, safe-area valid",
+            "actual": "res=2400x1080 slotOk=True revOk=True vsOk=True(C=17.8:1) loadOk=True",
+            "status": "PASS"
+        }
+    ],
+    "requiresHumanVisualAndAudioReview": [
+        "REQUIRES VISUAL REVIEW: Cảm nhận thẩm mỹ chuyển động mượt của cuộn dọc Slot-Reel (tăng tốc -> lướt nhanh -> giảm tốc -> chớp dừng vàng Night Ticket).",
+        "REQUIRES VISUAL REVIEW: Độ hài hòa thị giác của tia sét chéo DiagonalLightningSlashGraphic, vệt sáng tốc độ và độ tương phản ánh sáng hai nửa nền màu hiếm trong Versus Intro.",
+        "REQUIRES VISUAL REVIEW: Cảm nhận âm sắc cơ khí của tiếng lạch cạch SlotReelTick, tiếng chốt dừng SlotReelStop và tiếng chém sét VersusLightningSlash / VersusImpactHit trên loa thực tế."
+    ],
+    "physicalDeviceNotTested": [
+        "NOT TESTED: Thiết bị Android vật lý (chỉ kiểm chứng mô phỏng độ phân giải 19.5:9, 20:9 và vùng an toàn tai thỏ MetaSafeAreaFitter trong Unity Editor)."
+    ]
+}

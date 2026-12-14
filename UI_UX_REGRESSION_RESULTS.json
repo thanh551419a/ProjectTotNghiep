@@ -1,0 +1,783 @@
+﻿{
+    "project": "The Spike Cross Remastered",
+    "unityVersion": "6000.5.8f1",
+    "generatedAtUtc": "2026-12-13T21:08:20Z",
+    "verificationMode": "100% Live Scene Geometry, Component Inspection & EventSystem Pointer Raycast (Zero Screenshots)",
+    "totalScenesTested": 12,
+    "totalAssertions": 61,
+    "totalPassed": 61,
+    "totalFailed": 0,
+    "totalBlocked": 0,
+    "totalNotTested": 3,
+    "newlyIntroducedRegressions": 0,
+    "p05ExistingAcceptanceSuiteSummary": "P05 Deterministic Suite (M01..M14): pass=60, fail=0",
+    "deferredIssues": [
+        "UI-009 (Part A): Manual < / > rival selector buttons in PvPArena deferred to preserve intentional lottery dice matchmaking design (Dice button dark visual & click bug fixed).",
+        "UI-010: Global StandaloneInputModule -> InputSystemUIInputModule migration & PC/Gamepad Selectable focus graph across 7 Meta scenes deferred (major input-system architecture).",
+        "UI-020: Removing Assets/Resources/New Scene.unity from EditorBuildSettings deferred (alters scene build indices & breaks P05 M14 contract).",
+        "UI-021 (Part D): Circular ICanvasRaycastFilter gameplay touch-disc hitbox change deferred to preserve gameplay controls (SkipPhaseBtn 176x54, Stage 2 drag hint & Stage 3 80% apex cue implemented).",
+        "UI-025: K. SHINJI jerseyNumber=0 (#00) in StreamingAssets/base_data.json deferred to protect immutable character/economy data contracts."
+    ],
+    "androidPhysicalDeviceNotTested": [
+        "Physical Android multi-touch ergonomics, thumb reach, and OS gesture-bar swipe conflicts (Editor simulation only).",
+        "Hardware OEM camera cutout / waterfall display Screen.safeArea reporting on physical Android devices (tested via MetaSafeAreaFitter.ComputeEffectiveSafeArea simulation).",
+        "Mobile thermal throttling and physical 60Hz/120Hz OLED motion clarity."
+    ],
+    "sceneResults": [
+        {
+            "sceneName": "MainMenu",
+            "scenePath": "Assets/Scenes/MainMenu.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 9,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "MM-01",
+                    "issueId": "UI-003",
+                    "kind": "NUMERICAL",
+                    "target": "Btn_PlayPvETicket/PlayLabel (VI)",
+                    "expected": "Fits unclipped inside button",
+                    "actual": "fit=True (306/246px) text='CHIẾN DỊCH'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-02",
+                    "issueId": "UI-003",
+                    "kind": "NUMERICAL",
+                    "target": "Btn_PlayPvPArena/PvPTitle (VI)",
+                    "expected": "Fits unclipped inside button",
+                    "actual": "fit=True (289/180px) text='ĐẤU TRƯỜNG'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-03",
+                    "issueId": "UI-008",
+                    "kind": "NUMERICAL",
+                    "target": "ManageEquippedBtn/SubMeta vs Chevron (VI)",
+                    "expected": "Fits & 0px overlap with Chevron",
+                    "actual": "fit=True (513/406px) ov=0px2",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-04",
+                    "issueId": "UI-015",
+                    "kind": "NUMERICAL",
+                    "target": "TopHudBar/HomeDockButton/DockMicroLabel",
+                    "expected": "Localized micro-label active",
+                    "actual": "TRANG CHỦ",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-05",
+                    "issueId": "UI-012",
+                    "kind": "FUNCTIONAL",
+                    "target": "TopHudBar/SettingsButton -> SettingsModal",
+                    "expected": "Pointer click opens SettingsModal",
+                    "actual": "clicked=True open=True hit=SafeContentLayer/TopHudBar/SettingsBtn",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-06",
+                    "issueId": "UI-013",
+                    "kind": "NUMERICAL",
+                    "target": "SettingsModal/BgmSlider/Handle",
+                    "expected": "Aspect ratio ~1.00:1 (28x28)",
+                    "actual": "28.0x28.0 (aspect=1.00)",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-07",
+                    "issueId": "UI-012",
+                    "kind": "NUMERICAL",
+                    "target": "SettingsModal/Row_SpikeAssist+Row_Language+ResetSaveBtn",
+                    "expected": "CrispUiText rows & ResetSave contrast >= 4.5:1",
+                    "actual": "crisp=True contrast=5.40:1 text='ĐẶT LẠI DỮ LIỆU'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-08",
+                    "issueId": "UI-014",
+                    "kind": "FUNCTIONAL",
+                    "target": "SettingsModal/LanguageToggleBtn & SettingsCloseXBtn",
+                    "expected": "Pointer toggles VI->EN & CloseX discards/closes",
+                    "actual": "langToggled=en closeClicked=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "MM-09",
+                    "issueId": "UI-014",
+                    "kind": "FUNCTIONAL",
+                    "target": "MainMenu ESC -> ConfirmModal (VI)",
+                    "expected": "Localized title 'THOÁT TRÒ CHƠI?'",
+                    "actual": "title='THOÁT TRÒ CHƠI?'",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "PvECampaign",
+            "scenePath": "Assets/Scenes/PvECampaign.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 3,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "PVE-01",
+                    "issueId": "UI-004",
+                    "kind": "NUMERICAL",
+                    "target": "PvECampaign/oppSquareBorder",
+                    "expected": "Hollow 9-slice border sprite",
+                    "actual": "hollow=True sprite=panel_border",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PVE-02",
+                    "issueId": "UI-004",
+                    "kind": "NUMERICAL",
+                    "target": "PvECampaign/StageTiles[0]",
+                    "expected": "Hollow border & title contrast >= 7.0:1",
+                    "actual": "hollow=True contrast=17.32:1",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PVE-03",
+                    "issueId": "UI-004",
+                    "kind": "FUNCTIONAL",
+                    "target": "PvECampaign/OppDetailsBtn",
+                    "expected": "Pointer click opens Opponent Details modal",
+                    "actual": "clicked=True open=True hit=SceneBody/RightStageDossier/Btn_OpponentDetails",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "PvPArena",
+            "scenePath": "Assets/Scenes/PvPArena.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 4,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "PVP-01",
+                    "issueId": "UI-008",
+                    "kind": "NUMERICAL",
+                    "target": "PvPArena/P2Meta vs Btn_RollRivalDice (VI)",
+                    "expected": "Fits cleanly & 0px overlap with dice button",
+                    "actual": "fit=True (518/330px) ov=0px2",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PVP-02",
+                    "issueId": "UI-009",
+                    "kind": "FUNCTIONAL",
+                    "target": "PvPArena/Btn_RollRivalDice",
+                    "expected": "Dark charcoal keycap & pointer click triggers lottery dice spin",
+                    "actual": "darkSprite=True clicked=True rolling=True hit=SceneBody/P2RivalCard/Btn_RollRivalDice",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PVP-03",
+                    "issueId": "UI-023",
+                    "kind": "NUMERICAL",
+                    "target": "PvPArena/H2H_ATK LeftFill & RightFill",
+                    "expected": "Opposing fills split outside center plaque [0.359..0.641]",
+                    "actual": "leftMax=0.352 rightMin=0.648",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PVP-04",
+                    "issueId": "UI-022",
+                    "kind": "FUNCTIONAL",
+                    "target": "PvPArena/Btn_Wager_8 & Btn_EnterArena",
+                    "expected": "Pointer selects 8 stake & formats <size=75%> diamond glyph",
+                    "actual": "clicked=True label='▶  VÀO TRẬN (8 <size=75%>◆</size>)'",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "ShopScouting",
+            "scenePath": "Assets/Scenes/ShopScouting.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 4,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "SHP-01",
+                    "issueId": "UI-004",
+                    "kind": "NUMERICAL",
+                    "target": "SpikeMetaVisualFactory Rarity 'A' Resolvers",
+                    "expected": "All 3 resolvers return unified #C96842",
+                    "actual": "Rar=#C96842 Pool=#C96842 Gacha=#C96842",
+                    "status": "PASS"
+                },
+                {
+                    "id": "SHP-02",
+                    "issueId": "UI-004",
+                    "kind": "NUMERICAL",
+                    "target": "ShopScouting/FeaturedThumbs[0]",
+                    "expected": "Hollow border & name contrast >= 8.0:1",
+                    "actual": "hollow=True contrast=17.37:1",
+                    "status": "PASS"
+                },
+                {
+                    "id": "SHP-03",
+                    "issueId": "UI-004",
+                    "kind": "NUMERICAL",
+                    "target": "ShopScouting/PoolCards (All Active & Selected)",
+                    "expected": "Hollow border & min text contrast >= 4.5:1",
+                    "actual": "hollow=True minNameC=17.32:1 minStatC=5.25:1",
+                    "status": "PASS"
+                },
+                {
+                    "id": "SHP-04",
+                    "issueId": "UI-004,UI-016",
+                    "kind": "FUNCTIONAL",
+                    "target": "ShopScouting/ScoutTenBtn -> 10x Reveal",
+                    "expected": "Pointer triggers 10x, locks during reveal, unlocks on skip, hollow border, contrast >= 8:1, N0 diamonds",
+                    "actual": "clk=True lock=True->True hollow=True contrast=17.32:1 sum='NEW <color=#E5A93C>0</color>   ·   STONES <color=#6AA688>+10</color>   ·   LEFT <color=#FCFAF5>998,530 <size=75%>◆</size></color>'",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "PlayerManagement",
+            "scenePath": "Assets/Scenes/PlayerManagement.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 3,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "PM-01",
+                    "issueId": "UI-006",
+                    "kind": "NUMERICAL",
+                    "target": "PlayerManagement/OwnedCards[0]",
+                    "expected": "Rarity badge + LV/OVR strip + 0px badge/pos overlap + contrast >= 8:1",
+                    "actual": "rar=True ovr=True('LV.31  ·  <color=#F0B64C>OVR 192</color>') ov=0px2 contrast=11.61:1",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PM-02",
+                    "issueId": "UI-006",
+                    "kind": "NUMERICAL",
+                    "target": "PlayerManagement/OwnedRosterScrollGrid",
+                    "expected": "6px vertical Scrollbar attached",
+                    "actual": "hasScrollbar=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "PM-03",
+                    "issueId": "UI-006",
+                    "kind": "FUNCTIONAL",
+                    "target": "PlayerManagement/Btn_OwnedCard_00 -> PlayerUpgrade",
+                    "expected": "Pointer click navigates to PlayerUpgrade",
+                    "actual": "clicked=True scene=PlayerManagement hit=Content/TileCell_00/Btn_OwnedCard_00",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "PlayerUpgrade",
+            "scenePath": "Assets/Scenes/PlayerUpgrade.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 3,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "UPG-01",
+                    "issueId": "UI-017",
+                    "kind": "NUMERICAL",
+                    "target": "PlayerUpgrade/bioPoolRing & bioOvrBadgeText",
+                    "expected": "Duplicate left pool ring hidden & live OVR displayed",
+                    "actual": "bioRingHidden=True ovr='LV.01  ·  <color=#F0B64C>OVR 100</color>'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "UPG-02",
+                    "issueId": "UI-017",
+                    "kind": "FUNCTIONAL",
+                    "target": "PlayerUpgrade/StatRows[s].plusStepBtn",
+                    "expected": "Pointer click previews projected OVR delta ('→')",
+                    "actual": "clicked=True ovr='LV.01  ·  OVR <color=#FCFAF5>100</color> <color=#F2B84B>→ 102</color>'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "UPG-03",
+                    "issueId": "UI-015,UI-018",
+                    "kind": "NUMERICAL",
+                    "target": "PlayerUpgrade/BackButton & StonePill",
+                    "expected": "Back shows 'PLAYERS' (actual history) & stone pill avoids '[WS' code",
+                    "actual": "back='   PLAYERS' stone='RANK C STONE  <color=#F2B84B>×160</color> <color=#9BA3B0>/ 1 ›</color>'",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "InventoryVault",
+            "scenePath": "Assets/Scenes/InventoryVault.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 2,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "INV-01",
+                    "issueId": "UI-018",
+                    "kind": "FUNCTIONAL",
+                    "target": "InventoryVault Initial Selection & Stone Title",
+                    "expected": "Auto-selects owned/craftable non-S stone & rank-universal title",
+                    "actual": "selIdx=12 title='RANK D- BREAKTHROUGH STONE'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "INV-02",
+                    "issueId": "UI-018",
+                    "kind": "FUNCTIONAL",
+                    "target": "InventoryVault/StoneSlots[0] (Rank S)",
+                    "expected": "Pointer selects S-Rank & suppresses fake '3 -> 1 (100%)' recipe",
+                    "actual": "clicked=True batch='HIGHEST TIER (MAX)'",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "GameplayStage",
+            "scenePath": "Assets/Scenes/GameplayStage.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 8,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "GP-01",
+                    "issueId": "UI-002",
+                    "kind": "FUNCTIONAL",
+                    "target": "GameplayStage/RamStatsToggleButton",
+                    "expected": "Developer RAM Stats button hidden & API blocked in GameplayStage",
+                    "actual": "hidden=True blocked=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-02",
+                    "issueId": "UI-011",
+                    "kind": "NUMERICAL",
+                    "target": "GameplayStage/SimulationEntityReader/DebugHitboxRect",
+                    "expected": "0 active debug hitbox wireframes",
+                    "actual": "activeDbg=0",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-03",
+                    "issueId": "UI-016,UI-019",
+                    "kind": "NUMERICAL",
+                    "target": "Scoreboard/RightTeamLabel & Action_4 Font",
+                    "expected": "RightTeamLabel contrast >= 4.5:1 & unified fini_font_semibold",
+                    "actual": "contrast=6.13:1 font=fini_font_semibold",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-04",
+                    "issueId": "UI-001",
+                    "kind": "FUNCTIONAL",
+                    "target": "SafeHudArea/TopRightUtilityBar/Btn_Pause",
+                    "expected": "Pointer click pauses simulation & opens PauseCard",
+                    "actual": "clicked=True paused=True hit=SafeHudArea/TopRightUtilityBar/Btn_Pause",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-05",
+                    "issueId": "UI-001,UI-013",
+                    "kind": "FUNCTIONAL",
+                    "target": "PauseCard/Btn_Resume & Sliders",
+                    "expected": "0px overlap, 1.0:1 slider handle, & pointer click resumes match",
+                    "actual": "ov=(0,0,0) aspect=1.00 clk=True resumed=True hit=Panel_PauseMenu/PauseCard/Btn_Resume",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-06",
+                    "issueId": "UI-007,UI-024",
+                    "kind": "NUMERICAL",
+                    "target": "Panel_PvEDefeat/DefeatCard Triplet & CoachTip",
+                    "expected": "0px overlap, symmetric gaps >= 16px, & CoachTacticalTipBox active",
+                    "actual": "gap12=20.7 gap23=20.7 ov=0 coachTip=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-07",
+                    "issueId": "UI-007,UI-016",
+                    "kind": "NUMERICAL",
+                    "target": "Panel_PvPSettlement Triplet & Balance N0",
+                    "expected": "0px button overlap & N0 comma-formatted diamond balance",
+                    "actual": "ov=0 bal='12,345 DIAMONDS'",
+                    "status": "PASS"
+                },
+                {
+                    "id": "GP-08",
+                    "issueId": "UI-007",
+                    "kind": "NUMERICAL",
+                    "target": "Panel_PvpForfeitConfirm",
+                    "expected": "Btn_ConfirmForfeitLeave fits cleanly & body avoids duplicate title",
+                    "actual": "fit=True (281/288) noDup=True",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "New Scene",
+            "scenePath": "Assets/Resources/New Scene.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 2,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "NS-01",
+                    "issueId": "UI-002",
+                    "kind": "NUMERICAL",
+                    "target": "New Scene Dev RamStatsEditor Contrast",
+                    "expected": "Isolated dev sandbox retains RAM Stats with contrast >= 4.5:1",
+                    "actual": "ramActive=True tabC=21.00:1 rstC=21.00:1",
+                    "status": "PASS"
+                },
+                {
+                    "id": "NS-02",
+                    "issueId": "UI-001",
+                    "kind": "NUMERICAL",
+                    "target": "New Scene PauseCard/Btn_Resume",
+                    "expected": "0px overlap on shared HUD presenter",
+                    "actual": "ov=0px2",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "TutorialStage1",
+            "scenePath": "Assets/Scenes/TutorialStage1.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 4,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "TutorialStage1-01",
+                    "issueId": "UI-005",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage1 Dialogue vs ActionButtons",
+                    "expected": "0px overlap with all touch buttons & dimmed (alpha<=0.30, blocksRaycasts=false)",
+                    "actual": "ov=0px2 dimmed=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage1-02",
+                    "issueId": "UI-002,UI-011",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage1 Production Cleanliness",
+                    "expected": "RAM Stats hidden & 0 DebugHitboxRect",
+                    "actual": "ramHidden=True dbg=0",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage1-03",
+                    "issueId": "UI-014,UI-021",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage1 VI Localization & SkipPhaseBtn Size",
+                    "expected": "Vietnamese speaker text & SkipPhaseBtn >= 174x52 ref px",
+                    "actual": "speaker='HUẤN LUYỆN VIÊN • MÀN 1/3' skipSz=176x54",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage1-04",
+                    "issueId": "UI-005",
+                    "kind": "FUNCTIONAL",
+                    "target": "TutorialStage1 AdvanceDialogue -> StartDrill",
+                    "expected": "Pointer clicks advance intro & restore SpikeActionButtons alpha=1, raycasts=true",
+                    "actual": "clkStart=True restored=True hit=Phase1_SpotlightCard_Phase1_BasicBump/SpotlightCenterCard/SkipSpotlightBtn",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "TutorialStage2",
+            "scenePath": "Assets/Scenes/TutorialStage2.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 4,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "TutorialStage2-01",
+                    "issueId": "UI-005",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage2 Dialogue vs ActionButtons",
+                    "expected": "0px overlap with all touch buttons & dimmed (alpha<=0.30, blocksRaycasts=false)",
+                    "actual": "ov=0px2 dimmed=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage2-02",
+                    "issueId": "UI-002,UI-011",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage2 Production Cleanliness",
+                    "expected": "RAM Stats hidden & 0 DebugHitboxRect",
+                    "actual": "ramHidden=True dbg=0",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage2-03",
+                    "issueId": "UI-014,UI-021",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage2 VI Localization & SkipPhaseBtn Size",
+                    "expected": "Vietnamese speaker text & SkipPhaseBtn >= 174x52 ref px",
+                    "actual": "speaker='HUẤN LUYỆN VIÊN • MÀN 2/3' skipSz=176x54",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage2-04",
+                    "issueId": "UI-005",
+                    "kind": "FUNCTIONAL",
+                    "target": "TutorialStage2 AdvanceDialogue -> StartDrill",
+                    "expected": "Pointer clicks advance intro & restore SpikeActionButtons alpha=1, raycasts=true",
+                    "actual": "clkStart=True restored=True hit=Phase1_SpotlightCard_Phase1_SpikeLight/SpotlightCenterCard/SkipSpotlightBtn",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "sceneName": "TutorialStage3",
+            "scenePath": "Assets/Scenes/TutorialStage3.unity",
+            "aspectConfig": "16:9 (1920x1080)",
+            "passCount": 4,
+            "failCount": 0,
+            "blockedCount": 0,
+            "notTestedCount": 0,
+            "overallStatus": "PASS",
+            "assertions": [
+                {
+                    "id": "TutorialStage3-01",
+                    "issueId": "UI-005",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage3 Dialogue vs ActionButtons",
+                    "expected": "0px overlap with all touch buttons & dimmed (alpha<=0.30, blocksRaycasts=false)",
+                    "actual": "ov=0px2 dimmed=True",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage3-02",
+                    "issueId": "UI-002,UI-011",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage3 Production Cleanliness",
+                    "expected": "RAM Stats hidden & 0 DebugHitboxRect",
+                    "actual": "ramHidden=True dbg=0",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage3-03",
+                    "issueId": "UI-014,UI-021",
+                    "kind": "NUMERICAL",
+                    "target": "TutorialStage3 VI Localization & SkipPhaseBtn Size",
+                    "expected": "Vietnamese speaker text & SkipPhaseBtn >= 174x52 ref px",
+                    "actual": "speaker='HUẤN LUYỆN VIÊN • MÀN 3/3' skipSz=176x54",
+                    "status": "PASS"
+                },
+                {
+                    "id": "TutorialStage3-04",
+                    "issueId": "UI-005",
+                    "kind": "FUNCTIONAL",
+                    "target": "TutorialStage3 AdvanceDialogue -> StartDrill",
+                    "expected": "Pointer clicks advance intro & restore SpikeActionButtons alpha=1, raycasts=true",
+                    "actual": "clkStart=True restored=True hit=Phase1_SpotlightCard_Phase1_NetJumpSpike/SpotlightCenterCard/SkipSpotlightBtn",
+                    "status": "PASS"
+                }
+            ]
+        }
+    ],
+    "responsiveResults": [
+        {
+            "aspectLabel": "16:9_FHD",
+            "width": 1920,
+            "height": 1080,
+            "testedScene": "MainMenu",
+            "safeAreaSimulated": false,
+            "passCount": 2,
+            "failCount": 0,
+            "status": "PASS",
+            "assertions": [
+                {
+                    "id": "16:9_FHD-RES",
+                    "issueId": "UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "GameView Screen Resolution",
+                    "expected": "1920x1080",
+                    "actual": "1920x1080",
+                    "status": "PASS"
+                },
+                {
+                    "id": "16:9_FHD-BOUNDS",
+                    "issueId": "UI-003,UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "MainMenu Active Non-Scroll Buttons",
+                    "expected": "0 buttons clipped outside viewport",
+                    "actual": "outOfBounds=0",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "aspectLabel": "16:10_WUXGA",
+            "width": 1920,
+            "height": 1200,
+            "testedScene": "MainMenu",
+            "safeAreaSimulated": false,
+            "passCount": 2,
+            "failCount": 0,
+            "status": "PASS",
+            "assertions": [
+                {
+                    "id": "16:10_WUXGA-RES",
+                    "issueId": "UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "GameView Screen Resolution",
+                    "expected": "1920x1200",
+                    "actual": "1920x1200",
+                    "status": "PASS"
+                },
+                {
+                    "id": "16:10_WUXGA-BOUNDS",
+                    "issueId": "UI-003,UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "MainMenu Active Non-Scroll Buttons",
+                    "expected": "0 buttons clipped outside viewport",
+                    "actual": "outOfBounds=0",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "aspectLabel": "4:3_Tablet",
+            "width": 1440,
+            "height": 1080,
+            "testedScene": "PlayerManagement",
+            "safeAreaSimulated": false,
+            "passCount": 2,
+            "failCount": 0,
+            "status": "PASS",
+            "assertions": [
+                {
+                    "id": "4:3_Tablet-RES",
+                    "issueId": "UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "GameView Screen Resolution",
+                    "expected": "1440x1080",
+                    "actual": "1440x1080",
+                    "status": "PASS"
+                },
+                {
+                    "id": "4:3_Tablet-BOUNDS",
+                    "issueId": "UI-003,UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "PlayerManagement Active Non-Scroll Buttons",
+                    "expected": "0 buttons clipped outside viewport",
+                    "actual": "outOfBounds=0",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "aspectLabel": "19.5:9_Mobile",
+            "width": 2340,
+            "height": 1080,
+            "testedScene": "GameplayStage",
+            "safeAreaSimulated": false,
+            "passCount": 2,
+            "failCount": 0,
+            "status": "PASS",
+            "assertions": [
+                {
+                    "id": "19.5:9_Mobile-RES",
+                    "issueId": "UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "GameView Screen Resolution",
+                    "expected": "2340x1080",
+                    "actual": "2340x1080",
+                    "status": "PASS"
+                },
+                {
+                    "id": "19.5:9_Mobile-BOUNDS",
+                    "issueId": "UI-003,UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "GameplayStage Active Non-Scroll Buttons",
+                    "expected": "0 buttons clipped outside viewport",
+                    "actual": "outOfBounds=0",
+                    "status": "PASS"
+                }
+            ]
+        },
+        {
+            "aspectLabel": "20:9_MobileCutout",
+            "width": 2400,
+            "height": 1080,
+            "testedScene": "TutorialStage1",
+            "safeAreaSimulated": true,
+            "passCount": 3,
+            "failCount": 0,
+            "status": "PASS",
+            "assertions": [
+                {
+                    "id": "20:9_MobileCutout-RES",
+                    "issueId": "UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "GameView Screen Resolution",
+                    "expected": "2400x1080",
+                    "actual": "2400x1080",
+                    "status": "PASS"
+                },
+                {
+                    "id": "20:9_MobileCutout-BOUNDS",
+                    "issueId": "UI-003,UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "TutorialStage1 Active Non-Scroll Buttons",
+                    "expected": "0 buttons clipped outside viewport",
+                    "actual": "outOfBounds=0",
+                    "status": "PASS"
+                },
+                {
+                    "id": "20:9_MobileCutout-SAFE",
+                    "issueId": "UI-019",
+                    "kind": "RESPONSIVE",
+                    "target": "MetaSafeAreaFitter Cutout Simulation (108px L/R, 42px B)",
+                    "expected": "Safe area insets >= cutout margins",
+                    "actual": "effSafe=(117,42,2166x1038)",
+                    "status": "PASS"
+                }
+            ]
+        }
+    ]
+}
