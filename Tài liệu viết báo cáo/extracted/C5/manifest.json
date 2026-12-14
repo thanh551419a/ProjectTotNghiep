@@ -1,0 +1,337 @@
+{
+  "source": "Y:\\Learn\\ProjectTotNghiep\\Tài liệu\\Tài liệu viết báo cáo\\references\\C5_DoAnTotNghiep_r1.pdf",
+  "source_sha256": "173696bcf80cdb763883b585d787fec1d056e6de755be2c775d61becaf907ae7",
+  "pdf_page_count": 292,
+  "render_dpi": 200,
+  "sections": {
+    "outer_cover": {
+      "label": "Outer cover",
+      "status": "extracted",
+      "heading_evidence": "Opening thesis cover",
+      "pdf_page_range": [
+        1,
+        1
+      ],
+      "printed_page_range": [
+        null,
+        null
+      ],
+      "pdf": "sections/outer_cover_p001-001.pdf",
+      "markdown": "markdown/outer_cover_p001-001.md",
+      "pages": [
+        {
+          "pdf_page": 1,
+          "printed_page": null,
+          "png": "images/outer_cover_p001-001/page_001.png",
+          "text_characters": 528
+        }
+      ]
+    },
+    "inner_cover": {
+      "label": "Inner cover",
+      "status": "absent"
+    },
+    "supervisor_assessment": {
+      "label": "Supervisor assessment",
+      "status": "extracted",
+      "heading_evidence": "NHẬN XÉT CỦA GIẢNG VIÊN HƯỚNG DẪN",
+      "pdf_page_range": [
+        3,
+        3
+      ],
+      "printed_page_range": [
+        "3",
+        "3"
+      ],
+      "pdf": "sections/supervisor_assessment_p003-003.pdf",
+      "markdown": "markdown/supervisor_assessment_p003-003.md",
+      "pages": [
+        {
+          "pdf_page": 3,
+          "printed_page": "3",
+          "png": "images/supervisor_assessment_p003-003/page_003.png",
+          "text_characters": 3091
+        }
+      ]
+    },
+    "reviewer_assessment": {
+      "label": "Reviewer assessment",
+      "status": "extracted",
+      "heading_evidence": "NHẬN XÉT CỦA HỘI ĐỒNG PHẢN BIỆN",
+      "pdf_page_range": [
+        4,
+        4
+      ],
+      "printed_page_range": [
+        "4",
+        "4"
+      ],
+      "pdf": "sections/reviewer_assessment_p004-004.pdf",
+      "markdown": "markdown/reviewer_assessment_p004-004.md",
+      "pages": [
+        {
+          "pdf_page": 4,
+          "printed_page": "4",
+          "png": "images/reviewer_assessment_p004-004/page_004.png",
+          "text_characters": 3096
+        }
+      ]
+    },
+    "declaration": {
+      "label": "Declaration of originality",
+      "status": "absent"
+    },
+    "team_contribution": {
+      "label": "Team contribution and task allocation",
+      "status": "extracted",
+      "heading_evidence": "PHÂN CHIA CÔNG VIỆC",
+      "pdf_page_range": [
+        5,
+        5
+      ],
+      "printed_page_range": [
+        "5",
+        "5"
+      ],
+      "pdf": "sections/team_contribution_p005-005.pdf",
+      "markdown": "markdown/team_contribution_p005-005.md",
+      "pages": [
+        {
+          "pdf_page": 5,
+          "printed_page": "5",
+          "png": "images/team_contribution_p005-005/page_005.png",
+          "text_characters": 1007
+        }
+      ]
+    },
+    "abstract": {
+      "label": "Abstract",
+      "status": "absent"
+    },
+    "acknowledgements": {
+      "label": "Acknowledgements",
+      "status": "extracted",
+      "heading_evidence": "LỜI CẢM ƠN",
+      "pdf_page_range": [
+        2,
+        2
+      ],
+      "printed_page_range": [
+        "2",
+        "2"
+      ],
+      "pdf": "sections/acknowledgements_p002-002.pdf",
+      "markdown": "markdown/acknowledgements_p002-002.md",
+      "pages": [
+        {
+          "pdf_page": 2,
+          "printed_page": "2",
+          "png": "images/acknowledgements_p002-002/page_002.png",
+          "text_characters": 1466
+        }
+      ]
+    },
+    "preface": {
+      "label": "Preface",
+      "status": "absent"
+    },
+    "introduction": {
+      "label": "Introduction",
+      "status": "extracted",
+      "heading_evidence": "MỞĐẦU",
+      "pdf_page_range": [
+        14,
+        17
+      ],
+      "printed_page_range": [
+        "14",
+        "17"
+      ],
+      "pdf": "sections/introduction_p014-017.pdf",
+      "markdown": "markdown/introduction_p014-017.md",
+      "pages": [
+        {
+          "pdf_page": 14,
+          "printed_page": "14",
+          "png": "images/introduction_p014-017/page_014.png",
+          "text_characters": 1920
+        },
+        {
+          "pdf_page": 15,
+          "printed_page": "15",
+          "png": "images/introduction_p014-017/page_015.png",
+          "text_characters": 1913
+        },
+        {
+          "pdf_page": 16,
+          "printed_page": "16",
+          "png": "images/introduction_p014-017/page_016.png",
+          "text_characters": 1924
+        },
+        {
+          "pdf_page": 17,
+          "printed_page": "17",
+          "png": "images/introduction_p014-017/page_017.png",
+          "text_characters": 1071
+        }
+      ]
+    },
+    "table_of_contents": {
+      "label": "Table of contents",
+      "status": "extracted",
+      "heading_evidence": "MỤC LỤC",
+      "pdf_page_range": [
+        6,
+        9
+      ],
+      "printed_page_range": [
+        "6",
+        "9"
+      ],
+      "pdf": "sections/table_of_contents_p006-009.pdf",
+      "markdown": "markdown/table_of_contents_p006-009.md",
+      "pages": [
+        {
+          "pdf_page": 6,
+          "printed_page": "6",
+          "png": "images/table_of_contents_p006-009/page_006.png",
+          "text_characters": 7991
+        },
+        {
+          "pdf_page": 7,
+          "printed_page": "7",
+          "png": "images/table_of_contents_p006-009/page_007.png",
+          "text_characters": 8030
+        },
+        {
+          "pdf_page": 8,
+          "printed_page": "8",
+          "png": "images/table_of_contents_p006-009/page_008.png",
+          "text_characters": 7937
+        },
+        {
+          "pdf_page": 9,
+          "printed_page": "9",
+          "png": "images/table_of_contents_p006-009/page_009.png",
+          "text_characters": 2673
+        }
+      ]
+    },
+    "abbreviations": {
+      "label": "List of abbreviations",
+      "status": "absent"
+    },
+    "figures": {
+      "label": "List of figures",
+      "status": "extracted",
+      "heading_evidence": "DANH MỤC HÌNH VẼ",
+      "pdf_page_range": [
+        9,
+        10
+      ],
+      "printed_page_range": [
+        "9",
+        "10"
+      ],
+      "pdf": "sections/figures_p009-010.pdf",
+      "markdown": "markdown/figures_p009-010.md",
+      "pages": [
+        {
+          "pdf_page": 9,
+          "printed_page": "9",
+          "png": "images/figures_p009-010/page_009.png",
+          "text_characters": 3696
+        },
+        {
+          "pdf_page": 10,
+          "printed_page": "10",
+          "png": "images/figures_p009-010/page_010.png",
+          "text_characters": 6919
+        }
+      ]
+    },
+    "tables": {
+      "label": "List of tables",
+      "status": "extracted",
+      "heading_evidence": "DANH MỤC BẢNG",
+      "pdf_page_range": [
+        11,
+        13
+      ],
+      "printed_page_range": [
+        "11",
+        "13"
+      ],
+      "pdf": "sections/tables_p011-013.pdf",
+      "markdown": "markdown/tables_p011-013.md",
+      "pages": [
+        {
+          "pdf_page": 11,
+          "printed_page": "11",
+          "png": "images/tables_p011-013/page_011.png",
+          "text_characters": 7268
+        },
+        {
+          "pdf_page": 12,
+          "printed_page": "12",
+          "png": "images/tables_p011-013/page_012.png",
+          "text_characters": 7589
+        },
+        {
+          "pdf_page": 13,
+          "printed_page": "13",
+          "png": "images/tables_p011-013/page_013.png",
+          "text_characters": 3189
+        }
+      ]
+    },
+    "chapter_1": {
+      "label": "Complete Chapter 1",
+      "status": "extracted",
+      "heading_evidence": "CHƯƠNG 1. KHẢO SÁT BÀI TOÁN VÀ CÁC GIẢI PHÁP",
+      "pdf_page_range": [
+        18,
+        22
+      ],
+      "printed_page_range": [
+        "18",
+        "22"
+      ],
+      "pdf": "sections/chapter_1_p018-022.pdf",
+      "markdown": "markdown/chapter_1_p018-022.md",
+      "pages": [
+        {
+          "pdf_page": 18,
+          "printed_page": "18",
+          "png": "images/chapter_1_p018-022/page_018.png",
+          "text_characters": 1964
+        },
+        {
+          "pdf_page": 19,
+          "printed_page": "19",
+          "png": "images/chapter_1_p018-022/page_019.png",
+          "text_characters": 2112
+        },
+        {
+          "pdf_page": 20,
+          "printed_page": "20",
+          "png": "images/chapter_1_p018-022/page_020.png",
+          "text_characters": 1895
+        },
+        {
+          "pdf_page": 21,
+          "printed_page": "21",
+          "png": "images/chapter_1_p018-022/page_021.png",
+          "text_characters": 2130
+        },
+        {
+          "pdf_page": 22,
+          "printed_page": "22",
+          "png": "images/chapter_1_p018-022/page_022.png",
+          "text_characters": 540
+        }
+      ]
+    }
+  },
+  "notes": []
+}

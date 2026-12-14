@@ -1,0 +1,332 @@
+{
+  "source": "Y:\\Learn\\ProjectTotNghiep\\Tài liệu\\Tài liệu viết báo cáo\\references\\E1_DoAnTotNghiep.pdf",
+  "source_sha256": "1e47ade877c6fccc5159af4940ea35a3725034ecd4173f76cf888949f7cf25ee",
+  "pdf_page_count": 129,
+  "render_dpi": 200,
+  "sections": {
+    "outer_cover": {
+      "label": "Outer cover",
+      "status": "extracted",
+      "heading_evidence": "Opening thesis cover",
+      "pdf_page_range": [
+        1,
+        1
+      ],
+      "printed_page_range": [
+        null,
+        null
+      ],
+      "pdf": "sections/outer_cover_p001-001.pdf",
+      "markdown": "markdown/outer_cover_p001-001.md",
+      "pages": [
+        {
+          "pdf_page": 1,
+          "printed_page": null,
+          "png": "images/outer_cover_p001-001/page_001.png",
+          "text_characters": 466
+        }
+      ]
+    },
+    "inner_cover": {
+      "label": "Inner cover",
+      "status": "extracted",
+      "heading_evidence": "Second thesis cover",
+      "pdf_page_range": [
+        2,
+        2
+      ],
+      "printed_page_range": [
+        null,
+        null
+      ],
+      "pdf": "sections/inner_cover_p002-002.pdf",
+      "markdown": "markdown/inner_cover_p002-002.md",
+      "pages": [
+        {
+          "pdf_page": 2,
+          "printed_page": null,
+          "png": "images/inner_cover_p002-002/page_002.png",
+          "text_characters": 377
+        }
+      ]
+    },
+    "supervisor_assessment": {
+      "label": "Supervisor assessment",
+      "status": "extracted",
+      "heading_evidence": "COMMENTS FROM THE ACADEMIC SUPERVISOR",
+      "pdf_page_range": [
+        4,
+        4
+      ],
+      "printed_page_range": [
+        "2",
+        "2"
+      ],
+      "pdf": "sections/supervisor_assessment_p004-004.pdf",
+      "markdown": "markdown/supervisor_assessment_p004-004.md",
+      "pages": [
+        {
+          "pdf_page": 4,
+          "printed_page": "2",
+          "png": "images/supervisor_assessment_p004-004/page_004.png",
+          "text_characters": 1139
+        }
+      ]
+    },
+    "reviewer_assessment": {
+      "label": "Reviewer assessment",
+      "status": "extracted",
+      "heading_evidence": "COMMENTS FROM THE REVIEWING LECTURER",
+      "pdf_page_range": [
+        5,
+        5
+      ],
+      "printed_page_range": [
+        "3",
+        "3"
+      ],
+      "pdf": "sections/reviewer_assessment_p005-005.pdf",
+      "markdown": "markdown/reviewer_assessment_p005-005.md",
+      "pages": [
+        {
+          "pdf_page": 5,
+          "printed_page": "3",
+          "png": "images/reviewer_assessment_p005-005/page_005.png",
+          "text_characters": 1233
+        }
+      ]
+    },
+    "declaration": {
+      "label": "Declaration of originality",
+      "status": "absent"
+    },
+    "team_contribution": {
+      "label": "Team contribution and task allocation",
+      "status": "absent"
+    },
+    "abstract": {
+      "label": "Abstract",
+      "status": "absent"
+    },
+    "acknowledgements": {
+      "label": "Acknowledgements",
+      "status": "extracted",
+      "heading_evidence": "ACKNOWLEDGEMENTS",
+      "pdf_page_range": [
+        3,
+        3
+      ],
+      "printed_page_range": [
+        "1",
+        "1"
+      ],
+      "pdf": "sections/acknowledgements_p003-003.pdf",
+      "markdown": "markdown/acknowledgements_p003-003.md",
+      "pages": [
+        {
+          "pdf_page": 3,
+          "printed_page": "1",
+          "png": "images/acknowledgements_p003-003/page_003.png",
+          "text_characters": 1485
+        }
+      ]
+    },
+    "preface": {
+      "label": "Preface",
+      "status": "absent"
+    },
+    "introduction": {
+      "label": "Introduction",
+      "status": "extracted",
+      "heading_evidence": "Introduction",
+      "pdf_page_range": [
+        13,
+        15
+      ],
+      "printed_page_range": [
+        "11",
+        "13"
+      ],
+      "pdf": "sections/introduction_p013-015.pdf",
+      "markdown": "markdown/introduction_p013-015.md",
+      "pages": [
+        {
+          "pdf_page": 13,
+          "printed_page": "11",
+          "png": "images/introduction_p013-015/page_013.png",
+          "text_characters": 1954
+        },
+        {
+          "pdf_page": 14,
+          "printed_page": "12",
+          "png": "images/introduction_p013-015/page_014.png",
+          "text_characters": 1898
+        },
+        {
+          "pdf_page": 15,
+          "printed_page": "13",
+          "png": "images/introduction_p013-015/page_015.png",
+          "text_characters": 238
+        }
+      ]
+    },
+    "table_of_contents": {
+      "label": "Table of contents",
+      "status": "extracted",
+      "heading_evidence": "Contents",
+      "pdf_page_range": [
+        6,
+        8
+      ],
+      "printed_page_range": [
+        "4",
+        "6"
+      ],
+      "pdf": "sections/table_of_contents_p006-008.pdf",
+      "markdown": "markdown/table_of_contents_p006-008.md",
+      "pages": [
+        {
+          "pdf_page": 6,
+          "printed_page": "4",
+          "png": "images/table_of_contents_p006-008/page_006.png",
+          "text_characters": 4439
+        },
+        {
+          "pdf_page": 7,
+          "printed_page": "5",
+          "png": "images/table_of_contents_p006-008/page_007.png",
+          "text_characters": 4858
+        },
+        {
+          "pdf_page": 8,
+          "printed_page": "6",
+          "png": "images/table_of_contents_p006-008/page_008.png",
+          "text_characters": 4793
+        }
+      ]
+    },
+    "abbreviations": {
+      "label": "List of abbreviations",
+      "status": "extracted",
+      "heading_evidence": "List of Abbreviations",
+      "pdf_page_range": [
+        9,
+        9
+      ],
+      "printed_page_range": [
+        "7",
+        "7"
+      ],
+      "pdf": "sections/abbreviations_p009-009.pdf",
+      "markdown": "markdown/abbreviations_p009-009.md",
+      "pages": [
+        {
+          "pdf_page": 9,
+          "printed_page": "7",
+          "png": "images/abbreviations_p009-009/page_009.png",
+          "text_characters": 952
+        }
+      ]
+    },
+    "figures": {
+      "label": "List of figures",
+      "status": "extracted",
+      "heading_evidence": "Table of Diagram",
+      "pdf_page_range": [
+        10,
+        11
+      ],
+      "printed_page_range": [
+        "8",
+        "9"
+      ],
+      "pdf": "sections/figures_p010-011.pdf",
+      "markdown": "markdown/figures_p010-011.md",
+      "pages": [
+        {
+          "pdf_page": 10,
+          "printed_page": "8",
+          "png": "images/figures_p010-011/page_010.png",
+          "text_characters": 1220
+        },
+        {
+          "pdf_page": 11,
+          "printed_page": "9",
+          "png": "images/figures_p010-011/page_011.png",
+          "text_characters": 1340
+        }
+      ]
+    },
+    "tables": {
+      "label": "List of tables",
+      "status": "extracted",
+      "heading_evidence": "List of Tables",
+      "pdf_page_range": [
+        12,
+        12
+      ],
+      "printed_page_range": [
+        "10",
+        "10"
+      ],
+      "pdf": "sections/tables_p012-012.pdf",
+      "markdown": "markdown/tables_p012-012.md",
+      "pages": [
+        {
+          "pdf_page": 12,
+          "printed_page": "10",
+          "png": "images/tables_p012-012/page_012.png",
+          "text_characters": 1224
+        }
+      ]
+    },
+    "chapter_1": {
+      "label": "Complete Chapter 1",
+      "status": "extracted",
+      "heading_evidence": "Chapter 1: Problem Context and Existing Systems",
+      "pdf_page_range": [
+        16,
+        20
+      ],
+      "printed_page_range": [
+        "14",
+        "18"
+      ],
+      "pdf": "sections/chapter_1_p016-020.pdf",
+      "markdown": "markdown/chapter_1_p016-020.md",
+      "pages": [
+        {
+          "pdf_page": 16,
+          "printed_page": "14",
+          "png": "images/chapter_1_p016-020/page_016.png",
+          "text_characters": 2000
+        },
+        {
+          "pdf_page": 17,
+          "printed_page": "15",
+          "png": "images/chapter_1_p016-020/page_017.png",
+          "text_characters": 2053
+        },
+        {
+          "pdf_page": 18,
+          "printed_page": "16",
+          "png": "images/chapter_1_p016-020/page_018.png",
+          "text_characters": 1837
+        },
+        {
+          "pdf_page": 19,
+          "printed_page": "17",
+          "png": "images/chapter_1_p016-020/page_019.png",
+          "text_characters": 1680
+        },
+        {
+          "pdf_page": 20,
+          "printed_page": "18",
+          "png": "images/chapter_1_p016-020/page_020.png",
+          "text_characters": 1593
+        }
+      ]
+    }
+  },
+  "notes": []
+}
