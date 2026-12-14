@@ -672,20 +672,26 @@ namespace Spike.UI.Meta
             }
 
             SpikeSimulationManager mgr = simManager;
+            if (nextStage.isTutorialStage || SpikeSceneSlideTransition.ShouldUseImmediateFastPath())
+            {
+                if (mgr != null) mgr.ExitMetaMatchResultFreeze();
+                DismissIfPresent();
+                SpikeMetaSession.LoadGameplayScene();
+                return;
+            }
+
             if (mgr != null)
             {
-                SpikeSceneSlideTransition.PlayShutterWipe(
-                    LoadingCourtCaption,
-                    slideRightToLeft: true,
-                    () =>
-                    {
-                        DismissIfPresent();
-                        if (mgr != null) mgr.RestartActiveMetaMatchInPlace();
-                    });
+                mgr.StopInteractiveTutorial(restoreNormalMatch: false);
             }
-            else
+            DismissIfPresent();
+
+            SpikePreMatchPresentationCoordinator coordinator = SpikePreMatchPresentationCoordinator.EnsureInstance();
+            coordinator.RecordMatchValidated();
+            PreMatchLockedContext lockedCtx = SpikePreMatchPresentationCoordinator.BuildLockedPvEContext(svc, nextStage);
+            if (!coordinator.BeginPvESequence(lockedCtx, svc.BaseData))
             {
-                DismissIfPresent();
+                if (mgr != null) mgr.ExitMetaMatchResultFreeze();
                 SpikeMetaSession.LoadGameplayScene();
             }
         }

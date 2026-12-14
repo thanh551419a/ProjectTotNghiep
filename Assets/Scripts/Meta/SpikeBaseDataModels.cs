@@ -302,6 +302,14 @@ namespace Spike.Meta
         }
     }
 
+    public enum StatAttributeKind
+    {
+        Attack = 0,
+        Defense = 1,
+        Speed = 2,
+        Jump = 3
+    }
+
     [Serializable]
     public sealed class UpgradeCostConfig
     {
@@ -315,12 +323,66 @@ namespace Spike.Meta
         public int expPerCurrentStatPoint = 1;
         public int expPerCharacterLevel = 4;
 
+        // Distinct asymmetric Gold vs EXP cost ratios per attribute type:
+        // - Attack (ATK): High Gold, Low EXP
+        // - Defense (DEF): Moderate-High Gold, Moderate-Low EXP
+        // - Speed (SPD): Moderate-Low Gold, Moderate-High EXP
+        // - Jump (JMP): Low Gold, High EXP
+        public float atkGoldMultiplier = 1.45f;
+        public float atkExpMultiplier = 0.55f;
+        public float defGoldMultiplier = 1.20f;
+        public float defExpMultiplier = 0.80f;
+        public float spdGoldMultiplier = 0.80f;
+        public float spdExpMultiplier = 1.30f;
+        public float jmpGoldMultiplier = 0.55f;
+        public float jmpExpMultiplier = 1.65f;
+
+        public void ResolveAttributeCostMultipliers(StatAttributeKind kind, out float goldMult, out float expMult)
+        {
+            switch (kind)
+            {
+                case StatAttributeKind.Attack:
+                    goldMult = atkGoldMultiplier > 0.05f ? atkGoldMultiplier : 1.45f;
+                    expMult = atkExpMultiplier > 0.05f ? atkExpMultiplier : 0.55f;
+                    return;
+                case StatAttributeKind.Defense:
+                    goldMult = defGoldMultiplier > 0.05f ? defGoldMultiplier : 1.20f;
+                    expMult = defExpMultiplier > 0.05f ? defExpMultiplier : 0.80f;
+                    return;
+                case StatAttributeKind.Speed:
+                    goldMult = spdGoldMultiplier > 0.05f ? spdGoldMultiplier : 0.80f;
+                    expMult = spdExpMultiplier > 0.05f ? spdExpMultiplier : 1.30f;
+                    return;
+                case StatAttributeKind.Jump:
+                    goldMult = jmpGoldMultiplier > 0.05f ? jmpGoldMultiplier : 0.55f;
+                    expMult = jmpExpMultiplier > 0.05f ? jmpExpMultiplier : 1.65f;
+                    return;
+                default:
+                    goldMult = 1.0f;
+                    expMult = 1.0f;
+                    return;
+            }
+        }
+
         public void ComputeSingleStepCost(int currentStatValue, int projectedLevel, out int goldCost, out int expCost)
         {
             int statAboveBase = Mathf.Max(0, currentStatValue - statCostBaseline);
             int levelAboveOne = Mathf.Max(0, projectedLevel - 1);
             goldCost = Mathf.Max(1, baseGoldPerStep + statAboveBase * goldPerCurrentStatPoint + levelAboveOne * goldPerCharacterLevel);
             expCost = Mathf.Max(1, baseExpPerStep + statAboveBase * expPerCurrentStatPoint + levelAboveOne * expPerCharacterLevel);
+        }
+
+        public void ComputeSingleStepCost(
+            StatAttributeKind attributeKind,
+            int currentStatValue,
+            int projectedLevel,
+            out int goldCost,
+            out int expCost)
+        {
+            ComputeSingleStepCost(currentStatValue, projectedLevel, out int rawGold, out int rawExp);
+            ResolveAttributeCostMultipliers(attributeKind, out float gMult, out float eMult);
+            goldCost = Mathf.Max(1, Mathf.RoundToInt(rawGold * gMult));
+            expCost = Mathf.Max(1, Mathf.RoundToInt(rawExp * eMult));
         }
     }
 }

@@ -1644,6 +1644,23 @@ namespace Spike.UI.Meta
             rt.offsetMax = new Vector2(-inset, -inset);
         }
 
+        public static Image BindTextWithInlineDiamond(
+            Text label,
+            string prefixText,
+            string suffixText = "",
+            float iconSizePx = 26f,
+            float gapPx = 5f,
+            bool showDiamond = true)
+        {
+            if (label == null) return null;
+            InlineDiamondTextLayout helper = label.GetComponent<InlineDiamondTextLayout>();
+            if (helper == null)
+            {
+                helper = label.gameObject.AddComponent<InlineDiamondTextLayout>();
+            }
+            return helper.Bind(label, prefixText, suffixText, iconSizePx, gapPx, showDiamond);
+        }
+
         public static Text CreateText(
             string name,
             Transform parent,
@@ -1768,22 +1785,22 @@ namespace Spike.UI.Meta
         }
 
         /// <summary>
-        /// Approved Athlete Pool Rarity Color encoding (Circular Upgrade Pool Ring & Fraction Numerals):
-        /// S = Gold, A = Green, B = Blue, C = White, D = Grey.
+        /// Unified Athlete Pool Rarity Color encoding (Circular Upgrade Pool Ring & Fraction Numerals):
+        /// Delegates to ResolveRarityColor so S/A/B/C/D colors stay 100% consistent across all scenes.
         /// </summary>
         public static Color ResolveAthletePoolRarityColor(string rarity)
         {
-            if (string.IsNullOrWhiteSpace(rarity)) return new Color32(246, 245, 240, 255);
-            string r = rarity.Trim().ToUpperInvariant();
-            if (r.StartsWith("S", StringComparison.Ordinal))
-                return new Color32(242, 184, 75, 255);  // #F2B84B Gold
-            if (r.StartsWith("A", StringComparison.Ordinal))
-                return new Color32(82, 201, 122, 255);  // #52C97A Green
-            if (r.StartsWith("B", StringComparison.Ordinal))
-                return new Color32(79, 163, 247, 255);  // #4FA3F7 Blue
-            if (r.StartsWith("C", StringComparison.Ordinal))
-                return new Color32(246, 245, 240, 255); // #F6F5F0 White
-            return new Color32(146, 153, 164, 255);     // #9299A4 Grey (D+/D/D-)
+            return ResolveRarityColor(null, rarity);
+        }
+
+        public static void ApplyHollowCardBorder(Image borderImage, Color tint)
+        {
+            if (borderImage == null) return;
+            borderImage.sprite = GetHairlineBorderSprite();
+            borderImage.type = Image.Type.Sliced;
+            borderImage.pixelsPerUnitMultiplier = 1f;
+            borderImage.raycastTarget = false;
+            borderImage.color = tint;
         }
 
         // =====================================================================
@@ -1933,14 +1950,14 @@ namespace Spike.UI.Meta
             }
             if (r.StartsWith("A+", StringComparison.Ordinal))
             {
-                auraColor = HighRarityAmberGlow;
+                auraColor = ResolveRarityColor(baseData, "A+");
                 isHighRarity = true;
                 isSRank = false;
                 return;
             }
             if (r.StartsWith("A", StringComparison.Ordinal))
             {
-                auraColor = HighRarityEmeraldGlow;
+                auraColor = ResolveRarityColor(baseData, "A");
                 isHighRarity = true;
                 isSRank = false;
                 return;
@@ -2401,6 +2418,257 @@ namespace Spike.UI.Meta
             WatermarkText.text = watermark ?? string.Empty;
             RadialHalo.color = warmLighting ? SpikeMetaVisualFactory.WarmChalkHalo : SpikeMetaVisualFactory.CoolChalkHalo;
             SkylightBeam.color = warmLighting ? SpikeMetaVisualFactory.SkylightWarm : SpikeMetaVisualFactory.SkylightCool;
+        }
+    }
+
+    /// <summary>
+    /// Attaches and positions the real faceted Diamond sprite (fini_icon_diamond) inline next to a uGUI Text label,
+    /// replacing legacy Unicode rhombus glyphs while preserving exact centering, alignment, and best-fit bounds.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class InlineDiamondTextLayout : UIBehaviour
+    {
+        private Text targetLabel;
+        private Image diamondIcon;
+        private Text suffixLabel;
+        private bool capturedBaseOffsets;
+        private Vector2 baseOffsetMin;
+        private Vector2 baseOffsetMax;
+        private string currentPrefix = string.Empty;
+        private string currentSuffix = string.Empty;
+        private float currentIconSize = 26f;
+        private float currentGap = 5f;
+        private bool iconVisible;
+        private bool isApplyingLayout;
+
+        public Image DiamondIcon => diamondIcon;
+        public bool IsDiamondVisible => iconVisible && diamondIcon != null && diamondIcon.gameObject.activeSelf;
+
+        public Image Bind(
+            Text label,
+            string prefixText,
+            string suffixText,
+            float iconSizePx,
+            float gapPx,
+            bool showDiamond)
+        {
+            if (label == null) return null;
+            targetLabel = label;
+            RectTransform rt = label.rectTransform;
+
+            if (!capturedBaseOffsets)
+            {
+                baseOffsetMin = rt.offsetMin;
+                baseOffsetMax = rt.offsetMax;
+                capturedBaseOffsets = true;
+            }
+
+            currentPrefix = prefixText ?? string.Empty;
+            currentSuffix = suffixText ?? string.Empty;
+            currentIconSize = Mathf.Max(12f, iconSizePx);
+            currentGap = Mathf.Max(1f, gapPx);
+            iconVisible = showDiamond;
+
+            EnsureChildren(label);
+            RefreshLayoutImmediate();
+            return diamondIcon;
+        }
+
+        protected override void OnRectTransformDimensionsChange()
+        {
+            base.OnRectTransformDimensionsChange();
+            if (!isApplyingLayout && targetLabel != null && capturedBaseOffsets)
+            {
+                RefreshLayoutImmediate();
+            }
+        }
+
+        private void EnsureChildren(Text label)
+        {
+            if (diamondIcon == null)
+            {
+                Transform existing = label.transform.Find("InlineDiamondIcon");
+                if (existing != null)
+                {
+                    diamondIcon = existing.GetComponent<Image>();
+                }
+                if (diamondIcon == null)
+                {
+                    diamondIcon = SpikeMetaVisualFactory.CreateImage(
+                        "InlineDiamondIcon",
+                        label.transform,
+                        SpikeMetaVisualFactory.GetFiniTactileIconSprite(MetaIconKind.Diamond),
+                        Color.white,
+                        raycastTarget: false);
+                    diamondIcon.preserveAspect = true;
+                    Shadow dropShadow = diamondIcon.gameObject.AddComponent<Shadow>();
+                    dropShadow.effectColor = new Color(0f, 0f, 0f, 0.48f);
+                    dropShadow.effectDistance = new Vector2(1.2f, -1.5f);
+                }
+            }
+
+            diamondIcon.sprite = SpikeMetaVisualFactory.GetFiniTactileIconSprite(MetaIconKind.Diamond);
+            diamondIcon.color = Color.white;
+            diamondIcon.preserveAspect = true;
+            diamondIcon.raycastTarget = false;
+
+            if (!string.IsNullOrEmpty(currentSuffix) && suffixLabel == null)
+            {
+                Transform existingSuf = label.transform.Find("InlineDiamondSuffix");
+                if (existingSuf != null)
+                {
+                    suffixLabel = existingSuf.GetComponent<Text>();
+                }
+                if (suffixLabel == null)
+                {
+                    var go = new GameObject("InlineDiamondSuffix", typeof(RectTransform), typeof(CrispUiText));
+                    go.transform.SetParent(label.transform, false);
+                    suffixLabel = go.GetComponent<CrispUiText>();
+                    suffixLabel.raycastTarget = false;
+                    suffixLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    suffixLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                }
+            }
+        }
+
+        public void RefreshLayoutImmediate()
+        {
+            if (isApplyingLayout || targetLabel == null || !capturedBaseOffsets) return;
+            isApplyingLayout = true;
+            try
+            {
+                RectTransform rt = targetLabel.rectTransform;
+                if (!iconVisible)
+                {
+                    rt.offsetMin = baseOffsetMin;
+                    rt.offsetMax = baseOffsetMax;
+                    targetLabel.text = currentPrefix + currentSuffix;
+                    if (diamondIcon != null) diamondIcon.gameObject.SetActive(false);
+                    if (suffixLabel != null) suffixLabel.gameObject.SetActive(false);
+                    return;
+                }
+
+                targetLabel.text = currentPrefix;
+                float ppu = Mathf.Max(0.01f, targetLabel.pixelsPerUnit);
+
+                // First restore base rect to measure available container width cleanly
+                rt.offsetMin = baseOffsetMin;
+                rt.offsetMax = baseOffsetMax;
+
+                float fullWidth = rt.rect.width;
+                float fullHeight = rt.rect.height;
+
+                TextGenerationSettings measureSettings = targetLabel.GetGenerationSettings(new Vector2(Mathf.Max(64f, fullWidth), Mathf.Max(28f, fullHeight)));
+                if (targetLabel.resizeTextForBestFit && targetLabel.resizeTextMaxSize > 0)
+                {
+                    measureSettings.fontSize = targetLabel.resizeTextMaxSize;
+                }
+                measureSettings.resizeTextForBestFit = false;
+                measureSettings.richText = targetLabel.supportRichText;
+
+                bool hasSuffix = !string.IsNullOrEmpty(currentSuffix);
+                float suffixW = 0f;
+                const float suffixGap = 2f;
+                if (hasSuffix)
+                {
+                    TextGenerationSettings plainSettings = measureSettings;
+                    plainSettings.richText = false;
+                    suffixW = targetLabel.cachedTextGeneratorForLayout.GetPreferredWidth(currentSuffix, plainSettings) / ppu;
+                }
+
+                float tailReserve = currentGap + currentIconSize + (hasSuffix ? (suffixGap + suffixW) : 0f);
+                if (fullWidth > tailReserve + 24f)
+                {
+                    rt.offsetMin = baseOffsetMin;
+                    rt.offsetMax = new Vector2(baseOffsetMax.x - tailReserve, baseOffsetMax.y);
+                }
+
+                float availPrefixBoxW = Mathf.Max(16f, rt.rect.width);
+                float rawPrefW = targetLabel.cachedTextGeneratorForLayout.GetPreferredWidth(currentPrefix, measureSettings) / ppu;
+                float renderedPrefixW = fullWidth > 1f ? Mathf.Min(availPrefixBoxW, rawPrefW) : rawPrefW;
+                float lineH = targetLabel.cachedTextGeneratorForLayout.GetPreferredHeight("8", measureSettings) / ppu;
+                if (lineH <= 1f) lineH = currentIconSize;
+
+                // Vertical anchor matching Lower / Middle / Upper TextAnchor
+                float vAnchor = 0.5f;
+                float iconOffsetY = 0f;
+                TextAnchor align = targetLabel.alignment;
+                if (align == TextAnchor.LowerLeft || align == TextAnchor.LowerCenter || align == TextAnchor.LowerRight)
+                {
+                    vAnchor = 0f;
+                    iconOffsetY = Mathf.Min(Mathf.Max(14f, fullHeight * 0.5f), lineH * 0.52f);
+                }
+                else if (align == TextAnchor.UpperLeft || align == TextAnchor.UpperCenter || align == TextAnchor.UpperRight)
+                {
+                    vAnchor = 1f;
+                    iconOffsetY = -Mathf.Min(Mathf.Max(14f, fullHeight * 0.5f), lineH * 0.52f);
+                }
+
+                // Horizontal X relative to geometric center of shrunk rt
+                float textRightX;
+                if (align == TextAnchor.UpperLeft || align == TextAnchor.MiddleLeft || align == TextAnchor.LowerLeft)
+                {
+                    textRightX = -availPrefixBoxW * 0.5f + renderedPrefixW;
+                }
+                else if (align == TextAnchor.UpperRight || align == TextAnchor.MiddleRight || align == TextAnchor.LowerRight)
+                {
+                    textRightX = availPrefixBoxW * 0.5f;
+                }
+                else
+                {
+                    textRightX = renderedPrefixW * 0.5f;
+                }
+
+                if (diamondIcon != null)
+                {
+                    diamondIcon.gameObject.SetActive(true);
+                    RectTransform icRt = diamondIcon.rectTransform;
+                    icRt.anchorMin = new Vector2(0.5f, vAnchor);
+                    icRt.anchorMax = new Vector2(0.5f, vAnchor);
+                    icRt.pivot = new Vector2(0.5f, 0.5f);
+                    icRt.sizeDelta = new Vector2(currentIconSize, currentIconSize);
+                    icRt.anchoredPosition = new Vector2(textRightX + currentGap + currentIconSize * 0.5f, iconOffsetY);
+                }
+
+                if (suffixLabel != null)
+                {
+                    suffixLabel.gameObject.SetActive(hasSuffix);
+                    if (hasSuffix)
+                    {
+                        int effectiveFontSize = targetLabel.fontSize;
+                        if (targetLabel.resizeTextForBestFit && rawPrefW > availPrefixBoxW && rawPrefW > 1f)
+                        {
+                            int maxFs = targetLabel.resizeTextMaxSize > 0 ? targetLabel.resizeTextMaxSize : targetLabel.fontSize;
+                            effectiveFontSize = Mathf.Clamp(
+                                Mathf.FloorToInt(maxFs * (availPrefixBoxW / rawPrefW)),
+                                Mathf.Max(10, targetLabel.resizeTextMinSize),
+                                maxFs);
+                        }
+                        else if (targetLabel.resizeTextForBestFit && targetLabel.resizeTextMaxSize > 0)
+                        {
+                            effectiveFontSize = targetLabel.resizeTextMaxSize;
+                        }
+
+                        suffixLabel.font = targetLabel.font;
+                        suffixLabel.fontStyle = targetLabel.fontStyle;
+                        suffixLabel.fontSize = effectiveFontSize;
+                        suffixLabel.color = targetLabel.color;
+                        suffixLabel.alignment = TextAnchor.MiddleLeft;
+                        suffixLabel.text = currentSuffix;
+
+                        RectTransform sufRt = suffixLabel.rectTransform;
+                        sufRt.anchorMin = new Vector2(0.5f, vAnchor);
+                        sufRt.anchorMax = new Vector2(0.5f, vAnchor);
+                        sufRt.pivot = new Vector2(0f, 0.5f);
+                        sufRt.sizeDelta = new Vector2(Mathf.Max(20f, suffixW + 8f), Mathf.Max(28f, lineH + 6f));
+                        sufRt.anchoredPosition = new Vector2(textRightX + currentGap + currentIconSize + suffixGap, iconOffsetY);
+                    }
+                }
+            }
+            finally
+            {
+                isApplyingLayout = false;
+            }
         }
     }
 }

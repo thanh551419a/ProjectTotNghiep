@@ -195,10 +195,96 @@ namespace Spike.UI.Meta
             }
             if (backButtonLabelText != null)
             {
-                string localizedBack = string.IsNullOrWhiteSpace(configuredBackLabel)
+                string prevScene = SpikeSceneRouter.PeekPreviousSceneName();
+                string rawDest = !string.IsNullOrEmpty(prevScene)
+                    ? MapSceneNameToHeaderToken(prevScene)
+                    : configuredBackLabel;
+                string localizedBack = string.IsNullOrWhiteSpace(rawDest)
                     ? SpikeLocalization.HomeLabel
-                    : SpikeLocalization.LocalizeSceneTitle(configuredBackLabel);
+                    : SpikeLocalization.LocalizeSceneTitle(rawDest);
                 backButtonLabelText.text = $"   {localizedBack}";
+                backButtonLabelText.resizeTextForBestFit = true;
+                backButtonLabelText.resizeTextMinSize = 14;
+                backButtonLabelText.resizeTextMaxSize = 22;
+            }
+            EnsureDockMicroLabels();
+        }
+
+        private static string MapSceneNameToHeaderToken(string sceneName)
+        {
+            if (string.IsNullOrEmpty(sceneName)) return null;
+            if (string.Equals(sceneName, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase)) return "HOME";
+            if (string.Equals(sceneName, SpikeMetaSession.PvECampaignSceneName, StringComparison.OrdinalIgnoreCase)) return "CAMPAIGN";
+            if (string.Equals(sceneName, SpikeMetaSession.PvPArenaSceneName, StringComparison.OrdinalIgnoreCase)) return "ARENA";
+            if (string.Equals(sceneName, SpikeMetaSession.ShopScoutingSceneName, StringComparison.OrdinalIgnoreCase)) return "SCOUTING";
+            if (string.Equals(sceneName, SpikeMetaSession.PlayerManagementSceneName, StringComparison.OrdinalIgnoreCase)) return "PLAYERS";
+            if (string.Equals(sceneName, SpikeMetaSession.PlayerUpgradeSceneName, StringComparison.OrdinalIgnoreCase)) return "UPGRADE";
+            if (string.Equals(sceneName, SpikeMetaSession.InventoryVaultSceneName, StringComparison.OrdinalIgnoreCase)) return "INVENTORY";
+            return sceneName;
+        }
+
+        private void EnsureDockMicroLabels()
+        {
+            BindSingleDockMicroLabel(homeDockButton, homeDockIcon, SpikeLocalization.Tr("TRANG CHỦ", "HOME"));
+            BindSingleDockMicroLabel(scoutingDockButton, scoutingDockIcon, SpikeLocalization.Tr("CHIÊU MỘ", "SCOUT"));
+            BindSingleDockMicroLabel(playersDockButton, playersDockIcon, SpikeLocalization.Tr("ĐỘI HÌNH", "PLAYERS"));
+            BindSingleDockMicroLabel(bagDockButton, bagDockIcon, SpikeLocalization.Tr("KHO ĐỒ", "BAG"));
+        }
+
+        private static void BindSingleDockMicroLabel(Button btn, Image icon, string label)
+        {
+            if (btn == null) return;
+            if (btn.GetComponent<NightTicketButtonFX>() == null)
+            {
+                NightTicketButtonFX.Attach(btn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
+            }
+
+            if (icon != null)
+            {
+                RectTransform icRt = icon.rectTransform;
+                if (Mathf.Abs(icRt.anchorMin.y - 0.5f) < 0.05f && icRt.anchoredPosition.y < 6f)
+                {
+                    icRt.anchoredPosition = new Vector2(icRt.anchoredPosition.x, 7f);
+                    if (icRt.sizeDelta.y > 34f)
+                    {
+                        icRt.sizeDelta = new Vector2(32f, 32f);
+                    }
+                }
+            }
+
+            Transform existing = btn.transform.Find("DockMicroLabel");
+            Text txt;
+            if (existing != null)
+            {
+                txt = existing.GetComponent<Text>();
+            }
+            else
+            {
+                var go = new GameObject("DockMicroLabel", typeof(RectTransform), typeof(CrispUiText));
+                go.transform.SetParent(btn.transform, false);
+                txt = go.GetComponent<CrispUiText>();
+                txt.font = SpikeMetaVisualFactory.GetBoldFont();
+                txt.fontStyle = FontStyle.Normal;
+                txt.fontSize = 13;
+                txt.alignment = TextAnchor.LowerCenter;
+                txt.raycastTarget = false;
+                txt.resizeTextForBestFit = true;
+                txt.resizeTextMinSize = 10;
+                txt.resizeTextMaxSize = 13;
+                txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                txt.verticalOverflow = VerticalWrapMode.Truncate;
+                RectTransform rt = txt.rectTransform;
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(1f, 0.34f);
+                rt.offsetMin = new Vector2(3f, 4f);
+                rt.offsetMax = new Vector2(-3f, 0f);
+            }
+
+            if (txt != null)
+            {
+                txt.text = label;
+                bool isActive = icon != null && icon.color.a > 0.95f && icon.color.r > 0.90f;
+                txt.color = isActive ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextSecondary;
             }
         }
 
@@ -215,6 +301,7 @@ namespace Spike.UI.Meta
             ApplyDockTabState(scoutingDockIcon, scoutingDockActiveBar, onScout);
             ApplyDockTabState(playersDockIcon, playersDockActiveBar, onPlayers);
             ApplyDockTabState(bagDockIcon, bagDockActiveBar, onBag);
+            EnsureDockMicroLabels();
         }
 
         private static void ApplyDockTabState(Image icon, GameObject activeBar, bool active)
@@ -404,15 +491,41 @@ namespace Spike.UI.Meta
             lastAccountLevel = p.accountLevel;
 
             int ownedCount = p.ownedCharacters != null ? p.ownedCharacters.Count : 0;
-            if (playersOwnedPipRoot != null) playersOwnedPipRoot.SetActive(ownedCount > 0);
+            if (playersOwnedPipRoot != null)
+            {
+                playersOwnedPipRoot.SetActive(ownedCount > 0);
+                EnsurePipPillFitsText(playersOwnedPipRoot.transform as RectTransform, playersOwnedPipText, ownedCount >= 10);
+            }
             if (playersOwnedPipText != null) playersOwnedPipText.text = ownedCount.ToString();
 
             int stoneTotal = CountOwnedStones(service);
-            if (bagStonesPipRoot != null) bagStonesPipRoot.SetActive(stoneTotal > 0);
+            if (bagStonesPipRoot != null)
+            {
+                bagStonesPipRoot.SetActive(stoneTotal > 0);
+                EnsurePipPillFitsText(bagStonesPipRoot.transform as RectTransform, bagStonesPipText, stoneTotal > 99);
+            }
             if (bagStonesPipText != null) bagStonesPipText.text = stoneTotal > 99 ? "99+" : stoneTotal.ToString();
 
             RefreshLocalizedHeaderTexts();
             RefreshActiveDockHighlight();
+        }
+
+        private static void EnsurePipPillFitsText(RectTransform pipRt, Text pipTxt, bool wideContent)
+        {
+            if (pipRt != null)
+            {
+                float minW = wideContent ? 38f : 28f;
+                if (pipRt.sizeDelta.x < minW)
+                {
+                    pipRt.sizeDelta = new Vector2(minW, Mathf.Max(22f, pipRt.sizeDelta.y));
+                }
+            }
+            if (pipTxt != null)
+            {
+                pipTxt.resizeTextForBestFit = true;
+                pipTxt.resizeTextMinSize = 11;
+                pipTxt.resizeTextMaxSize = 16;
+            }
         }
 
         private static string FormatCompactNumber(int val)

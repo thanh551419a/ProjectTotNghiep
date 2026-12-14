@@ -81,6 +81,7 @@ namespace Spike.UI.Meta
         private string lastFusionFeedbackMessage = string.Empty;
         private List<BreakthroughStoneSlotInfo> cachedInventory = new List<BreakthroughStoneSlotInfo>(13);
         private SpikeMetaDataService subscribedService;
+        private SpikeSettingsService subscribedSettings;
         private RectTransform emptyFilterBannerRoot;
         private Text emptyFilterBannerText;
 
@@ -138,25 +139,56 @@ namespace Spike.UI.Meta
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
             subscribedService.OnPlayerDataChanged += Refresh;
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
             lastFusionFeedbackMessage = string.Empty;
 
             cachedInventory = subscribedService.GetBreakthroughStoneInventory("WS");
-            if (!string.IsNullOrEmpty(SpikeMetaSession.SelectedMaterialKey) && cachedInventory != null)
+            if (cachedInventory != null && cachedInventory.Count > 0)
             {
-                int found = cachedInventory.FindIndex(x => string.Equals(x.materialKey, SpikeMetaSession.SelectedMaterialKey, StringComparison.OrdinalIgnoreCase));
-                if (found >= 0) selectedSlotIndex = found;
+                if (!string.IsNullOrEmpty(SpikeMetaSession.SelectedMaterialKey))
+                {
+                    int found = cachedInventory.FindIndex(x => string.Equals(x.materialKey, SpikeMetaSession.SelectedMaterialKey, StringComparison.OrdinalIgnoreCase));
+                    if (found >= 0) selectedSlotIndex = found;
+                }
+                else
+                {
+                    // UI-018: Auto-select lowest craftable (>=3, non-S) or first owned stone instead of empty S-Rank
+                    int bestCraftable = -1;
+                    int bestOwned = -1;
+                    for (int i = cachedInventory.Count - 1; i >= 0; i--)
+                    {
+                        BreakthroughStoneSlotInfo slot = cachedInventory[i];
+                        bool canCraft = subscribedService.CanFuseStoneTierUp(slot.materialKey, out _, out _, out int maxB, out _) && maxB > 0;
+                        if (canCraft && bestCraftable < 0) bestCraftable = i;
+                        if (slot.ownedCount > 0 && bestOwned < 0) bestOwned = i;
+                    }
+                    if (bestCraftable >= 0) selectedSlotIndex = bestCraftable;
+                    else if (bestOwned >= 0) selectedSlotIndex = bestOwned;
+                }
             }
             Refresh();
         }
 
         private void OnDisable()
         {
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
             }
         }
+
+        private void HandleLanguageChanged(string _) => Refresh();
 
         public void Refresh()
         {
@@ -181,16 +213,14 @@ namespace Spike.UI.Meta
                 {
                     bool activeFilter = f == filterMode;
                     filterChipBgs[f].type = Image.Type.Sliced;
-                    filterChipBgs[f].sprite = activeFilter
-                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
-                        : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    filterChipBgs[f].sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
                     filterChipBgs[f].color = Color.white;
                     filterChipBgs[f].pixelsPerUnitMultiplier = activeFilter ? 1.85f : 1.75f;
                     Transform lblTf = filterChipBgs[f].transform.Find("Label");
                     if (lblTf != null)
                     {
                         Text txt = lblTf.GetComponent<Text>();
-                        if (txt != null) txt.color = activeFilter ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextPrimary;
+                        if (txt != null) txt.color = activeFilter ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
                     }
                 }
             }
@@ -270,14 +300,15 @@ namespace Spike.UI.Meta
                 if (stoneSlots[i].craftableTagObj != null) stoneSlots[i].craftableTagObj.SetActive(canCraft);
                 if (stoneSlots[i].border != null)
                 {
-                    stoneSlots[i].border.color = new Color(1f, 1f, 1f, 0f);
+                    Color rim = isSel ? SpikeMetaVisualFactory.GoldBright : tierCol;
+                    SpikeMetaVisualFactory.ApplyHollowCardBorder(
+                        stoneSlots[i].border,
+                        isSel ? new Color(rim.r, rim.g, rim.b, 0.96f) : new Color(rim.r, rim.g, rim.b, info.ownedCount > 0 ? 0.34f : 0.12f));
                 }
                 if (stoneSlots[i].background != null)
                 {
                     stoneSlots[i].background.type = Image.Type.Sliced;
-                    stoneSlots[i].background.sprite = isSel
-                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
-                        : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                    stoneSlots[i].background.sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
                     stoneSlots[i].background.color = Color.white;
                     stoneSlots[i].background.pixelsPerUnitMultiplier = 1.65f;
                 }
@@ -407,10 +438,17 @@ namespace Spike.UI.Meta
             Color srcColor = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, slot.rarity);
 
             inspectorRarityBadge.Bind(svc.BaseData, slot.rarity);
-            if (inspectorMaterialTitleText != null) inspectorMaterialTitleText.text = $"BREAKTHROUGH STONE · {slot.rarity}";
+            if (inspectorMaterialTitleText != null)
+            {
+                inspectorMaterialTitleText.text = SpikeLocalization.Tr(
+                    $"ĐÁ ĐỘT PHÁ · HẠNG {slot.rarity}",
+                    $"RANK {slot.rarity} BREAKTHROUGH STONE");
+            }
             if (inspectorOwnedCountText != null)
             {
-                inspectorOwnedCountText.text = $"OWNED <color=#FCFAF5>×{slot.ownedCount}</color>";
+                inspectorOwnedCountText.text = SpikeLocalization.Tr(
+                    $"SỞ HỮU <color=#FCFAF5>×{slot.ownedCount:N0}</color>",
+                    $"OWNED <color=#FCFAF5>×{slot.ownedCount:N0}</color>");
             }
 
             // Visual 3-Socket Input Crystals
@@ -425,11 +463,11 @@ namespace Spike.UI.Meta
                         socketCrystalIcons[s].sprite = SpikeMetaVisualFactory.GetFiniMineralCrystalSprite();
                         socketCrystalIcons[s].color = filled
                             ? srcColor
-                            : new Color(0.55f, 0.58f, 0.64f, 0.18f);
+                            : new Color(0.55f, 0.58f, 0.64f, hasNextTier ? 0.18f : 0.08f);
                     }
                     if (socketBorders != null && s < socketBorders.Length && socketBorders[s] != null)
                     {
-                        socketBorders[s].color = filled ? srcColor : new Color(1f, 1f, 1f, 0.14f);
+                        socketBorders[s].color = filled ? srcColor : new Color(1f, 1f, 1f, hasNextTier ? 0.14f : 0.06f);
                     }
                 }
             }
@@ -442,17 +480,22 @@ namespace Spike.UI.Meta
             if (dstCrystalIcon != null)
             {
                 dstCrystalIcon.sprite = SpikeMetaVisualFactory.GetFiniMineralCrystalSprite();
-                dstCrystalIcon.color = canFuse
-                    ? dstColor
-                    : new Color(dstColor.r, dstColor.g, dstColor.b, 0.36f);
+                dstCrystalIcon.color = !hasNextTier
+                    ? srcColor
+                    : (canFuse ? dstColor : new Color(dstColor.r, dstColor.g, dstColor.b, 0.36f));
             }
             if (dstOrbBorder != null)
             {
-                dstOrbBorder.color = canFuse ? SpikeMetaVisualFactory.Gold : new Color(dstColor.r, dstColor.g, dstColor.b, 0.35f);
+                dstOrbBorder.color = (canFuse || !hasNextTier) ? SpikeMetaVisualFactory.Gold : new Color(dstColor.r, dstColor.g, dstColor.b, 0.35f);
             }
 
             fusionSrcBadge.Bind(svc.BaseData, slot.rarity);
-            if (fusionSrcLabel != null) fusionSrcLabel.text = $"3× {slot.rarity}";
+            if (fusionSrcLabel != null)
+            {
+                fusionSrcLabel.text = hasNextTier
+                    ? $"3× {slot.rarity}"
+                    : SpikeLocalization.Tr("HẠNG S", "TIER S");
+            }
 
             if (hasNextTier)
             {
@@ -461,8 +504,8 @@ namespace Spike.UI.Meta
             }
             else
             {
-                fusionDstBadge.Bind(svc.BaseData, "MAX");
-                if (fusionDstLabel != null) fusionDstLabel.text = "MAX S";
+                fusionDstBadge.Bind(svc.BaseData, "S");
+                if (fusionDstLabel != null) fusionDstLabel.text = SpikeLocalization.Tr("TỐI ĐA", "MAX");
             }
 
             selectedBatchCount = canFuse ? Mathf.Clamp(selectedBatchCount, 1, Mathf.Max(1, maxBatches)) : 1;
@@ -470,9 +513,16 @@ namespace Spike.UI.Meta
 
             if (fusionBatchCountText != null)
             {
-                fusionBatchCountText.text = canFuse
-                    ? $"×{selectedBatchCount}  (-{consumeTotal} → +{selectedBatchCount})"
-                    : "3 → 1  (100%)";
+                if (!hasNextTier)
+                {
+                    fusionBatchCountText.text = SpikeLocalization.Tr("ĐẠT CẤP CAO NHẤT", "HIGHEST TIER (MAX)");
+                }
+                else
+                {
+                    fusionBatchCountText.text = canFuse
+                        ? $"×{selectedBatchCount}  (-{consumeTotal} → +{selectedBatchCount})"
+                        : "3 → 1  (100%)";
+                }
             }
 
             if (fusionMinusBtn != null) fusionMinusBtn.interactable = canFuse && selectedBatchCount > 1;
@@ -490,9 +540,11 @@ namespace Spike.UI.Meta
             if (executeFusionLabel != null)
             {
                 executeFusionLabel.text = !hasNextTier
-                    ? "MAX S TIER"
-                    : (canFuse ? $"FUSE {consumeTotal} → {selectedBatchCount} [{dstRarity ?? nextRar}]" : $"NEED 3 ({slot.ownedCount}/3)");
-                executeFusionLabel.color = canFuse ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.TextMuted;
+                    ? SpikeLocalization.Tr("ĐÁ HẠNG S TỐI ĐA", "MAX S TIER")
+                    : (canFuse
+                        ? SpikeLocalization.Tr($"GHÉP {consumeTotal} → {selectedBatchCount} [{dstRarity ?? nextRar}]", $"FUSE {consumeTotal} → {selectedBatchCount} [{dstRarity ?? nextRar}]")
+                        : SpikeLocalization.Tr($"CẦN 3 VIÊN ({slot.ownedCount}/3)", $"NEED 3 ({slot.ownedCount}/3)"));
+                executeFusionLabel.color = canFuse ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.TextSecondary;
             }
 
             if (fusionFeedbackText != null)

@@ -39,7 +39,7 @@ namespace Spike.Meta
         public static string SpikeAssistFieldLabel => Tr("HỖ TRỢ ĐẬP BÓNG", "SPIKE ASSIST");
         public static string HomeLabel => Tr("TRANG CHỦ", "HOME");
         public static string StageLabel => Tr("MÀN", "STAGE");
-        public static string PlayLabel => Tr("▶  VÀO TRẬN", "▶  PLAY");
+        public static string PlayLabel => Tr("VÀO TRẬN", "PLAY");
         public static string LockedLabel => Tr("ĐÃ KHÓA", "LOCKED");
         public static string TutorialBadgeLabel => Tr("HƯỚNG DẪN", "TUTORIAL");
         public static string CampaignShortLabel => Tr("CHIẾN DỊCH", "PvE");

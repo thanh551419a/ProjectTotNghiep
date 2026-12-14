@@ -729,8 +729,8 @@ namespace Simulation
             float invRx4 = invRxSq * invRxSq;
             float invRy4 = invRySq * invRySq;
 
-            const float coreStrokeWidthPx = 4.2f;
-            const float outerShadowWidthPx = 1.35f;
+            const float coreStrokeWidthPx = 5.4f;
+            const float outerShadowWidthPx = 1.6f;
 
             for (int y = 0; y < h; y++)
             {
@@ -742,7 +742,7 @@ namespace Simulation
                     float normR = Mathf.Sqrt(dx * dx * invRxSq + dy * dy * invRySq);
                     if (normR < 0.001f)
                     {
-                        pixels[rowOffset + x] = TransparentPixel;
+                        pixels[rowOffset + x] = new Color32(255, 255, 255, 28);
                         continue;
                     }
 
@@ -751,10 +751,17 @@ namespace Simulation
 
                     if (signedDistPx >= -coreStrokeWidthPx && signedDistPx <= 0.15f)
                     {
-                        float innerFade = Mathf.Clamp01((signedDistPx + coreStrokeWidthPx) * 1.15f);
-                        float outerJoin = Mathf.Clamp01((0.35f - signedDistPx) * 1.6f);
+                        float innerFade = Mathf.Clamp01((signedDistPx + coreStrokeWidthPx) * 1.25f);
+                        float outerJoin = Mathf.Clamp01((0.35f - signedDistPx) * 1.7f);
                         byte a = (byte)Mathf.Clamp(Mathf.RoundToInt(innerFade * outerJoin * 255f), 0, 255);
                         pixels[rowOffset + x] = new Color32(255, 255, 255, a);
+                    }
+                    else if (signedDistPx < -coreStrokeWidthPx)
+                    {
+                        // Crisp inner concentric target boundary + subtle translucent floor zone fill (UI-026)
+                        bool onInnerSubRing = signedDistPx >= -10.8f && signedDistPx <= -9.1f;
+                        byte innerAlpha = onInnerSubRing ? (byte)138 : (byte)28;
+                        pixels[rowOffset + x] = new Color32(255, 255, 255, innerAlpha);
                     }
                     else if (signedDistPx > 0.15f && signedDistPx <= outerShadowWidthPx)
                     {

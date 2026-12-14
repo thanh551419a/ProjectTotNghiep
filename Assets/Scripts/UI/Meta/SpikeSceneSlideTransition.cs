@@ -77,6 +77,16 @@ namespace Spike.UI.Meta
         private bool isSlidingIn;
         private Coroutine activeRoutine;
 
+        public bool IsTransitionActive => isSlidingIn;
+        public Canvas ShutterCanvas => shutterCanvas;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            instance = null;
+            ForceImmediateLoadForTests = false;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void EnsureHookRegistered()
         {
@@ -180,6 +190,7 @@ namespace Spike.UI.Meta
         {
             if (ShouldUseImmediateFastPath())
             {
+                Time.timeScale = 1f;
                 onCovered?.Invoke();
                 return;
             }
@@ -204,6 +215,7 @@ namespace Spike.UI.Meta
         {
             if (ShouldUseImmediateFastPath())
             {
+                Time.timeScale = 1f;
                 onCovered?.Invoke();
                 return;
             }
@@ -222,6 +234,29 @@ namespace Spike.UI.Meta
                 isPvp,
                 stopLobbyBgm: false,
                 onCovered: onCovered));
+        }
+
+        public static bool PlayPreMatchAsyncActivationCutIn(
+            string explicitCaption,
+            bool isPvp,
+            bool slideRightToLeft,
+            Func<IEnumerator> onCoveredAsyncActivation,
+            Action onCompleted = null)
+        {
+            SpikeSceneSlideTransition transition = EnsureInstance();
+            if (transition.isSlidingIn)
+            {
+                return false;
+            }
+
+            string resolvedLabel = ResolveMatchCutInLabel(null, explicitCaption);
+            transition.StartTransitionCoroutine(transition.RunPreMatchAsyncCutInRoutine(
+                slideRightToLeft,
+                resolvedLabel,
+                isPvp,
+                onCoveredAsyncActivation,
+                onCompleted));
+            return true;
         }
 
         private void Awake()
@@ -685,6 +720,140 @@ namespace Spike.UI.Meta
                 {
                     shutterCanvas.gameObject.SetActive(false);
                 }
+            }
+        }
+
+        private IEnumerator RunPreMatchAsyncCutInRoutine(
+            bool slideRightToLeft,
+            string titleLabel,
+            bool isPvp,
+            Func<IEnumerator> onCoveredAsyncActivation,
+            Action onCompleted)
+        {
+            isSlidingIn = true;
+            try
+            {
+                EnsureBuilt();
+                shutterCanvas.gameObject.SetActive(true);
+                menuSwipeRoot.SetActive(false);
+                matchCutInRoot.SetActive(true);
+                SetClickBlocker(true);
+                ConfigureRigDimensions();
+
+                ApplyMatchCutInTheme(isPvp, titleLabel);
+
+                float openOffset = cachedWidth * 0.5f + cachedCutBladeWidth * 0.5f + cachedSlantSpan * 0.5f + 60f;
+                float leftOpenX = -openOffset;
+                float rightOpenX = openOffset;
+                float halfSeamOverlap = CenterSeamOverlapPx * 0.5f;
+                float leftClosedX = -cachedCutBladeWidth * 0.5f + halfSeamOverlap;
+                float rightClosedX = cachedCutBladeWidth * 0.5f - halfSeamOverlap;
+
+                float leftLeadBias = slideRightToLeft ? 0.015f : 0f;
+                float rightLeadBias = slideRightToLeft ? 0f : 0.015f;
+
+                SpikeMetaAudioController.StopLobbyBgm(LobbyBgmFadeOutDuration);
+                SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.SlideWhoosh);
+
+                // Phase 1: Opposing diagonal blades slam together over the loading overlay (0.18s)
+                float elapsed = 0f;
+                while (elapsed < CutInSlamDuration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float rawT = Mathf.Clamp01(elapsed / CutInSlamDuration);
+
+                    float lt = Mathf.Clamp01((rawT - leftLeadBias) / (1f - leftLeadBias));
+                    float rt = Mathf.Clamp01((rawT - rightLeadBias) / (1f - rightLeadBias));
+
+                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseOutExpo(lt)), 0f);
+                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseOutExpo(rt)), 0f);
+
+                    float emblemT = Mathf.Clamp01((rawT - 0.18f) / 0.82f);
+                    float emblemEase = EaseOutQuart(emblemT);
+                    matchEmblemGroup.alpha = emblemEase;
+                    float scale = Mathf.LerpUnclamped(1.12f, 1.0f, emblemEase);
+                    matchEmblemRect.localScale = new Vector3(scale, scale, 1f);
+                    amberRuleRect.localScale = new Vector3(emblemEase, 1f, 1f);
+
+                    float ringScale = Mathf.Lerp(0.55f, 1.85f, emblemEase);
+                    impactRingRect.localScale = new Vector3(ringScale, ringScale, 1f);
+                    Color ringCol = isPvp ? CinnabarColor : AmberGoldColor;
+                    ringCol.a = (1f - emblemEase) * 0.55f;
+                    impactRingImage.color = ringCol;
+
+                    volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -150f * rawT);
+
+                    yield return null;
+                }
+
+                leftShutterBladeRect.anchoredPosition = new Vector2(leftClosedX, 0f);
+                rightShutterBladeRect.anchoredPosition = new Vector2(rightClosedX, 0f);
+                matchEmblemGroup.alpha = 1f;
+                matchEmblemRect.localScale = Vector3.one;
+                amberRuleRect.localScale = Vector3.one;
+                impactRingImage.color = new Color(AmberGoldColor.r, AmberGoldColor.g, AmberGoldColor.b, 0f);
+
+                // Midpoint: activate preloaded scene and wait for court readiness while 100% covered
+                Time.timeScale = 1f;
+                if (onCoveredAsyncActivation != null)
+                {
+                    yield return StartCoroutine(onCoveredAsyncActivation());
+                }
+                yield return null;
+
+                ConfigureRigDimensions();
+                openOffset = cachedWidth * 0.5f + cachedCutBladeWidth * 0.5f + cachedSlantSpan * 0.5f + 60f;
+                leftOpenX = -openOffset;
+                rightOpenX = openOffset;
+                leftClosedX = -cachedCutBladeWidth * 0.5f + halfSeamOverlap;
+                rightClosedX = cachedCutBladeWidth * 0.5f - halfSeamOverlap;
+                leftShutterBladeRect.anchoredPosition = new Vector2(leftClosedX, 0f);
+                rightShutterBladeRect.anchoredPosition = new Vector2(rightClosedX, 0f);
+
+                // Phase 2: Brief impact hold (0.11s)
+                elapsed = 0f;
+                while (elapsed < CutInHoldDuration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float holdT = Mathf.Clamp01(elapsed / CutInHoldDuration);
+                    volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -150f - 40f * holdT);
+                    yield return null;
+                }
+
+                // Phase 3: Split apart to reveal ready gameplay court (0.22s)
+                elapsed = 0f;
+                while (elapsed < CutInSplitDuration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(elapsed / CutInSplitDuration);
+                    float splitEase = EaseInOutQuart(t);
+
+                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftClosedX, leftOpenX, splitEase), 0f);
+                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightClosedX, rightOpenX, splitEase), 0f);
+
+                    float fadeOut = 1f - Mathf.Clamp01(t * 2.2f);
+                    matchEmblemGroup.alpha = fadeOut;
+                    float exitScale = Mathf.Lerp(1.0f, 0.94f, Mathf.Clamp01(t * 1.5f));
+                    matchEmblemRect.localScale = new Vector3(exitScale, exitScale, 1f);
+                    volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -190f - 90f * t);
+
+                    yield return null;
+                }
+            }
+            finally
+            {
+                isSlidingIn = false;
+                activeRoutine = null;
+                SetClickBlocker(false);
+                if (matchCutInRoot != null)
+                {
+                    matchCutInRoot.SetActive(false);
+                }
+                if (shutterCanvas != null)
+                {
+                    shutterCanvas.gameObject.SetActive(false);
+                }
+                onCompleted?.Invoke();
             }
         }
 

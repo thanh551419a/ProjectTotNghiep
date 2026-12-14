@@ -457,12 +457,12 @@ namespace Native
 
         public static NativeAttackServeConfig Default => new NativeAttackServeConfig
         {
-            baseA = -13.0f,
-            maxA = -9.5f,
-            baseC = 425.0f,
-            maxC = 736.4667f,
-            totalStep = 60.0f,
-            tossV0 = 56.0f
+            baseA = -42.0f,
+            maxA = -23.0f,
+            baseC = 590.0f,
+            maxC = 860.0f,
+            totalStep = 54.0f,
+            tossV0 = 46.5f
         };
 
         public static bool AreEqual(in NativeAttackServeConfig a, in NativeAttackServeConfig b)

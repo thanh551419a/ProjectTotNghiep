@@ -450,11 +450,21 @@ namespace Simulation
 
         private void UpdateDebugHitboxRect(float rectMinX, float rectMinY, float rectWidth, float rectHeight, float z)
         {
-            if (!showDebugHitboxRect || !Application.isPlaying || IsBall || IsNet)
+            bool suppressInPlayerScene = true;
+#if UNITY_EDITOR
+            string activeSceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            suppressInPlayerScene = !string.Equals(activeSceneName, "New Scene", StringComparison.OrdinalIgnoreCase);
+#endif
+            if (!showDebugHitboxRect || suppressInPlayerScene || !Application.isPlaying || IsBall || IsNet)
             {
                 if (debugRectLineRenderer != null)
                 {
                     debugRectLineRenderer.enabled = false;
+                }
+                Transform existingDbg = transform.Find(DebugHitboxObjectName);
+                if (existingDbg != null && existingDbg.gameObject.activeSelf)
+                {
+                    existingDbg.gameObject.SetActive(false);
                 }
                 return;
             }

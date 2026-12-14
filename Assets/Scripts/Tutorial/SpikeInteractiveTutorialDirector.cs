@@ -649,6 +649,7 @@ namespace Simulation
         {
             UnsubscribeLanguageChanged();
             UnsubscribeTick();
+            ClearTutorialSkillButtonFocusMask();
             ForceRestoreNativeAndCameraState();
             if (proceduralRingSprite != null)
             {
@@ -670,6 +671,11 @@ namespace Simulation
                 Instance = null;
             }
         }
+
+        private Text runtimeSpikeHintPillText;
+        private RectTransform runtimeSpikeHintPillRoot;
+        private CanvasGroup cachedActionButtonsDimGroup;
+        private bool wasActionButtonsDimmedByIntro;
 
         public void BeginTutorial(int initialStageIndex = 0)
         {
@@ -740,7 +746,9 @@ namespace Simulation
 
             UnsubscribeLanguageChanged();
             UnsubscribeTick();
+            ClearTutorialSkillButtonFocusMask();
             ForceRestoreNativeAndCameraState();
+            SyncTutorialActionButtonsDimming(false);
             HideAllPhaseIntroPanels();
             SetContextualPrompt(TutorialActionPromptKind.None, TutorialWorldKeyTagKind.None, Vector3.zero);
             HideMicroToastImmediate();
@@ -851,6 +859,68 @@ namespace Simulation
             FinishPrePhaseIntroAndLaunchRep0();
         }
 
+        private void SyncTutorialSkillButtonFocusMask()
+        {
+            if (!IsActive || IsTutorialCompleted || activeIntroState != PrePhaseIntroState.None || activeHighlightControlId <= 0)
+            {
+                if (activeIntroState != PrePhaseIntroState.None)
+                {
+                    // Intro overlay dims all action buttons via root group; clear per-button mask until drill begins
+                    ApplyTutorialAllowedMaskToControllers(ActionButtonLayoutController.AllTutorialButtonsAllowedMask);
+                }
+                else if (!IsActive || IsTutorialCompleted)
+                {
+                    ClearTutorialSkillButtonFocusMask();
+                }
+                return;
+            }
+
+            int allowedMask = ComputeAllowedButtonMaskForHighlight(activeHighlightControlId);
+            ApplyTutorialAllowedMaskToControllers(allowedMask);
+        }
+
+        private static int ComputeAllowedButtonMaskForHighlight(int highlightControlId)
+        {
+            switch (highlightControlId)
+            {
+                case SpikeInputAdapter.UiBump:
+                    return 1 << SpikeInputAdapter.UiBump;
+                case SpikeInputAdapter.UiSlide:
+                    return 1 << SpikeInputAdapter.UiSlide;
+                case SpikeInputAdapter.UiServe:
+                    return 1 << SpikeInputAdapter.UiServe;
+                case SpikeInputAdapter.UiJump:
+                    return 1 << SpikeInputAdapter.UiJump;
+                case SpikeInputAdapter.UiDedicatedSpike:
+                case SpikeInputAdapter.UiSpikeLight:
+                case SpikeInputAdapter.UiSpikeMedium:
+                case SpikeInputAdapter.UiSpikeStrong:
+                    return (1 << SpikeInputAdapter.UiDedicatedSpike) |
+                           (1 << SpikeInputAdapter.UiSpikeLight) |
+                           (1 << SpikeInputAdapter.UiSpikeMedium) |
+                           (1 << SpikeInputAdapter.UiSpikeStrong);
+                default:
+                    return ActionButtonLayoutController.AllTutorialButtonsAllowedMask;
+            }
+        }
+
+        private void ApplyTutorialAllowedMaskToControllers(int allowedMask)
+        {
+            if (ActionButtonLayoutController.Instance != null)
+            {
+                ActionButtonLayoutController.Instance.SetTutorialAllowedButtonMask(allowedMask);
+            }
+            if (inputAdapter != null)
+            {
+                inputAdapter.SetTutorialAllowedUiButtonMask(allowedMask);
+            }
+        }
+
+        private void ClearTutorialSkillButtonFocusMask()
+        {
+            ApplyTutorialAllowedMaskToControllers(ActionButtonLayoutController.AllTutorialButtonsAllowedMask);
+        }
+
         private void HandleSkipPhaseUiButtonClicked()
         {
             if (!IsActive) return;
@@ -870,6 +940,9 @@ namespace Simulation
             }
 
             UpdatePrePhaseIntroPresentation();
+            SyncTutorialActionButtonsDimming(activeIntroState != PrePhaseIntroState.None);
+            SyncTutorialSkillButtonFocusMask();
+            UpdateTutorialOverlaySafeArea();
             UpdateMicroToastTimer();
             UpdateWorldFloatingKeyTagPosition();
             UpdateControlHighlightRing();
@@ -1015,6 +1088,10 @@ namespace Simulation
                 {
                     highlightRingGo.SetActive(false);
                 }
+                if (runtimeSpikeHintPillRoot != null && runtimeSpikeHintPillRoot.gameObject.activeSelf)
+                {
+                    runtimeSpikeHintPillRoot.gameObject.SetActive(false);
+                }
                 return;
             }
 
@@ -1024,6 +1101,10 @@ namespace Simulation
                 if (highlightRingGo.activeSelf)
                 {
                     highlightRingGo.SetActive(false);
+                }
+                if (runtimeSpikeHintPillRoot != null && runtimeSpikeHintPillRoot.gameObject.activeSelf)
+                {
+                    runtimeSpikeHintPillRoot.gameObject.SetActive(false);
                 }
                 return;
             }
@@ -1048,12 +1129,59 @@ namespace Simulation
 
             float wave = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * HighlightPulseFrequency);
             float pulseScale = 1f + HighlightPulseScaleAmplitude * wave;
+            Color ringTint = GoldAccentColor;
+            float ringAlpha = Mathf.Lerp(0.52f, 0.98f, wave);
+
+            bool showHintPill = false;
+            string hintText = string.Empty;
+            Color hintTextColor = GoldAccentColor;
+
+            if (activeHighlightControlId == SpikeInputAdapter.UiDedicatedSpike)
+            {
+                bool isEn = IsEnglishSelected();
+                if (CurrentStageIndex == 1)
+                {
+                    showHintPill = true;
+                    hintText = isEn
+                        ? "HOLD & DRAG:  ↖ LIGHT  ·  ↑ MED  ·  ↗ STRONG"
+                        : "GIỮ & KÉO:  ↖ NHẸ  ·  ↑ VỪA  ·  ↗ MẠNH";
+                    hintTextColor = GoldAccentColor;
+                }
+                else if (CurrentStageIndex == 2 &&
+                         dataTable != null &&
+                         dataTable.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out SimulationEntityRecord plRec) &&
+                         plRec.airborneState != SimAirborneState.Grounded)
+                {
+                    float liftRatio = (plRec.posY - FloorSimY) / Mathf.Max(1f, stage2MaxLiftPx);
+                    bool apexReady = liftRatio >= 0.78f;
+                    showHintPill = true;
+                    if (apexReady)
+                    {
+                        ringTint = EmeraldSuccessColor;
+                        ringAlpha = 0.98f;
+                        pulseScale *= 1.07f;
+                        hintText = isEn ? "80% APEX — SPIKE NOW!" : "ĐẠT 80% ĐỈNH NHẢY — ĐẬP NGAY!";
+                        hintTextColor = EmeraldSuccessColor;
+                    }
+                    else
+                    {
+                        ringTint = new Color(0.82f, 0.85f, 0.90f, 1f);
+                        ringAlpha = 0.36f;
+                        hintText = isEn ? "↑ RISING TO 80% APEX..." : "↑ CHỜ ĐẠT 80% ĐỈNH NHẢY...";
+                        hintTextColor = new Color(0.84f, 0.88f, 0.94f, 0.95f);
+                    }
+                }
+            }
+
             highlightRingRect.localScale = new Vector3(pulseScale, pulseScale, 1f);
-            highlightRingImage.color = new Color(
-                GoldAccentColor.r,
-                GoldAccentColor.g,
-                GoldAccentColor.b,
-                Mathf.Lerp(0.52f, 0.98f, wave));
+            highlightRingImage.color = new Color(ringTint.r, ringTint.g, ringTint.b, ringAlpha);
+            UpdateSpikeContextualHintPill(
+                showHintPill,
+                hintText,
+                hintTextColor,
+                highlightRingRect.anchoredPosition,
+                highlightRingRect.sizeDelta.y * 0.5f,
+                invScale);
         }
 
         private void HandleSimulationTick(SpikeSimulationManager.TickRecord rec)
@@ -2008,6 +2136,7 @@ namespace Simulation
             {
                 activeIntroState = PrePhaseIntroState.Dialogue;
                 intro.dialogueRoot.SetActive(true);
+                SyncTutorialActionButtonsDimming(true);
                 if (intro.spotlightRoot != null && intro.spotlightRoot.activeSelf)
                 {
                     intro.spotlightRoot.SetActive(false);
@@ -2053,6 +2182,7 @@ namespace Simulation
                 intro.countdownNumberText.text = SpotlightDigit2;
             }
             intro.spotlightRoot.SetActive(true);
+            SyncTutorialActionButtonsDimming(true);
         }
 
         private void FinishPrePhaseIntroAndLaunchRep0()
@@ -2060,6 +2190,7 @@ namespace Simulation
             activeIntroState = PrePhaseIntroState.None;
             activeIntroPhaseIndex = -1;
             HideAllPhaseIntroPanels();
+            SyncTutorialActionButtonsDimming(false);
             SpawnCurrentPhaseRep(isInitialPhaseEntry: true);
         }
 
@@ -2108,6 +2239,7 @@ namespace Simulation
                     break;
             }
 
+            SyncTutorialSkillButtonFocusMask();
             RefreshChecklistAndProgressLabels();
         }
 
@@ -2190,6 +2322,7 @@ namespace Simulation
                 activeHighlightControlId = NoHighlightControlId;
                 waitingPostSuccessAdvance = false;
                 waitingRetryRespawn = false;
+                ClearTutorialSkillButtonFocusMask();
                 SpikeNativeBridge.SetTutorialMode(false, false, false);
                 cameraFollow?.ClearFixedCameraOverride();
                 RestoreNonStage2SpikeAssistSetting();
@@ -2278,7 +2411,9 @@ namespace Simulation
             IsActive = false;
             UnsubscribeLanguageChanged();
             UnsubscribeTick();
+            ClearTutorialSkillButtonFocusMask();
             ForceRestoreNativeAndCameraState();
+            SyncTutorialActionButtonsDimming(false);
             HideAllPhaseIntroPanels();
             SetContextualPrompt(TutorialActionPromptKind.None, TutorialWorldKeyTagKind.None, Vector3.zero);
             HideMicroToastImmediate();
@@ -2348,6 +2483,7 @@ namespace Simulation
             activeIntroState = PrePhaseIntroState.None;
             waitingPostSuccessAdvance = false;
             waitingRetryRespawn = false;
+            ClearTutorialSkillButtonFocusMask();
 
             HideAllPhaseIntroPanels();
             SetContextualPrompt(TutorialActionPromptKind.None, TutorialWorldKeyTagKind.None, Vector3.zero);
@@ -2759,6 +2895,7 @@ namespace Simulation
                     finishAndExitButton.onClick = new Button.ButtonClickedEvent();
                     finishAndExitButton.onClick.AddListener(HandleFinishAndExitClicked);
                 }
+                UpgradeBakedTutorialOverlayLayout();
                 return;
             }
 
@@ -2782,6 +2919,223 @@ namespace Simulation
             BuildHighlightRing(overlayCanvasRect);
             BuildTopTacticalCoachBanner(overlayCanvasRect, uiFont);
             BuildCompletionCard(overlayCanvasRect, uiFont);
+        }
+
+        private void UpgradeBakedTutorialOverlayLayout()
+        {
+            // UI-005: Elevate pre-phase dialogue banner into top-center court zone (y = 0.655..0.865)
+            // so overlap with bottom gameplay touch controls (JUMP, BUMP, SLIDE, SPIKE, MovementSlider) is 0x0 px.
+            if (scenePhaseIntros != null)
+            {
+                for (int i = 0; i < scenePhaseIntros.Length; i++)
+                {
+                    GameObject dlgGo = scenePhaseIntros[i].dialogueRoot;
+                    if (dlgGo == null) continue;
+                    RectTransform dlgRt = dlgGo.GetComponent<RectTransform>();
+                    if (dlgRt != null)
+                    {
+                        dlgRt.anchorMin = new Vector2(0.08f, 0.655f);
+                        dlgRt.anchorMax = new Vector2(0.92f, 0.865f);
+                        dlgRt.offsetMin = Vector2.zero;
+                        dlgRt.offsetMax = Vector2.zero;
+                    }
+                    Image stripBg = dlgGo.GetComponent<Image>();
+                    if (stripBg != null)
+                    {
+                        stripBg.color = new Color(0.035f, 0.047f, 0.070f, 0.94f);
+                    }
+                    if (dlgGo.GetComponent<Outline>() == null)
+                    {
+                        Outline ol = dlgGo.AddComponent<Outline>();
+                        ol.effectColor = new Color(GoldAccentColor.r, GoldAccentColor.g, GoldAccentColor.b, 0.42f);
+                        ol.effectDistance = new Vector2(1.5f, -1.5f);
+                    }
+                    Text bodyTxt = scenePhaseIntros[i].dialogueBodyText;
+                    if (bodyTxt != null)
+                    {
+                        bodyTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        bodyTxt.verticalOverflow = VerticalWrapMode.Truncate;
+                        bodyTxt.resizeTextForBestFit = true;
+                        bodyTxt.resizeTextMinSize = 18;
+                        bodyTxt.resizeTextMaxSize = 27;
+                        RectTransform bodyRt = bodyTxt.rectTransform;
+                        bodyRt.anchorMin = new Vector2(0.035f, 0.12f);
+                        bodyRt.anchorMax = new Vector2(0.775f, 0.78f);
+                        bodyRt.offsetMin = Vector2.zero;
+                        bodyRt.offsetMax = Vector2.zero;
+                    }
+                    Text spkTxt = scenePhaseIntros[i].speakerText;
+                    if (spkTxt != null)
+                    {
+                        RectTransform spkRt = spkTxt.rectTransform;
+                        spkRt.anchorMin = new Vector2(0.035f, 1f);
+                        spkRt.anchorMax = new Vector2(0.775f, 1f);
+                    }
+                    Button advBtn = scenePhaseIntros[i].advanceDialogueBtn;
+                    if (advBtn != null)
+                    {
+                        RectTransform advRt = advBtn.GetComponent<RectTransform>();
+                        if (advRt != null)
+                        {
+                            advRt.anchorMin = new Vector2(0.965f, 0.44f);
+                            advRt.anchorMax = new Vector2(0.965f, 0.44f);
+                            advRt.pivot = new Vector2(1f, 0.5f);
+                            advRt.anchoredPosition = Vector2.zero;
+                            advRt.sizeDelta = new Vector2(236f, 64f);
+                        }
+                    }
+                }
+            }
+
+            // UI-021: Enlarge SkipPhaseBtn to >= 176x54 ref px for comfortable mobile touch target
+            if (skipButton != null)
+            {
+                RectTransform skipRt = skipButton.GetComponent<RectTransform>();
+                if (skipRt != null)
+                {
+                    skipRt.sizeDelta = new Vector2(Mathf.Max(176f, skipRt.sizeDelta.x), Mathf.Max(54f, skipRt.sizeDelta.y));
+                    if (skipRt.anchoredPosition.y > -58f && skipRt.anchoredPosition.y < 0f)
+                    {
+                        skipRt.anchoredPosition = new Vector2(skipRt.anchoredPosition.x, -60f);
+                    }
+                }
+                Text skipLbl = skipButton.GetComponentInChildren<Text>(true);
+                if (skipLbl != null)
+                {
+                    skipLbl.fontSize = Mathf.Max(20, skipLbl.fontSize);
+                    skipLbl.resizeTextForBestFit = true;
+                    skipLbl.resizeTextMinSize = 16;
+                    skipLbl.resizeTextMaxSize = 21;
+                }
+            }
+        }
+
+        private void SyncTutorialActionButtonsDimming(bool shouldDim)
+        {
+            if (!shouldDim && cachedActionButtonsDimGroup == null)
+            {
+                wasActionButtonsDimmedByIntro = false;
+                return;
+            }
+
+            if (cachedActionButtonsDimGroup == null)
+            {
+                if (!gameObject.scene.isLoaded) return;
+                GameObject actionRoot = GameObject.Find(P02ActionButtonBootstrap.RootName);
+                if (actionRoot != null)
+                {
+                    cachedActionButtonsDimGroup = actionRoot.GetComponent<CanvasGroup>();
+                    if (cachedActionButtonsDimGroup == null)
+                    {
+                        cachedActionButtonsDimGroup = actionRoot.AddComponent<CanvasGroup>();
+                    }
+                }
+            }
+
+            if (cachedActionButtonsDimGroup == null) return;
+
+            bool touchControlsEnabled = SpikeSettingsService.Instance?.Current == null ||
+                                        SpikeSettingsService.Instance.Current.useTouchControls;
+            float targetAlpha = !touchControlsEnabled ? 0f : (shouldDim ? 0.25f : 1f);
+            bool targetInteractive = touchControlsEnabled && !shouldDim;
+
+            if (shouldDim == wasActionButtonsDimmedByIntro &&
+                Mathf.Abs(cachedActionButtonsDimGroup.alpha - targetAlpha) < 0.01f &&
+                cachedActionButtonsDimGroup.interactable == targetInteractive &&
+                cachedActionButtonsDimGroup.blocksRaycasts == targetInteractive)
+            {
+                return;
+            }
+
+            wasActionButtonsDimmedByIntro = shouldDim;
+            cachedActionButtonsDimGroup.alpha = targetAlpha;
+            cachedActionButtonsDimGroup.interactable = targetInteractive;
+            cachedActionButtonsDimGroup.blocksRaycasts = targetInteractive;
+        }
+
+        private void UpdateTutorialOverlaySafeArea()
+        {
+            if (overlayCanvas == null) return;
+            Transform checklistTf = overlayCanvas.transform.Find("2_LeftObjectiveChecklist");
+            RectTransform checklistRt = checklistTf as RectTransform;
+            if (checklistRt == null) return;
+
+            Rect safe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
+            float scale = overlayCanvas.scaleFactor > 0.001f ? overlayCanvas.scaleFactor : 1f;
+            float leftSafeCanvasPx = Mathf.Max(0f, safe.xMin / scale);
+            float targetX = Mathf.Max(24f, leftSafeCanvasPx + 18f);
+            if (Mathf.Abs(checklistRt.anchoredPosition.x - targetX) > 0.5f)
+            {
+                checklistRt.anchoredPosition = new Vector2(targetX, checklistRt.anchoredPosition.y);
+            }
+        }
+
+        private void UpdateSpikeContextualHintPill(
+            bool show,
+            string text,
+            Color textColor,
+            Vector2 ringCanvasPos,
+            float ringHalfH,
+            float invScale)
+        {
+            if (!show)
+            {
+                if (runtimeSpikeHintPillRoot != null && runtimeSpikeHintPillRoot.gameObject.activeSelf)
+                {
+                    runtimeSpikeHintPillRoot.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            if (runtimeSpikeHintPillRoot == null && overlayCanvasRect != null)
+            {
+                GameObject pillGo = new GameObject("RuntimeSpikeDirectionalHintPill", typeof(RectTransform), typeof(Image), typeof(Outline));
+                pillGo.transform.SetParent(overlayCanvasRect, false);
+                runtimeSpikeHintPillRoot = pillGo.GetComponent<RectTransform>();
+                runtimeSpikeHintPillRoot.anchorMin = Vector2.zero;
+                runtimeSpikeHintPillRoot.anchorMax = Vector2.zero;
+                runtimeSpikeHintPillRoot.pivot = new Vector2(0.5f, 0f);
+                runtimeSpikeHintPillRoot.sizeDelta = new Vector2(380f, 40f);
+
+                Image bg = pillGo.GetComponent<Image>();
+                bg.color = new Color(0.04f, 0.052f, 0.075f, 0.94f);
+                bg.raycastTarget = false;
+
+                Outline ol = pillGo.GetComponent<Outline>();
+                ol.effectColor = new Color(GoldAccentColor.r, GoldAccentColor.g, GoldAccentColor.b, 0.55f);
+                ol.effectDistance = new Vector2(1.2f, -1.2f);
+
+                Font boldFont = Spike.UI.Meta.SpikeMetaVisualFactory.GetBoldFont();
+                runtimeSpikeHintPillText = CreateNonRaycastText(
+                    runtimeSpikeHintPillRoot,
+                    "HintLabel",
+                    boldFont,
+                    string.Empty,
+                    18,
+                    FontStyle.Normal,
+                    TextAnchor.MiddleCenter,
+                    GoldAccentColor,
+                    Vector2.zero,
+                    Vector2.one,
+                    new Vector2(0.5f, 0.5f),
+                    Vector2.zero,
+                    new Vector2(-16f, -4f));
+                runtimeSpikeHintPillText.resizeTextForBestFit = true;
+                runtimeSpikeHintPillText.resizeTextMinSize = 14;
+                runtimeSpikeHintPillText.resizeTextMaxSize = 18;
+            }
+
+            if (runtimeSpikeHintPillRoot == null || runtimeSpikeHintPillText == null) return;
+            if (!runtimeSpikeHintPillRoot.gameObject.activeSelf)
+            {
+                runtimeSpikeHintPillRoot.gameObject.SetActive(true);
+            }
+
+            float maxCanvasX = Screen.width * invScale - 200f;
+            float clampedX = Mathf.Clamp(ringCanvasPos.x, 200f, Mathf.Max(200f, maxCanvasX));
+            runtimeSpikeHintPillRoot.anchoredPosition = new Vector2(clampedX, ringCanvasPos.y + ringHalfH + 10f);
+            runtimeSpikeHintPillText.text = text;
+            runtimeSpikeHintPillText.color = textColor;
         }
 
         private void SetContextualPrompt(

@@ -32,6 +32,8 @@ namespace Simulation
         public const int ButtonCount = 10;
         public const int MovementSliderControlId = ButtonCount; // Virtual ID 10 for MovementHorizontalSlider in Edit HUD mode
         public const int EditableControlCount = ButtonCount + 1;
+        public const int AllTutorialButtonsAllowedMask = -1;
+        private const float TutorialDisabledButtonAlpha = 0.16f;
         public const string ToggleButtonName = "LayoutEditToggleButton";
         public const string MovementSliderName = "MovementHorizontalSlider";
         public const string RamStatsToggleButtonName = "RamStatsToggleButton";
@@ -82,7 +84,8 @@ namespace Simulation
         private static readonly Color32 ToolbarAccentStripeColor = new Color32(240, 182, 76, 255); // Gold top bar #F0B64C
         private static readonly Color32 ToolbarBtnColor = new Color32(26, 30, 38, 245);         // Matte keycap #1A1E26
         private static readonly Color32 ToolbarAccentBtnColor = new Color32(99, 210, 151, 245); // Emerald #63D297
-        private static readonly Color32 ToolbarWarnBtnColor = new Color32(228, 88, 88, 242);    // Crimson #E45858
+        private static readonly Color32 ToolbarWarnBtnColor = new Color32(180, 56, 56, 245);    // Deep Crimson #B43838 (>=5.2:1 white contrast)
+        private static readonly Color32 ActiveDarkInkTextColor = new Color32(21, 22, 21, 255);  // #151615 (>=10.5:1 on Emerald)
         private static readonly Color32 SliderTrackColor = new Color32(12, 14, 18, 245);
         private static readonly Color32 SliderFillColor = new Color32(167, 172, 178, 255);      // Neutral Gray #A7ACB2
         private static readonly Color32 SliderKnobColor = new Color32(240, 182, 76, 255);       // Gold #F0B64C
@@ -117,6 +120,7 @@ namespace Simulation
         private Vector2 defaultSliderAnchoredPosition;
         private Vector2 currentSliderAnchoredPosition;
         private float currentSliderScale = 1f;
+        private int tutorialAllowedButtonMask = AllTutorialButtonsAllowedMask;
         private readonly Vector3[] cachedWorldCorners = new Vector3[WorldCornerCount];
 
         // Feature B: In-RAM Character Stats Editor (Editor / Development Build only; inert in Release builds)
@@ -133,11 +137,19 @@ namespace Simulation
         private Outline ramStatsToggleOutline;
         private Text ramStatsToggleLabel;
         private Image targetPlayerBtnImage;
+        private Text targetPlayerBtnLabel;
         private Image targetOpponentBtnImage;
+        private Text targetOpponentBtnLabel;
         private readonly LayoutScaleSlider[] statSliders = new LayoutScaleSlider[4];
         private readonly Text[] statValueLabels = new Text[4];
         private Text ramStatsStatusLabel;
 #endif
+
+        public static bool IsDeveloperRamStatsAllowedInScene(UnityEngine.SceneManagement.Scene scene)
+        {
+            _ = scene;
+            return false;
+        }
 
         private int selectedButtonId = 4;
         private bool subscribedEditMode;
@@ -154,6 +166,57 @@ namespace Simulation
 
         public bool IsEditMode => UIButtonInputTest.IsLayoutEditMode;
         public bool AreTouchControlsVisible => areTouchControlsVisible;
+        public int TutorialAllowedButtonMask => tutorialAllowedButtonMask;
+
+        public bool IsUiButtonAllowedByTutorial(int uiButtonId)
+        {
+            if (tutorialAllowedButtonMask == AllTutorialButtonsAllowedMask ||
+                UIButtonInputTest.IsLayoutEditMode ||
+                SpikeInputAdapter.IsAnyInjectionExclusiveActive)
+            {
+                return true;
+            }
+
+            // Movement controls (MovementSlider = 10, Left/Right < 2) are NEVER disabled by Tutorial skill focus.
+            if (uiButtonId == MovementSliderControlId || uiButtonId < FirstGameplayButtonId)
+            {
+                return true;
+            }
+
+            return (tutorialAllowedButtonMask & (1 << uiButtonId)) != 0;
+        }
+
+        public void SetTutorialAllowedButtonMask(int allowedMask)
+        {
+            if (tutorialAllowedButtonMask == allowedMask)
+            {
+                return;
+            }
+
+            tutorialAllowedButtonMask = allowedMask;
+
+            if (allowedMask != AllTutorialButtonsAllowedMask)
+            {
+                for (int id = FirstGameplayButtonId; id < ButtonCount; id++)
+                {
+                    if ((allowedMask & (1 << id)) == 0 && buttonRects[id] != null)
+                    {
+                        UIButtonInputTest btn = buttonRects[id].GetComponent<UIButtonInputTest>();
+                        if (btn != null && btn.IsPressed)
+                        {
+                            btn.CancelPress();
+                        }
+                    }
+                }
+            }
+
+            RefreshTouchControlsVisibility();
+        }
+
+        public void ClearTutorialAllowedButtonMask()
+        {
+            SetTutorialAllowedButtonMask(AllTutorialButtonsAllowedMask);
+        }
         public int SelectedButtonId => selectedButtonId;
         public RectTransform ToggleButtonRect => toggleButtonRect;
         public RectTransform CustomUiToggleButtonRect => toggleButtonRect;
@@ -331,8 +394,15 @@ namespace Simulation
             SubscribeEditMode();
             SubscribeSettings();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            SelectStatsEntity(selectedStatsEntityId);
-            RefreshRamStatsVisuals();
+            if (IsDeveloperRamStatsAllowedInScene(gameObject.scene))
+            {
+                SelectStatsEntity(selectedStatsEntityId);
+                RefreshRamStatsVisuals();
+            }
+            else
+            {
+                DisableExistingRamStatsObjectsForRelease();
+            }
 #else
             DisableExistingRamStatsObjectsForRelease();
 #endif
@@ -445,9 +515,10 @@ namespace Simulation
                 CanvasGroup group = buttonCanvasGroups[id];
                 if (group != null)
                 {
-                    group.alpha = targetAlpha;
-                    group.interactable = shouldShow;
-                    group.blocksRaycasts = shouldShow;
+                    bool allowedByTutorial = IsUiButtonAllowedByTutorial(id);
+                    group.alpha = !shouldShow ? 0f : (allowedByTutorial ? 1f : TutorialDisabledButtonAlpha);
+                    group.interactable = shouldShow && allowedByTutorial;
+                    group.blocksRaycasts = shouldShow && allowedByTutorial;
                 }
             }
 
@@ -512,6 +583,7 @@ namespace Simulation
                 SpikeSimulationManager.Instance.SetPaused(false);
             }
             RefreshEditModeVisuals(editMode);
+            RefreshTouchControlsVisibility();
         }
 
         public void SetEditMode(bool enabled)
@@ -529,6 +601,12 @@ namespace Simulation
         public void OpenRamStatsEditor(bool open)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (!IsDeveloperRamStatsAllowedInScene(gameObject.scene))
+            {
+                ramStatsEditorOpen = false;
+                DisableExistingRamStatsObjectsForRelease();
+                return;
+            }
             if (open && UIButtonInputTest.IsLayoutEditMode)
             {
                 SetEditMode(false);
@@ -645,7 +723,8 @@ namespace Simulation
             }
             ApplyCharacterStatsToRam(selectedStatsEntityId, atk, def, spd, jmp);
         }
-#else
+#endif
+
         private void DisableExistingRamStatsObjectsForRelease()
         {
             ramStatsEditorOpen = false;
@@ -666,7 +745,6 @@ namespace Simulation
                 if (Application.isPlaying) UnityEngine.Object.Destroy(existingPanel.gameObject);
             }
         }
-#endif
 
         public void SelectButton(int buttonId)
         {
@@ -1018,6 +1096,7 @@ namespace Simulation
             if (ramStatsToggleLabel != null)
             {
                 ramStatsToggleLabel.text = ramStatsEditorOpen ? "✕ RAM STATS" : "⚡ RAM STATS";
+                ramStatsToggleLabel.color = ramStatsEditorOpen ? (Color)ActiveDarkInkTextColor : Color.white;
             }
             if (ramStatsToggleImage != null)
             {
@@ -1044,9 +1123,17 @@ namespace Simulation
             {
                 targetPlayerBtnImage.color = selectedStatsEntityId == 0u ? ToolbarAccentBtnColor : ToolbarBtnColor;
             }
+            if (targetPlayerBtnLabel != null)
+            {
+                targetPlayerBtnLabel.color = selectedStatsEntityId == 0u ? (Color)ActiveDarkInkTextColor : Color.white;
+            }
             if (targetOpponentBtnImage != null)
             {
                 targetOpponentBtnImage.color = selectedStatsEntityId == 3u ? ToolbarAccentBtnColor : ToolbarBtnColor;
+            }
+            if (targetOpponentBtnLabel != null)
+            {
+                targetOpponentBtnLabel.color = selectedStatsEntityId == 3u ? (Color)ActiveDarkInkTextColor : Color.white;
             }
 
             float[] vals = { curAtk, curJmp, curSpd, curDef };
@@ -1074,6 +1161,7 @@ namespace Simulation
             if (toggleButtonLabel != null)
             {
                 toggleButtonLabel.text = editMode ? "✓ DONE EDITING" : "⚙ CUSTOM UI";
+                toggleButtonLabel.color = editMode ? (Color)ActiveDarkInkTextColor : Color.white;
             }
 
             if (toggleButtonImage != null)
@@ -1470,7 +1558,14 @@ namespace Simulation
 
             EnsureMovementSliderHud(layer, invScale);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            EnsureRamStatsHud(layer, invScale, topPillSize);
+            if (IsDeveloperRamStatsAllowedInScene(gameObject.scene))
+            {
+                EnsureRamStatsHud(layer, invScale, topPillSize);
+            }
+            else
+            {
+                DisableExistingRamStatsObjectsForRelease();
+            }
 #else
             DisableExistingRamStatsObjectsForRelease();
 #endif
@@ -1787,7 +1882,7 @@ namespace Simulation
                     ToolbarAccentBtnColor,
                     () => SelectStatsEntity(0u),
                     out targetPlayerBtnImage,
-                    out _);
+                    out targetPlayerBtnLabel);
                 playerTargetBtn.anchoredPosition = new Vector2(-124f * invScale, 114f * invScale);
 
                 RectTransform opponentTargetBtn = CreateToolbarButton(
@@ -1799,7 +1894,7 @@ namespace Simulation
                     ToolbarBtnColor,
                     () => SelectStatsEntity(3u),
                     out targetOpponentBtnImage,
-                    out _);
+                    out targetOpponentBtnLabel);
                 opponentTargetBtn.anchoredPosition = new Vector2(124f * invScale, 114f * invScale);
 
                 // 4 Live Stat Rows: ATK, JMP, SPD, DEF
@@ -1911,9 +2006,17 @@ namespace Simulation
             {
                 ramStatsPanelRect = (RectTransform)existingPanel;
                 Transform pBtn = ramStatsPanelRect.Find("TargetPlayerButton");
-                if (pBtn != null) targetPlayerBtnImage = pBtn.GetComponent<Image>();
+                if (pBtn != null)
+                {
+                    targetPlayerBtnImage = pBtn.GetComponent<Image>();
+                    targetPlayerBtnLabel = pBtn.GetComponentInChildren<Text>(true);
+                }
                 Transform oBtn = ramStatsPanelRect.Find("TargetOpponentButton");
-                if (oBtn != null) targetOpponentBtnImage = oBtn.GetComponent<Image>();
+                if (oBtn != null)
+                {
+                    targetOpponentBtnImage = oBtn.GetComponent<Image>();
+                    targetOpponentBtnLabel = oBtn.GetComponentInChildren<Text>(true);
+                }
                 for (int r = 0; r < 4; r++)
                 {
                     Transform sTr = ramStatsPanelRect.Find(sliderNames[r]);

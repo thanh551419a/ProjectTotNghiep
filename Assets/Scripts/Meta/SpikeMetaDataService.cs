@@ -1446,12 +1446,30 @@ namespace Spike.Meta
                 out preview.effectiveSpeedCap,
                 out preview.effectiveJumpCap);
 
-            int currentPointAtk = baseChar.baseAttack + Mathf.Max(0, owned.spentAtkPoints);
-            int currentPointDef = baseChar.baseDefense + Mathf.Max(0, owned.spentDefPoints);
-            int currentPointSpd = baseChar.baseSpeed + Mathf.Max(0, owned.spentSpdPoints);
-            int currentPointJmp = baseChar.baseJump + Mathf.Max(0, owned.spentJmpPoints);
+            int curSpentAtk = Mathf.Max(0, owned.spentAtkPoints);
+            int curSpentDef = Mathf.Max(0, owned.spentDefPoints);
+            int curSpentSpd = Mathf.Max(0, owned.spentSpdPoints);
+            int curSpentJmp = Mathf.Max(0, owned.spentJmpPoints);
 
-            if (atkSteps < 0 || defSteps < 0 || spdSteps < 0 || jmpSteps < 0)
+            int currentPointAtk = baseChar.baseAttack + curSpentAtk;
+            int currentPointDef = baseChar.baseDefense + curSpentDef;
+            int currentPointSpd = baseChar.baseSpeed + curSpentSpd;
+            int currentPointJmp = baseChar.baseJump + curSpentJmp;
+
+            int projSpentAtk = curSpentAtk + atkSteps * stepPoints;
+            int projSpentDef = curSpentDef + defSteps * stepPoints;
+            int projSpentSpd = curSpentSpd + spdSteps * stepPoints;
+            int projSpentJmp = curSpentJmp + jmpSteps * stepPoints;
+
+            UpgradeCostConfig costCfg = baseData.upgradeCostConfig ?? new UpgradeCostConfig();
+
+            preview.hasAnyChange = (atkSteps != 0 || defSteps != 0 || spdSteps != 0 || jmpSteps != 0);
+            preview.positiveUpgradeSteps =
+                Mathf.Max(0, atkSteps) + Mathf.Max(0, defSteps) + Mathf.Max(0, spdSteps) + Mathf.Max(0, jmpSteps);
+            preview.negativeDowngradeSteps =
+                Mathf.Max(0, -atkSteps) + Mathf.Max(0, -defSteps) + Mathf.Max(0, -spdSteps) + Mathf.Max(0, -jmpSteps);
+
+            if (projSpentAtk < 0 || projSpentDef < 0 || projSpentSpd < 0 || projSpentJmp < 0)
             {
                 preview.projectedRemainingPoints = currentRemaining;
                 preview.isPoolExhausted = currentRemaining < stepPoints;
@@ -1468,41 +1486,61 @@ namespace Spike.Meta
                 preview.canAddDefenseStep = currentRemaining >= stepPoints && currentPointDef + stepPoints <= pointCap;
                 preview.canAddSpeedStep = currentRemaining >= stepPoints && currentPointSpd + stepPoints <= pointCap;
                 preview.canAddJumpStep = currentRemaining >= stepPoints && currentPointJmp + stepPoints <= pointCap;
-                preview.blockReason = "Upgrade steps cannot be negative.";
+                preview.canRemoveAttackStep = curSpentAtk >= stepPoints;
+                preview.canRemoveDefenseStep = curSpentDef >= stepPoints;
+                preview.canRemoveSpeedStep = curSpentSpd >= stepPoints;
+                preview.canRemoveJumpStep = curSpentJmp >= stepPoints;
+                PopulateNextSingleStepCosts(costCfg, currentPointAtk, currentPointDef, currentPointSpd, currentPointJmp, owned.level + 1, ref preview);
+                preview.blockReason = "Cannot decrease attribute below base + breakthrough floor.";
                 return preview;
             }
 
             preview.totalSteps = atkSteps + defSteps + spdSteps + jmpSteps;
             preview.pointsSpentInPreview = preview.totalSteps * stepPoints;
-            preview.projectedRemainingPoints = currentRemaining - preview.pointsSpentInPreview;
+            int projectedTotalSpent = Mathf.Max(0, currentSpent + preview.pointsSpentInPreview);
+            preview.projectedRemainingPoints = maxPool - projectedTotalSpent;
             preview.isPoolExhausted = preview.projectedRemainingPoints < stepPoints;
 
-            preview.projectedPointAttack = currentPointAtk + atkSteps * stepPoints;
-            preview.projectedPointDefense = currentPointDef + defSteps * stepPoints;
-            preview.projectedPointSpeed = currentPointSpd + spdSteps * stepPoints;
-            preview.projectedPointJump = currentPointJmp + jmpSteps * stepPoints;
+            preview.projectedPointAttack = baseChar.baseAttack + projSpentAtk;
+            preview.projectedPointDefense = baseChar.baseDefense + projSpentDef;
+            preview.projectedPointSpeed = baseChar.baseSpeed + projSpentSpd;
+            preview.projectedPointJump = baseChar.baseJump + projSpentJmp;
 
             preview.projectedAttack = preview.projectedPointAttack + Mathf.Max(0, owned.bonusAtkFromBt);
             preview.projectedDefense = preview.projectedPointDefense + Mathf.Max(0, owned.bonusDefFromBt);
             preview.projectedSpeed = preview.projectedPointSpeed + Mathf.Max(0, owned.bonusSpdFromBt);
             preview.projectedJump = preview.projectedPointJump + Mathf.Max(0, owned.bonusJmpFromBt);
-            preview.projectedLevel = 1 + ((currentSpent + preview.pointsSpentInPreview) / stepPoints);
+            preview.projectedLevel = Mathf.Max(1, 1 + (projectedTotalSpent / stepPoints));
 
             preview.canAddAttackStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointAttack + stepPoints <= pointCap;
             preview.canAddDefenseStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointDefense + stepPoints <= pointCap;
             preview.canAddSpeedStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointSpeed + stepPoints <= pointCap;
             preview.canAddJumpStep = preview.projectedRemainingPoints >= stepPoints && preview.projectedPointJump + stepPoints <= pointCap;
 
-            if (preview.totalSteps <= 0)
+            preview.canRemoveAttackStep = projSpentAtk >= stepPoints;
+            preview.canRemoveDefenseStep = projSpentDef >= stepPoints;
+            preview.canRemoveSpeedStep = projSpentSpd >= stepPoints;
+            preview.canRemoveJumpStep = projSpentJmp >= stepPoints;
+
+            PopulateNextSingleStepCosts(
+                costCfg,
+                preview.projectedPointAttack,
+                preview.projectedPointDefense,
+                preview.projectedPointSpeed,
+                preview.projectedPointJump,
+                preview.projectedLevel + 1,
+                ref preview);
+
+            if (!preview.hasAnyChange)
             {
                 preview.projectedRemainingPoints = currentRemaining;
                 preview.blockReason = currentRemaining < stepPoints
                     ? "Upgrade point pool exhausted."
-                    : "Select at least +1 upgrade step.";
+                    : "Select at least +1 upgrade or -1 downgrade step.";
                 return preview;
             }
 
-            if (preview.pointsSpentInPreview > currentRemaining)
+            if (projectedTotalSpent > maxPool)
             {
                 preview.blockReason = currentRemaining < stepPoints
                     ? "Upgrade point pool exhausted."
@@ -1519,41 +1557,61 @@ namespace Spike.Meta
                 return preview;
             }
 
-            UpgradeCostConfig costCfg = baseData.upgradeCostConfig ?? new UpgradeCostConfig();
-            int runningLevel = 1 + (currentSpent / stepPoints);
+            // Downgrade steps (< 0) are free (0 Gold, 0 EXP) and free pool points; positive steps (> 0) charge per-stat costs
+            int spentAfterDowngrades = Mathf.Max(0, currentSpent - preview.negativeDowngradeSteps * stepPoints);
+            int runningLevel = Mathf.Max(1, 1 + (spentAfterDowngrades / stepPoints));
             int totalGold = 0;
             int totalExp = 0;
 
-            AccumulateStatSteps(costCfg, currentPointAtk, atkSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
-            AccumulateStatSteps(costCfg, currentPointDef, defSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
-            AccumulateStatSteps(costCfg, currentPointSpd, spdSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
-            AccumulateStatSteps(costCfg, currentPointJmp, jmpSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            if (atkSteps > 0) AccumulateStatSteps(costCfg, StatAttributeKind.Attack, currentPointAtk, atkSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            if (defSteps > 0) AccumulateStatSteps(costCfg, StatAttributeKind.Defense, currentPointDef, defSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            if (spdSteps > 0) AccumulateStatSteps(costCfg, StatAttributeKind.Speed, currentPointSpd, spdSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
+            if (jmpSteps > 0) AccumulateStatSteps(costCfg, StatAttributeKind.Jump, currentPointJmp, jmpSteps, stepPoints, ref runningLevel, ref totalGold, ref totalExp);
 
             preview.goldCost = totalGold;
             preview.upgradeExpCost = totalExp;
 
-            if (playerData.gold < totalGold && playerData.upgradeExp < totalExp)
+            if (totalGold > 0 || totalExp > 0)
             {
-                preview.blockReason = "Insufficient Gold and Upgrade EXP.";
-                return preview;
-            }
-            if (playerData.gold < totalGold)
-            {
-                preview.blockReason = "Insufficient Gold.";
-                return preview;
-            }
-            if (playerData.upgradeExp < totalExp)
-            {
-                preview.blockReason = "Insufficient Upgrade EXP.";
-                return preview;
+                if (playerData.gold < totalGold && playerData.upgradeExp < totalExp)
+                {
+                    preview.blockReason = "Insufficient Gold and Upgrade EXP.";
+                    return preview;
+                }
+                if (playerData.gold < totalGold)
+                {
+                    preview.blockReason = "Insufficient Gold.";
+                    return preview;
+                }
+                if (playerData.upgradeExp < totalExp)
+                {
+                    preview.blockReason = "Insufficient Upgrade EXP.";
+                    return preview;
+                }
             }
 
             preview.canCommit = true;
             return preview;
         }
 
+        private static void PopulateNextSingleStepCosts(
+            UpgradeCostConfig cfg,
+            int pAtk,
+            int pDef,
+            int pSpd,
+            int pJmp,
+            int nextProjectedLevel,
+            ref UpgradePreviewResult preview)
+        {
+            cfg.ComputeSingleStepCost(StatAttributeKind.Attack, pAtk, nextProjectedLevel, out preview.nextAtkStepGold, out preview.nextAtkStepExp);
+            cfg.ComputeSingleStepCost(StatAttributeKind.Defense, pDef, nextProjectedLevel, out preview.nextDefStepGold, out preview.nextDefStepExp);
+            cfg.ComputeSingleStepCost(StatAttributeKind.Speed, pSpd, nextProjectedLevel, out preview.nextSpdStepGold, out preview.nextSpdStepExp);
+            cfg.ComputeSingleStepCost(StatAttributeKind.Jump, pJmp, nextProjectedLevel, out preview.nextJmpStepGold, out preview.nextJmpStepExp);
+        }
+
         private static void AccumulateStatSteps(
             UpgradeCostConfig cfg,
+            StatAttributeKind statKind,
             int startStat,
             int steps,
             int stepPoints,
@@ -1564,7 +1622,7 @@ namespace Spike.Meta
             for (int s = 0; s < steps; s++)
             {
                 runningLevel++;
-                cfg.ComputeSingleStepCost(startStat + s * stepPoints, runningLevel, out int stepGold, out int stepExp);
+                cfg.ComputeSingleStepCost(statKind, startStat + s * stepPoints, runningLevel, out int stepGold, out int stepExp);
                 totalGold += stepGold;
                 totalExp += stepExp;
             }
@@ -1582,16 +1640,16 @@ namespace Spike.Meta
             playerData.gold -= summary.goldCost;
             playerData.upgradeExp -= summary.upgradeExpCost;
 
-            owned.spentAtkPoints += atkSteps * stepPoints;
-            owned.spentDefPoints += defSteps * stepPoints;
-            owned.spentSpdPoints += spdSteps * stepPoints;
-            owned.spentJmpPoints += jmpSteps * stepPoints;
+            owned.spentAtkPoints = Mathf.Max(0, owned.spentAtkPoints + atkSteps * stepPoints);
+            owned.spentDefPoints = Mathf.Max(0, owned.spentDefPoints + defSteps * stepPoints);
+            owned.spentSpdPoints = Mathf.Max(0, owned.spentSpdPoints + spdSteps * stepPoints);
+            owned.spentJmpPoints = Mathf.Max(0, owned.spentJmpPoints + jmpSteps * stepPoints);
 
             owned.attack = summary.projectedAttack;
             owned.defense = summary.projectedDefense;
             owned.speed = summary.projectedSpeed;
             owned.jump = summary.projectedJump;
-            owned.level = summary.projectedLevel;
+            owned.level = Mathf.Max(1, summary.projectedLevel);
 
             summary.currentGold = playerData.gold;
             summary.currentUpgradeExp = playerData.upgradeExp;

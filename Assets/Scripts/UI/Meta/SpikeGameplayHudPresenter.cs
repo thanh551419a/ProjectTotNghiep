@@ -20,31 +20,59 @@ namespace Spike.UI.Meta
         private const float SliderUnmuteThreshold = 0.005f;
         private const string LoadingCourtCaption = "LOADING COURT...";
         private const string DefaultPauseRestartLabel = "↻  RESTART";
-        private const string LockedPvpRestartLabel = "🔒  RESTART LOCKED (PvP)";
+        private const string LockedPvpRestartLabel = "RESTART LOCKED (PvP)";
         private const string PvpForfeitDialogTitle = "FORFEIT MATCH?";
         public const string PvpForfeitWarningMessage = "Forfeit Match? Leaving now forfeits your staked Diamonds.";
         private const string PvpForfeitConfirmLabel = "FORFEIT & LEAVE";
         private const string PvpForfeitStayLabel = "STAY";
         public const string PauseInteractiveTutorialButtonName = "Btn_PauseInteractiveTutorial";
-        public const string PauseInteractiveTutorialLabel = "🎯  TẬP TUTORIAL TƯƠNG TÁC (3 MÀN)";
-        private static readonly Vector2 PvpForfeitCardSize = new Vector2(640f, 340f);
+        public const string PauseInteractiveTutorialLabel = "TẬP TUTORIAL TƯƠNG TÁC (3 MÀN)";
+        private static readonly Vector2 PvpForfeitCardSize = new Vector2(684f, 340f);
+        private static readonly Color ReadableRivalCrimson = new Color32(240, 106, 91, 255); // #F06A5B (>= 5.3:1 on dark HUD)
         private static readonly Color PauseModalDimColor = new Color(0.02f, 0.03f, 0.05f, 0.88f);
 
         private const int StaminaHighThreshold = 50;
         private const int StaminaMidThreshold = 25;
-        private const float StaminaLerpSpeed = 14f;
+        private const float StaminaWingWidth = 328f;
+        private const float StaminaWingHeight = 52f;
+        private const float StaminaBarTrackHeight = 20f;
+        private const float StaminaWingSideGap = 12f;
+        private const float StaminaWingVerticalOffset = -2f;
+        private const float StaminaDamageDropSpeed = 34f;
+        private const float StaminaRecoverLerpSpeed = 12f;
+        private const float StaminaChipHoldDuration = 0.22f;
+        private const float StaminaChipDrainSpeed = 1.45f;
+        private const float StaminaHitFlashDuration = 0.085f;
+        private const float StaminaRecoilDuration = 0.16f;
+        private const int StaminaRecoilMinDeltaPct = 5;
         private const float StaminaFillEpsilon = 0.0005f;
-        private const float GuardBreakPulseDuration = 0.55f;
+        private const float GuardBreakPulseDuration = 0.65f;
         private const float GuardBreakPulseMaxScaleY = 1.32f;
-        private static readonly Color StaminaEmeraldColor = new Color32(46, 229, 157, 255); // #2EE59D (>= 50%)
-        private static readonly Color StaminaAmberColor = new Color32(255, 200, 61, 255);   // #FFC83D (25%..49%)
-        private static readonly Color StaminaCrimsonColor = new Color32(255, 71, 87, 255);  // #FF4757 (< 25% / 0%)
-        private static readonly Color StaminaTrackNormalColor = new Color(0.035f, 0.043f, 0.059f, 0.90f);
-        private static readonly Color StaminaTrackGuardBreakColor = new Color(0.62f, 0.10f, 0.15f, 0.95f);
-        private static readonly Color StaminaOutlineNormalColor = new Color(1f, 1f, 1f, 0.22f);
-        private static readonly Color StaminaOutlineGuardBreakColor = new Color(1f, 0.36f, 0.42f, 0.96f);
-        private static readonly Color StaminaSheenColor = new Color(1f, 1f, 1f, 0.20f);
+        private static readonly Color StaminaEmeraldColor = new Color32(46, 229, 157, 255);    // #2EE59D (>= 50%)
+        private static readonly Color StaminaAmberColor = new Color32(255, 200, 61, 255);      // #FFC83D (25%..49%)
+        private static readonly Color StaminaCrimsonColor = new Color32(255, 71, 87, 255);     // #FF4757 (< 25% / 0%)
+        private static readonly Color StaminaDamageChipColor = new Color32(255, 94, 58, 245);  // #FF5E3A (Delayed damage trail)
+        private static readonly Color StaminaHitFlashBaseColor = new Color(1f, 0.96f, 0.88f, 0.92f);
+        private static readonly Color StaminaTrackNormalColor = new Color(0.035f, 0.043f, 0.063f, 0.94f);
+        private static readonly Color StaminaTrackGuardBreakColor = new Color(0.62f, 0.10f, 0.15f, 0.96f);
+        private static readonly Color StaminaOutlineNormalColor = new Color(1f, 1f, 1f, 0.28f);
+        private static readonly Color StaminaOutlineHitFlashColor = new Color(1f, 0.92f, 0.72f, 0.92f);
+        private static readonly Color StaminaOutlineGuardBreakColor = new Color(1f, 0.36f, 0.42f, 0.98f);
+        private static readonly Color StaminaSheenColor = new Color(1f, 1f, 1f, 0.22f);
+        private static readonly Color StaminaTickDividerColor = new Color(0.035f, 0.043f, 0.063f, 0.62f);
+        private static readonly Color StaminaTagMutedColor = new Color32(228, 234, 244, 250);
+        private static readonly string[] CachedPercentLabels = BuildCachedPercentLabels();
         private static Sprite cachedWhitePixelSprite;
+
+        private static string[] BuildCachedPercentLabels()
+        {
+            var arr = new string[101];
+            for (int i = 0; i <= 100; i++)
+            {
+                arr[i] = i.ToString() + "%";
+            }
+            return arr;
+        }
 
         public static SpikeGameplayHudPresenter Instance { get; private set; }
         public static bool HasActiveHudInScene => Instance != null && Instance.isActiveAndEnabled;
@@ -196,39 +224,53 @@ namespace Spike.UI.Meta
         private readonly RectTransform[] cachedVictoryStarRects = new RectTransform[3];
         private RectTransform cachedVictoryTitleBannerRect;
 
+        private struct StaminaWingState
+        {
+            public RectTransform wingRoot;
+            public Vector2 baseAnchoredPos;
+            public RectTransform barRoot;
+            public Image trackImage;
+            public Outline trackOutline;
+            public RectTransform trailFillRect;
+            public Image trailFillImage;
+            public RectTransform hitFlashRect;
+            public Image hitFlashImage;
+            public RectTransform fillRect;
+            public Image fillImage;
+            public Text tagText;
+            public Text pctText;
+            public int lastPct;
+            public int lastTier;
+            public float targetFill;
+            public float displayedFill;
+            public float appliedFill;
+            public float trailFill;
+            public float appliedTrailFill;
+            public float chipHoldTimer;
+            public float flashPeakFill;
+            public float appliedFlashFill;
+            public float hitFlashTimer;
+            public float recoilTimer;
+            public float recoilAmplitude;
+            public float guardBreakPulseTimer;
+            public bool pulseVisualDirty;
+            public bool recoilDirty;
+            public bool tagShowsGuardBreak;
+        }
+
         private bool staminaBarsInitialized;
         private bool staminaSnapshotSeeded;
-        private RectTransform playerStaminaBarRoot;
-        private RectTransform playerStaminaFillRect;
-        private Image playerStaminaTrackImage;
-        private Image playerStaminaFillImage;
-        private Outline playerStaminaOutline;
-        private RectTransform opponentStaminaBarRoot;
-        private RectTransform opponentStaminaFillRect;
-        private Image opponentStaminaTrackImage;
-        private Image opponentStaminaFillImage;
-        private Outline opponentStaminaOutline;
-        private int lastPlayerStaminaPct = -1;
-        private int lastOpponentStaminaPct = -1;
-        private int lastPlayerStaminaTier = -1;
-        private int lastOpponentStaminaTier = -1;
-        private float targetPlayerStaminaFill = 1f;
-        private float targetOpponentStaminaFill = 1f;
-        private float displayedPlayerStaminaFill = 1f;
-        private float displayedOpponentStaminaFill = 1f;
-        private float appliedPlayerStaminaFill = -1f;
-        private float appliedOpponentStaminaFill = -1f;
-        private float playerGuardBreakPulseTimer;
-        private float opponentGuardBreakPulseTimer;
-        private bool playerPulseVisualDirty;
-        private bool opponentPulseVisualDirty;
+        private StaminaWingState playerStaminaWing;
+        private StaminaWingState opponentStaminaWing;
 
-        public RectTransform PlayerStaminaBarRoot => playerStaminaBarRoot;
-        public RectTransform OpponentStaminaBarRoot => opponentStaminaBarRoot;
-        public int LastPlayerStaminaPercent => lastPlayerStaminaPct;
-        public int LastOpponentStaminaPercent => lastOpponentStaminaPct;
-        public float DisplayedPlayerStaminaFill => displayedPlayerStaminaFill;
-        public float DisplayedOpponentStaminaFill => displayedOpponentStaminaFill;
+        public RectTransform PlayerStaminaBarRoot => playerStaminaWing.barRoot;
+        public RectTransform OpponentStaminaBarRoot => opponentStaminaWing.barRoot;
+        public int LastPlayerStaminaPercent => playerStaminaWing.lastPct;
+        public int LastOpponentStaminaPercent => opponentStaminaWing.lastPct;
+        public float DisplayedPlayerStaminaFill => playerStaminaWing.displayedFill;
+        public float DisplayedOpponentStaminaFill => opponentStaminaWing.displayedFill;
+        public float DisplayedPlayerDamageTrailFill => playerStaminaWing.trailFill;
+        public float DisplayedOpponentDamageTrailFill => opponentStaminaWing.trailFill;
 
         public Button GuideBtn => guideBtn;
         public Button BgmQuickBtn => bgmQuickBtn;
@@ -411,6 +453,7 @@ namespace Spike.UI.Meta
             lastTouchCount = uint.MaxValue;
             lastPointBannerScorer = int.MinValue;
             RefreshTeamHeaders();
+            RefreshStaminaWingLocalization();
             if (boundTable != null && boundTable.IsInitialized)
             {
                 HandleSnapshotCommitted(boundTable.CurrentTick);
@@ -442,7 +485,7 @@ namespace Spike.UI.Meta
                 }
                 MetaModalEntranceAnimator.CloseModal(pauseModalRoot, pauseModalAnimator);
                 wasPausedLastFrame = false;
-                if (pauseBtnLabel != null) pauseBtnLabel.text = "❚❚";
+                if (pauseBtnLabel != null) pauseBtnLabel.text = "II";
                 return true;
             }
             return false;
@@ -522,7 +565,7 @@ namespace Spike.UI.Meta
                 }
                 if (pauseBtnLabel != null)
                 {
-                    pauseBtnLabel.text = shouldShowPause ? "▶" : "❚❚";
+                    pauseBtnLabel.text = shouldShowPause ? ">" : "II";
                 }
             }
 
@@ -602,26 +645,84 @@ namespace Spike.UI.Meta
             lastRawOpponentName = rawOpponent;
 
             string defaultYou = SpikeLocalization.Tr("BẠN", "YOU");
-            string leftDisplay = isMeta ? ShortName(rawPlayer, defaultYou) : defaultYou;
+            string leftDisplay = isMeta ? FormatScoreboardTeamName(rawPlayer, defaultYou) : defaultYou;
             string rightDisplay = isTutorial
                 ? SpikeLocalization.TutorialBadgeLabel
-                : (isMeta ? ShortName(rawOpponent, SpikeLocalization.Tr("ĐỐI THỦ", "RIVAL")) : "CPU");
+                : (isMeta ? FormatScoreboardTeamName(rawOpponent, SpikeLocalization.Tr("ĐỐI THỦ", "RIVAL")) : "CPU");
 
-            if (leftTeamLabel != null && !string.Equals(leftTeamLabel.text, leftDisplay, StringComparison.Ordinal))
+            if (leftTeamLabel != null)
             {
-                leftTeamLabel.text = leftDisplay;
+                ApplyCleanScoreboardTeamTypography(leftTeamLabel, leftDisplay);
             }
-            if (rightTeamLabel != null && !string.Equals(rightTeamLabel.text, rightDisplay, StringComparison.Ordinal))
+            if (rightTeamLabel != null)
             {
-                rightTeamLabel.text = rightDisplay;
+                rightTeamLabel.color = ReadableRivalCrimson;
+                ApplyCleanScoreboardTeamTypography(rightTeamLabel, rightDisplay);
             }
+        }
+
+        private static void ApplyCleanScoreboardTeamTypography(Text label, string cleanText)
+        {
+            if (label == null) return;
+            label.supportRichText = false;
+            label.resizeTextForBestFit = false;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.alignment = TextAnchor.MiddleCenter;
+
+            int len = cleanText != null ? cleanText.Length : 0;
+            int targetSize = len <= 7 ? 23 : (len <= 10 ? 20 : (len <= 12 ? 18 : 16));
+            if (label.fontSize != targetSize)
+            {
+                label.fontSize = targetSize;
+            }
+            if (!string.Equals(label.text, cleanText, StringComparison.Ordinal))
+            {
+                label.text = cleanText;
+            }
+        }
+
+        private static string FormatScoreboardTeamName(string raw, string fallback)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return fallback;
+            string trimmed = raw.Trim().ToUpperInvariant();
+
+            // Strip trailing jersey tag (e.g. "RYUJI ACE #01" -> "RYUJI ACE") and any unsupported control/symbol characters
+            int hashIdx = trimmed.IndexOf('#');
+            if (hashIdx > 0)
+            {
+                trimmed = trimmed.Substring(0, hashIdx).TrimEnd();
+            }
+
+            var sb = new System.Text.StringBuilder(trimmed.Length);
+            bool prevSpace = false;
+            for (int i = 0; i < trimmed.Length; i++)
+            {
+                char ch = trimmed[i];
+                if (char.IsLetterOrDigit(ch) || ch == '.' || ch == '-')
+                {
+                    sb.Append(ch);
+                    prevSpace = false;
+                }
+                else if (char.IsWhiteSpace(ch) && !prevSpace && sb.Length > 0)
+                {
+                    sb.Append(' ');
+                    prevSpace = true;
+                }
+            }
+
+            string clean = sb.ToString().Trim();
+            if (string.IsNullOrEmpty(clean)) return fallback;
+            if (clean.Length > 14)
+            {
+                clean = clean.Substring(0, 14).TrimEnd();
+            }
+            return clean;
         }
 
         private static string ShortName(string raw, string fallback)
         {
-            if (string.IsNullOrWhiteSpace(raw)) return fallback;
-            string clean = raw.Trim().ToUpperInvariant();
-            return clean.Length > 12 ? clean.Substring(0, 12) : clean;
+            return FormatScoreboardTeamName(raw, fallback);
         }
 
         private void HandleSnapshotCommitted(ulong tick)
@@ -809,9 +910,29 @@ namespace Spike.UI.Meta
             return cachedWhitePixelSprite;
         }
 
+        private static string GetStaminaNormalTagLabel() => SpikeLocalization.Tr("THỂ LỰC", "STAMINA");
+        private static string GetStaminaBreakTagLabel() => SpikeLocalization.Tr("VỠ THỂ LỰC!", "GUARD BREAK!");
+
+        private void RefreshStaminaWingLocalization()
+        {
+            if (!staminaBarsInitialized) return;
+            UpdateStaminaWingTagText(ref playerStaminaWing, force: true);
+            UpdateStaminaWingTagText(ref opponentStaminaWing, force: true);
+        }
+
+        private static void UpdateStaminaWingTagText(ref StaminaWingState state, bool force = false)
+        {
+            if (state.tagText == null) return;
+            bool showBreak = state.guardBreakPulseTimer > 0f;
+            if (!force && showBreak == state.tagShowsGuardBreak) return;
+            state.tagShowsGuardBreak = showBreak;
+            state.tagText.text = showBreak ? GetStaminaBreakTagLabel() : GetStaminaNormalTagLabel();
+            state.tagText.color = showBreak ? StaminaCrimsonColor : StaminaTagMutedColor;
+        }
+
         private void EnsureStaminaBarsInitialized()
         {
-            if (staminaBarsInitialized && playerStaminaBarRoot != null && opponentStaminaBarRoot != null)
+            if (staminaBarsInitialized && playerStaminaWing.barRoot != null && opponentStaminaWing.barRoot != null)
             {
                 return;
             }
@@ -820,136 +941,297 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            // Lift team name labels slightly inside the upper side-panel zone so the horizontal Stamina Bar sits cleanly beneath them.
+            // Cleanly hide any legacy cramped inner stamina bars that sat directly inside ScoreboardHUD.
+            DisableLegacyDirectStaminaChild("PlayerStaminaBar");
+            DisableLegacyDirectStaminaChild("OpponentStaminaBar");
+
+            // Refine ScoreboardHUD dimensions & non-overlapping column anchors so Team Labels, Serve Pips, Scores, and Status stay crisp.
+            scoreboardRoot.sizeDelta = new Vector2(548f, 106f);
+
             if (leftTeamLabel != null)
             {
                 RectTransform lRt = leftTeamLabel.rectTransform;
-                lRt.anchorMin = new Vector2(0.02f, 0.44f);
-                lRt.anchorMax = new Vector2(0.32f, 0.96f);
+                lRt.anchorMin = new Vector2(0.03f, 0.38f);
+                lRt.anchorMax = new Vector2(0.29f, 0.92f);
                 lRt.offsetMin = Vector2.zero;
                 lRt.offsetMax = Vector2.zero;
             }
             if (rightTeamLabel != null)
             {
+                rightTeamLabel.color = ReadableRivalCrimson;
                 RectTransform rRt = rightTeamLabel.rectTransform;
-                rRt.anchorMin = new Vector2(0.68f, 0.44f);
-                rRt.anchorMax = new Vector2(0.98f, 0.96f);
+                rRt.anchorMin = new Vector2(0.71f, 0.38f);
+                rRt.anchorMax = new Vector2(0.97f, 0.92f);
                 rRt.offsetMin = Vector2.zero;
                 rRt.offsetMax = Vector2.zero;
             }
+            if (leftServeBadge != null && leftServeBadge.transform is RectTransform lPipRt)
+            {
+                lPipRt.anchorMin = new Vector2(0.312f, 0.65f);
+                lPipRt.anchorMax = new Vector2(0.312f, 0.65f);
+                lPipRt.anchoredPosition = Vector2.zero;
+                lPipRt.sizeDelta = new Vector2(11f, 11f);
+            }
+            if (rightServeBadge != null && rightServeBadge.transform is RectTransform rPipRt)
+            {
+                rPipRt.anchorMin = new Vector2(0.688f, 0.65f);
+                rPipRt.anchorMax = new Vector2(0.688f, 0.65f);
+                rPipRt.anchoredPosition = Vector2.zero;
+                rPipRt.sizeDelta = new Vector2(11f, 11f);
+            }
+            if (leftScoreText != null)
+            {
+                leftScoreText.fontSize = 46;
+                RectTransform lsRt = leftScoreText.rectTransform;
+                lsRt.anchorMin = new Vector2(0.335f, 0.36f);
+                lsRt.anchorMax = new Vector2(0.465f, 0.95f);
+                lsRt.offsetMin = Vector2.zero;
+                lsRt.offsetMax = Vector2.zero;
+            }
+            if (rightScoreText != null)
+            {
+                rightScoreText.fontSize = 46;
+                RectTransform rsRt = rightScoreText.rectTransform;
+                rsRt.anchorMin = new Vector2(0.535f, 0.36f);
+                rsRt.anchorMax = new Vector2(0.665f, 0.95f);
+                rsRt.offsetMin = Vector2.zero;
+                rsRt.offsetMax = Vector2.zero;
+            }
+            Transform colonTf = scoreboardRoot.Find("Colon");
+            if (colonTf is RectTransform colonRt)
+            {
+                colonRt.anchorMin = new Vector2(0.465f, 0.38f);
+                colonRt.anchorMax = new Vector2(0.535f, 0.95f);
+                colonRt.offsetMin = Vector2.zero;
+                colonRt.offsetMax = Vector2.zero;
+            }
+            if (rallyStatusText != null)
+            {
+                rallyStatusText.fontSize = 19;
+                rallyStatusText.resizeTextForBestFit = false;
+                rallyStatusText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                rallyStatusText.verticalOverflow = VerticalWrapMode.Overflow;
+                RectTransform stRt = rallyStatusText.rectTransform;
+                stRt.anchorMin = new Vector2(0.08f, 0.04f);
+                stRt.anchorMax = new Vector2(0.92f, 0.34f);
+                stRt.offsetMin = Vector2.zero;
+                stRt.offsetMax = Vector2.zero;
+            }
 
-            BuildOrBindSingleStaminaBar(
-                "PlayerStaminaBar",
-                new Vector2(0.032f, 0.335f),
-                new Vector2(0.308f, 0.415f),
-                fillPivotX: 0f,
-                out playerStaminaBarRoot,
-                out playerStaminaTrackImage,
-                out playerStaminaOutline,
-                out playerStaminaFillRect,
-                out playerStaminaFillImage);
+            BuildOrBindStaminaWing(
+                wingName: "PlayerStaminaWing",
+                barName: "PlayerStaminaBar",
+                isLeftSide: true,
+                ref playerStaminaWing);
 
-            BuildOrBindSingleStaminaBar(
-                "OpponentStaminaBar",
-                new Vector2(0.692f, 0.335f),
-                new Vector2(0.968f, 0.415f),
-                fillPivotX: 1f,
-                out opponentStaminaBarRoot,
-                out opponentStaminaTrackImage,
-                out opponentStaminaOutline,
-                out opponentStaminaFillRect,
-                out opponentStaminaFillImage);
+            BuildOrBindStaminaWing(
+                wingName: "OpponentStaminaWing",
+                barName: "OpponentStaminaBar",
+                isLeftSide: false,
+                ref opponentStaminaWing);
 
             staminaBarsInitialized = true;
-            lastPlayerStaminaTier = -1;
-            lastOpponentStaminaTier = -1;
-            appliedPlayerStaminaFill = -1f;
-            appliedOpponentStaminaFill = -1f;
-            ApplyStaminaTierColor(100, ref lastPlayerStaminaTier, playerStaminaFillImage);
-            ApplyStaminaTierColor(100, ref lastOpponentStaminaTier, opponentStaminaFillImage);
-            ApplyStaminaFillScale(displayedPlayerStaminaFill, ref appliedPlayerStaminaFill, playerStaminaFillRect);
-            ApplyStaminaFillScale(displayedOpponentStaminaFill, ref appliedOpponentStaminaFill, opponentStaminaFillRect);
+            SeedInitialWingVisuals(ref playerStaminaWing);
+            SeedInitialWingVisuals(ref opponentStaminaWing);
         }
 
-        private void BuildOrBindSingleStaminaBar(
+        private void DisableLegacyDirectStaminaChild(string legacyChildName)
+        {
+            Transform legacy = scoreboardRoot.Find(legacyChildName);
+            if (legacy != null)
+            {
+                legacy.gameObject.SetActive(false);
+            }
+        }
+
+        private static void SeedInitialWingVisuals(ref StaminaWingState state)
+        {
+            state.lastPct = -1;
+            state.lastTier = -1;
+            state.targetFill = 1f;
+            state.displayedFill = 1f;
+            state.trailFill = 1f;
+            state.flashPeakFill = 1f;
+            state.appliedFill = -1f;
+            state.appliedTrailFill = -1f;
+            state.appliedFlashFill = -1f;
+            state.chipHoldTimer = 0f;
+            state.hitFlashTimer = 0f;
+            state.recoilTimer = 0f;
+            state.recoilAmplitude = 0f;
+            state.guardBreakPulseTimer = 0f;
+            state.pulseVisualDirty = false;
+            state.recoilDirty = false;
+            state.tagShowsGuardBreak = false;
+
+            ApplyStaminaTierColor(100, ref state.lastTier, state.fillImage, state.pctText);
+            ApplyStaminaFillScale(state.displayedFill, ref state.appliedFill, state.fillRect);
+            ApplyStaminaFillScale(state.trailFill, ref state.appliedTrailFill, state.trailFillRect);
+            ApplyStaminaFillScale(state.flashPeakFill, ref state.appliedFlashFill, state.hitFlashRect);
+            if (state.hitFlashImage != null)
+            {
+                state.hitFlashImage.enabled = false;
+            }
+            if (state.pctText != null)
+            {
+                state.pctText.text = CachedPercentLabels[100];
+            }
+            UpdateStaminaWingTagText(ref state, force: true);
+        }
+
+        private void BuildOrBindStaminaWing(
+            string wingName,
             string barName,
-            Vector2 anchorMin,
-            Vector2 anchorMax,
-            float fillPivotX,
-            out RectTransform barRoot,
-            out Image trackImg,
-            out Outline trackOutline,
-            out RectTransform fillRt,
-            out Image fillImg)
+            bool isLeftSide,
+            ref StaminaWingState state)
         {
             Sprite whiteSpr = GetOrCreateWhitePixelSprite();
-            Transform existing = scoreboardRoot.Find(barName);
+            Font headerFont = leftTeamLabel != null && leftTeamLabel.font != null
+                ? leftTeamLabel.font
+                : SpikeMetaVisualFactory.GetBoldFont();
+            int uiLayer = scoreboardRoot.gameObject.layer;
+
+            // 1. Wing Container (flanks ScoreboardHUD left/right; receives damped recoil micro-shake on heavy stamina loss)
+            Transform existingWing = scoreboardRoot.Find(wingName);
+            GameObject wingGo;
+            if (existingWing != null)
+            {
+                wingGo = existingWing.gameObject;
+                state.wingRoot = wingGo.GetComponent<RectTransform>();
+            }
+            else
+            {
+                wingGo = new GameObject(wingName, typeof(RectTransform));
+                wingGo.layer = uiLayer;
+                state.wingRoot = wingGo.GetComponent<RectTransform>();
+                state.wingRoot.SetParent(scoreboardRoot, false);
+            }
+
+            float wingAnchorX = isLeftSide ? 0f : 1f;
+            float wingPivotX = isLeftSide ? 1f : 0f;
+            state.baseAnchoredPos = new Vector2(
+                isLeftSide ? -StaminaWingSideGap : StaminaWingSideGap,
+                StaminaWingVerticalOffset);
+
+            state.wingRoot.anchorMin = new Vector2(wingAnchorX, 0.5f);
+            state.wingRoot.anchorMax = new Vector2(wingAnchorX, 0.5f);
+            state.wingRoot.pivot = new Vector2(wingPivotX, 0.5f);
+            state.wingRoot.anchoredPosition = state.baseAnchoredPos;
+            state.wingRoot.sizeDelta = new Vector2(StaminaWingWidth, StaminaWingHeight);
+            state.wingRoot.localScale = Vector3.one;
+
+            // 2. Top Header Row (CrispUiText 20px / 23px): Outer "THỂ LỰC / STAMINA" tag + Inner "100%" live readout next to Scoreboard
+            state.tagText = EnsureWingHeaderLabel(
+                state.wingRoot,
+                "StaminaTag",
+                uiLayer,
+                headerFont,
+                fontSize: 20,
+                alignment: isLeftSide ? TextAnchor.LowerLeft : TextAnchor.LowerRight,
+                anchorMin: isLeftSide ? new Vector2(0f, 0.44f) : new Vector2(0.30f, 0.44f),
+                anchorMax: isLeftSide ? new Vector2(0.70f, 1f) : new Vector2(1f, 1f),
+                color: StaminaTagMutedColor);
+
+            state.pctText = EnsureWingHeaderLabel(
+                state.wingRoot,
+                "StaminaPct",
+                uiLayer,
+                headerFont,
+                fontSize: 23,
+                alignment: isLeftSide ? TextAnchor.LowerRight : TextAnchor.LowerLeft,
+                anchorMin: isLeftSide ? new Vector2(0.68f, 0.42f) : new Vector2(0f, 0.42f),
+                anchorMax: isLeftSide ? new Vector2(1f, 1f) : new Vector2(0.32f, 1f),
+                color: StaminaEmeraldColor);
+
+            // 3. Recessed Obsidian Bar Track (336 x 18 px, inward fighting-game pivot: Left=1.0 -> center, Right=0.0 -> center)
+            Transform existingBar = state.wingRoot.Find(barName);
             GameObject barGo;
-            if (existing != null)
+            if (existingBar != null)
             {
-                barGo = existing.gameObject;
-                barRoot = barGo.GetComponent<RectTransform>();
+                barGo = existingBar.gameObject;
+                state.barRoot = barGo.GetComponent<RectTransform>();
             }
             else
             {
-                barGo = new GameObject(barName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline));
-                barGo.layer = scoreboardRoot.gameObject.layer;
-                barRoot = barGo.GetComponent<RectTransform>();
-                barRoot.SetParent(scoreboardRoot, false);
+                barGo = new GameObject(barName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline), typeof(Shadow));
+                barGo.layer = uiLayer;
+                state.barRoot = barGo.GetComponent<RectTransform>();
+                state.barRoot.SetParent(state.wingRoot, false);
             }
 
-            barRoot.anchorMin = anchorMin;
-            barRoot.anchorMax = anchorMax;
-            barRoot.pivot = new Vector2(0.5f, 0.5f);
-            barRoot.anchoredPosition = Vector2.zero;
-            barRoot.sizeDelta = Vector2.zero;
-            barRoot.localScale = Vector3.one;
+            state.barRoot.anchorMin = new Vector2(0f, 0f);
+            state.barRoot.anchorMax = new Vector2(1f, 0f);
+            state.barRoot.pivot = new Vector2(0.5f, 0f);
+            state.barRoot.anchoredPosition = Vector2.zero;
+            state.barRoot.sizeDelta = new Vector2(0f, StaminaBarTrackHeight);
+            state.barRoot.localScale = Vector3.one;
 
-            trackImg = barGo.GetComponent<Image>() ?? barGo.AddComponent<Image>();
-            trackImg.sprite = whiteSpr;
-            trackImg.color = StaminaTrackNormalColor;
-            trackImg.raycastTarget = false;
+            state.trackImage = barGo.GetComponent<Image>() ?? barGo.AddComponent<Image>();
+            state.trackImage.sprite = whiteSpr;
+            state.trackImage.color = StaminaTrackNormalColor;
+            state.trackImage.raycastTarget = false;
 
-            trackOutline = barGo.GetComponent<Outline>() ?? barGo.AddComponent<Outline>();
-            trackOutline.effectColor = StaminaOutlineNormalColor;
-            trackOutline.effectDistance = new Vector2(1f, -1f);
-            trackOutline.useGraphicAlpha = true;
+            state.trackOutline = barGo.GetComponent<Outline>() ?? barGo.AddComponent<Outline>();
+            state.trackOutline.effectColor = StaminaOutlineNormalColor;
+            state.trackOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            state.trackOutline.useGraphicAlpha = true;
 
-            Transform existingFill = barRoot.Find("Fill");
-            GameObject fillGo;
-            if (existingFill != null)
+            Shadow dropShadow = FindPureDropShadow(barGo);
+            if (dropShadow != null)
             {
-                fillGo = existingFill.gameObject;
-                fillRt = fillGo.GetComponent<RectTransform>();
-            }
-            else
-            {
-                fillGo = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                fillGo.layer = barGo.layer;
-                fillRt = fillGo.GetComponent<RectTransform>();
-                fillRt.SetParent(barRoot, false);
+                dropShadow.effectColor = new Color(0f, 0f, 0f, 0.62f);
+                dropShadow.effectDistance = new Vector2(0f, -2.5f);
+                dropShadow.useGraphicAlpha = true;
             }
 
-            fillRt.anchorMin = Vector2.zero;
-            fillRt.anchorMax = Vector2.one;
-            fillRt.pivot = new Vector2(fillPivotX, 0.5f);
-            fillRt.offsetMin = new Vector2(1f, 1f);
-            fillRt.offsetMax = new Vector2(-1f, -1f);
-            fillRt.localScale = Vector3.one;
+            // Fighting-game inward drain: Left Player bar pivots at right edge (1.0), Right Rival bar pivots at left edge (0.0)
+            float fillPivotX = isLeftSide ? 1f : 0f;
 
-            fillImg = fillGo.GetComponent<Image>() ?? fillGo.AddComponent<Image>();
-            fillImg.sprite = whiteSpr;
-            fillImg.color = StaminaEmeraldColor;
-            fillImg.raycastTarget = false;
+            // Layer A (Back): Delayed Orange-Red Damage Chip Trail ("Hiệu ứng mất máu")
+            EnsureBarFillLayer(
+                state.barRoot,
+                "DamageTrailFill",
+                uiLayer,
+                whiteSpr,
+                fillPivotX,
+                StaminaDamageChipColor,
+                siblingIndex: 0,
+                out state.trailFillRect,
+                out state.trailFillImage);
 
-            Transform existingSheen = fillRt.Find("Sheen");
+            // Layer B (Middle): Instant Warm-White Impact Flash on lost segment
+            EnsureBarFillLayer(
+                state.barRoot,
+                "HitFlashFill",
+                uiLayer,
+                whiteSpr,
+                fillPivotX,
+                StaminaHitFlashBaseColor,
+                siblingIndex: 1,
+                out state.hitFlashRect,
+                out state.hitFlashImage);
+            state.hitFlashImage.enabled = false;
+
+            // Layer C (Front): Primary Tier-Colored Stamina Fill + Top Specular Sheen
+            EnsureBarFillLayer(
+                state.barRoot,
+                "Fill",
+                uiLayer,
+                whiteSpr,
+                fillPivotX,
+                StaminaEmeraldColor,
+                siblingIndex: 2,
+                out state.fillRect,
+                out state.fillImage);
+
+            Transform existingSheen = state.fillRect.Find("Sheen");
             if (existingSheen == null)
             {
                 var sheenGo = new GameObject("Sheen", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                sheenGo.layer = barGo.layer;
+                sheenGo.layer = uiLayer;
                 RectTransform sheenRt = sheenGo.GetComponent<RectTransform>();
-                sheenRt.SetParent(fillRt, false);
-                sheenRt.anchorMin = new Vector2(0f, 0.58f);
+                sheenRt.SetParent(state.fillRect, false);
+                sheenRt.anchorMin = new Vector2(0f, 0.56f);
                 sheenRt.anchorMax = Vector2.one;
                 sheenRt.offsetMin = Vector2.zero;
                 sheenRt.offsetMax = Vector2.zero;
@@ -958,6 +1240,167 @@ namespace Spike.UI.Meta
                 sheenImg.color = StaminaSheenColor;
                 sheenImg.raycastTarget = false;
             }
+
+            // Layer D (Topmost Gauge Notches): 25% | 50% | 75% subtle broadcast tick dividers
+            EnsureStaminaSegmentTicks(state.barRoot, uiLayer, whiteSpr);
+        }
+
+        private static Shadow FindPureDropShadow(GameObject go)
+        {
+            Shadow[] shadows = go.GetComponents<Shadow>();
+            for (int i = 0; i < shadows.Length; i++)
+            {
+                if (!(shadows[i] is Outline))
+                {
+                    return shadows[i];
+                }
+            }
+            return null;
+        }
+
+        private static Text EnsureWingHeaderLabel(
+            RectTransform parent,
+            string objName,
+            int layer,
+            Font font,
+            int fontSize,
+            TextAnchor alignment,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Color color)
+        {
+            Transform tr = parent.Find(objName);
+            GameObject go;
+            Text txt;
+            if (tr != null)
+            {
+                go = tr.gameObject;
+                txt = go.GetComponent<Text>();
+            }
+            else
+            {
+                go = new GameObject(objName, typeof(RectTransform), typeof(CanvasRenderer), typeof(CrispUiText), typeof(Shadow));
+                go.layer = layer;
+                tr = go.transform;
+                tr.SetParent(parent, false);
+                txt = go.GetComponent<Text>();
+            }
+
+            var rt = (RectTransform)tr;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = new Vector2(2f, 2f);
+            rt.offsetMax = new Vector2(-2f, 0f);
+            rt.localScale = Vector3.one;
+
+            if (txt != null)
+            {
+                txt.font = font;
+                txt.fontStyle = FontStyle.Bold;
+                txt.fontSize = fontSize;
+                txt.alignment = alignment;
+                txt.resizeTextForBestFit = false;
+                txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                txt.verticalOverflow = VerticalWrapMode.Overflow;
+                txt.color = color;
+                txt.raycastTarget = false;
+            }
+
+            Shadow sh = FindPureDropShadow(go);
+            if (sh != null)
+            {
+                sh.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                sh.effectDistance = new Vector2(0f, -1.5f);
+            }
+            return txt;
+        }
+
+        private static void EnsureBarFillLayer(
+            RectTransform barRoot,
+            string layerName,
+            int uiLayer,
+            Sprite whiteSpr,
+            float fillPivotX,
+            Color defaultColor,
+            int siblingIndex,
+            out RectTransform fillRt,
+            out Image fillImg)
+        {
+            Transform existing = barRoot.Find(layerName);
+            GameObject go;
+            if (existing != null)
+            {
+                go = existing.gameObject;
+                fillRt = go.GetComponent<RectTransform>();
+            }
+            else
+            {
+                go = new GameObject(layerName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                go.layer = uiLayer;
+                fillRt = go.GetComponent<RectTransform>();
+                fillRt.SetParent(barRoot, false);
+            }
+
+            if (siblingIndex >= 0 && siblingIndex < barRoot.childCount)
+            {
+                fillRt.SetSiblingIndex(siblingIndex);
+            }
+
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.pivot = new Vector2(fillPivotX, 0.5f);
+            fillRt.offsetMin = new Vector2(2f, 2f);
+            fillRt.offsetMax = new Vector2(-2f, -2f);
+            fillRt.localScale = Vector3.one;
+
+            fillImg = go.GetComponent<Image>() ?? go.AddComponent<Image>();
+            fillImg.sprite = whiteSpr;
+            fillImg.color = defaultColor;
+            fillImg.raycastTarget = false;
+        }
+
+        private static void EnsureStaminaSegmentTicks(RectTransform barRoot, int uiLayer, Sprite whiteSpr)
+        {
+            EnsureSingleStaminaTick(barRoot, "Tick25", 0.25f, 0.18f, 0.82f, uiLayer, whiteSpr);
+            EnsureSingleStaminaTick(barRoot, "Tick50", 0.50f, 0.10f, 0.90f, uiLayer, whiteSpr);
+            EnsureSingleStaminaTick(barRoot, "Tick75", 0.75f, 0.18f, 0.82f, uiLayer, whiteSpr);
+        }
+
+        private static void EnsureSingleStaminaTick(
+            RectTransform barRoot,
+            string tickName,
+            float anchorX,
+            float minY,
+            float maxY,
+            int uiLayer,
+            Sprite whiteSpr)
+        {
+            Transform tr = barRoot.Find(tickName);
+            GameObject go;
+            if (tr != null)
+            {
+                go = tr.gameObject;
+            }
+            else
+            {
+                go = new GameObject(tickName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                go.layer = uiLayer;
+                go.transform.SetParent(barRoot, false);
+            }
+
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetAsLastSibling();
+            rt.anchorMin = new Vector2(anchorX, minY);
+            rt.anchorMax = new Vector2(anchorX, maxY);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(1.5f, 0f);
+            rt.localScale = Vector3.one;
+
+            Image img = go.GetComponent<Image>();
+            img.sprite = whiteSpr;
+            img.color = StaminaTickDividerColor;
+            img.raycastTarget = false;
         }
 
         private void SyncStaminaTargetsFromTable(SimulationDataTable table)
@@ -966,52 +1409,99 @@ namespace Spike.UI.Meta
             EnsureStaminaBarsInitialized();
             if (!staminaBarsInitialized) return;
 
-            int pPct = table.PlayerStaminaPercent;
-            int oPct = table.OpponentStaminaPercent;
+            int pPct = Mathf.Clamp(table.PlayerStaminaPercent, 0, 100);
+            int oPct = Mathf.Clamp(table.OpponentStaminaPercent, 0, 100);
             bool firstSeed = !staminaSnapshotSeeded;
             staminaSnapshotSeeded = true;
 
-            if (firstSeed || pPct != lastPlayerStaminaPct)
+            SyncSingleWingTarget(pPct, firstSeed, ref playerStaminaWing);
+            SyncSingleWingTarget(oPct, firstSeed, ref opponentStaminaWing);
+        }
+
+        private static void SyncSingleWingTarget(int newPct, bool firstSeed, ref StaminaWingState state)
+        {
+            if (!firstSeed && newPct == state.lastPct)
             {
-                if (!firstSeed && lastPlayerStaminaPct > 0 && pPct <= 0)
+                return;
+            }
+
+            int prevPct = state.lastPct;
+            float newTargetFill = Mathf.Clamp01(newPct * 0.01f);
+
+            if (firstSeed)
+            {
+                state.lastPct = newPct;
+                state.targetFill = newTargetFill;
+                state.displayedFill = newTargetFill;
+                state.trailFill = newTargetFill;
+                state.flashPeakFill = newTargetFill;
+                state.chipHoldTimer = 0f;
+                state.hitFlashTimer = 0f;
+                ApplyStaminaTierColor(newPct, ref state.lastTier, state.fillImage, state.pctText);
+                ApplyStaminaFillScale(state.displayedFill, ref state.appliedFill, state.fillRect);
+                ApplyStaminaFillScale(state.trailFill, ref state.appliedTrailFill, state.trailFillRect);
+                ApplyStaminaFillScale(state.flashPeakFill, ref state.appliedFlashFill, state.hitFlashRect);
+                if (state.hitFlashImage != null) state.hitFlashImage.enabled = false;
+                if (state.pctText != null) state.pctText.text = CachedPercentLabels[newPct];
+                return;
+            }
+
+            if (newPct < prevPct)
+            {
+                int deltaPct = prevPct - newPct;
+                float preHitPeak = Mathf.Max(state.displayedFill, state.trailFill);
+
+                // Layer 2: Hold orange-red damage chip at pre-hit peak before smooth drain
+                state.trailFill = preHitPeak;
+                ApplyStaminaFillScale(state.trailFill, ref state.appliedTrailFill, state.trailFillRect);
+                state.chipHoldTimer = StaminaChipHoldDuration;
+
+                // Layer 1: Instant warm-white impact flash over lost segment
+                state.flashPeakFill = preHitPeak;
+                ApplyStaminaFillScale(state.flashPeakFill, ref state.appliedFlashFill, state.hitFlashRect);
+                state.hitFlashTimer = StaminaHitFlashDuration;
+                if (state.hitFlashImage != null)
                 {
-                    playerGuardBreakPulseTimer = GuardBreakPulseDuration;
-                    playerPulseVisualDirty = true;
+                    state.hitFlashImage.color = StaminaHitFlashBaseColor;
+                    state.hitFlashImage.enabled = true;
                 }
-                lastPlayerStaminaPct = pPct;
-                targetPlayerStaminaFill = Mathf.Clamp01(pPct * 0.01f);
-                ApplyStaminaTierColor(pPct, ref lastPlayerStaminaTier, playerStaminaFillImage);
-                if (firstSeed)
+
+                // Layer 3: Proportional bar recoil micro-shake
+                if (deltaPct >= StaminaRecoilMinDeltaPct)
                 {
-                    displayedPlayerStaminaFill = targetPlayerStaminaFill;
-                    ApplyStaminaFillScale(displayedPlayerStaminaFill, ref appliedPlayerStaminaFill, playerStaminaFillRect);
+                    float strength = Mathf.Clamp01(deltaPct / 40f);
+                    state.recoilAmplitude = Mathf.Max(state.recoilAmplitude, Mathf.Lerp(2.8f, 7.2f, strength));
+                    state.recoilTimer = Mathf.Max(state.recoilTimer, StaminaRecoilDuration);
+                }
+
+                // Layer 4: 0% Guard Break shatter pulse + callout flash
+                if (prevPct > 0 && newPct <= 0)
+                {
+                    state.guardBreakPulseTimer = GuardBreakPulseDuration;
+                    state.pulseVisualDirty = true;
+                    state.recoilAmplitude = 8.0f;
+                    state.recoilTimer = 0.24f;
+                    UpdateStaminaWingTagText(ref state);
                 }
             }
 
-            if (firstSeed || oPct != lastOpponentStaminaPct)
+            state.lastPct = newPct;
+            state.targetFill = newTargetFill;
+            ApplyStaminaTierColor(newPct, ref state.lastTier, state.fillImage, state.pctText);
+            if (state.pctText != null)
             {
-                if (!firstSeed && lastOpponentStaminaPct > 0 && oPct <= 0)
-                {
-                    opponentGuardBreakPulseTimer = GuardBreakPulseDuration;
-                    opponentPulseVisualDirty = true;
-                }
-                lastOpponentStaminaPct = oPct;
-                targetOpponentStaminaFill = Mathf.Clamp01(oPct * 0.01f);
-                ApplyStaminaTierColor(oPct, ref lastOpponentStaminaTier, opponentStaminaFillImage);
-                if (firstSeed)
-                {
-                    displayedOpponentStaminaFill = targetOpponentStaminaFill;
-                    ApplyStaminaFillScale(displayedOpponentStaminaFill, ref appliedOpponentStaminaFill, opponentStaminaFillRect);
-                }
+                state.pctText.text = CachedPercentLabels[newPct];
             }
         }
 
-        private static void ApplyStaminaTierColor(int staminaPercent, ref int cachedTier, Image fillImage)
+        private static void ApplyStaminaTierColor(int staminaPercent, ref int cachedTier, Image fillImage, Text pctText)
         {
             int tier = staminaPercent >= StaminaHighThreshold ? 2 : (staminaPercent >= StaminaMidThreshold ? 1 : 0);
-            if (tier == cachedTier || fillImage == null) return;
+            if (tier == cachedTier) return;
             cachedTier = tier;
-            fillImage.color = tier == 2 ? StaminaEmeraldColor : (tier == 1 ? StaminaAmberColor : StaminaCrimsonColor);
+            Color c = tier == 2 ? StaminaEmeraldColor : (tier == 1 ? StaminaAmberColor : StaminaCrimsonColor);
+            if (fillImage != null) fillImage.color = c;
+            if (pctText != null) pctText.color = c;
         }
 
         private static void ApplyStaminaFillScale(float fill01, ref float lastApplied, RectTransform fillRt)
@@ -1027,93 +1517,143 @@ namespace Spike.UI.Meta
         {
             if (!staminaBarsInitialized || dt <= 0f) return;
 
-            AdvanceSingleStaminaBarVisual(
-                dt,
-                targetPlayerStaminaFill,
-                ref displayedPlayerStaminaFill,
-                ref appliedPlayerStaminaFill,
-                ref playerGuardBreakPulseTimer,
-                ref playerPulseVisualDirty,
-                playerStaminaBarRoot,
-                playerStaminaFillRect,
-                playerStaminaTrackImage,
-                playerStaminaOutline);
-
-            AdvanceSingleStaminaBarVisual(
-                dt,
-                targetOpponentStaminaFill,
-                ref displayedOpponentStaminaFill,
-                ref appliedOpponentStaminaFill,
-                ref opponentGuardBreakPulseTimer,
-                ref opponentPulseVisualDirty,
-                opponentStaminaBarRoot,
-                opponentStaminaFillRect,
-                opponentStaminaTrackImage,
-                opponentStaminaOutline);
+            AdvanceSingleStaminaWingVisual(dt, ref playerStaminaWing);
+            AdvanceSingleStaminaWingVisual(dt, ref opponentStaminaWing);
         }
 
-        private static void AdvanceSingleStaminaBarVisual(
-            float dt,
-            float targetFill,
-            ref float displayedFill,
-            ref float appliedFill,
-            ref float pulseTimer,
-            ref bool pulseDirty,
-            RectTransform barRoot,
-            RectTransform fillRt,
-            Image trackImg,
-            Outline outline)
+        private static void AdvanceSingleStaminaWingVisual(float dt, ref StaminaWingState state)
         {
-            if (Mathf.Abs(displayedFill - targetFill) > StaminaFillEpsilon)
+            // 1. Primary Fill: crisp instant-feel drop on damage, smooth glide on recovery
+            if (Mathf.Abs(state.displayedFill - state.targetFill) > StaminaFillEpsilon)
             {
-                float alpha = 1f - Mathf.Exp(-StaminaLerpSpeed * dt);
-                displayedFill = Mathf.Lerp(displayedFill, targetFill, alpha);
-                if (Mathf.Abs(displayedFill - targetFill) <= StaminaFillEpsilon)
+                float speed = state.targetFill < state.displayedFill ? StaminaDamageDropSpeed : StaminaRecoverLerpSpeed;
+                float alpha = 1f - Mathf.Exp(-speed * dt);
+                state.displayedFill = Mathf.Lerp(state.displayedFill, state.targetFill, alpha);
+                if (Mathf.Abs(state.displayedFill - state.targetFill) <= StaminaFillEpsilon)
                 {
-                    displayedFill = targetFill;
+                    state.displayedFill = state.targetFill;
                 }
-                ApplyStaminaFillScale(displayedFill, ref appliedFill, fillRt);
+                ApplyStaminaFillScale(state.displayedFill, ref state.appliedFill, state.fillRect);
             }
 
-            if (pulseTimer > 0f)
+            // 2. Delayed Orange-Red Damage Chip Trail: hold at pre-hit peak, then sweep down to displayedFill
+            if (state.trailFill < state.displayedFill)
             {
-                pulseTimer = Mathf.Max(0f, pulseTimer - dt);
-                if (pulseTimer > 0f)
+                state.trailFill = state.displayedFill;
+                state.chipHoldTimer = 0f;
+                ApplyStaminaFillScale(state.trailFill, ref state.appliedTrailFill, state.trailFillRect);
+            }
+            else if (state.trailFill - state.displayedFill > StaminaFillEpsilon)
+            {
+                if (state.chipHoldTimer > 0f)
                 {
-                    float norm = pulseTimer / GuardBreakPulseDuration;
+                    state.chipHoldTimer = Mathf.Max(0f, state.chipHoldTimer - dt);
+                }
+                else
+                {
+                    float expNext = Mathf.Lerp(state.trailFill, state.displayedFill, 1f - Mathf.Exp(-7.5f * dt));
+                    float linNext = Mathf.MoveTowards(state.trailFill, state.displayedFill, StaminaChipDrainSpeed * dt);
+                    state.trailFill = Mathf.Min(expNext, linNext);
+                    if (state.trailFill - state.displayedFill <= StaminaFillEpsilon)
+                    {
+                        state.trailFill = state.displayedFill;
+                    }
+                    ApplyStaminaFillScale(state.trailFill, ref state.appliedTrailFill, state.trailFillRect);
+                }
+            }
+
+            // 3. Impact White Flash decay over lost segment + subtle rim flash
+            if (state.hitFlashTimer > 0f)
+            {
+                state.hitFlashTimer = Mathf.Max(0f, state.hitFlashTimer - dt);
+                float flashNorm = state.hitFlashTimer / StaminaHitFlashDuration;
+                if (state.hitFlashImage != null)
+                {
+                    if (flashNorm > 0.01f)
+                    {
+                        Color c = StaminaHitFlashBaseColor;
+                        c.a = StaminaHitFlashBaseColor.a * flashNorm;
+                        state.hitFlashImage.color = c;
+                    }
+                    else
+                    {
+                        state.hitFlashImage.enabled = false;
+                    }
+                }
+                if (state.trackOutline != null && state.guardBreakPulseTimer <= 0f)
+                {
+                    state.trackOutline.effectColor = Color.Lerp(StaminaOutlineNormalColor, StaminaOutlineHitFlashColor, flashNorm);
+                }
+            }
+
+            // 4. Proportional Wing Recoil Micro-Shake
+            if (state.recoilTimer > 0f)
+            {
+                state.recoilTimer = Mathf.Max(0f, state.recoilTimer - dt);
+                if (state.recoilTimer > 0f && state.wingRoot != null)
+                {
+                    float decay = state.recoilTimer / StaminaRecoilDuration;
+                    float phase = (1f - Mathf.Clamp01(decay)) * 44f;
+                    float dx = Mathf.Sin(phase) * state.recoilAmplitude * Mathf.Clamp01(decay);
+                    float dy = Mathf.Cos(phase * 1.35f) * (state.recoilAmplitude * 0.45f) * Mathf.Clamp01(decay);
+                    state.wingRoot.anchoredPosition = state.baseAnchoredPos + new Vector2(dx, dy);
+                    state.recoilDirty = true;
+                }
+                else if (state.wingRoot != null)
+                {
+                    state.wingRoot.anchoredPosition = state.baseAnchoredPos;
+                    state.recoilAmplitude = 0f;
+                    state.recoilDirty = false;
+                }
+            }
+            else if (state.recoilDirty && state.wingRoot != null)
+            {
+                state.wingRoot.anchoredPosition = state.baseAnchoredPos;
+                state.recoilAmplitude = 0f;
+                state.recoilDirty = false;
+            }
+
+            // 5. 0% Guard Break Shatter Pulse + Callout Tag Flash
+            if (state.guardBreakPulseTimer > 0f)
+            {
+                state.guardBreakPulseTimer = Mathf.Max(0f, state.guardBreakPulseTimer - dt);
+                if (state.guardBreakPulseTimer > 0f)
+                {
+                    float norm = state.guardBreakPulseTimer / GuardBreakPulseDuration;
                     float flash = Mathf.Abs(Mathf.Sin((1f - norm) * Mathf.PI * 3f)) * norm;
-                    if (barRoot != null)
+                    if (state.barRoot != null)
                     {
-                        barRoot.localScale = new Vector3(1f, 1f + (GuardBreakPulseMaxScaleY - 1f) * flash, 1f);
+                        state.barRoot.localScale = new Vector3(1f, 1f + (GuardBreakPulseMaxScaleY - 1f) * flash, 1f);
                     }
-                    if (trackImg != null)
+                    if (state.trackImage != null)
                     {
-                        trackImg.color = Color.Lerp(StaminaTrackNormalColor, StaminaTrackGuardBreakColor, flash);
+                        state.trackImage.color = Color.Lerp(StaminaTrackNormalColor, StaminaTrackGuardBreakColor, flash);
                     }
-                    if (outline != null)
+                    if (state.trackOutline != null)
                     {
-                        outline.effectColor = Color.Lerp(StaminaOutlineNormalColor, StaminaOutlineGuardBreakColor, flash);
+                        state.trackOutline.effectColor = Color.Lerp(StaminaOutlineNormalColor, StaminaOutlineGuardBreakColor, flash);
                     }
-                    pulseDirty = true;
+                    state.pulseVisualDirty = true;
                 }
-                else if (pulseDirty)
+                else if (state.pulseVisualDirty)
                 {
-                    ResetGuardBreakPulseVisuals(barRoot, trackImg, outline);
-                    pulseDirty = false;
+                    ResetGuardBreakPulseVisuals(ref state);
+                    state.pulseVisualDirty = false;
                 }
             }
-            else if (pulseDirty)
+            else if (state.pulseVisualDirty)
             {
-                ResetGuardBreakPulseVisuals(barRoot, trackImg, outline);
-                pulseDirty = false;
+                ResetGuardBreakPulseVisuals(ref state);
+                state.pulseVisualDirty = false;
             }
         }
 
-        private static void ResetGuardBreakPulseVisuals(RectTransform barRoot, Image trackImg, Outline outline)
+        private static void ResetGuardBreakPulseVisuals(ref StaminaWingState state)
         {
-            if (barRoot != null) barRoot.localScale = Vector3.one;
-            if (trackImg != null) trackImg.color = StaminaTrackNormalColor;
-            if (outline != null) outline.effectColor = StaminaOutlineNormalColor;
+            if (state.barRoot != null) state.barRoot.localScale = Vector3.one;
+            if (state.trackImage != null) state.trackImage.color = StaminaTrackNormalColor;
+            if (state.trackOutline != null) state.trackOutline.effectColor = StaminaOutlineNormalColor;
+            UpdateStaminaWingTagText(ref state);
         }
 
         private void SyncUtilityAndPauseVisuals(bool force)
@@ -1188,7 +1728,7 @@ namespace Spike.UI.Meta
             if (cachedPauseRestartLabel != null)
             {
                 cachedPauseRestartLabel.text = lockRestartForPvp
-                    ? SpikeLocalization.Tr("🔒  KHÓA CHƠI LẠI (PvP)", LockedPvpRestartLabel)
+                    ? SpikeLocalization.Tr("KHÓA CHƠI LẠI (PvP)", LockedPvpRestartLabel)
                     : SpikeLocalization.Tr("↻  CHƠI LẠI", DefaultPauseRestartLabel);
                 cachedPauseRestartLabel.color = lockRestartForPvp
                     ? SpikeMetaVisualFactory.TextMuted
@@ -1207,6 +1747,8 @@ namespace Spike.UI.Meta
                 bool bgmMuted = mgr.PublicIsBgmMuted;
                 bool sfxMuted = mgr.PublicIsSfxMuted;
 
+                SpikeSharedModalsPresenter.NormalizeAudioSliderHandle(pauseBgmSlider);
+                SpikeSharedModalsPresenter.NormalizeAudioSliderHandle(pauseSfxSlider);
                 if (pauseBgmSlider != null) pauseBgmSlider.SetValueWithoutNotify(bgmVol);
                 if (pauseSfxSlider != null) pauseSfxSlider.SetValueWithoutNotify(sfxVol);
                 if (pauseBgmPctText != null) pauseBgmPctText.text = $"{Mathf.RoundToInt((bgmMuted ? 0f : bgmVol) * 100f)}%";
@@ -1215,13 +1757,13 @@ namespace Spike.UI.Meta
                 if (pauseSfxFill != null) pauseSfxFill.color = sfxMuted ? SpikeMetaVisualFactory.TextMuted : SpikeMetaVisualFactory.Gold;
                 if (pauseBgmMuteLabel != null)
                 {
-                    pauseBgmMuteLabel.text = bgmMuted ? "OFF" : "ON";
-                    pauseBgmMuteLabel.color = bgmMuted ? SpikeMetaVisualFactory.Crimson : SpikeMetaVisualFactory.Emerald;
+                    pauseBgmMuteLabel.text = bgmMuted ? SpikeLocalization.Tr("TẮT", "OFF") : SpikeLocalization.Tr("BẬT", "ON");
+                    pauseBgmMuteLabel.color = bgmMuted ? ReadableRivalCrimson : SpikeMetaVisualFactory.Emerald;
                 }
                 if (pauseSfxMuteLabel != null)
                 {
-                    pauseSfxMuteLabel.text = sfxMuted ? "OFF" : "ON";
-                    pauseSfxMuteLabel.color = sfxMuted ? SpikeMetaVisualFactory.Crimson : SpikeMetaVisualFactory.Emerald;
+                    pauseSfxMuteLabel.text = sfxMuted ? SpikeLocalization.Tr("TẮT", "OFF") : SpikeLocalization.Tr("BẬT", "ON");
+                    pauseSfxMuteLabel.color = sfxMuted ? ReadableRivalCrimson : SpikeMetaVisualFactory.Emerald;
                 }
             }
             finally
@@ -1486,10 +2028,16 @@ namespace Spike.UI.Meta
 
         private void RefreshLocalizedPauseAndResultButtons()
         {
-            SetButtonChildLabel(pauseResumeBtn, SpikeLocalization.Tr("▶  TIẾP TỤC", "▶  RESUME"));
+            if (pauseBtnLabel != null)
+            {
+                pauseBtnLabel.fontSize = 26;
+                pauseBtnLabel.text = wasPausedLastFrame ? ">" : "II";
+            }
+            SetButtonChildLabel(exhibitionReplayBtn, SpikeLocalization.Tr("CHƠI LẠI", "REMATCH"));
+            SetButtonChildLabel(pauseResumeBtn, SpikeLocalization.Tr("TIẾP TỤC", "RESUME"));
             SetButtonChildLabel(pauseGuideBtn, SpikeLocalization.Tr("?  HƯỚNG DẪN", "?  CONTROLS"));
-            SetButtonChildLabel(pauseCustomHudBtn, SpikeLocalization.Tr("⚙  TÙY CHỈNH NÚT", "⚙  CUSTOM HUD"));
-            SetButtonChildLabel(pauseMainMenuBtn, SpikeLocalization.Tr("⌂  TRANG CHỦ", "⌂  MAIN MENU"));
+            SetButtonChildLabel(pauseCustomHudBtn, SpikeLocalization.Tr("TÙY CHỈNH NÚT", "CUSTOM HUD"));
+            SetButtonChildLabel(pauseMainMenuBtn, SpikeLocalization.Tr("TRANG CHỦ", "MAIN MENU"));
 
             SetButtonChildLabel(pveVictoryMenuBtn, SpikeLocalization.Tr("TRANG CHỦ", "MAIN MENU"));
             SetButtonChildLabel(pveVictoryRetryBtn, SpikeLocalization.Tr("CHƠI LẠI", "RETRY"));
@@ -1806,7 +2354,7 @@ namespace Spike.UI.Meta
             }
             if (pauseBtnLabel != null)
             {
-                pauseBtnLabel.text = "❚❚";
+                pauseBtnLabel.text = "II";
             }
         }
 
@@ -1945,6 +2493,7 @@ namespace Spike.UI.Meta
                 return;
             }
 
+            Network.FirebaseMatchLogReporter.NotifyActiveMatchTerminated("restart");
             SpikeSimulationManager mgr = ResolveManager();
             if (mgr != null)
             {
@@ -2003,6 +2552,20 @@ namespace Spike.UI.Meta
             }
         }
 
+        private static string GetLocalizedForfeitDialogTitle() =>
+            SpikeLocalization.Tr("BỎ CUỘC TRẬN ĐẤU?", PvpForfeitDialogTitle);
+
+        private static string GetLocalizedForfeitBodyText() =>
+            SpikeLocalization.Tr(
+                "Rời trận lúc này sẽ mất toàn bộ Kim Cương đã đặt cược.",
+                "Leaving now forfeits your staked Diamonds.");
+
+        private static string GetLocalizedForfeitStayLabel() =>
+            SpikeLocalization.Tr("Ở LẠI", PvpForfeitStayLabel);
+
+        private static string GetLocalizedForfeitConfirmLabel() =>
+            SpikeLocalization.Tr("BỎ CUỘC & RỜI", PvpForfeitConfirmLabel);
+
         private void PromptPvpForfeitBeforeLeaving()
         {
             SpikeSharedModalsPresenter shared = SpikeSharedModalsPresenter.Instance;
@@ -2011,13 +2574,13 @@ namespace Spike.UI.Meta
                 if (shared.ConfirmCancelBtn != null)
                 {
                     Text cancelLbl = shared.ConfirmCancelBtn.GetComponentInChildren<Text>(true);
-                    if (cancelLbl != null) cancelLbl.text = PvpForfeitStayLabel;
+                    if (cancelLbl != null) cancelLbl.text = GetLocalizedForfeitStayLabel();
                 }
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Error);
                 shared.ShowConfirmModal(
-                    PvpForfeitDialogTitle,
-                    PvpForfeitWarningMessage,
-                    PvpForfeitConfirmLabel,
+                    GetLocalizedForfeitDialogTitle(),
+                    GetLocalizedForfeitBodyText(),
+                    GetLocalizedForfeitConfirmLabel(),
                     ExecuteExitToMainMenuImmediate);
                 return;
             }
@@ -2029,10 +2592,18 @@ namespace Spike.UI.Meta
                 return;
             }
 
+            Transform cardTf = pvpForfeitConfirmRoot.Find("ForfeitConfirmCard");
+            if (cardTf != null)
+            {
+                Transform titleTf = cardTf.Find("Title");
+                if (titleTf != null && titleTf.TryGetComponent(out Text tTxt)) tTxt.text = GetLocalizedForfeitDialogTitle();
+            }
             if (pvpForfeitBodyText != null)
             {
-                pvpForfeitBodyText.text = PvpForfeitWarningMessage;
+                pvpForfeitBodyText.text = GetLocalizedForfeitBodyText();
             }
+            SetButtonChildLabel(pvpForfeitStayBtn, GetLocalizedForfeitStayLabel());
+            SetButtonChildLabel(pvpForfeitConfirmBtn, GetLocalizedForfeitConfirmLabel());
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Error);
             pvpForfeitConfirmRoot.SetAsLastSibling();
             pvpForfeitConfirmRoot.gameObject.SetActive(true);
@@ -2079,10 +2650,10 @@ namespace Spike.UI.Meta
             Text titleTxt = SpikeMetaVisualFactory.CreateText(
                 "Title",
                 card.transform,
-                PvpForfeitDialogTitle,
+                GetLocalizedForfeitDialogTitle(),
                 34,
                 FontStyle.Bold,
-                SpikeMetaVisualFactory.Crimson,
+                ReadableRivalCrimson,
                 TextAnchor.MiddleCenter,
                 exactSize: true);
             titleTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -2093,8 +2664,8 @@ namespace Spike.UI.Meta
             pvpForfeitBodyText = SpikeMetaVisualFactory.CreateText(
                 "Body",
                 card.transform,
-                PvpForfeitWarningMessage,
-                25,
+                GetLocalizedForfeitBodyText(),
+                24,
                 FontStyle.Bold,
                 SpikeMetaVisualFactory.TextPrimary,
                 TextAnchor.MiddleCenter,
@@ -2109,40 +2680,89 @@ namespace Spike.UI.Meta
             pvpForfeitStayBtn = SpikeMetaVisualFactory.CreateStyledButton(
                 "Btn_StayInMatch",
                 card.transform,
-                PvpForfeitStayLabel,
+                GetLocalizedForfeitStayLabel(),
                 SpikeMetaVisualFactory.PanelCharcoalDeep,
                 SpikeMetaVisualFactory.HairlineStrong,
                 SpikeMetaVisualFactory.TextPrimary,
-                26,
+                24,
                 out Image stayBg,
                 out _,
-                out _);
+                out Text stayLbl);
             stayBg.rectTransform.anchorMin = new Vector2(0f, 0f);
             stayBg.rectTransform.anchorMax = new Vector2(0f, 0f);
             stayBg.rectTransform.pivot = new Vector2(0f, 0f);
             stayBg.rectTransform.anchoredPosition = new Vector2(32f, 26f);
-            stayBg.rectTransform.sizeDelta = new Vector2(268f, 68f);
+            stayBg.rectTransform.sizeDelta = new Vector2(284f, 68f);
+            ConfigureButtonLabelBestFit(stayLbl, 16, 24);
             pvpForfeitStayBtn.onClick.AddListener(OnClickCancelPvpForfeit);
 
             pvpForfeitConfirmBtn = SpikeMetaVisualFactory.CreateStyledButton(
                 "Btn_ConfirmForfeitLeave",
                 card.transform,
-                PvpForfeitConfirmLabel,
+                GetLocalizedForfeitConfirmLabel(),
                 SpikeMetaVisualFactory.Crimson,
-                SpikeMetaVisualFactory.Crimson,
+                ReadableRivalCrimson,
                 SpikeMetaVisualFactory.TextPrimary,
-                26,
+                24,
                 out Image leaveBg,
                 out _,
-                out _);
+                out Text leaveLbl);
             leaveBg.rectTransform.anchorMin = new Vector2(1f, 0f);
             leaveBg.rectTransform.anchorMax = new Vector2(1f, 0f);
             leaveBg.rectTransform.pivot = new Vector2(1f, 0f);
             leaveBg.rectTransform.anchoredPosition = new Vector2(-32f, 26f);
-            leaveBg.rectTransform.sizeDelta = new Vector2(292f, 68f);
+            leaveBg.rectTransform.sizeDelta = new Vector2(316f, 68f);
+            ConfigureButtonLabelBestFit(leaveLbl, 16, 24);
             pvpForfeitConfirmBtn.onClick.AddListener(OnClickConfirmPvpForfeitAndLeave);
 
             pvpForfeitConfirmRoot.gameObject.SetActive(false);
+        }
+
+        private static void ConfigureButtonLabelBestFit(Text lbl, int minSize, int maxSize)
+        {
+            if (lbl == null) return;
+            lbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+            lbl.verticalOverflow = VerticalWrapMode.Truncate;
+            lbl.resizeTextForBestFit = true;
+            lbl.resizeTextMinSize = minSize;
+            lbl.resizeTextMaxSize = maxSize;
+            SpikeMetaVisualFactory.StretchFull(lbl.rectTransform, 14f);
+        }
+
+        private static void NormalizeResultButtonTriplet(Button leftBtn, Button midBtn, Button rightBtn)
+        {
+            if (leftBtn == null || midBtn == null || rightBtn == null) return;
+            RectTransform cardRt = leftBtn.transform.parent as RectTransform;
+            if (cardRt == null) return;
+
+            float cardW = cardRt.rect.width > 20f ? cardRt.rect.width : cardRt.sizeDelta.x;
+            if (cardW <= 200f) return;
+
+            const float sideMargin = 44f;
+            const float gap = 22f;
+            float btnW = Mathf.Floor((cardW - sideMargin * 2f - gap * 2f) / 3f);
+
+            Button[] btns = { leftBtn, midBtn, rightBtn };
+            for (int i = 0; i < 3; i++)
+            {
+                RectTransform rt = btns[i].GetComponent<RectTransform>();
+                if (rt == null) continue;
+                float btnH = rt.rect.height > 10f ? rt.rect.height : (rt.sizeDelta.y > 10f ? rt.sizeDelta.y : 72f);
+                float bottomY = rt.anchorMin.y < 0.1f && rt.anchorMax.y < 0.1f
+                    ? Mathf.Max(22f, rt.anchoredPosition.y - rt.pivot.y * btnH)
+                    : 28f;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.zero;
+                rt.pivot = Vector2.zero;
+                rt.sizeDelta = new Vector2(btnW, btnH);
+                rt.anchoredPosition = new Vector2(sideMargin + i * (btnW + gap), bottomY);
+
+                Text lbl = btns[i].GetComponentInChildren<Text>(true);
+                if (lbl != null)
+                {
+                    ConfigureButtonLabelBestFit(lbl, 17, Mathf.Clamp(lbl.fontSize, 22, 26));
+                }
+            }
         }
 
         // =====================================================================
@@ -2266,6 +2886,7 @@ namespace Spike.UI.Meta
                     : SpikeLocalization.Tr("BẢN ĐỒ CHIẾN DỊCH", "CAMPAIGN MAP");
             }
 
+            NormalizeResultButtonTriplet(pveVictoryMenuBtn, pveVictoryRetryBtn, pveVictoryNextBtn);
             pveVictoryRoot.SetAsLastSibling();
             pveVictoryRoot.gameObject.SetActive(true);
             pveVictoryAnimator?.PlayEntrance();
@@ -2378,9 +2999,75 @@ namespace Spike.UI.Meta
                 pveDefeatScoreText.text = $"{SpikeMetaSession.PlayerName}   <color=#E45858>{res.playerScore}  :  {res.opponentScore}</color>   {SpikeMetaSession.OpponentName}";
             }
             pveDefeatStars.SetStars(0);
+            EnsureDefeatModalVisualPolish();
+            NormalizeResultButtonTriplet(pveDefeatMenuBtn, pveDefeatUpgradeBtn, pveDefeatRetryBtn);
             pveDefeatRoot.SetAsLastSibling();
             pveDefeatRoot.gameObject.SetActive(true);
             pveDefeatAnimator?.PlayEntrance();
+        }
+
+        private void EnsureDefeatModalVisualPolish()
+        {
+            if (pveDefeatRoot == null) return;
+            Transform cardTf = pveDefeatRoot.Find("DefeatCard");
+            RectTransform cardRt = cardTf as RectTransform;
+            if (cardRt == null) return;
+
+            // Raise DEFEAT title contrast from #CE4E3E (3.94:1) to #F06A5B (>= 5.3:1)
+            Text[] texts = cardRt.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                string clean = (texts[i].text ?? string.Empty).Trim();
+                if (string.Equals(clean, "DEFEAT", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(clean, "THẤT BẠI", StringComparison.OrdinalIgnoreCase))
+                {
+                    texts[i].color = ReadableRivalCrimson;
+                }
+            }
+
+            // Fill empty middle space in DefeatCard with a clean tactical coach recovery plaque (UI-024)
+            Transform tipTf = cardRt.Find("CoachTacticalTipBox");
+            Text tipTxt;
+            if (tipTf == null)
+            {
+                Image box = SpikeMetaVisualFactory.CreateFramedPanel(
+                    "CoachTacticalTipBox",
+                    cardRt,
+                    new Color(0.055f, 0.067f, 0.086f, 0.90f),
+                    SpikeMetaVisualFactory.HairlineGoldSubtle,
+                    out _,
+                    raycastTarget: false);
+                box.rectTransform.anchorMin = new Vector2(0.06f, 0.25f);
+                box.rectTransform.anchorMax = new Vector2(0.94f, 0.45f);
+                box.rectTransform.offsetMin = Vector2.zero;
+                box.rectTransform.offsetMax = Vector2.zero;
+
+                tipTxt = SpikeMetaVisualFactory.CreateText(
+                    "TipText",
+                    box.transform,
+                    string.Empty,
+                    21,
+                    FontStyle.Bold,
+                    SpikeMetaVisualFactory.TextSecondary,
+                    TextAnchor.MiddleCenter,
+                    wrap: true,
+                    exactSize: true);
+                tipTxt.resizeTextForBestFit = true;
+                tipTxt.resizeTextMinSize = 16;
+                tipTxt.resizeTextMaxSize = 21;
+                SpikeMetaVisualFactory.StretchFull(tipTxt.rectTransform, 14f);
+            }
+            else
+            {
+                tipTxt = tipTf.GetComponentInChildren<Text>(true);
+            }
+
+            if (tipTxt != null)
+            {
+                tipTxt.text = SpikeLocalization.Tr(
+                    "<color=#F0B64C>GỢI Ý HLV:</color> Nâng cấp <color=#FCFAF5>ATK / JMP</color> hoặc dùng <color=#63D297>SLIDE</color> khi thể lực thấp để tránh vỡ bóng.",
+                    "<color=#F0B64C>COACH TIP:</color> Upgrade <color=#FCFAF5>ATK / JMP</color> or use <color=#63D297>SLIDE</color> at low stamina to prevent shanks.");
+            }
         }
 
         private void BindAndShowPvPSettlement(PvPSettlementResult pvp)
@@ -2390,7 +3077,7 @@ namespace Spike.UI.Meta
             bool isEn = SpikeLocalization.IsEnglish;
             string diaUnit = isEn ? "DIAMONDS" : "KIM CƯƠNG";
             bool won = pvp.playerWon;
-            Color accent = won ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Crimson;
+            Color accent = won ? SpikeMetaVisualFactory.Emerald : ReadableRivalCrimson;
 
             if (pvpTopStripe != null) pvpTopStripe.color = accent;
             if (pvpTitleText != null)
@@ -2404,25 +3091,43 @@ namespace Spike.UI.Meta
             {
                 pvpScoreText.text = $"{SpikeMetaSession.PlayerName}   <color=#F6F3EC>{pvp.playerScore}  :  {pvp.opponentScore}</color>   {SpikeMetaSession.OpponentName}";
             }
-            if (pvpStakeValueText != null) pvpStakeValueText.text = $"{pvp.stakeDiamonds} {diaUnit}";
-            if (pvpPotValueText != null) pvpPotValueText.text = $"{pvp.stakeDiamonds * 2} {diaUnit}";
+            if (pvpStakeValueText != null) pvpStakeValueText.text = $"{pvp.stakeDiamonds:N0} {diaUnit}";
+            if (pvpPotValueText != null) pvpPotValueText.text = $"{(pvp.stakeDiamonds * 2):N0} {diaUnit}";
             if (pvpNetLabelText != null) pvpNetLabelText.text = won ? SpikeLocalization.Tr("LÃI RÒNG", "NET GAIN") : SpikeLocalization.Tr("THUA CƯỢC", "NET LOSS");
             if (pvpNetValueText != null)
             {
-                pvpNetValueText.text = won ? $"+{pvp.stakeDiamonds} {diaUnit}" : $"-{pvp.stakeDiamonds} {diaUnit}";
+                pvpNetValueText.text = won ? $"+{pvp.stakeDiamonds:N0} {diaUnit}" : $"-{pvp.stakeDiamonds:N0} {diaUnit}";
                 pvpNetValueText.color = accent;
             }
-            if (pvpBalanceValueText != null) pvpBalanceValueText.text = $"{pvp.remainingDiamonds} {diaUnit}";
+            if (pvpBalanceValueText != null) pvpBalanceValueText.text = $"{pvp.remainingDiamonds:N0} {diaUnit}";
 
             bool canAfford = pvp.remainingDiamonds >= pvp.stakeDiamonds;
             if (pvpRematchBtn != null) pvpRematchBtn.interactable = canAfford;
             if (pvpRematchLabel != null)
             {
-                pvpRematchLabel.text = canAfford
-                    ? (isEn ? $"REMATCH ({pvp.stakeDiamonds} ◆)" : $"TÁI ĐẤU ({pvp.stakeDiamonds} ◆)")
-                    : (isEn ? $"NEED {pvp.stakeDiamonds} ◆" : $"CẦN {pvp.stakeDiamonds} ◆");
+                if (canAfford)
+                {
+                    SpikeMetaVisualFactory.BindTextWithInlineDiamond(
+                        pvpRematchLabel,
+                        isEn ? $"REMATCH ({pvp.stakeDiamonds:N0}" : $"TÁI ĐẤU ({pvp.stakeDiamonds:N0}",
+                        ")",
+                        iconSizePx: 24f,
+                        gapPx: 5f,
+                        showDiamond: true);
+                }
+                else
+                {
+                    SpikeMetaVisualFactory.BindTextWithInlineDiamond(
+                        pvpRematchLabel,
+                        isEn ? $"NEED {pvp.stakeDiamonds:N0}" : $"CẦN {pvp.stakeDiamonds:N0}",
+                        string.Empty,
+                        iconSizePx: 24f,
+                        gapPx: 5f,
+                        showDiamond: true);
+                }
             }
 
+            NormalizeResultButtonTriplet(pvpMenuBtn, pvpLobbyBtn, pvpRematchBtn);
             pvpSettlementRoot.SetAsLastSibling();
             pvpSettlementRoot.gameObject.SetActive(true);
             pvpSettlementAnimator?.PlayEntrance();
@@ -2488,6 +3193,7 @@ namespace Spike.UI.Meta
 
         public void OnClickResultNextStage()
         {
+            Network.FirebaseMatchLogReporter.NotifyActiveMatchTerminated("completed");
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
             SpikeMetaDataService svc = SpikeMetaDataService.Instance;
             StageBaseData next = svc.BaseData.GetNextStage(activeCompletedStageId ?? SpikeMetaSession.StageId);
@@ -2498,14 +3204,9 @@ namespace Spike.UI.Meta
             }
 
             SpikeSimulationManager mgr = ResolveManager();
-            string desiredScene = SpikeMetaSession.ResolveLoadableCourtSceneName(SpikeMetaSession.ActiveCourtSceneName);
-            string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-            bool shouldLoadCourtScene =
-                !string.Equals(desiredScene, currentScene, StringComparison.OrdinalIgnoreCase) ||
-                SpikeMetaSession.IsActiveStageTutorial ||
-                SpikeMetaSession.IsTutorialStageSceneName(currentScene);
 
-            if (shouldLoadCourtScene || mgr == null)
+            // Tutorial stages (1 -> 2 -> 3) transition fast without full Pre-Match OpponentReveal / VersusIntro
+            if (next.isTutorialStage || SpikeSceneSlideTransition.ShouldUseImmediateFastPath())
             {
                 if (mgr != null) mgr.ExitMetaMatchResultFreeze();
                 HideAllMatchResultPanels();
@@ -2513,15 +3214,27 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            SpikeSceneSlideTransition.PlayShutterWipe(LoadingCourtCaption, true, () =>
+            // Regular PvE stages (e.g. Stage 3 -> Stage 4, Stage 4 -> Stage 5, ...):
+            // Run full shared Pre-Match Presentation (Opaque Black Twin-Frame OpponentReveal -> VersusIntro -> Loading -> Slide Shutter)
+            if (mgr != null)
             {
-                HideAllMatchResultPanels();
-                mgr.RestartActiveMetaMatchInPlace();
-            });
+                mgr.StopInteractiveTutorial(restoreNormalMatch: false);
+            }
+            HideAllMatchResultPanels();
+
+            SpikePreMatchPresentationCoordinator coordinator = SpikePreMatchPresentationCoordinator.EnsureInstance();
+            coordinator.RecordMatchValidated();
+            PreMatchLockedContext lockedCtx = SpikePreMatchPresentationCoordinator.BuildLockedPvEContext(svc, next);
+            if (!coordinator.BeginPvESequence(lockedCtx, svc.BaseData))
+            {
+                if (mgr != null) mgr.ExitMetaMatchResultFreeze();
+                SpikeMetaSession.LoadGameplayScene();
+            }
         }
 
         private void ReturnFromResultToPanel(MetaReturnPanel panel)
         {
+            Network.FirebaseMatchLogReporter.NotifyActiveMatchTerminated("completed");
             SpikeSimulationManager mgr = ResolveManager();
             if (mgr != null) mgr.ExitMetaMatchResultFreeze();
             string inspectId = SpikeMetaSession.PlayerCharacterId;

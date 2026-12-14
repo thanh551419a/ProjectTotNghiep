@@ -938,6 +938,29 @@ public static class P05MetaProgressionAcceptanceTests
             verifyReload.PlayerData.gold == 25 && verifyReload.PlayerData.upgradeExp == 30,
             ref pass, ref fail);
 
+        // Verify distinct per-attribute asymmetric pricing (ATK high Gold/low EXP vs JMP low Gold/high EXP)
+        var costCfg = svc.BaseData.upgradeCostConfig ?? new UpgradeCostConfig();
+        costCfg.ComputeSingleStepCost(StatAttributeKind.Attack, 100, 2, out int atkG, out int atkE);
+        costCfg.ComputeSingleStepCost(StatAttributeKind.Defense, 100, 2, out int defG, out int defE);
+        costCfg.ComputeSingleStepCost(StatAttributeKind.Speed, 100, 2, out int spdG, out int spdE);
+        costCfg.ComputeSingleStepCost(StatAttributeKind.Jump, 100, 2, out int jmpG, out int jmpE);
+        Check($"M04: Per-attribute asymmetric pricing distinct across ATK({atkG}G/{atkE}E), DEF({defG}G/{defE}E), SPD({spdG}G/{spdE}E), JMP({jmpG}G/{jmpE}E)",
+            atkG > defG && defG > spdG && spdG > jmpG &&
+            jmpE > spdE && spdE > defE && defE > atkE,
+            ref pass, ref fail);
+
+        // Verify post-upgrade stat downgrade (-1 step frees +10 pool at 0 cost, and blocks lowering below base+BT floor)
+        bool downgradeOk = svc.TryCommitUpgrade(charId, -1, 0, 0, 0, out UpgradePreviewResult downSummary);
+        bool blockedBelowFloor = !svc.PreviewUpgrade(charId, -1, 0, 0, 0).canCommit &&
+                                 !svc.TryCommitUpgrade(charId, -1, 0, 0, 0);
+        Check("M04: Post-upgrade downgrade (-1 step) frees +10 pool for 0 Gold/0 EXP and blocks lowering below base+BT floor",
+            downgradeOk && downSummary.goldCost == 0 && downSummary.upgradeExpCost == 0 &&
+            owned.attack == origAtk && owned.defense == origDef + 10 &&
+            owned.SpentUpgradePoints == origSpent + 10 &&
+            svc.PlayerData.gold == 25 && svc.PlayerData.upgradeExp == 30 &&
+            blockedBelowFloor,
+            ref pass, ref fail);
+
         CheckM04_PoolExhaustionAndTierCaps(tempDir, ref pass, ref fail);
     }
 

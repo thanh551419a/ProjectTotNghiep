@@ -140,6 +140,7 @@ namespace Spike.UI.Meta
             if (scrollContentRect != null)
             {
                 scrollContentRect.sizeDelta = new Vector2(0f, rowCount * CardRowPitch + 16f);
+                EnsureRosterScrollIndicator(scrollContentRect, rowCount > 2);
             }
 
             for (int i = 0; i < ownedCards.Length; i++)
@@ -154,6 +155,9 @@ namespace Spike.UI.Meta
                 }
 
                 card.button.gameObject.SetActive(true);
+                EnsureCardVisualOverlays(ref card);
+                ownedCards[i] = card;
+
                 CharacterBaseData cb = displayedOwnedList[i];
                 OwnedCharacterData owned = svc.GetOwnedCharacter(cb.id);
                 bool isEq = string.Equals(cb.id, equippedId, StringComparison.Ordinal);
@@ -162,19 +166,16 @@ namespace Spike.UI.Meta
 
                 if (card.background != null)
                 {
-                    card.background.sprite = isEq
-                        ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
-                        : SpikeMetaVisualFactory.GetFiniAbsCardSprite();
+                    card.background.sprite = SpikeMetaVisualFactory.GetFiniAbsCardSprite();
                     card.background.type = Image.Type.Sliced;
                     card.background.color = Color.white;
                 }
                 if (card.border != null)
                 {
-                    card.border.color = new Color(
-                        cardProfile.rarityColor.r,
-                        cardProfile.rarityColor.g,
-                        cardProfile.rarityColor.b,
-                        isEq ? 0.65f : 0.28f);
+                    Color rim = isEq ? SpikeMetaVisualFactory.GoldBright : cardProfile.rarityColor;
+                    SpikeMetaVisualFactory.ApplyHollowCardBorder(
+                        card.border,
+                        new Color(rim.r, rim.g, rim.b, isEq ? 0.96f : 0.42f));
                 }
                 if (card.rarityBadge.background != null)
                 {
@@ -184,6 +185,8 @@ namespace Spike.UI.Meta
                 {
                     card.poseThumb.sprite = cardProfile.portraitSprite;
                     card.poseThumb.color = cardProfile.spriteAtmosphereTint;
+                    card.poseThumb.rectTransform.anchorMin = new Vector2(0.11f, 0.28f);
+                    card.poseThumb.rectTransform.anchorMax = new Vector2(0.89f, 0.84f);
                     SpikeMetaVisualFactory.EnsureBacklitPortraitAura(
                         card.poseThumb,
                         cardProfile.spotlightAuraColor,
@@ -201,19 +204,19 @@ namespace Spike.UI.Meta
                         : $"{cardProfile.classCode} {cardProfile.jerseyTag}";
                     bool isD = !string.IsNullOrEmpty(cb.rarity) && cb.rarity.StartsWith("D", StringComparison.OrdinalIgnoreCase);
                     card.positionTagText.color = isEq
-                        ? SpikeMetaVisualFactory.Gold
-                        : (isD ? new Color32(156, 163, 174, 255) : SpikeMetaVisualFactory.TextPrimary);
+                        ? SpikeMetaVisualFactory.GoldBright
+                        : (isD ? new Color32(186, 193, 204, 255) : SpikeMetaVisualFactory.TextPrimary);
                 }
 
+                int lv = owned != null ? owned.level : 1;
+                int ovr = owned != null ? owned.Overall : cb.BaseOverall;
                 if (card.subTagText != null && card.subTagText.gameObject.activeSelf)
                 {
-                    int lv = owned != null ? owned.level : 1;
                     card.subTagText.text = $"{cardProfile.classCode} · LV.{lv:00}";
                 }
                 if (card.ovrText != null && card.ovrText.gameObject.activeSelf)
                 {
-                    int ovr = owned != null ? owned.Overall : cb.BaseOverall;
-                    card.ovrText.text = $"OVR {ovr}";
+                    card.ovrText.text = $"LV.{lv:00}  ·  <color=#F0B64C>OVR {ovr}</color>";
                 }
 
                 if (card.nameText != null)
@@ -221,6 +224,172 @@ namespace Spike.UI.Meta
                     card.nameText.text = cb.name;
                     card.nameText.color = isEq ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
                 }
+            }
+        }
+
+        private static void EnsureCardVisualOverlays(ref RosterDeckCardRefs card)
+        {
+            Transform host = card.background != null ? card.background.transform : card.button.transform;
+            if (host == null) return;
+
+            if (card.border == null)
+            {
+                Transform existingBorder = host.Find("HollowCardBorder");
+                if (existingBorder != null)
+                {
+                    card.border = existingBorder.GetComponent<Image>();
+                }
+                else
+                {
+                    card.border = SpikeMetaVisualFactory.CreateImage(
+                        "HollowCardBorder",
+                        host,
+                        SpikeMetaVisualFactory.GetHairlineBorderSprite(),
+                        Color.white,
+                        raycastTarget: false);
+                    card.border.type = Image.Type.Sliced;
+                    SpikeMetaVisualFactory.StretchFull(card.border.rectTransform);
+                }
+            }
+
+            if (card.rarityBadge.background == null)
+            {
+                Transform existingRar = host.Find("CardRarityBadge");
+                if (existingRar != null)
+                {
+                    card.rarityBadge = new SerializedRarityBadge
+                    {
+                        background = existingRar.GetComponent<Image>(),
+                        border = existingRar.Find("Border") != null ? existingRar.Find("Border").GetComponent<Image>() : null,
+                        label = existingRar.GetComponentInChildren<Text>(true)
+                    };
+                }
+                else
+                {
+                    var w = new RarityBadgeWidget(host, "CardRarityBadge", new Vector2(44f, 44f), 22);
+                    RectTransform badgeRt = w.Background.rectTransform;
+                    badgeRt.anchorMin = new Vector2(0f, 1f);
+                    badgeRt.anchorMax = new Vector2(0f, 1f);
+                    badgeRt.pivot = new Vector2(0f, 1f);
+                    badgeRt.anchoredPosition = new Vector2(14f, -14f);
+                    card.rarityBadge = new SerializedRarityBadge
+                    {
+                        background = w.Background,
+                        border = w.Border,
+                        label = w.Label
+                    };
+                }
+            }
+
+            if (card.positionTagText != null)
+            {
+                RectTransform posRt = card.positionTagText.rectTransform;
+                posRt.anchorMin = new Vector2(0f, 0.78f);
+                posRt.anchorMax = new Vector2(0.68f, 1f);
+                posRt.offsetMin = new Vector2(66f, 0f);
+                posRt.offsetMax = new Vector2(0f, -16f);
+                card.positionTagText.resizeTextForBestFit = true;
+                card.positionTagText.resizeTextMinSize = 17;
+                card.positionTagText.resizeTextMaxSize = 26;
+            }
+
+            if (card.ovrText == null)
+            {
+                Transform existingPill = host.Find("OvrMetaStrip");
+                if (existingPill != null)
+                {
+                    card.ovrText = existingPill.GetComponentInChildren<Text>(true);
+                }
+                else
+                {
+                    Image strip = SpikeMetaVisualFactory.CreateImage(
+                        "OvrMetaStrip",
+                        host,
+                        SpikeMetaVisualFactory.GetRoundedFillSprite(),
+                        new Color(0.045f, 0.055f, 0.072f, 0.90f),
+                        raycastTarget: false);
+                    strip.type = Image.Type.Sliced;
+                    strip.rectTransform.anchorMin = new Vector2(0.06f, 0.21f);
+                    strip.rectTransform.anchorMax = new Vector2(0.94f, 0.305f);
+                    strip.rectTransform.offsetMin = Vector2.zero;
+                    strip.rectTransform.offsetMax = Vector2.zero;
+
+                    Text ovrTxt = SpikeMetaVisualFactory.CreateText(
+                        "OvrLabel",
+                        strip.transform,
+                        "LV.01 · OVR 120",
+                        19,
+                        FontStyle.Bold,
+                        SpikeMetaVisualFactory.TextSecondary,
+                        TextAnchor.MiddleCenter,
+                        exactSize: true);
+                    ovrTxt.resizeTextForBestFit = true;
+                    ovrTxt.resizeTextMinSize = 14;
+                    ovrTxt.resizeTextMaxSize = 19;
+                    SpikeMetaVisualFactory.StretchFull(ovrTxt.rectTransform, 4f);
+                    card.ovrText = ovrTxt;
+                }
+            }
+
+            if (card.border != null)
+            {
+                card.border.transform.SetAsLastSibling();
+            }
+        }
+
+        private static void EnsureRosterScrollIndicator(RectTransform contentRt, bool needsScroll)
+        {
+            if (contentRt == null) return;
+            ScrollRect sr = contentRt.GetComponentInParent<ScrollRect>();
+            if (sr == null) return;
+
+            Scrollbar bar = sr.verticalScrollbar;
+            if (bar == null)
+            {
+                Transform existing = sr.transform.Find("NightTicketVerticalScrollbar");
+                if (existing != null)
+                {
+                    bar = existing.GetComponent<Scrollbar>();
+                }
+                else
+                {
+                    Image track = SpikeMetaVisualFactory.CreateImage(
+                        "NightTicketVerticalScrollbar",
+                        sr.transform,
+                        SpikeMetaVisualFactory.GetRoundedFillSprite(),
+                        new Color(1f, 1f, 1f, 0.08f),
+                        raycastTarget: true);
+                    track.type = Image.Type.Sliced;
+                    RectTransform trackRt = track.rectTransform;
+                    trackRt.anchorMin = new Vector2(1f, 0f);
+                    trackRt.anchorMax = new Vector2(1f, 1f);
+                    trackRt.pivot = new Vector2(1f, 0.5f);
+                    trackRt.sizeDelta = new Vector2(6f, 0f);
+                    trackRt.offsetMin = new Vector2(-8f, 8f);
+                    trackRt.offsetMax = new Vector2(-2f, -8f);
+
+                    RectTransform slideArea = SpikeMetaVisualFactory.CreateStretchRect("SlidingArea", trackRt);
+                    Image handle = SpikeMetaVisualFactory.CreateImage(
+                        "Handle",
+                        slideArea,
+                        SpikeMetaVisualFactory.GetRoundedFillSprite(),
+                        new Color(0.941f, 0.714f, 0.298f, 0.72f),
+                        raycastTarget: true);
+                    handle.type = Image.Type.Sliced;
+                    SpikeMetaVisualFactory.StretchFull(handle.rectTransform);
+
+                    bar = track.gameObject.AddComponent<Scrollbar>();
+                    bar.direction = Scrollbar.Direction.BottomToTop;
+                    bar.handleRect = handle.rectTransform;
+                    bar.targetGraphic = handle;
+                }
+                sr.verticalScrollbar = bar;
+                sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            }
+
+            if (bar != null)
+            {
+                bar.gameObject.SetActive(needsScroll);
             }
         }
 

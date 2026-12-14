@@ -14,28 +14,34 @@ using UnityEngine.SceneManagement;
 namespace Network
 {
     /// <summary>
-    /// Single-Document-Per-Match Firestore Logger (matches/{match_id}) with Offline Disk Spooling:
-    /// - Root collection: "matches" (no nested subcollections — 1 Firestore Write per completed match).
+    /// Match Event-Stack & Continuous 1000-Action Batch Firestore Logger (matches/{match_id}):
+    /// - Root collection: "matches" (1 document per match; safety part split only above 4,000 event frames).
     /// - user_id: issued uniquely by Firebase Auth Server on First Play and persisted locally.
-    /// - match_id: generated on Client when match begins as "{user_id}_{yyyyddMM}_{HHmmssfff}" (user_id + ydm + time).
-    /// - Event-only Frame Filter: pushes a Frame into Actions ONLY when at least one action or movement occurs
-    ///   (Player.Action != "None" || Player.Move != "None" || Bot.Action != "None" || Bot.Move != "None").
-    ///   Pure idle frames are skipped; matches with 0 active frames are discarded.
-    /// - 1 MiB Safety Guard: normal matches fit in 1 document; marathon matches exceeding 4,500 active frames
-    ///   automatically split overflow into "{match_id}_p2", etc.
-    /// - Offline Resilience: spools completed match documents to persistentDataPath/pending_match_logs/
-    ///   and uploads/deletes them automatically once Firebase Auth & network are ready.
+    /// - match_id: generated on Client when match begins as "{user_id}_{yyyyddMM}_{HHmmssfff}".
+    /// - Event-only Frame Stack: pushes a Frame onto the match stack ONLY when at least one side performs
+    ///   an action or movement (Player.Action != "None" || Player.Move != "None" || Bot.Action != "None" || Bot.Move != "None").
+    ///   Pure idle frames are skipped completely to avoid redundant data.
+    /// - Continuous 1,000-Operation Batching: every 1,000 stacked event frames during an active match are
+    ///   immediately spooled & flushed to Firestore (via idempotent FieldValue.ArrayUnion + SetOptions.MergeAll)
+    ///   so long matches never risk losing the entire packet.
+    /// - Guaranteed Final Flush + End Packet: when the match finishes naturally, OR when the player triggers
+    ///   Restart (even at 0:0 score), Next Stage, Exit to Main Menu, or App Quit, all remaining stacked frames
+    ///   are flushed immediately together with the "End" score & termination reason in the same final write.
     /// </summary>
     [DefaultExecutionOrder(260)]
     public sealed class FirebaseMatchLogReporter : MonoBehaviour
     {
+        public const int BatchFlushEventThreshold = 1000;
+        public const int MaxEventFramesPerDocument = 4000;
+
         private const float MoveThreshold = 0.1f;
         private const string MatchesCollectionName = "matches";
         private const string SpoolFolderName = "pending_match_logs";
-        private const int MaxEventFramesPerDocument = 4500;
         private const float SpoolRetryIntervalSeconds = 8.0f;
 
-        [Header("Single-Document Match Logging")]
+        public static FirebaseMatchLogReporter Instance { get; private set; }
+
+        [Header("Continuous 1000-Event Batch Match Logging")]
         [SerializeField] private bool enableFirebaseMatchLogging = true;
         [SerializeField] private bool logUploadsToConsole = true;
 
@@ -59,13 +65,18 @@ namespace Network
         }
 
         [Serializable]
-        private sealed class SpoolMatchDocumentDto
+        private sealed class SpoolMatchBatchDto
         {
             public string userId = "";
             public string matchYdm = "";
             public string matchTime = "";
             public int partIndex = 1;
+            public int batchSequence = 1;
+            public bool isFinalEndBatch = true;
             public bool hasMoreParts = false;
+            public string endReason = "completed";
+            public int cumulativePartEventFrames = 0;
+            public int totalMatchEventFrames = 0;
             public string mode = "";
             public string sceneName = "";
             public string stageId = "";
@@ -78,8 +89,9 @@ namespace Network
             public int botScore;
         }
 
-        private readonly List<SpoolFrameDto> currentPartFrames = new List<SpoolFrameDto>(512);
+        private readonly List<SpoolFrameDto> currentBatchStack = new List<SpoolFrameDto>(BatchFlushEventThreshold + 32);
         private readonly HashSet<string> inFlightSpoolFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> inFlightDocumentKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private FirebaseTelemetryService telemetry;
         private SimulationDataTable boundDataTable;
@@ -91,7 +103,11 @@ namespace Network
         private string currentMatchModeName = "Exhibition";
         private string currentMatchSceneName = "";
         private string currentMatchStageId = "";
+
         private int currentPartIndex = 1;
+        private int currentBatchSequence = 1;
+        private int flushedFramesInCurrentPart;
+        private int totalEventFramesInCurrentMatch;
 
         private SpoolStatsDto currentPlayerStartStats = new SpoolStatsDto();
         private SpoolStatsDto currentBotStartStats = new SpoolStatsDto();
@@ -105,23 +121,55 @@ namespace Network
         private int lastKnownBotScore;
         private float nextSpoolRetryUnscaledTime;
 
+        // Runtime Diagnostics for Automated Verification
+        public int CurrentStackedEventCount => currentBatchStack.Count;
+        public int TotalEventFramesInCurrentMatch => totalEventFramesInCurrentMatch;
+        public int CurrentBatchSequence => currentBatchSequence;
+        public bool HasActiveMatchSession => hasActiveMatchSession && !matchCompletedAndSealed;
+        public int TotalBatchesSpooledCount { get; private set; }
+        public string LastSealedEndReason { get; private set; } = "";
+
         private string SpoolDirectoryPath => Path.Combine(Application.persistentDataPath, SpoolFolderName);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance()
+        {
+            Instance = null;
+        }
+
+        /// <summary>
+        /// Explicitly seals and flushes any remaining stacked actions together with the End packet
+        /// immediately when the player triggers Restart (including at 0:0), Next Stage, or Exit to Menu.
+        /// </summary>
+        public static void NotifyActiveMatchTerminated(string endReason)
+        {
+            if (Instance != null)
+            {
+                Instance.SealActiveMatchToSpoolAndFlushImmediate(
+                    string.IsNullOrWhiteSpace(endReason) ? "terminated" : endReason);
+            }
+        }
 
         private void Awake()
         {
+            if (Instance == null)
+            {
+                Instance = this;
+            }
             telemetry = GetComponent<FirebaseTelemetryService>();
             SceneManager.sceneUnloaded += HandleSceneUnloaded;
         }
 
         private void OnEnable()
         {
+            if (Instance == null) Instance = this;
             AttachTelemetry();
             TryDrainSpoolDirectory();
         }
 
         private void OnDisable()
         {
-            SealActiveMatchToSpoolIfNeeded("disable");
+            SealActiveMatchToSpoolAndFlushImmediate("disable");
             UnbindDataTable();
             DetachTelemetry();
         }
@@ -129,23 +177,26 @@ namespace Network
         private void OnDestroy()
         {
             SceneManager.sceneUnloaded -= HandleSceneUnloaded;
-            SealActiveMatchToSpoolIfNeeded("destroy");
+            SealActiveMatchToSpoolAndFlushImmediate("destroy");
             UnbindDataTable();
             DetachTelemetry();
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
 
         private void OnApplicationPause(bool pauseStatus)
         {
             if (pauseStatus)
             {
-                // Persist snapshot safely if OS suspends/kills app while in background
                 TryDrainSpoolDirectory();
             }
         }
 
         private void OnApplicationQuit()
         {
-            SealActiveMatchToSpoolIfNeeded("quit");
+            SealActiveMatchToSpoolAndFlushImmediate("app_quit");
         }
 
         private void Update()
@@ -162,7 +213,7 @@ namespace Network
             {
                 if (boundDataTable != null)
                 {
-                    SealActiveMatchToSpoolIfNeeded("table_changed");
+                    SealActiveMatchToSpoolAndFlushImmediate("table_changed");
                     UnbindDataTable();
                 }
 
@@ -208,8 +259,7 @@ namespace Network
             if (hasActiveMatchSession &&
                 string.Equals(unloadedScene.name, currentMatchSceneName, StringComparison.Ordinal))
             {
-                SealActiveMatchToSpoolIfNeeded("scene_unloaded");
-                TryDrainSpoolDirectory();
+                SealActiveMatchToSpoolAndFlushImmediate("exit_scene");
             }
         }
 
@@ -235,9 +285,9 @@ namespace Network
             }
         }
 
-        private void BeginNewMatchSession(ulong initialTick)
+        private void BeginNewMatchSession(ulong initialTick, string sealPreviousReason = "restart")
         {
-            SealActiveMatchToSpoolIfNeeded("restart");
+            SealActiveMatchToSpoolAndFlushImmediate(sealPreviousReason);
 
             currentMatchStartLocalTime = DateTime.Now;
             currentMatchStartedUtcIso = DateTime.UtcNow.ToString("o");
@@ -246,7 +296,11 @@ namespace Network
                 ? SpikeMetaSession.Mode.ToString()
                 : "Exhibition";
             currentMatchStageId = SpikeMetaSession.StageId ?? "";
+
             currentPartIndex = 1;
+            currentBatchSequence = 1;
+            flushedFramesInCurrentPart = 0;
+            totalEventFramesInCurrentMatch = 0;
 
             hasActiveMatchSession = true;
             matchCompletedAndSealed = false;
@@ -254,7 +308,7 @@ namespace Network
             matchBaseTick = initialTick > 0 ? (initialTick - 1UL) : 0UL;
             lastKnownPlayerScore = 0;
             lastKnownBotScore = 0;
-            currentPartFrames.Clear();
+            currentBatchStack.Clear();
 
             CaptureMatchStartStats();
 
@@ -303,16 +357,22 @@ namespace Network
 
             // Deduplicate frozen ticks during 1/6 slow-motion
             if (tick == lastObservedTick) return;
+
+            // Detect native Sim_Reset() tick rollback BEFORE updating lastObservedTick (catches 0:0 restarts!)
+            bool tickRollbackDetected = hasActiveMatchSession &&
+                                        lastObservedTick != ulong.MaxValue &&
+                                        tick < lastObservedTick;
             lastObservedTick = tick;
 
             SimulationMatchRecord match = boundDataTable.MatchRecord;
             int totalScore = match.leftScore + match.rightScore;
 
             if (!hasActiveMatchSession ||
+                tickRollbackDetected ||
                 (prevMatchFinished && !match.finished) ||
                 (prevTotalScore > 0 && totalScore == 0 && !match.finished))
             {
-                BeginNewMatchSession(tick);
+                BeginNewMatchSession(tick, "restart");
             }
 
             if (!hasMatchBaseTick && tick > 0)
@@ -339,8 +399,8 @@ namespace Network
             string botAction = ResolveActionName(in bot);
             string botMove = ResolveMoveName(in bot);
 
-            // STRICT EVENT-ONLY FILTER:
-            // Only push when at least one side performed a movement or action in this Frame.
+            // STRICT EVENT-ONLY STACK FILTER:
+            // Only stack frames where at least one side performed a movement or action.
             bool hasEventInFrame =
                 playerAction != "None" ||
                 playerMove != "None" ||
@@ -349,7 +409,7 @@ namespace Network
 
             if (hasEventInFrame)
             {
-                currentPartFrames.Add(new SpoolFrameDto
+                currentBatchStack.Add(new SpoolFrameDto
                 {
                     Frame = relativeFrame,
                     PlayerAction = playerAction,
@@ -357,47 +417,83 @@ namespace Network
                     BotAction = botAction,
                     BotMove = botMove
                 });
+                totalEventFramesInCurrentMatch++;
 
-                // Safety split only if a marathon match exceeds 4,500 active frames (~480 KB < 1 MiB limit)
-                if (currentPartFrames.Count >= MaxEventFramesPerDocument && !match.finished)
+                // Continuous batching: flush every 1,000 stacked operations during an active match
+                if (currentBatchStack.Count >= BatchFlushEventThreshold && !match.finished)
                 {
-                    WritePartToSpoolFile(hasMoreParts: true, match.leftScore, match.rightScore);
-                    currentPartFrames.Clear();
-                    currentPartIndex++;
+                    bool rollToNextPartDoc = (flushedFramesInCurrentPart + currentBatchStack.Count) >= MaxEventFramesPerDocument;
+                    WriteBatchToSpoolFile(
+                        isFinalEndBatch: false,
+                        hasMoreParts: rollToNextPartDoc,
+                        endReason: "",
+                        playerScore: match.leftScore,
+                        botScore: match.rightScore);
+
+                    flushedFramesInCurrentPart += currentBatchStack.Count;
+                    currentBatchStack.Clear();
+                    currentBatchSequence++;
+
+                    if (rollToNextPartDoc)
+                    {
+                        currentPartIndex++;
+                        currentBatchSequence = 1;
+                        flushedFramesInCurrentPart = 0;
+                    }
+
+                    TryDrainSpoolDirectory();
                 }
             }
 
             if (match.finished)
             {
-                matchCompletedAndSealed = true;
-                hasActiveMatchSession = false;
-                WritePartToSpoolFile(hasMoreParts: false, match.leftScore, match.rightScore);
-                currentPartFrames.Clear();
-                TryDrainSpoolDirectory();
+                SealActiveMatchToSpoolAndFlushImmediate("completed", match.leftScore, match.rightScore);
             }
         }
 
-        private void SealActiveMatchToSpoolIfNeeded(string reason)
+        private void SealActiveMatchToSpoolAndFlushImmediate(string reason)
         {
-            _ = reason;
+            SealActiveMatchToSpoolAndFlushImmediate(reason, lastKnownPlayerScore, lastKnownBotScore);
+        }
+
+        private void SealActiveMatchToSpoolAndFlushImmediate(string reason, int finalPlayerScore, int finalBotScore)
+        {
             if (!hasActiveMatchSession || matchCompletedAndSealed) return;
 
             hasActiveMatchSession = false;
             matchCompletedAndSealed = true;
+            LastSealedEndReason = reason ?? "completed";
 
-            // Skip completely empty matches where 0 actions/movements occurred (and no earlier part was written)
-            if (currentPartFrames.Count == 0 && currentPartIndex == 1)
+            // Discard completely idle sessions where 0 actions/movements ever occurred
+            if (totalEventFramesInCurrentMatch == 0 && currentBatchStack.Count == 0)
             {
                 return;
             }
 
-            WritePartToSpoolFile(hasMoreParts: false, lastKnownPlayerScore, lastKnownBotScore);
-            currentPartFrames.Clear();
+            // Flush remaining stacked operations together with the End packet in the same write!
+            WriteBatchToSpoolFile(
+                isFinalEndBatch: true,
+                hasMoreParts: false,
+                endReason: LastSealedEndReason,
+                playerScore: finalPlayerScore,
+                botScore: finalBotScore);
+
+            flushedFramesInCurrentPart += currentBatchStack.Count;
+            currentBatchStack.Clear();
+            TryDrainSpoolDirectory();
         }
 
-        private void WritePartToSpoolFile(bool hasMoreParts, int playerScore, int botScore)
+        private void WriteBatchToSpoolFile(
+            bool isFinalEndBatch,
+            bool hasMoreParts,
+            string endReason,
+            int playerScore,
+            int botScore)
         {
-            if (currentPartFrames.Count == 0 && currentPartIndex == 1) return;
+            // Skip empty non-final batches
+            if (!isFinalEndBatch && currentBatchStack.Count == 0) return;
+            // Skip empty final batch only if nothing was ever recorded in this match
+            if (isFinalEndBatch && currentBatchStack.Count == 0 && totalEventFramesInCurrentMatch == 0) return;
 
             try
             {
@@ -407,22 +503,28 @@ namespace Network
 
                 string ydm = currentMatchStartLocalTime.ToString("yyyyddMM");
                 string time = currentMatchStartLocalTime.ToString("HHmmssfff");
+                int cumulativeInPart = flushedFramesInCurrentPart + currentBatchStack.Count;
 
-                var dto = new SpoolMatchDocumentDto
+                var dto = new SpoolMatchBatchDto
                 {
                     userId = knownUid,
                     matchYdm = ydm,
                     matchTime = time,
                     partIndex = currentPartIndex,
+                    batchSequence = currentBatchSequence,
+                    isFinalEndBatch = isFinalEndBatch,
                     hasMoreParts = hasMoreParts,
+                    endReason = string.IsNullOrWhiteSpace(endReason) ? (isFinalEndBatch ? "completed" : "") : endReason,
+                    cumulativePartEventFrames = cumulativeInPart,
+                    totalMatchEventFrames = totalEventFramesInCurrentMatch,
                     mode = currentMatchModeName,
                     sceneName = currentMatchSceneName,
                     stageId = currentMatchStageId,
                     startedAtUtcIso = currentMatchStartedUtcIso,
-                    endedAtUtcIso = DateTime.UtcNow.ToString("o"),
+                    endedAtUtcIso = isFinalEndBatch ? DateTime.UtcNow.ToString("o") : "",
                     playerStart = currentPlayerStartStats,
                     botStart = currentBotStartStats,
-                    actions = new List<SpoolFrameDto>(currentPartFrames),
+                    actions = new List<SpoolFrameDto>(currentBatchStack),
                     playerScore = playerScore,
                     botScore = botScore
                 };
@@ -433,13 +535,14 @@ namespace Network
                     Directory.CreateDirectory(dir);
                 }
 
-                string fileName = $"match_{ydm}_{time}_p{currentPartIndex}.json";
+                string fileName = $"match_{ydm}_{time}_p{currentPartIndex:D2}_b{currentBatchSequence:D4}.json";
                 string fullPath = Path.Combine(dir, fileName);
                 File.WriteAllText(fullPath, JsonUtility.ToJson(dto, false), Encoding.UTF8);
+                TotalBatchesSpooledCount++;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[FirebaseMatchLog] Failed spooling match to local disk: " + ex.Message);
+                Debug.LogWarning("[FirebaseMatchLog] Failed spooling match batch to local disk: " + ex.Message);
             }
         }
 
@@ -464,6 +567,9 @@ namespace Network
 
             if (files == null || files.Length == 0) return;
 
+            // Strictly sort spool files lexicographically so batch b0001 -> b0002 -> b0003 upload in FIFO order
+            Array.Sort(files, StringComparer.Ordinal);
+
             string serverUserId = telemetry.UserId;
             FirebaseFirestore db = telemetry.FirestoreDb;
 
@@ -472,11 +578,11 @@ namespace Network
                 string filePath = files[i];
                 if (inFlightSpoolFiles.Contains(filePath)) continue;
 
-                SpoolMatchDocumentDto dto;
+                SpoolMatchBatchDto dto;
                 try
                 {
                     string json = File.ReadAllText(filePath, Encoding.UTF8);
-                    dto = JsonUtility.FromJson<SpoolMatchDocumentDto>(json);
+                    dto = JsonUtility.FromJson<SpoolMatchBatchDto>(json);
                 }
                 catch (Exception ex)
                 {
@@ -485,13 +591,34 @@ namespace Network
                     continue;
                 }
 
-                if (dto == null || (dto.actions == null || dto.actions.Count == 0) && dto.partIndex <= 1)
+                if (dto == null)
                 {
                     TryDeleteFileQuietly(filePath);
                     continue;
                 }
 
-                UploadSingleMatchDocumentAsync(db, serverUserId, dto, filePath);
+                // Legacy compatibility for any older pre-batch spool files
+                if (dto.batchSequence <= 0)
+                {
+                    dto.batchSequence = 1;
+                    dto.isFinalEndBatch = true;
+                }
+
+                int actionCount = dto.actions != null ? dto.actions.Count : 0;
+                if (actionCount == 0 && !dto.isFinalEndBatch)
+                {
+                    TryDeleteFileQuietly(filePath);
+                    continue;
+                }
+
+                string docOrderKey = $"{dto.matchYdm}_{dto.matchTime}_p{dto.partIndex}";
+                if (inFlightDocumentKeys.Contains(docOrderKey))
+                {
+                    // Wait for the earlier batch of this exact match document to finish before sending the next batch
+                    continue;
+                }
+
+                UploadMatchBatchAsync(db, serverUserId, dto, filePath, docOrderKey);
             }
         }
 
@@ -501,19 +628,20 @@ namespace Network
             return partIndex <= 1 ? baseId : $"{baseId}_p{partIndex}";
         }
 
-        private void UploadSingleMatchDocumentAsync(
+        private void UploadMatchBatchAsync(
             FirebaseFirestore db,
             string authenticatedServerUserId,
-            SpoolMatchDocumentDto dto,
-            string spoolFilePath)
+            SpoolMatchBatchDto dto,
+            string spoolFilePath,
+            string docOrderKey)
         {
-            // Always bind user_id to the active authenticated Firebase UID so Firestore Security Rules
-            // (request.resource.data.user_id == request.auth.uid) are 100% satisfied even after offline First Play.
+            // Always bind user_id to active authenticated Firebase UID to satisfy Firestore Security Rules
             string finalUserId = authenticatedServerUserId;
-            string docMatchId = BuildClientMatchId(finalUserId, dto.matchYdm, dto.matchTime, dto.partIndex);
+            int resolvedPart = dto.partIndex <= 0 ? 1 : dto.partIndex;
+            string docMatchId = BuildClientMatchId(finalUserId, dto.matchYdm, dto.matchTime, resolvedPart);
 
-            int frameCount = dto.actions != null ? dto.actions.Count : 0;
-            var actionsArray = new List<object>(frameCount);
+            int batchFrameCount = dto.actions != null ? dto.actions.Count : 0;
+            var actionsArray = new List<object>(batchFrameCount);
             if (dto.actions != null)
             {
                 for (int i = 0; i < dto.actions.Count; i++)
@@ -543,19 +671,20 @@ namespace Network
             var pStart = dto.playerStart ?? new SpoolStatsDto();
             var bStart = dto.botStart ?? new SpoolStatsDto();
 
-            var singleMatchDocument = new Dictionary<string, object>
+            var batchPayload = new Dictionary<string, object>
             {
                 { "user_id", finalUserId },
                 { "match_id", docMatchId },
                 { "mode", dto.mode ?? "Exhibition" },
                 { "scene_name", dto.sceneName ?? "" },
                 { "stage_id", dto.stageId ?? "" },
-                { "part_index", dto.partIndex <= 0 ? 1 : dto.partIndex },
+                { "part_index", resolvedPart },
                 { "has_more_parts", dto.hasMoreParts },
-                { "event_frame_count", frameCount },
+                { "last_batch_seq", dto.batchSequence },
+                { "is_completed", dto.isFinalEndBatch },
+                { "event_frame_count", dto.cumulativePartEventFrames > 0 ? dto.cumulativePartEventFrames : batchFrameCount },
                 { "started_at_utc", dto.startedAtUtcIso ?? "" },
-                { "ended_at_utc", dto.endedAtUtcIso ?? "" },
-                { "uploaded_at_utc", FieldValue.ServerTimestamp },
+                { "updated_at_utc", FieldValue.ServerTimestamp },
                 {
                     "Start", new Dictionary<string, object>
                     {
@@ -578,61 +707,84 @@ namespace Network
                             }
                         }
                     }
-                },
-                { "Actions", actionsArray },
-                {
-                    "End", new Dictionary<string, object>
-                    {
-                        {
-                            "Player", new Dictionary<string, object>
-                            {
-                                { "score", dto.playerScore }
-                            }
-                        },
-                        {
-                            "Bot", new Dictionary<string, object>
-                            {
-                                { "score", dto.botScore }
-                            }
-                        }
-                    }
                 }
             };
 
+            if (actionsArray.Count > 0)
+            {
+                // Append batch frames idempotently in chronological order without overwriting earlier 1,000-frame batches
+                batchPayload["Actions"] = FieldValue.ArrayUnion(actionsArray.ToArray());
+            }
+
+            if (dto.isFinalEndBatch)
+            {
+                string resolvedReason = string.IsNullOrWhiteSpace(dto.endReason) ? "completed" : dto.endReason;
+                batchPayload["end_reason"] = resolvedReason;
+                batchPayload["ended_at_utc"] = string.IsNullOrWhiteSpace(dto.endedAtUtcIso)
+                    ? DateTime.UtcNow.ToString("o")
+                    : dto.endedAtUtcIso;
+                batchPayload["uploaded_at_utc"] = FieldValue.ServerTimestamp;
+                batchPayload["End"] = new Dictionary<string, object>
+                {
+                    {
+                        "Player", new Dictionary<string, object>
+                        {
+                            { "score", dto.playerScore }
+                        }
+                    },
+                    {
+                        "Bot", new Dictionary<string, object>
+                        {
+                            { "score", dto.botScore }
+                        }
+                    },
+                    { "reason", resolvedReason }
+                };
+            }
+
             inFlightSpoolFiles.Add(spoolFilePath);
+            inFlightDocumentKeys.Add(docOrderKey);
 
             try
             {
                 db.Collection(MatchesCollectionName)
                     .Document(docMatchId)
-                    .SetAsync(singleMatchDocument)
+                    .SetAsync(batchPayload, SetOptions.MergeAll)
                     .ContinueWithOnMainThread(task =>
                     {
                         inFlightSpoolFiles.Remove(spoolFilePath);
+                        inFlightDocumentKeys.Remove(docOrderKey);
 
                         if (task.IsFaulted || task.IsCanceled)
                         {
-                            Debug.LogWarning($"[FirebaseMatchLog] Upload deferred (kept in offline spool) for matches/{docMatchId}: " +
+                            Debug.LogWarning($"[FirebaseMatchLog] Batch #{dto.batchSequence} upload deferred (kept in spool) for matches/{docMatchId}: " +
                                              task.Exception?.GetBaseException().Message);
                             return;
                         }
 
                         TryDeleteFileQuietly(spoolFilePath);
 
-                        if (!dto.hasMoreParts && telemetry != null)
+                        if (dto.isFinalEndBatch && !dto.hasMoreParts && telemetry != null)
                         {
                             telemetry.LogMatchEndAnalytics(docMatchId, dto.mode, dto.playerScore, dto.botScore);
                         }
 
                         if (logUploadsToConsole)
                         {
-                            Debug.Log($"[FirebaseMatchLog] Uploaded 1-Doc Match -> matches/{docMatchId} (frames={frameCount}, score={dto.playerScore}:{dto.botScore})");
+                            string tag = dto.isFinalEndBatch
+                                ? $"FINAL+END({dto.endReason}, score={dto.playerScore}:{dto.botScore})"
+                                : "MID_BATCH";
+                            Debug.Log($"[FirebaseMatchLog] Uploaded Batch #{dto.batchSequence} [{tag}] -> matches/{docMatchId} (+{batchFrameCount} event frames)");
                         }
+
+                        // Immediately drain next queued batch for this match if waiting
+                        TryDrainSpoolDirectory();
                     });
             }
             catch (Exception ex)
             {
                 inFlightSpoolFiles.Remove(spoolFilePath);
+                inFlightDocumentKeys.Remove(docOrderKey);
                 Debug.LogWarning("[FirebaseMatchLog] Upload exception: " + ex.Message);
             }
         }

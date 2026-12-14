@@ -16,7 +16,7 @@ namespace Spike.UI.Meta
     public sealed class MainMenuScenePresenter : MonoBehaviour
     {
         public const string InteractiveTutorialButtonName = "Btn_InteractiveTutorial";
-        public const string InteractiveTutorialButtonLabel = "🎓  HUẤN LUYỆN / TUTORIAL";
+        public const string InteractiveTutorialButtonLabel = "HUẤN LUYỆN / TUTORIAL";
         private static readonly Vector3[] SharedWorldCorners = new Vector3[4];
 
         [Header("Core Scene Refs")]
@@ -255,6 +255,16 @@ namespace Spike.UI.Meta
                 {
                     string localizedClass = SpikeLocalization.LocalizeClassFullLabel(eqProfile.classCode, eqProfile.classFullLabel);
                     equippedMetaSubText.text = $"{localizedClass}  ·  {eqProfile.jerseyTag}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
+                    equippedMetaSubText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    equippedMetaSubText.verticalOverflow = VerticalWrapMode.Truncate;
+                    equippedMetaSubText.resizeTextForBestFit = true;
+                    equippedMetaSubText.resizeTextMinSize = 14;
+                    equippedMetaSubText.resizeTextMaxSize = 23;
+                    RectTransform subRt = equippedMetaSubText.rectTransform;
+                    if (subRt.offsetMax.x > -64f)
+                    {
+                        subRt.offsetMax = new Vector2(-64f, subRt.offsetMax.y);
+                    }
                 }
                 if (equippedStatsText != null)
                 {
@@ -280,28 +290,84 @@ namespace Spike.UI.Meta
                 playPvPStakeBadgeText.text = string.Empty;
                 playPvPStakeBadgeText.gameObject.SetActive(false);
             }
+            bool isEn = SpikeLocalization.IsEnglish;
             if (playPvETicketBtn != null)
             {
+                RectTransform playIconRt = playPvETicketBtn.transform.Find("PlayIcon") as RectTransform;
+                if (playIconRt != null)
+                {
+                    playIconRt.anchorMin = new Vector2(0f, 0.54f);
+                    playIconRt.anchorMax = new Vector2(0f, 0.54f);
+                    playIconRt.pivot = new Vector2(0f, 0.5f);
+                    playIconRt.sizeDelta = isEn ? new Vector2(38f, 38f) : new Vector2(32f, 32f);
+                    playIconRt.anchoredPosition = isEn ? new Vector2(78f, 2f) : new Vector2(22f, 2f);
+                }
+
                 Transform playLblTf = playPvETicketBtn.transform.Find("PlayLabel");
                 if (playLblTf != null)
                 {
                     Text playLblTxt = playLblTf.GetComponent<Text>();
-                    if (playLblTxt != null) playLblTxt.text = SpikeLocalization.CampaignShortLabel;
+                    if (playLblTxt != null)
+                    {
+                        playLblTxt.text = SpikeLocalization.CampaignShortLabel;
+                        playLblTxt.alignment = isEn ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                        playLblTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        playLblTxt.verticalOverflow = VerticalWrapMode.Truncate;
+                        playLblTxt.resizeTextForBestFit = true;
+                        playLblTxt.resizeTextMinSize = 20;
+                        playLblTxt.resizeTextMaxSize = isEn ? 52 : 34;
+                        playLblTxt.rectTransform.anchorMin = new Vector2(0f, 0.14f);
+                        playLblTxt.rectTransform.anchorMax = new Vector2(1f, 0.96f);
+                        playLblTxt.rectTransform.offsetMin = isEn ? new Vector2(130f, 4f) : new Vector2(60f, 4f);
+                        playLblTxt.rectTransform.offsetMax = isEn ? new Vector2(-20f, 0f) : new Vector2(-16f, 0f);
+                    }
                 }
             }
             if (playPvPCardBtn != null)
             {
+                RectTransform swordsIconRt = playPvPCardBtn.transform.Find("SwordsIcon") as RectTransform;
+                if (swordsIconRt != null)
+                {
+                    if (isEn)
+                    {
+                        swordsIconRt.anchorMin = new Vector2(0f, 0.54f);
+                        swordsIconRt.anchorMax = new Vector2(0f, 0.54f);
+                        swordsIconRt.pivot = new Vector2(0f, 0.5f);
+                        swordsIconRt.sizeDelta = new Vector2(38f, 38f);
+                        swordsIconRt.anchoredPosition = new Vector2(30f, 2f);
+                    }
+                    else
+                    {
+                        swordsIconRt.anchorMin = new Vector2(0.5f, 0.72f);
+                        swordsIconRt.anchorMax = new Vector2(0.5f, 0.72f);
+                        swordsIconRt.pivot = new Vector2(0.5f, 0.5f);
+                        swordsIconRt.sizeDelta = new Vector2(30f, 30f);
+                        swordsIconRt.anchoredPosition = Vector2.zero;
+                    }
+                }
+
                 Text[] pvpTexts = playPvPCardBtn.GetComponentsInChildren<Text>(true);
                 for (int i = 0; i < pvpTexts.Length; i++)
                 {
                     Text t = pvpTexts[i];
                     if (t == null || ReferenceEquals(t, playPvPStakeBadgeText)) continue;
                     string cur = (t.text ?? string.Empty).Trim();
-                    if (string.Equals(cur, "PvP", StringComparison.OrdinalIgnoreCase) ||
+                    if (string.Equals(t.gameObject.name, "PvPTitle", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cur, "PvP", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(cur, "PVP ARENA", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(cur, "ĐẤU TRƯỜNG", StringComparison.OrdinalIgnoreCase))
                     {
                         t.text = SpikeLocalization.PvpArenaShortLabel;
+                        t.alignment = isEn ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        t.verticalOverflow = VerticalWrapMode.Truncate;
+                        t.resizeTextForBestFit = true;
+                        t.resizeTextMinSize = 17;
+                        t.resizeTextMaxSize = isEn ? 42 : 25;
+                        t.rectTransform.anchorMin = isEn ? new Vector2(0f, 0.14f) : new Vector2(0f, 0.12f);
+                        t.rectTransform.anchorMax = isEn ? new Vector2(1f, 0.94f) : new Vector2(1f, 0.56f);
+                        t.rectTransform.offsetMin = isEn ? new Vector2(78f, 2f) : new Vector2(10f, 0f);
+                        t.rectTransform.offsetMax = isEn ? new Vector2(-16f, 0f) : new Vector2(-10f, 0f);
                         break;
                     }
                 }

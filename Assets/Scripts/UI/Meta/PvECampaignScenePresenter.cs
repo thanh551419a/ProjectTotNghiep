@@ -80,6 +80,7 @@ namespace Spike.UI.Meta
         [SerializeField] private Button modalCloseXBtn;
 
         private int selectedStageIndex;
+        private bool isMatchEntryLocked;
         private SpikeMetaDataService subscribedService;
         private SpikeSettingsService subscribedSettings;
         private bool layingOutStageTiles;
@@ -89,6 +90,8 @@ namespace Spike.UI.Meta
         public Button StartStageBtn => startStageBtn;
         public Button ModalCloseBtn => modalCloseBtn;
         public Button ModalCloseXBtn => modalCloseXBtn;
+        public int SelectedStageIndex => selectedStageIndex;
+        public bool IsMatchEntryLocked => isMatchEntryLocked || SpikePreMatchPresentationCoordinator.IsAnySequenceActive;
         public bool IsOpponentDetailsModalOpen =>
             MetaModalEntranceAnimator.IsModalLogicallyOpen(oppDetailsModalRoot, oppDetailsModalAnimator);
 
@@ -154,13 +157,19 @@ namespace Spike.UI.Meta
                 subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
             }
 
+            isMatchEntryLocked = false;
             selectedStageIndex = ResolveInitialStageIndex(subscribedService);
             if (oppDetailsModalRoot != null) oppDetailsModalRoot.gameObject.SetActive(false);
+            if (Application.isPlaying)
+            {
+                SpikePreMatchPresentationCoordinator.EnsureInstance().NotifyLobbyState(PreMatchFlowState.StageSelected);
+            }
             Refresh();
         }
 
         private void OnDisable()
         {
+            isMatchEntryLocked = false;
             SpikeSceneRouter.UnregisterEscapeHandler(this);
             if (subscribedSettings != null)
             {
@@ -259,13 +268,7 @@ namespace Spike.UI.Meta
                 if (tile.background != null)
                 {
                     tile.background.type = Image.Type.Sliced;
-                    if (isSel)
-                    {
-                        tile.background.sprite = SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite();
-                        tile.background.color = Color.white;
-                        tile.background.pixelsPerUnitMultiplier = 1.45f;
-                    }
-                    else if (unlocked)
+                    if (isSel || unlocked)
                     {
                         tile.background.sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
                         tile.background.color = Color.white;
@@ -280,7 +283,10 @@ namespace Spike.UI.Meta
                 }
                 if (tile.border != null)
                 {
-                    tile.border.color = new Color(1f, 1f, 1f, 0f);
+                    Color selRim = SpikeMetaVisualFactory.GoldBright;
+                    SpikeMetaVisualFactory.ApplyHollowCardBorder(
+                        tile.border,
+                        isSel ? new Color(selRim.r, selRim.g, selRim.b, 0.95f) : new Color(1f, 1f, 1f, 0f));
                 }
 
                 if (tile.stageNumberText != null)
@@ -682,7 +688,10 @@ namespace Spike.UI.Meta
                     difficultyBarFill.color = SpikeMetaVisualFactory.TextMuted;
                 }
 
-                if (oppSquareBorder != null) oppSquareBorder.color = new Color(1f, 1f, 1f, 0.08f);
+                if (oppSquareBorder != null)
+                {
+                    SpikeMetaVisualFactory.ApplyHollowCardBorder(oppSquareBorder, new Color(1f, 1f, 1f, 0.14f));
+                }
                 if (oppAvatarImage != null)
                 {
                     oppAvatarImage.sprite = bossProfile.fullPoseSprite;
@@ -734,7 +743,9 @@ namespace Spike.UI.Meta
             Color stageAura = Color.Lerp(bossProfile.spotlightAuraColor, diffCol, 0.35f);
             if (oppSquareBorder != null)
             {
-                oppSquareBorder.color = new Color(stageAura.r, stageAura.g, stageAura.b, 0.44f);
+                SpikeMetaVisualFactory.ApplyHollowCardBorder(
+                    oppSquareBorder,
+                    new Color(stageAura.r, stageAura.g, stageAura.b, 0.68f));
             }
             if (oppAvatarImage != null)
             {
@@ -770,7 +781,7 @@ namespace Spike.UI.Meta
                     : $"<color=#E5A93C>3★</color>\n+{stg.firstThreeStarDiamonds} ◆";
             }
 
-            if (startStageBtn != null) startStageBtn.interactable = true;
+            if (startStageBtn != null) startStageBtn.interactable = !IsMatchEntryLocked;
             if (startStageBg != null)
             {
                 startStageBg.sprite = SpikeMetaVisualFactory.GetFiniAmberButtonSprite();
@@ -828,9 +839,14 @@ namespace Spike.UI.Meta
         // Persistent UnityEvent Methods
         public void OnSelectStageIndex(int index)
         {
+            if (IsMatchEntryLocked) return;
             bool changed = selectedStageIndex != index;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             selectedStageIndex = index;
+            if (Application.isPlaying)
+            {
+                SpikePreMatchPresentationCoordinator.EnsureInstance().NotifyLobbyState(PreMatchFlowState.StageSelected);
+            }
             Refresh();
             if (changed && oppAvatarImage != null)
             {
@@ -903,19 +919,44 @@ namespace Spike.UI.Meta
 
         public void OnClickStartStage()
         {
+            if (IsMatchEntryLocked) return;
+
             SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            if (svc == null) return;
+            svc.EnsureInitialized();
+
             List<StageBaseData> stages = svc.BaseData.stages;
             if (stages == null || stages.Count == 0) return;
 
             StageBaseData stg = stages[Mathf.Clamp(selectedStageIndex, 0, stages.Count - 1)];
             if (!SpikeMetaSession.ConfigurePvEMatch(svc, stg.id, out string err))
             {
-                SpikeSharedModalsPresenter.Instance?.ShowResourceWarning("STAGE LOCKED", err);
+                SpikeSharedModalsPresenter.Instance?.ShowResourceWarning(
+                    SpikeLocalization.Tr("MÀN CHƠI ĐÃ KHÓA", "STAGE LOCKED"),
+                    err);
                 return;
             }
 
+            isMatchEntryLocked = true;
+            if (startStageBtn != null) startStageBtn.interactable = false;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Primary);
-            SpikeMetaSession.LoadGameplayScene();
+
+            // Tutorial stages transfer fast without Pre-Match OpponentReveal / VersusIntro sequence
+            if (stg.isTutorialStage || SpikeSceneSlideTransition.ShouldUseImmediateFastPath())
+            {
+                SpikeMetaSession.LoadGameplayScene();
+                return;
+            }
+
+            SpikePreMatchPresentationCoordinator coordinator = SpikePreMatchPresentationCoordinator.EnsureInstance();
+            coordinator.RecordMatchValidated();
+
+            PreMatchLockedContext lockedCtx = SpikePreMatchPresentationCoordinator.BuildLockedPvEContext(svc, stg);
+            if (!coordinator.BeginPvESequence(lockedCtx, svc.BaseData))
+            {
+                isMatchEntryLocked = false;
+                Refresh();
+            }
         }
     }
 }

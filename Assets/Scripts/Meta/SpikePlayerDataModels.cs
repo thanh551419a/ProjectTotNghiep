@@ -192,9 +192,12 @@ namespace Spike.Meta
     public struct UpgradePreviewResult
     {
         public bool canCommit;
+        public bool hasAnyChange;
         public string blockReason;
         public int stepSize;
         public int totalSteps;
+        public int positiveUpgradeSteps;
+        public int negativeDowngradeSteps;
         public int pointsSpentInPreview;
         public int maxPoolPoints;
         public int currentSpentPoints;
@@ -206,10 +209,22 @@ namespace Spike.Meta
         public bool canAddDefenseStep;
         public bool canAddSpeedStep;
         public bool canAddJumpStep;
+        public bool canRemoveAttackStep;
+        public bool canRemoveDefenseStep;
+        public bool canRemoveSpeedStep;
+        public bool canRemoveJumpStep;
         public int goldCost;
         public int upgradeExpCost;
         public int currentGold;
         public int currentUpgradeExp;
+        public int nextAtkStepGold;
+        public int nextAtkStepExp;
+        public int nextDefStepGold;
+        public int nextDefStepExp;
+        public int nextSpdStepGold;
+        public int nextSpdStepExp;
+        public int nextJmpStepGold;
+        public int nextJmpStepExp;
         public int projectedLevel;
         public int projectedPointAttack;
         public int projectedPointDefense;

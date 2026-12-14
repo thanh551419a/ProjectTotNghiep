@@ -24,9 +24,24 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class SpikeSceneRouter : MonoBehaviour
     {
-        public const string ExitGameDialogTitle = "EXIT GAME?";
-        public const string ExitGameDialogBody = "Are you sure you want to quit The Spike Cross?";
-        public const string ExitGameConfirmLabel = "EXIT";
+        public static string ExitGameDialogTitle => SpikeLocalization.Tr("THOÁT TRÒ CHƠI?", "EXIT GAME?");
+        public static string ExitGameDialogBody => SpikeLocalization.Tr("Bạn có chắc muốn thoát The Spike Cross?", "Are you sure you want to quit The Spike Cross?");
+        public static string ExitGameConfirmLabel => SpikeLocalization.Tr("THOÁT", "EXIT");
+
+        public static string PeekPreviousSceneName()
+        {
+            if (NavigationHistory.Count == 0) return null;
+            string activeName = SceneManager.GetActiveScene().name;
+            foreach (string candidate in NavigationHistory)
+            {
+                if (!string.IsNullOrEmpty(candidate) &&
+                    !string.Equals(candidate, activeName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return candidate;
+                }
+            }
+            return null;
+        }
         private const float LobbyBgmFadeInSeconds = 0.55f;
 
         private static readonly Stack<string> NavigationHistory = new Stack<string>();
@@ -280,6 +295,11 @@ namespace Spike.UI.Meta
             if (sharedModals != null)
             {
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
+                if (sharedModals.ConfirmCancelBtn != null)
+                {
+                    UnityEngine.UI.Text cancelLbl = sharedModals.ConfirmCancelBtn.GetComponentInChildren<UnityEngine.UI.Text>(true);
+                    if (cancelLbl != null) cancelLbl.text = SpikeLocalization.Tr("HỦY", "CANCEL");
+                }
                 sharedModals.ShowConfirmModal(
                     ExitGameDialogTitle,
                     ExitGameDialogBody,

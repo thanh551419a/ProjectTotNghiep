@@ -172,6 +172,7 @@ namespace Presentation.Character
         private SimAnimId latestAnim = SimAnimId.None;
         private SimAnimId previousAnim = SimAnimId.None;
         private float previousCooldownRemainMs;
+        private bool previousWasPreparingAttackServe;
         private bool hasPreviousSnapshot;
         private bool pendingActionStart;
         private bool pendingTossStart;
@@ -372,6 +373,7 @@ namespace Presentation.Character
             latestAnim = SimAnimId.None;
             previousAnim = SimAnimId.None;
             previousCooldownRemainMs = 0f;
+            previousWasPreparingAttackServe = false;
             _ = pendingTossStart;
             pendingActionStart = false;
             pendingTossStart = false;
@@ -778,6 +780,9 @@ namespace Presentation.Character
                     latestAnim = initialAnim;
                     previousAnim = initialAnim;
                     previousCooldownRemainMs = initialCdRemainMs;
+                    previousWasPreparingAttackServe =
+                        dataTable.TryGetEntity((uint)entityId, out SimulationEntityRecord initialCharRec) &&
+                        initialCharRec.IsPreparingAttackServe;
                     CurrentAirborneState = ResolveAirborneStateFromAnim(initialAnim);
                     CharacterState initialMapped = MapAnimIdToOneShotState(initialAnim);
                     if (IsSpikeVariant(initialMapped) && IsBallInPreServeResetState())
@@ -860,13 +865,17 @@ namespace Presentation.Character
 
             SimAnimId anim = dataTable.GetEntityAnim(entityId);
             dataTable.TryGetEntityCooldown(entityId, out _, out float cdRemainMs, out float cdDurationMs);
+            bool isPreparingAttackServe =
+                dataTable.TryGetEntity((uint)entityId, out SimulationEntityRecord currentCharRec) &&
+                currentCharRec.IsPreparingAttackServe;
             int currentSlowMo = Mathf.Max((int)dataTable.SlowMoFramesRemaining, ReadSlowMoFramesRemaining(dataTable));
             bool isCurrentSlowMoTickFrozen = currentSlowMo > 0 && (currentSlowMo % SlowMoSpeedDivisor) != 0;
             latestAnim = anim;
 
             // 1. Authoritative Toss Prep+Hold -> Release+Recovery handshake (T-14)
-            bool wasToss = hasPreviousSnapshot && previousAnim == SimAnimId.Toss;
-            bool checkBallReleaseOrReset = (wasToss && anim != SimAnimId.Toss) || tossReleaseHoldTicks > 0;
+            // Tracks both stationary Hold-Bump (SimAnimId.Toss) and walking Hold-Bump (SimAnimId.Move while IsPreparingAttackServe).
+            bool wasToss = hasPreviousSnapshot && (previousAnim == SimAnimId.Toss || previousWasPreparingAttackServe);
+            bool checkBallReleaseOrReset = (wasToss && anim != SimAnimId.Toss && !isPreparingAttackServe) || tossReleaseHoldTicks > 0;
             bool isBallLaunched = false;
             bool isBallReset = false;
             if (checkBallReleaseOrReset)
@@ -889,7 +898,7 @@ namespace Presentation.Character
                 pendingTossReleaseStart = false;
                 landingRecoveryTicks = 0;
             }
-            else if (wasToss && anim != SimAnimId.Toss)
+            else if (wasToss && anim != SimAnimId.Toss && !isPreparingAttackServe)
             {
                 pendingTossStart = false;
                 if (anim == SimAnimId.Idle && isBallLaunched && !isBallReset)
@@ -1098,6 +1107,7 @@ namespace Presentation.Character
 
             previousAnim = anim;
             previousCooldownRemainMs = cdRemainMs;
+            previousWasPreparingAttackServe = isPreparingAttackServe;
             hasPreviousSnapshot = true;
             lastCommittedTick = tick;
             SyncSlowMotionAnimationSpeed();

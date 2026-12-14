@@ -690,7 +690,14 @@ namespace Simulation
 
         private static Font LabelFont()
         {
-            if (labelFont == null) labelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (labelFont == null)
+            {
+                labelFont = Spike.UI.Meta.SpikeMetaVisualFactory.GetBoldFont();
+                if (labelFont == null)
+                {
+                    labelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                }
+            }
             return labelFont;
         }
 

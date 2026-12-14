@@ -30,6 +30,15 @@ namespace Spike.UI.Meta
         ModalClose = 2
     }
 
+    public enum PreMatchSfxKind
+    {
+        SlotReelTick = 0,
+        SlotReelStop = 1,
+        OpponentRevealChime = 2,
+        VersusLightningSlash = 3,
+        VersusImpactHit = 4
+    }
+
     [DisallowMultipleComponent]
     public sealed class SpikeMetaAudioController : MonoBehaviour
     {
@@ -40,6 +49,8 @@ namespace Spike.UI.Meta
         private const int SfxPolyphonyChannelCount = 8;
         private const int SfxKindCount = 11;
         private const int MicroSfxKindCount = 3;
+        private const int PreMatchSfxKindCount = 5;
+        public const float MinSlotReelTickIntervalSeconds = 0.024f;
         private const int SineLutSize = 4096;
         private const int SineLutMask = SineLutSize - 1;
 
@@ -73,6 +84,7 @@ namespace Spike.UI.Meta
         private static AudioClip cachedLobbyBgmClip;
         private static AudioClip[] cachedSfxClips;
         private static AudioClip[] cachedMicroSfxClips;
+        private static AudioClip[] cachedPreMatchSfxClips;
         private static bool staticSceneHookRegistered;
 
         public static SpikeMetaAudioController Instance { get; private set; }
@@ -86,6 +98,7 @@ namespace Spike.UI.Meta
         private AudioSource[] sfxChannels;
         private int nextSfxChannelCursor;
         private float lastHoverPlayedUnscaledTime = -10f;
+        private float lastSlotReelTickUnscaledTime = -10f;
         private uint uiPitchRngState = 0x85EBCA6Bu;
         private bool initialized;
         private bool isLobbyBgmRequested;
@@ -101,6 +114,9 @@ namespace Spike.UI.Meta
         public float CurrentSfxVolume => currentSfxVolume;
         public float EffectiveBgmGain => (currentBgmMuted || currentBgmVolume <= 0.0001f) ? 0f : MasterBgmBaseGain * currentBgmVolume;
         public int TotalSfxPlayedCount { get; private set; }
+        public int SlotReelTickPlayedCount { get; private set; }
+        public int SlotReelStopPlayedCount { get; private set; }
+        public int PreMatchSfxPlayedCount { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -111,6 +127,7 @@ namespace Spike.UI.Meta
             cachedLobbyBgmClip = null;
             cachedSfxClips = null;
             cachedMicroSfxClips = null;
+            cachedPreMatchSfxClips = null;
             ReusableButtonBuffer.Clear();
         }
 
@@ -230,6 +247,21 @@ namespace Spike.UI.Meta
         {
             SpikeMetaAudioController controller = EnsureInstance();
             controller.PlayMicroSfxInternal(kind, volumeScale);
+        }
+
+        public static bool PlayPreMatchSfx(PreMatchSfxKind kind, float volumeScale = 1f, float pitch = 1f)
+        {
+            SpikeMetaAudioController controller = EnsureInstance();
+            return controller.PlayPreMatchSfxInternal(kind, volumeScale, pitch);
+        }
+
+        public static void ResetPreMatchAudioCounters()
+        {
+            SpikeMetaAudioController controller = EnsureInstance();
+            controller.SlotReelTickPlayedCount = 0;
+            controller.SlotReelStopPlayedCount = 0;
+            controller.PreMatchSfxPlayedCount = 0;
+            controller.lastSlotReelTickUnscaledTime = -10f;
         }
 
         public static void BindButtonSfx(Button button, MetaUiSfxKind kind = MetaUiSfxKind.Tap)
@@ -688,6 +720,66 @@ namespace Spike.UI.Meta
                 selected.pitch = kind == MetaUiMicroSfxKind.Hover ? NextUiVariedPitch() : 1f;
                 selected.PlayOneShot(clip, finalGain);
             }
+        }
+
+        private bool PlayPreMatchSfxInternal(PreMatchSfxKind kind, float volumeScale, float pitch)
+        {
+            InitializeIfNeeded();
+            EnsurePreMatchSfxClips();
+
+            int index = (int)kind;
+            if (cachedPreMatchSfxClips == null || index < 0 || index >= cachedPreMatchSfxClips.Length)
+            {
+                return false;
+            }
+
+            AudioClip clip = cachedPreMatchSfxClips[index];
+            if (clip == null || volumeScale <= 0f)
+            {
+                return false;
+            }
+
+            if (kind == PreMatchSfxKind.SlotReelTick && Application.isPlaying)
+            {
+                float now = Time.unscaledTime;
+                if (now >= lastSlotReelTickUnscaledTime &&
+                    (now - lastSlotReelTickUnscaledTime) < MinSlotReelTickIntervalSeconds)
+                {
+                    return false;
+                }
+                lastSlotReelTickUnscaledTime = now;
+            }
+
+            TotalSfxPlayedCount++;
+            PreMatchSfxPlayedCount++;
+            if (kind == PreMatchSfxKind.SlotReelTick)
+            {
+                SlotReelTickPlayedCount++;
+            }
+            else if (kind == PreMatchSfxKind.SlotReelStop)
+            {
+                SlotReelStopPlayedCount++;
+            }
+
+            if (currentSfxMuted)
+            {
+                return true;
+            }
+
+            float finalGain = Mathf.Clamp(currentSfxVolume * MasterSfxBaseGain * volumeScale, 0f, MaxUiSfxFinalGain);
+            if (finalGain <= 0.0001f || sfxChannels == null || sfxChannels.Length == 0 || !Application.isPlaying)
+            {
+                return true;
+            }
+
+            AudioSource selected = SelectPolyphonicSfxChannel();
+            if (selected != null && !selected.mute)
+            {
+                selected.pitch = Mathf.Clamp(pitch, 0.65f, 1.45f);
+                selected.PlayOneShot(clip, finalGain);
+            }
+
+            return true;
         }
 
         private float NextUiVariedPitch()
@@ -1163,6 +1255,24 @@ namespace Spike.UI.Meta
             cachedMicroSfxClips[(int)MetaUiMicroSfxKind.ModalClose] = CreateModalCloseClip();
         }
 
+        private static void EnsurePreMatchSfxClips()
+        {
+            if (cachedPreMatchSfxClips != null &&
+                cachedPreMatchSfxClips.Length == PreMatchSfxKindCount &&
+                cachedPreMatchSfxClips[0] != null)
+            {
+                return;
+            }
+
+            EnsureSineLut();
+            cachedPreMatchSfxClips = new AudioClip[PreMatchSfxKindCount];
+            cachedPreMatchSfxClips[(int)PreMatchSfxKind.SlotReelTick] = CreateSlotReelTickClip();
+            cachedPreMatchSfxClips[(int)PreMatchSfxKind.SlotReelStop] = CreateSlotReelStopClip();
+            cachedPreMatchSfxClips[(int)PreMatchSfxKind.OpponentRevealChime] = CreateOpponentRevealChimeClip();
+            cachedPreMatchSfxClips[(int)PreMatchSfxKind.VersusLightningSlash] = CreateVersusLightningSlashClip();
+            cachedPreMatchSfxClips[(int)PreMatchSfxKind.VersusImpactHit] = CreateVersusImpactHitClip();
+        }
+
         private static AudioClip BuildClipFromSamples(string name, float[] samples)
         {
             AudioClip clip = AudioClip.Create(name, samples.Length, 1, SfxSampleRate, false);
@@ -1582,6 +1692,122 @@ namespace Spike.UI.Meta
             LayerChimeTone(samples, 0.026f, 0.068f, 329.63f, 0.24f, 26f, 0.08f, 0.0f); // E4
             FinalizeSfxBuffer(samples, 0.56f);
             return BuildClipFromSamples("MetaSfx_ModalClose", samples);
+        }
+
+        // 14. SlotReelTick (~24ms): Crisp mechanical ratchet / number-draw machine tooth click
+        private static AudioClip CreateSlotReelTickClip()
+        {
+            int count = Mathf.CeilToInt(0.024f * SfxSampleRate);
+            float[] samples = new float[count];
+            float toothPhase = 0f;
+            float drumPhase = 0f;
+            float lpNoise = 0f;
+            float invRate = 1f / SfxSampleRate;
+            System.Random rng = new System.Random(14024);
+            int attack = Mathf.Max(4, Mathf.RoundToInt(0.0005f * SfxSampleRate));
+            int release = Mathf.Max(16, Mathf.RoundToInt(0.006f * SfxSampleRate));
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+                float toothHz = Mathf.Lerp(2380f, 940f, Mathf.Clamp01(t / 0.008f));
+                toothPhase += toothHz * invRate;
+                if (toothPhase >= 1f) toothPhase -= 1f;
+
+                drumPhase += 535f * invRate;
+                if (drumPhase >= 1f) drumPhase -= 1f;
+
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lpNoise += (raw - lpNoise) * 0.34f;
+
+                float env = ComputeSmoothAttackRelease(i, count, attack, release);
+                float click = FastSin01(toothPhase) * Mathf.Exp(-t * 185f) * 0.66f;
+                float body = FastSin01(drumPhase) * Mathf.Exp(-t * 110f) * 0.28f;
+                float snap = lpNoise * Mathf.Exp(-t * 240f) * 0.24f;
+                samples[i] = (click + body + snap) * env;
+            }
+
+            FinalizeSfxBuffer(samples, 0.76f);
+            return BuildClipFromSamples("PreMatchSfx_SlotReelTick", samples);
+        }
+
+        // 15. SlotReelStop (~175ms): Distinct mechanical lock-detent clunk + crisp latch chime
+        private static AudioClip CreateSlotReelStopClip()
+        {
+            int count = Mathf.CeilToInt(0.175f * SfxSampleRate);
+            float[] samples = new float[count];
+            AddMutedWoodThud(samples, 0.000f, 0.072f, 340f, 138f, 0.78f);
+            AddMutedWoodThud(samples, 0.018f, 0.065f, 620f, 285f, 0.44f);
+            LayerChimeTone(samples, 0.012f, 0.145f, 880.00f, 0.42f, 18f, 0.24f, 0.07f); // A5
+            LayerChimeTone(samples, 0.036f, 0.135f, 1318.51f, 0.46f, 15f, 0.28f, 0.08f); // E6
+            FinalizeSfxBuffer(samples, 0.85f);
+            return BuildClipFromSamples("PreMatchSfx_SlotReelStop", samples);
+        }
+
+        // 16. OpponentRevealChime (~240ms): Focused athletic rival reveal pulse
+        private static AudioClip CreateOpponentRevealChimeClip()
+        {
+            int count = Mathf.CeilToInt(0.240f * SfxSampleRate);
+            float[] samples = new float[count];
+            AddMutedWoodThud(samples, 0.000f, 0.080f, 220f, 112f, 0.48f);
+            LayerChimeTone(samples, 0.004f, 0.200f, 440.00f, 0.36f, 11f, 0.24f, 0.06f); // A4
+            LayerChimeTone(samples, 0.048f, 0.192f, 659.25f, 0.40f, 10f, 0.26f, 0.07f); // E5
+            LayerChimeTone(samples, 0.092f, 0.148f, 880.00f, 0.44f, 9f, 0.28f, 0.08f);  // A5
+            FinalizeSfxBuffer(samples, 0.82f);
+            return BuildClipFromSamples("PreMatchSfx_OpponentReveal", samples);
+        }
+
+        // 17. VersusLightningSlash (~230ms): High-voltage diagonal energy slash + electric crackle
+        private static AudioClip CreateVersusLightningSlashClip()
+        {
+            const float duration = 0.230f;
+            int count = Mathf.CeilToInt(duration * SfxSampleRate);
+            float[] samples = new float[count];
+            System.Random rng = new System.Random(17230);
+            float lpFast = 0f;
+            float lpSlow = 0f;
+            float slashPhase = 0f;
+            float invRate = 1f / SfxSampleRate;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * invRate;
+                float u = i / (float)(count - 1);
+                float env = Mathf.Exp(-t * 11.5f) * Mathf.Clamp01(t / 0.006f);
+                float raw = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float fastA = Mathf.Lerp(0.55f, 0.16f, u);
+                lpFast += (raw - lpFast) * fastA;
+                lpSlow += (raw - lpSlow) * (fastA * 0.22f);
+                float crackle = lpFast - lpSlow;
+                if (Mathf.Abs(raw) > 0.92f)
+                {
+                    crackle += raw * 0.45f * Mathf.Exp(-t * 14f);
+                }
+
+                float sweepHz = Mathf.Lerp(1840f, 360f, Mathf.Pow(u, 0.55f));
+                slashPhase += sweepHz * invRate;
+                if (slashPhase >= 1f) slashPhase -= 1f;
+
+                samples[i] = (crackle * 0.68f + FastSin01(slashPhase) * 0.34f) * env;
+            }
+
+            FinalizeSfxBuffer(samples, 0.84f);
+            return BuildClipFromSamples("PreMatchSfx_VersusLightningSlash", samples);
+        }
+
+        // 18. VersusImpactHit (~360ms): Dramatic anime VS confrontation slam + metallic resonance
+        private static AudioClip CreateVersusImpactHitClip()
+        {
+            int count = Mathf.CeilToInt(0.360f * SfxSampleRate);
+            float[] samples = new float[count];
+            AddMutedWoodThud(samples, 0.000f, 0.145f, 185f, 62f, 0.90f);
+            AddMutedWoodThud(samples, 0.006f, 0.095f, 420f, 140f, 0.48f);
+            LayerChimeTone(samples, 0.002f, 0.320f, 146.83f, 0.38f, 7.5f, 0.34f, 0.12f); // D3
+            LayerChimeTone(samples, 0.010f, 0.310f, 220.00f, 0.34f, 7.0f, 0.30f, 0.10f); // A3
+            LayerChimeTone(samples, 0.018f, 0.300f, 587.33f, 0.32f, 8.2f, 0.32f, 0.11f); // D5
+            LayerChimeTone(samples, 0.026f, 0.290f, 880.00f, 0.30f, 8.5f, 0.30f, 0.10f); // A5
+            FinalizeSfxBuffer(samples, 0.88f);
+            return BuildClipFromSamples("PreMatchSfx_VersusImpactHit", samples);
         }
     }
 }

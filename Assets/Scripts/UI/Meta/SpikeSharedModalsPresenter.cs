@@ -26,6 +26,12 @@ namespace Spike.UI.Meta
 
         public static SpikeSharedModalsPresenter Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            Instance = null;
+        }
+
         [Header("Settings Modal")]
         [SerializeField] private RectTransform settingsModalRoot;
         [SerializeField] private MetaModalEntranceAnimator settingsModalAnimator;
@@ -264,8 +270,43 @@ namespace Spike.UI.Meta
                 sfxSlider.onValueChanged.AddListener(OnSfxSliderValueChanged);
             }
 
+            NormalizeAudioSliderHandle(bgmSlider);
+            NormalizeAudioSliderHandle(sfxSlider);
             EnsureSpikeAssistCheckboxRow();
             EnsureLanguageToggleRow();
+        }
+
+        internal static void NormalizeAudioSliderHandle(Slider sld)
+        {
+            if (sld == null || sld.handleRect == null) return;
+            RectTransform hRt = sld.handleRect;
+            RectTransform areaRt = hRt.parent as RectTransform;
+            if (areaRt != null && areaRt != sld.transform)
+            {
+                areaRt.anchorMin = new Vector2(0f, 0.5f);
+                areaRt.anchorMax = new Vector2(1f, 0.5f);
+                areaRt.pivot = new Vector2(0.5f, 0.5f);
+                areaRt.anchoredPosition = new Vector2(areaRt.anchoredPosition.x, 0f);
+                areaRt.sizeDelta = new Vector2(areaRt.sizeDelta.x, 28f);
+                // Slider.UpdateVisuals() forces handleRect.anchorMin.y = 0, anchorMax.y = 1 on horizontal sliders;
+                // with areaRt.height == 28f and hRt.sizeDelta == (28f, 0f), handle renders at exact 28x28 (1.00:1)!
+                hRt.pivot = new Vector2(0.5f, 0.5f);
+                hRt.anchoredPosition = Vector2.zero;
+                hRt.sizeDelta = new Vector2(28f, 0f);
+            }
+            else
+            {
+                hRt.anchorMin = new Vector2(hRt.anchorMin.x, 0.5f);
+                hRt.anchorMax = new Vector2(hRt.anchorMax.x, 0.5f);
+                hRt.pivot = new Vector2(0.5f, 0.5f);
+                hRt.anchoredPosition = new Vector2(hRt.anchoredPosition.x, 0f);
+                hRt.sizeDelta = new Vector2(28f, 28f);
+            }
+            Image hImg = hRt.GetComponent<Image>();
+            if (hImg != null)
+            {
+                hImg.preserveAspect = true;
+            }
         }
 
         private static void BindRuntimeFallbackIfNoPersistent(Button btn, UnityEngine.Events.UnityAction action)
@@ -478,6 +519,11 @@ namespace Spike.UI.Meta
         public void PromptResetSaveData()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
+            if (confirmCancelBtn != null)
+            {
+                Text cancelLbl = confirmCancelBtn.GetComponentInChildren<Text>(true);
+                if (cancelLbl != null) cancelLbl.text = SpikeLocalization.Tr("HỦY", "CANCEL");
+            }
             ShowConfirmModal(
                 SpikeLocalization.Tr("ĐẶT LẠI DỮ LIỆU?", "RESET SAVE?"),
                 SpikeLocalization.Tr(
@@ -534,7 +580,9 @@ namespace Spike.UI.Meta
             if (border != null) border.color = accent;
             if (lbl != null)
             {
-                lbl.text = muted ? "OFF" : "ON";
+                lbl.text = muted
+                    ? SpikeLocalization.Tr("TẮT", "OFF")
+                    : SpikeLocalization.Tr("BẬT", "ON");
                 lbl.color = accent;
             }
         }
@@ -606,6 +654,8 @@ namespace Spike.UI.Meta
 
         private void RefreshSettingsModalLocalizedLabels()
         {
+            NormalizeAudioSliderHandle(bgmSlider);
+            NormalizeAudioSliderHandle(sfxSlider);
             if (spikeAssistTitleLabel != null)
             {
                 spikeAssistTitleLabel.text = SpikeLocalization.SpikeAssistFieldLabel;
@@ -628,8 +678,39 @@ namespace Spike.UI.Meta
                 if (rstLbl != null)
                 {
                     rstLbl.text = SpikeLocalization.Tr("ĐẶT LẠI DỮ LIỆU", "RESET SAVE");
+                    rstLbl.color = new Color32(240, 106, 91, 255); // #F06A5B >= 5.3:1 WCAG AA
                 }
             }
+
+            if (settingsModalRoot != null)
+            {
+                Text[] allTexts = settingsModalRoot.GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < allTexts.Length; i++)
+                {
+                    Text t = allTexts[i];
+                    if (t == null || ReferenceEquals(t, touchToggleText) || ReferenceEquals(t, bgmMuteToggleText) ||
+                        ReferenceEquals(t, sfxMuteToggleText) || ReferenceEquals(t, spikeAssistStateText) ||
+                        ReferenceEquals(t, languageValueText))
+                    {
+                        continue;
+                    }
+
+                    string clean = (t.text ?? string.Empty).Trim();
+                    if (string.Equals(clean, "SETTINGS", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(clean, "CÀI ĐẶT", StringComparison.OrdinalIgnoreCase))
+                    {
+                        t.text = SpikeLocalization.Tr("CÀI ĐẶT", "SETTINGS");
+                    }
+                    else if (string.Equals(clean, "INPUT", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(clean, "CONTROLS", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(clean, "ĐIỀU KHIỂN", StringComparison.OrdinalIgnoreCase))
+                    {
+                        t.text = SpikeLocalization.Tr("ĐIỀU KHIỂN", "INPUT");
+                    }
+                }
+            }
+
+            RefreshAudioChannelVisuals();
         }
 
         internal static void ApplySpikeAssistCheckboxVisual(
@@ -664,7 +745,9 @@ namespace Spike.UI.Meta
             }
             if (stateText != null)
             {
-                stateText.text = enabled ? "ON" : "OFF";
+                stateText.text = enabled
+                    ? SpikeLocalization.Tr("BẬT", "ON")
+                    : SpikeLocalization.Tr("TẮT", "OFF");
                 stateText.color = enabled ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextMuted;
             }
         }
@@ -905,6 +988,29 @@ namespace Spike.UI.Meta
             RefreshLanguageToggleVisual();
         }
 
+        private static float ResolveAuthoritativeCardHeight(RectTransform cardRt)
+        {
+            if (cardRt == null) return 260f;
+            if (Mathf.Abs(cardRt.anchorMax.y - cardRt.anchorMin.y) < 0.05f && cardRt.sizeDelta.y > 1f)
+            {
+                return cardRt.sizeDelta.y;
+            }
+            return cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y);
+        }
+
+        private static float ResolveHorizontalInset(RectTransform referenceChild, float fallback = 48f)
+        {
+            if (referenceChild != null &&
+                referenceChild.anchorMin.x <= 0.05f &&
+                referenceChild.anchorMax.x >= 0.95f &&
+                referenceChild.offsetMin.x >= 16f &&
+                referenceChild.offsetMin.x <= 96f)
+            {
+                return referenceChild.offsetMin.x;
+            }
+            return fallback;
+        }
+
         internal static void OpenVerticalSlotAndPlaceRow(
             RectTransform cardRt,
             RectTransform aboveControlRt,
@@ -922,7 +1028,7 @@ namespace Spike.UI.Meta
             out Text tickText,
             out Text stateText)
         {
-            float oldCardH = cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y);
+            float oldCardH = ResolveAuthoritativeCardHeight(cardRt);
             RectTransform aboveItem = FindDirectChildContaining(cardRt, aboveControlRt);
             RectTransform belowItem = belowFooterRt != null ? FindDirectChildContaining(cardRt, belowFooterRt) : null;
 
@@ -930,6 +1036,7 @@ namespace Spike.UI.Meta
             float aboveHeight = aboveItem != null ? ResolveRectHeight(aboveItem, 48f) : 48f;
             float belowCenterOld = belowItem != null ? ComputeChildLocalCenterY(cardRt, belowItem, oldCardH) : (-oldCardH * 0.5f + 56f);
             float belowHeight = belowItem != null ? ResolveRectHeight(belowItem, 58f) : 58f;
+            float sideInset = ResolveHorizontalInset(belowItem != null ? belowItem : aboveItem, 32f);
 
             int childCount = cardRt.childCount;
             var children = new RectTransform[childCount];
@@ -941,7 +1048,7 @@ namespace Spike.UI.Meta
                 childOldCenters[i] = ch != null ? ComputeChildLocalCenterY(cardRt, ch, oldCardH) : 0f;
             }
 
-            cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + extraCardHeight);
+            cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, oldCardH + extraCardHeight);
             float halfShift = extraCardHeight * 0.5f;
             float splitY = aboveCenterOld - 6f;
 
@@ -952,11 +1059,11 @@ namespace Spike.UI.Meta
                 if (ch.anchorMin.y <= 0.05f && ch.anchorMax.y >= 0.95f) continue;
 
                 float anchorMidY = (ch.anchorMin.y + ch.anchorMax.y) * 0.5f;
-                bool isTopAnchored = anchorMidY >= 0.80f;
-                bool isBottomAnchored = anchorMidY <= 0.20f;
-                if (!isTopAnchored && !isBottomAnchored)
+                float targetShift = childOldCenters[i] >= splitY ? halfShift : -halfShift;
+                float autoShift = (anchorMidY - cardRt.pivot.y) * extraCardHeight;
+                float delta = targetShift - autoShift;
+                if (Mathf.Abs(delta) > 0.01f)
                 {
-                    float delta = childOldCenters[i] >= splitY ? halfShift : -halfShift;
                     ch.anchoredPosition = new Vector2(ch.anchoredPosition.x, ch.anchoredPosition.y + delta);
                 }
             }
@@ -985,8 +1092,9 @@ namespace Spike.UI.Meta
             rowRoot.anchorMin = new Vector2(0f, 0.5f);
             rowRoot.anchorMax = new Vector2(1f, 0.5f);
             rowRoot.pivot = new Vector2(0.5f, 0.5f);
-            rowRoot.offsetMin = new Vector2(32f, desiredCenterY - rowHeight * 0.5f);
-            rowRoot.offsetMax = new Vector2(-32f, desiredCenterY + rowHeight * 0.5f);
+            rowRoot.offsetMin = new Vector2(sideInset, desiredCenterY - rowHeight * 0.5f);
+            rowRoot.offsetMax = new Vector2(-sideInset, desiredCenterY + rowHeight * 0.5f);
+            Canvas.ForceUpdateCanvases();
         }
 
         internal static void OpenVerticalSlotAndPlaceLanguageRow(
@@ -1005,9 +1113,7 @@ namespace Spike.UI.Meta
             out Text labelText,
             out Text valueText)
         {
-            float oldCardH = cardRt.sizeDelta.y > 1f && Mathf.Abs(cardRt.anchorMax.y - cardRt.anchorMin.y) < 0.05f
-                ? cardRt.sizeDelta.y
-                : (cardRt.rect.height > 1f ? cardRt.rect.height : Mathf.Max(260f, cardRt.sizeDelta.y));
+            float oldCardH = ResolveAuthoritativeCardHeight(cardRt);
             RectTransform aboveItem = FindDirectChildContaining(cardRt, aboveControlRt);
             RectTransform belowItem = belowFooterRt != null ? FindDirectChildContaining(cardRt, belowFooterRt) : null;
 
@@ -1015,6 +1121,7 @@ namespace Spike.UI.Meta
             float aboveHeight = aboveItem != null ? ResolveRectHeight(aboveItem, 48f) : 48f;
             float belowCenterOld = belowItem != null ? ComputeChildLocalCenterY(cardRt, belowItem, oldCardH) : (-oldCardH * 0.5f + 56f);
             float belowHeight = belowItem != null ? ResolveRectHeight(belowItem, 58f) : 58f;
+            float sideInset = ResolveHorizontalInset(belowItem != null ? belowItem : aboveItem, 32f);
 
             int childCount = cardRt.childCount;
             var children = new RectTransform[childCount];
@@ -1026,7 +1133,7 @@ namespace Spike.UI.Meta
                 childOldCenters[i] = ch != null ? ComputeChildLocalCenterY(cardRt, ch, oldCardH) : 0f;
             }
 
-            cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, cardRt.sizeDelta.y + extraCardHeight);
+            cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, oldCardH + extraCardHeight);
             float halfShift = extraCardHeight * 0.5f;
             float splitY = aboveCenterOld - 6f;
 
@@ -1037,11 +1144,11 @@ namespace Spike.UI.Meta
                 if (ch.anchorMin.y <= 0.05f && ch.anchorMax.y >= 0.95f) continue;
 
                 float anchorMidY = (ch.anchorMin.y + ch.anchorMax.y) * 0.5f;
-                bool isTopAnchored = anchorMidY >= 0.80f;
-                bool isBottomAnchored = anchorMidY <= 0.20f;
-                if (!isTopAnchored && !isBottomAnchored)
+                float targetShift = childOldCenters[i] >= splitY ? halfShift : -halfShift;
+                float autoShift = (anchorMidY - cardRt.pivot.y) * extraCardHeight;
+                float delta = targetShift - autoShift;
+                if (Mathf.Abs(delta) > 0.01f)
                 {
-                    float delta = childOldCenters[i] >= splitY ? halfShift : -halfShift;
                     ch.anchoredPosition = new Vector2(ch.anchoredPosition.x, ch.anchoredPosition.y + delta);
                 }
             }
@@ -1070,8 +1177,9 @@ namespace Spike.UI.Meta
             rowRoot.anchorMin = new Vector2(0f, 0.5f);
             rowRoot.anchorMax = new Vector2(1f, 0.5f);
             rowRoot.pivot = new Vector2(0.5f, 0.5f);
-            rowRoot.offsetMin = new Vector2(32f, desiredCenterY - rowHeight * 0.5f);
-            rowRoot.offsetMax = new Vector2(-32f, desiredCenterY + rowHeight * 0.5f);
+            rowRoot.offsetMin = new Vector2(sideInset, desiredCenterY - rowHeight * 0.5f);
+            rowRoot.offsetMax = new Vector2(-sideInset, desiredCenterY + rowHeight * 0.5f);
+            Canvas.ForceUpdateCanvases();
         }
 
         internal static RectTransform BuildLanguageRowWidgets(
@@ -1086,24 +1194,29 @@ namespace Spike.UI.Meta
             out Text labelText,
             out Text valueText)
         {
-            Font resolvedFont = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Sprite white = SpikeMetaVisualFactory.GetWhiteSprite();
+            Font resolvedFont = SpikeMetaVisualFactory.GetBoldFont() ?? (font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+            bool nativeSemibold = resolvedFont != null &&
+                                  (resolvedFont.name.IndexOf("semibold", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                   resolvedFont.name.IndexOf("bold", StringComparison.OrdinalIgnoreCase) >= 0);
+            FontStyle resolvedStyle = nativeSemibold ? FontStyle.Normal : FontStyle.Bold;
+            Sprite roundedFill = SpikeMetaVisualFactory.GetRoundedFillSprite();
 
-            var rowGo = new GameObject(rowName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline));
+            var rowGo = new GameObject(rowName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             rowGo.layer = parent.gameObject.layer;
             RectTransform rowRt = rowGo.GetComponent<RectTransform>();
             rowRt.SetParent(parent, false);
 
             Image rowBg = rowGo.GetComponent<Image>();
-            rowBg.sprite = white;
-            rowBg.color = new Color(0.075f, 0.088f, 0.110f, 0.88f);
+            rowBg.sprite = roundedFill;
+            rowBg.type = Image.Type.Sliced;
+            rowBg.color = new Color(0.075f, 0.088f, 0.110f, 0.90f);
             rowBg.raycastTarget = false;
 
-            Outline rowOutline = rowGo.GetComponent<Outline>();
-            rowOutline.effectColor = SpikeMetaVisualFactory.HairlineSoft;
-            rowOutline.effectDistance = new Vector2(1f, -1f);
+            Image rowRim = SpikeMetaVisualFactory.CreateImage("RowBorder", rowRt, SpikeMetaVisualFactory.GetHairlineBorderSprite(), SpikeMetaVisualFactory.HairlineSoft, false);
+            rowRim.type = Image.Type.Sliced;
+            SpikeMetaVisualFactory.StretchFull(rowRim.rectTransform);
 
-            var lblGo = new GameObject("Label_Language", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            var lblGo = new GameObject("Label_Language", typeof(RectTransform), typeof(CanvasRenderer), typeof(CrispUiText));
             lblGo.layer = rowGo.layer;
             RectTransform lblRt = lblGo.GetComponent<RectTransform>();
             lblRt.SetParent(rowRt, false);
@@ -1112,9 +1225,9 @@ namespace Spike.UI.Meta
             lblRt.offsetMin = new Vector2(16f, 4f);
             lblRt.offsetMax = new Vector2(-(buttonWidth + 16f), -4f);
 
-            labelText = lblGo.GetComponent<Text>();
+            labelText = lblGo.GetComponent<CrispUiText>();
             labelText.font = resolvedFont;
-            labelText.fontStyle = FontStyle.Bold;
+            labelText.fontStyle = resolvedStyle;
             labelText.fontSize = 20;
             labelText.resizeTextForBestFit = true;
             labelText.resizeTextMinSize = 13;
@@ -1124,7 +1237,7 @@ namespace Spike.UI.Meta
             labelText.text = SpikeLocalization.LanguageFieldLabel;
             labelText.raycastTarget = false;
 
-            var btnGo = new GameObject("Btn_LanguageToggle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline), typeof(Button));
+            var btnGo = new GameObject("Btn_LanguageToggle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             btnGo.layer = rowGo.layer;
             RectTransform btnRt = btnGo.GetComponent<RectTransform>();
             btnRt.SetParent(rowRt, false);
@@ -1135,13 +1248,14 @@ namespace Spike.UI.Meta
             btnRt.sizeDelta = new Vector2(buttonWidth, rowHeight);
 
             toggleBtnBg = btnGo.GetComponent<Image>();
-            toggleBtnBg.sprite = white;
+            toggleBtnBg.sprite = roundedFill;
+            toggleBtnBg.type = Image.Type.Sliced;
             toggleBtnBg.color = SpikeMetaVisualFactory.PanelCharcoal;
             toggleBtnBg.raycastTarget = true;
 
-            Outline btnOutline = btnGo.GetComponent<Outline>();
-            btnOutline.effectColor = SpikeMetaVisualFactory.Gold;
-            btnOutline.effectDistance = new Vector2(1f, -1f);
+            Image btnRim = SpikeMetaVisualFactory.CreateImage("BtnBorder", btnRt, SpikeMetaVisualFactory.GetHairlineBorderSprite(), SpikeMetaVisualFactory.HairlineGoldSubtle, false);
+            btnRim.type = Image.Type.Sliced;
+            SpikeMetaVisualFactory.StretchFull(btnRim.rectTransform);
 
             toggleBtn = btnGo.GetComponent<Button>();
             toggleBtn.targetGraphic = toggleBtnBg;
@@ -1150,7 +1264,7 @@ namespace Spike.UI.Meta
                 toggleBtn.onClick.AddListener(onToggle);
             }
 
-            var valGo = new GameObject("LanguageValueText", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            var valGo = new GameObject("LanguageValueText", typeof(RectTransform), typeof(CanvasRenderer), typeof(CrispUiText));
             valGo.layer = rowGo.layer;
             RectTransform valRt = valGo.GetComponent<RectTransform>();
             valRt.SetParent(btnRt, false);
@@ -1159,9 +1273,9 @@ namespace Spike.UI.Meta
             valRt.offsetMin = new Vector2(10f, 4f);
             valRt.offsetMax = new Vector2(-10f, -4f);
 
-            valueText = valGo.GetComponent<Text>();
+            valueText = valGo.GetComponent<CrispUiText>();
             valueText.font = resolvedFont;
-            valueText.fontStyle = FontStyle.Bold;
+            valueText.fontStyle = resolvedStyle;
             valueText.fontSize = 19;
             valueText.resizeTextForBestFit = true;
             valueText.resizeTextMinSize = 13;
@@ -1186,22 +1300,27 @@ namespace Spike.UI.Meta
             out Text tickText,
             out Text stateText)
         {
-            Font resolvedFont = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Sprite white = SpikeMetaVisualFactory.GetWhiteSprite();
+            Font resolvedFont = SpikeMetaVisualFactory.GetBoldFont() ?? (font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+            bool nativeSemibold = resolvedFont != null &&
+                                  (resolvedFont.name.IndexOf("semibold", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                   resolvedFont.name.IndexOf("bold", StringComparison.OrdinalIgnoreCase) >= 0);
+            FontStyle resolvedStyle = nativeSemibold ? FontStyle.Normal : FontStyle.Bold;
+            Sprite roundedFill = SpikeMetaVisualFactory.GetRoundedFillSprite();
 
-            var rowGo = new GameObject(rowName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline), typeof(Button));
+            var rowGo = new GameObject(rowName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             rowGo.layer = parent.gameObject.layer;
             RectTransform rowRt = rowGo.GetComponent<RectTransform>();
             rowRt.SetParent(parent, false);
 
             rowBg = rowGo.GetComponent<Image>();
-            rowBg.sprite = white;
+            rowBg.sprite = roundedFill;
+            rowBg.type = Image.Type.Sliced;
             rowBg.color = new Color(0.085f, 0.098f, 0.122f, 0.92f);
             rowBg.raycastTarget = true;
 
-            Outline rowOutline = rowGo.GetComponent<Outline>();
-            rowOutline.effectColor = SpikeMetaVisualFactory.HairlineSoft;
-            rowOutline.effectDistance = new Vector2(1f, -1f);
+            Image rowRim = SpikeMetaVisualFactory.CreateImage("RowBorder", rowRt, SpikeMetaVisualFactory.GetHairlineBorderSprite(), SpikeMetaVisualFactory.HairlineSoft, false);
+            rowRim.type = Image.Type.Sliced;
+            SpikeMetaVisualFactory.StretchFull(rowRim.rectTransform);
 
             toggleBtn = rowGo.GetComponent<Button>();
             toggleBtn.targetGraphic = rowBg;
@@ -1210,28 +1329,28 @@ namespace Spike.UI.Meta
                 toggleBtn.onClick.AddListener(onToggle);
             }
 
-            var lblGo = new GameObject("Label_SpikeAssist", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            var lblGo = new GameObject("Label_SpikeAssist", typeof(RectTransform), typeof(CanvasRenderer), typeof(CrispUiText));
             lblGo.layer = rowGo.layer;
             RectTransform lblRt = lblGo.GetComponent<RectTransform>();
             lblRt.SetParent(rowRt, false);
             lblRt.anchorMin = new Vector2(0f, 0f);
             lblRt.anchorMax = new Vector2(1f, 1f);
             lblRt.offsetMin = new Vector2(16f, 4f);
-            lblRt.offsetMax = new Vector2(-116f, -4f);
+            lblRt.offsetMax = new Vector2(-124f, -4f);
 
-            Text lbl = lblGo.GetComponent<Text>();
+            Text lbl = lblGo.GetComponent<CrispUiText>();
             lbl.font = resolvedFont;
-            lbl.fontStyle = FontStyle.Bold;
+            lbl.fontStyle = resolvedStyle;
             lbl.fontSize = 20;
             lbl.resizeTextForBestFit = true;
             lbl.resizeTextMinSize = 13;
             lbl.resizeTextMaxSize = 20;
             lbl.alignment = TextAnchor.MiddleLeft;
             lbl.color = SpikeMetaVisualFactory.TextPrimary;
-            lbl.text = SpikeAssistLabelText;
+            lbl.text = SpikeLocalization.SpikeAssistFieldLabel;
             lbl.raycastTarget = false;
 
-            var stGo = new GameObject("StateLabel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            var stGo = new GameObject("StateLabel", typeof(RectTransform), typeof(CanvasRenderer), typeof(CrispUiText));
             stGo.layer = rowGo.layer;
             RectTransform stRt = stGo.GetComponent<RectTransform>();
             stRt.SetParent(rowRt, false);
@@ -1239,15 +1358,15 @@ namespace Spike.UI.Meta
             stRt.anchorMax = new Vector2(1f, 0.5f);
             stRt.pivot = new Vector2(1f, 0.5f);
             stRt.anchoredPosition = new Vector2(-56f, 0f);
-            stRt.sizeDelta = new Vector2(52f, 32f);
+            stRt.sizeDelta = new Vector2(60f, 32f);
 
-            stateText = stGo.GetComponent<Text>();
+            stateText = stGo.GetComponent<CrispUiText>();
             stateText.font = resolvedFont;
-            stateText.fontStyle = FontStyle.Bold;
+            stateText.fontStyle = resolvedStyle;
             stateText.fontSize = 18;
             stateText.alignment = TextAnchor.MiddleRight;
             stateText.color = SpikeMetaVisualFactory.Gold;
-            stateText.text = "ON";
+            stateText.text = SpikeLocalization.Tr("BẬT", "ON");
             stateText.raycastTarget = false;
 
             var boxGo = new GameObject("CheckboxSquare", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -1261,7 +1380,8 @@ namespace Spike.UI.Meta
             boxRt.sizeDelta = new Vector2(32f, 32f);
 
             boxBorder = boxGo.GetComponent<Image>();
-            boxBorder.sprite = white;
+            boxBorder.sprite = roundedFill;
+            boxBorder.type = Image.Type.Sliced;
             boxBorder.color = SpikeMetaVisualFactory.Gold;
             boxBorder.raycastTarget = false;
 
@@ -1275,11 +1395,12 @@ namespace Spike.UI.Meta
             fillRt.offsetMax = new Vector2(-2f, -2f);
 
             boxFill = fillGo.GetComponent<Image>();
-            boxFill.sprite = white;
+            boxFill.sprite = roundedFill;
+            boxFill.type = Image.Type.Sliced;
             boxFill.color = SpikeMetaVisualFactory.Gold;
             boxFill.raycastTarget = false;
 
-            var tickGo = new GameObject("CheckboxTick", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            var tickGo = new GameObject("CheckboxTick", typeof(RectTransform), typeof(CanvasRenderer), typeof(CrispUiText));
             tickGo.layer = rowGo.layer;
             RectTransform tickRt = tickGo.GetComponent<RectTransform>();
             tickRt.SetParent(boxRt, false);
@@ -1288,10 +1409,10 @@ namespace Spike.UI.Meta
             tickRt.offsetMin = Vector2.zero;
             tickRt.offsetMax = Vector2.zero;
 
-            tickText = tickGo.GetComponent<Text>();
+            tickText = tickGo.GetComponent<CrispUiText>();
             tickText.font = resolvedFont;
-            tickText.fontStyle = FontStyle.Bold;
-            tickText.fontSize = 23;
+            tickText.fontStyle = resolvedStyle;
+            tickText.fontSize = 22;
             tickText.alignment = TextAnchor.MiddleCenter;
             tickText.color = SpikeMetaVisualFactory.TicketInk;
             tickText.text = "✓";

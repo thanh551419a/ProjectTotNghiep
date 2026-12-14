@@ -147,6 +147,84 @@ namespace Simulation
         public event Action<SpikeAction> OnActiveDedicatedSpikeActionChanged;
 
         private bool injectionExclusive;
+        private int tutorialAllowedUiButtonMask = -1;
+
+        public int TutorialAllowedUiButtonMask => tutorialAllowedUiButtonMask;
+
+        /// <summary>
+        /// Restricts player UI & keyboard action inputs during Tutorial drills to the currently taught skill button(s)
+        /// while ALWAYS keeping Left/Right movement active and leaving automated TestInjection untouched.
+        /// Pass -1 to allow all buttons.
+        /// </summary>
+        public void SetTutorialAllowedUiButtonMask(int allowedMask)
+        {
+            if (tutorialAllowedUiButtonMask == allowedMask)
+            {
+                return;
+            }
+
+            tutorialAllowedUiButtonMask = allowedMask;
+            if (allowedMask == -1)
+            {
+                return;
+            }
+
+            if ((allowedMask & (1 << UiBump)) == 0)
+            {
+                uiHeld[(int)SpikeAction.Bump] = false;
+                uiPulse[(int)SpikeAction.Bump] = false;
+                keyLatch[(int)SpikeAction.Bump] = false;
+            }
+            if ((allowedMask & (1 << UiServe)) == 0)
+            {
+                uiHeld[(int)SpikeAction.Serve] = false;
+                uiPulse[(int)SpikeAction.Serve] = false;
+                keyLatch[(int)SpikeAction.Serve] = false;
+            }
+            if ((allowedMask & (1 << UiJump)) == 0)
+            {
+                uiHeld[(int)SpikeAction.Jump] = false;
+                uiPulse[(int)SpikeAction.Jump] = false;
+                keyLatch[(int)SpikeAction.Jump] = false;
+                uiJumpPressedWhileAirborne = false;
+                kbJumpPressedWhileAirborne = false;
+            }
+            if ((allowedMask & (1 << UiSlide)) == 0)
+            {
+                uiSlidePulse = false;
+                keySlideLatch = false;
+            }
+            if ((allowedMask & (1 << UiDedicatedSpike)) == 0)
+            {
+                uiPulse[(int)SpikeAction.SpikeLight] = false;
+                uiPulse[(int)SpikeAction.SpikeMedium] = false;
+                uiPulse[(int)SpikeAction.SpikeStrong] = false;
+                keyLatch[(int)SpikeAction.SpikeLight] = false;
+                keyLatch[(int)SpikeAction.SpikeMedium] = false;
+                keyLatch[(int)SpikeAction.SpikeStrong] = false;
+                ClearAirborneSpikeBuffer();
+                CancelDedicatedSpike();
+            }
+        }
+
+        public bool IsUiButtonAllowedInCurrentTutorial(int uiButtonId)
+        {
+            if (tutorialAllowedUiButtonMask == -1 ||
+                UIButtonInputTest.IsLayoutEditMode ||
+                injectionExclusive ||
+                IsAnyInjectionExclusiveActive)
+            {
+                return true;
+            }
+
+            // Never disable Movement controls
+            if (uiButtonId == UiMovementSlider || uiButtonId < UiBump)
+            {
+                return true;
+            }
+
+            return (tutorialAllowedUiButtonMask & (1 << uiButtonId)) != 0;
+        }
 
         /// <summary>True when any active SpikeInputAdapter has InjectionExclusive enabled (automated self-tests).</summary>
         public static bool IsAnyInjectionExclusiveActive { get; private set; }
@@ -540,6 +618,14 @@ namespace Simulation
                     return;
                 }
             }
+            if (!IsUiButtonAllowedInCurrentTutorial(uiButtonId))
+            {
+                if (!isPressed && uiButtonId == UiDedicatedSpike)
+                {
+                    CancelDedicatedSpike();
+                }
+                return;
+            }
             if (uiButtonId == UiDedicatedSpike)
             {
                 if (isPressed)
@@ -640,7 +726,7 @@ namespace Simulation
 
         private void HandleUiHold(int uiButtonId)
         {
-            if (UIButtonInputTest.IsLayoutEditMode) return;
+            if (UIButtonInputTest.IsLayoutEditMode || !IsUiButtonAllowedInCurrentTutorial(uiButtonId)) return;
             if (uiButtonId == UiDedicatedSpike)
             {
                 if (dedicatedSpikeHeld)
@@ -659,7 +745,7 @@ namespace Simulation
 
         private void HandleUiLongPress(int uiButtonId)
         {
-            if (UIButtonInputTest.IsLayoutEditMode || uiButtonId != UiDedicatedSpike) return;
+            if (UIButtonInputTest.IsLayoutEditMode || uiButtonId != UiDedicatedSpike || !IsUiButtonAllowedInCurrentTutorial(uiButtonId)) return;
             AdvanceDedicatedSpikeHold(HoldThresholdSeconds);
             RefreshDedicatedSpikeHoverFromPointer();
         }
@@ -1057,25 +1143,26 @@ namespace Simulation
                 RefreshDedicatedSpikeHoverFromPointer();
             }
             if (!enableKeyboard) return;
-            // Latch key-downs so a tap shorter than one fixed step is never lost.
+            // Latch key-downs so a tap shorter than one fixed step is never lost. (Movement Left/Right is NEVER gated by Tutorial)
             if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) keyLatch[(int)SpikeAction.Left] = true;
             if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) keyLatch[(int)SpikeAction.Right] = true;
-            if (IsBumpKeyDown()) keyLatch[(int)SpikeAction.Bump] = true;
+            if (IsUiButtonAllowedInCurrentTutorial(UiBump) && IsBumpKeyDown()) keyLatch[(int)SpikeAction.Bump] = true;
 
             bool airborne = IsPlayerAirborne();
             bool ballInReset = IsLiveBallInResetState();
             bool spaceDown = Input.GetKeyDown(KeyCode.Space);
             bool enterDown = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            if (enterDown || (spaceDown && !airborne && !ballInReset))
+            if (IsUiButtonAllowedInCurrentTutorial(UiServe) && (enterDown || (spaceDown && !airborne && !ballInReset)))
             {
                 keyLatch[(int)SpikeAction.Serve] = true;
             }
-            if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || (spaceDown && airborne && !ballInReset))
+            if (IsUiButtonAllowedInCurrentTutorial(UiJump) &&
+                (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || (spaceDown && airborne && !ballInReset)))
             {
                 kbJumpPressedWhileAirborne = airborne && !ballInReset;
                 keyLatch[(int)SpikeAction.Jump] = true;
             }
-            if (!ballInReset)
+            if (!ballInReset && IsUiButtonAllowedInCurrentTutorial(UiDedicatedSpike))
             {
                 if (Input.GetKeyDown(KeyCode.Z))
                 {
@@ -1118,7 +1205,7 @@ namespace Simulation
 #endif
                 }
             }
-            if (Input.GetKeyDown(KeyCode.E)) keySlideLatch = true;
+            if (IsUiButtonAllowedInCurrentTutorial(UiSlide) && Input.GetKeyDown(KeyCode.E)) keySlideLatch = true;
         }
 
         private bool KeyboardHeld(SpikeAction a)
@@ -1128,7 +1215,7 @@ namespace Simulation
             {
                 case SpikeAction.Left: return Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
                 case SpikeAction.Right: return Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
-                case SpikeAction.Bump: return IsBumpKeyHeld();
+                case SpikeAction.Bump: return IsUiButtonAllowedInCurrentTutorial(UiBump) && IsBumpKeyHeld();
             }
             return false;
         }

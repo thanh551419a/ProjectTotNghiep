@@ -121,7 +121,7 @@ namespace Spike.UI.Meta
         {
             int cleanMax = Mathf.Max(0, maxPoolPoints);
             int effectiveSpent = cleanMax > 0
-                ? Mathf.Clamp(spentPoints + Mathf.Max(0, pendingPoints), 0, cleanMax)
+                ? Mathf.Clamp(spentPoints + pendingPoints, 0, cleanMax)
                 : 0;
             float ratio = cleanMax > 0 ? Mathf.Clamp01(effectiveSpent / (float)cleanMax) : 0f;
 
@@ -169,6 +169,11 @@ namespace Spike.UI.Meta
     [Serializable]
     public struct SerializedStatBarRow
     {
+        public static readonly Color StatUpgradeGoldColor = new Color32(240, 182, 76, 255);        // #F0B64C (Character Stat Gold)
+        public static readonly Color StatDraftPlusGoldColor = new Color32(255, 226, 138, 255);     // #FFE28A (+Draft Highlight)
+        public static readonly Color StatDraftMinusCoralColor = new Color(0.94f, 0.42f, 0.36f, 0.58f);
+        public static readonly Color BreakthroughOrangeColor = new Color32(255, 120, 36, 255);     // #FF7824 (Distinct Breakthrough Orange)
+
         public RectTransform root;
         public Text nameText;
         public Text valueText;
@@ -190,8 +195,16 @@ namespace Spike.UI.Meta
             float projRatio = Mathf.Clamp01(projectedVal / denom);
             float capRatio = Mathf.Clamp01(maxCap / denom);
 
-            if (currentFill != null) currentFill.rectTransform.anchorMax = new Vector2(curRatio, 1f);
-            if (pendingFill != null) pendingFill.rectTransform.anchorMax = new Vector2(projRatio, 1f);
+            if (currentFill != null)
+            {
+                currentFill.rectTransform.anchorMin = Vector2.zero;
+                currentFill.rectTransform.anchorMax = new Vector2(curRatio, 1f);
+            }
+            if (pendingFill != null)
+            {
+                pendingFill.rectTransform.anchorMin = Vector2.zero;
+                pendingFill.rectTransform.anchorMax = new Vector2(projRatio, 1f);
+            }
 
             if (lockedCeilingFill != null)
             {
@@ -215,20 +228,220 @@ namespace Spike.UI.Meta
 
             if (valueText != null)
             {
+                bool isMaxed = projectedVal >= maxCap && maxCap > 0;
                 if (cleanPending > 0)
                 {
-                    valueText.text = $"{currentVal} <color=#F2B84B>+{cleanPending}</color> <color=#8A919B>/ {maxCap}</color>";
+                    valueText.text = isMaxed
+                        ? $"<color=#FFE28A>MAX (+{cleanPending})</color> <color=#8A919B>/ {maxCap}</color>"
+                        : $"{currentVal} <color=#F2B84B>+{cleanPending}</color> <color=#8A919B>/ {maxCap}</color>";
                 }
                 else if (compareBaseline.HasValue)
                 {
                     int diff = currentVal - compareBaseline.Value;
-                    if (diff > 0) valueText.text = $"{currentVal} <color=#52C97A>(+{diff})</color> <color=#8A919B>/ {maxCap}</color>";
-                    else if (diff < 0) valueText.text = $"{currentVal} <color=#CE4E3E>({diff})</color> <color=#8A919B>/ {maxCap}</color>";
-                    else valueText.text = $"{currentVal} <color=#8A919B>/ {maxCap}</color>";
+                    string head = isMaxed ? "<color=#F0B64C>MAX</color>" : currentVal.ToString();
+                    if (diff > 0) valueText.text = $"{head} <color=#52C97A>(+{diff})</color> <color=#8A919B>/ {maxCap}</color>";
+                    else if (diff < 0) valueText.text = $"{head} <color=#CE4E3E>({diff})</color> <color=#8A919B>/ {maxCap}</color>";
+                    else valueText.text = $"{head} <color=#8A919B>/ {maxCap}</color>";
                 }
                 else
                 {
-                    valueText.text = $"{currentVal} <color=#8A919B>/ {maxCap}</color>";
+                    valueText.text = isMaxed
+                        ? $"<color=#F0B64C>MAX</color> <color=#8A919B>/ {maxCap}</color>"
+                        : $"{currentVal} <color=#8A919B>/ {maxCap}</color>";
+                }
+            }
+        }
+
+        /// <summary>
+        /// Dedicated Growth Row Binder for PlayerUpgradeScenePresenter:
+        /// - Character Base + Upgraded points rendered in Warm Gold (#F0B64C).
+        /// - Breakthrough bonus rendered in its own distinct Breakthrough Orange (#FF7824) segment & "+BT" floor tag.
+        /// - Supports both positive upgrade preview (+10) and negative downgrade preview (-10).
+        /// - Displays "MAX / <effectiveCap>" when upgraded to full cap.
+        /// - Displays exact per-attribute Gold & EXP cost for the next +10 step right above the bar.
+        /// </summary>
+        public void BindGrowthRow(
+            string statShortName,
+            int baseStat,
+            int committedPointStat,
+            int btBonus,
+            int pointCap,
+            int effectiveCap,
+            int pendingDeltaPoints,
+            int nextStepGold,
+            int nextStepExp,
+            bool canAddStep,
+            bool isPoolExhausted,
+            bool isOwned,
+            int scaleMax = 215)
+        {
+            int cleanScaleMax = Mathf.Max(effectiveCap, scaleMax > 0 ? scaleMax : 215);
+            float denom = Mathf.Max(1f, cleanScaleMax);
+
+            int projectedPointStat = Mathf.Clamp(committedPointStat + pendingDeltaPoints, baseStat, pointCap);
+            int currentTotal = committedPointStat + Mathf.Max(0, btBonus);
+            int projectedTotal = projectedPointStat + Mathf.Max(0, btBonus);
+            bool isStatAtMax = projectedPointStat >= pointCap && pointCap > 0;
+
+            float committedPointRatio = Mathf.Clamp01(committedPointStat / denom);
+            float projectedPointRatio = Mathf.Clamp01(projectedPointStat / denom);
+            float projectedTotalRatio = Mathf.Clamp01(projectedTotal / denom);
+            float capRatio = Mathf.Clamp01(effectiveCap / denom);
+
+            // 1. Base + Upgraded Gold Fill vs Draft (+/-) Preview Fill
+            if (currentFill != null)
+            {
+                currentFill.color = StatUpgradeGoldColor;
+                float solidGoldEnd = pendingDeltaPoints >= 0 ? committedPointRatio : projectedPointRatio;
+                currentFill.rectTransform.anchorMin = Vector2.zero;
+                currentFill.rectTransform.anchorMax = new Vector2(solidGoldEnd, 1f);
+            }
+
+            if (pendingFill != null)
+            {
+                if (pendingDeltaPoints > 0)
+                {
+                    pendingFill.gameObject.SetActive(true);
+                    pendingFill.color = StatDraftPlusGoldColor;
+                    pendingFill.rectTransform.anchorMin = new Vector2(committedPointRatio, 0f);
+                    pendingFill.rectTransform.anchorMax = new Vector2(projectedPointRatio, 1f);
+                }
+                else if (pendingDeltaPoints < 0)
+                {
+                    pendingFill.gameObject.SetActive(true);
+                    pendingFill.color = StatDraftMinusCoralColor;
+                    pendingFill.rectTransform.anchorMin = new Vector2(projectedPointRatio, 0f);
+                    pendingFill.rectTransform.anchorMax = new Vector2(committedPointRatio, 1f);
+                }
+                else
+                {
+                    pendingFill.gameObject.SetActive(false);
+                    pendingFill.rectTransform.anchorMin = Vector2.zero;
+                    pendingFill.rectTransform.anchorMax = new Vector2(projectedPointRatio, 1f);
+                }
+            }
+
+            // 2. Distinct Breakthrough Orange Segment (#FF7824) at tip of Character Stat
+            Transform trackTf = currentFill != null ? currentFill.transform.parent : null;
+            if (trackTf != null)
+            {
+                Transform btFillTf = trackTf.Find("BreakthroughOrangeFill");
+                Image btFillImg;
+                if (btFillTf == null)
+                {
+                    btFillImg = SpikeMetaVisualFactory.CreateImage(
+                        "BreakthroughOrangeFill",
+                        trackTf,
+                        SpikeMetaVisualFactory.GetWhiteSprite(),
+                        BreakthroughOrangeColor,
+                        raycastTarget: false);
+                    btFillImg.rectTransform.offsetMin = Vector2.zero;
+                    btFillImg.rectTransform.offsetMax = Vector2.zero;
+                    if (capMarkerTick != null)
+                    {
+                        capMarkerTick.transform.SetAsLastSibling();
+                    }
+                }
+                else
+                {
+                    btFillImg = btFillTf.GetComponent<Image>();
+                }
+
+                if (btFillImg != null)
+                {
+                    bool showBt = btBonus > 0 && projectedTotalRatio > projectedPointRatio + 0.001f;
+                    btFillImg.gameObject.SetActive(showBt);
+                    if (showBt)
+                    {
+                        btFillImg.color = BreakthroughOrangeColor;
+                        btFillImg.rectTransform.anchorMin = new Vector2(projectedPointRatio, 0f);
+                        btFillImg.rectTransform.anchorMax = new Vector2(projectedTotalRatio, 1f);
+                        btFillImg.rectTransform.offsetMin = Vector2.zero;
+                        btFillImg.rectTransform.offsetMax = Vector2.zero;
+                    }
+                }
+            }
+
+            if (lockedCeilingFill != null)
+            {
+                bool hasLocked = capRatio < 0.995f;
+                lockedCeilingFill.gameObject.SetActive(hasLocked);
+                if (hasLocked)
+                {
+                    lockedCeilingFill.rectTransform.anchorMin = new Vector2(capRatio, 0f);
+                    lockedCeilingFill.rectTransform.anchorMax = Vector2.one;
+                }
+            }
+
+            if (capMarkerTick != null)
+            {
+                capMarkerTick.rectTransform.anchorMin = new Vector2(capRatio, 0.5f);
+                capMarkerTick.rectTransform.anchorMax = new Vector2(capRatio, 0.5f);
+                capMarkerTick.color = isStatAtMax
+                    ? BreakthroughOrangeColor
+                    : new Color(0.84f, 0.87f, 0.91f, 0.62f);
+            }
+
+            // 3. Left Name + Breakthrough Bonus Tag (clean typography, zero math/missing symbols)
+            const float rightSteppersReserve = 164f;
+            if (nameText != null)
+            {
+                nameText.supportRichText = true;
+                nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                nameText.verticalOverflow = VerticalWrapMode.Overflow;
+                nameText.resizeTextForBestFit = false;
+                nameText.fontSize = 24;
+                nameText.rectTransform.anchorMin = new Vector2(0f, 0.46f);
+                nameText.rectTransform.anchorMax = new Vector2(0.46f, 1f);
+                nameText.rectTransform.offsetMin = Vector2.zero;
+                nameText.rectTransform.offsetMax = Vector2.zero;
+
+                nameText.text = btBonus > 0
+                    ? $"{statShortName}  <color=#FF7824>+{btBonus} BT</color>"
+                    : statShortName;
+            }
+
+            // 4. Hide any legacy middle per-row cost hint so required resources display cleanly in the dedicated panel above UPGRADE
+            if (root != null)
+            {
+                Transform costHintTf = root.Find("PerStatStepCostHint");
+                if (costHintTf != null && costHintTf.gameObject.activeSelf)
+                {
+                    costHintTf.gameObject.SetActive(false);
+                }
+            }
+
+            // 5. Right Value Readout ("MAX / 183" when full, or "150 / 160", or "+10 / -10" draft preview)
+            if (valueText != null)
+            {
+                valueText.supportRichText = true;
+                valueText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                valueText.verticalOverflow = VerticalWrapMode.Overflow;
+                valueText.resizeTextForBestFit = false;
+                valueText.fontSize = 24;
+                valueText.rectTransform.anchorMin = new Vector2(0.46f, 0.46f);
+                valueText.rectTransform.anchorMax = new Vector2(1f, 1f);
+                valueText.rectTransform.offsetMin = Vector2.zero;
+                valueText.rectTransform.offsetMax = new Vector2(-rightSteppersReserve, 0f);
+
+                if (pendingDeltaPoints > 0)
+                {
+                    valueText.text = isStatAtMax
+                        ? $"<color=#FFE28A>MAX (+{pendingDeltaPoints})</color> <color=#8A919B>/ {effectiveCap}</color>"
+                        : $"{projectedTotal} <color=#FFE28A>(+{pendingDeltaPoints})</color> <color=#8A919B>/ {effectiveCap}</color>";
+                }
+                else if (pendingDeltaPoints < 0)
+                {
+                    valueText.text = $"{projectedTotal} <color=#F06A5B>({pendingDeltaPoints})</color> <color=#8A919B>/ {effectiveCap}</color>";
+                }
+                else if (isStatAtMax)
+                {
+                    string maxColorHex = btBonus > 0 ? "#FF7824" : "#F0B64C";
+                    valueText.text = $"<color={maxColorHex}>MAX</color> <color=#8A919B>/ {effectiveCap}</color>";
+                }
+                else
+                {
+                    valueText.text = $"{currentTotal} <color=#8A919B>/ {effectiveCap}</color>";
                 }
             }
         }

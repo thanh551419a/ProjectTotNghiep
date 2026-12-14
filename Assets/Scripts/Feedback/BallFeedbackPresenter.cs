@@ -164,13 +164,14 @@ namespace Presentation.Feedback
         private const float TrailSlowMoExtensionDecayRate = 2.4f;
 
         // Attack Serve Trajectory Preview (PrepareAttackServe / Receive-hold in Reset) constants in C++ Sim Units (1.0x Source-of-Truth)
-        private const float DefaultAttackServeBaseA = -13.0f;
-        private const float DefaultAttackServeMaxA = -9.5f;
-        private const float DefaultAttackServeBaseC = 425.0f;
-        private const float DefaultAttackServeMaxC = 736.4667f;
+        private const float DefaultAttackServeBaseA = -42.0f;
+        private const float DefaultAttackServeMaxA = -23.0f;
+        private const float DefaultAttackServeBaseC = 590.0f;
+        private const float DefaultAttackServeMaxC = 860.0f;
+        private const float PreviousAttackServeMaxC = 736.4667f;
         private const float LegacyAttackServeMaxC = 595.0f;
-        private const float DefaultAttackServeTotalStep = 60.0f;
-        private const float DefaultAttackServeTossV0 = 56.0f;
+        private const float DefaultAttackServeTotalStep = 54.0f;
+        private const float DefaultAttackServeTossV0 = 46.5f;
         public const float DefaultAttackServeDotSpacingSimPx = 28.0f;
         public const float DefaultAttackServeDotSizeSimPx = 16.0f;
         public const float DefaultAttackServeDotOutlineRatio = 0.28f;
@@ -1334,12 +1335,29 @@ namespace Presentation.Feedback
             }
         }
 
-        private void InitializeAndSyncAttackServeConfigWithCppRam()
+        private void UpgradeLegacyAttackServeInspectorFields()
         {
-            if (Mathf.Abs(attackServeMaxC - LegacyAttackServeMaxC) < 0.1f)
+            if (Mathf.Abs(attackServeBaseA - (-13.0f)) < 0.05f &&
+                Mathf.Abs(attackServeMaxA - (-9.5f)) < 0.05f &&
+                Mathf.Abs(attackServeBaseC - 425.0f) < 0.5f)
+            {
+                attackServeBaseA = DefaultAttackServeBaseA;
+                attackServeMaxA = DefaultAttackServeMaxA;
+                attackServeBaseC = DefaultAttackServeBaseC;
+                attackServeTotalStep = DefaultAttackServeTotalStep;
+                attackServeTossV0 = DefaultAttackServeTossV0;
+            }
+
+            if (Mathf.Abs(attackServeMaxC - LegacyAttackServeMaxC) < 0.1f ||
+                Mathf.Abs(attackServeMaxC - PreviousAttackServeMaxC) < 0.5f)
             {
                 attackServeMaxC = DefaultAttackServeMaxC;
             }
+        }
+
+        private void InitializeAndSyncAttackServeConfigWithCppRam()
+        {
+            UpgradeLegacyAttackServeInspectorFields();
 
             IntPtr ramPtr = SpikeNativeBridge.GetAttackServeConfigRamPtr();
             UpdateCachedAttackServeRamPointerAddress(ramPtr);
@@ -1480,10 +1498,7 @@ namespace Presentation.Feedback
             {
                 attackServeDotSizeSimPx = DefaultAttackServeDotSizeSimPx;
             }
-            if (Mathf.Abs(attackServeMaxC - LegacyAttackServeMaxC) < 0.1f)
-            {
-                attackServeMaxC = DefaultAttackServeMaxC;
-            }
+            UpgradeLegacyAttackServeInspectorFields();
             if (trail != null)
             {
                 trail.minVertexDistance = DefaultTrailMinVertexDistanceMeters;

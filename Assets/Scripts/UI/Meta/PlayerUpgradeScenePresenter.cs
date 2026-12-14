@@ -67,9 +67,14 @@ namespace Spike.UI.Meta
         private readonly float[] prevBarFillAnchors = new float[4];
         private readonly List<CharacterBaseData> ownedCatalogList = new List<CharacterBaseData>(18);
         private SpikeMetaDataService subscribedService;
+        private SpikeSettingsService subscribedSettings;
         private bool statMotionTargetsCached;
         private readonly RectTransform[] cachedStatBarFillRects = new RectTransform[4];
         private readonly RectTransform[] cachedStatValueRects = new RectTransform[4];
+        private RectTransform resourceRequirementBarRoot;
+        private Text resourceReqTitleText;
+        private Text resourceReqGoldText;
+        private Text resourceReqExpText;
 
         public Button PrevAthleteBtn => prevAthleteBtn;
         public Button NextAthleteBtn => nextAthleteBtn;
@@ -169,6 +174,12 @@ namespace Spike.UI.Meta
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
             subscribedService.OnPlayerDataChanged += Refresh;
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
 
             selectedCharacterId = !string.IsNullOrEmpty(SpikeMetaSession.SelectedCharacterId)
                 ? SpikeMetaSession.SelectedCharacterId
@@ -181,10 +192,90 @@ namespace Spike.UI.Meta
         private void OnDisable()
         {
             SpikeSceneRouter.UnregisterEscapeHandler(this);
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
+            }
+        }
+
+        private void HandleLanguageChanged(string _) => Refresh();
+
+        private void EnsureBioHeaderRarityAndOvrWidgets()
+        {
+            Transform plaqueTf = bioNameText != null ? bioNameText.transform.parent : (bioPoolRing.root != null ? bioPoolRing.root.parent : null);
+            if (plaqueTf == null) return;
+
+            if (bioRarityBadge.background == null)
+            {
+                Transform existingBadge = plaqueTf.Find("BioRarityBadge");
+                if (existingBadge != null)
+                {
+                    bioRarityBadge = new SerializedRarityBadge
+                    {
+                        background = existingBadge.GetComponent<Image>(),
+                        border = existingBadge.Find("Border") != null ? existingBadge.Find("Border").GetComponent<Image>() : null,
+                        label = existingBadge.GetComponentInChildren<Text>(true)
+                    };
+                }
+                else
+                {
+                    var w = new RarityBadgeWidget(plaqueTf, "BioRarityBadge", new Vector2(62f, 76f), 30);
+                    RectTransform bRt = w.Background.rectTransform;
+                    bRt.anchorMin = new Vector2(0f, 0.5f);
+                    bRt.anchorMax = new Vector2(0f, 0.5f);
+                    bRt.pivot = new Vector2(0f, 0.5f);
+                    bRt.anchoredPosition = new Vector2(20f, 0f);
+                    bioRarityBadge = new SerializedRarityBadge
+                    {
+                        background = w.Background,
+                        border = w.Border,
+                        label = w.Label
+                    };
+                }
+            }
+
+            if (bioNameText != null)
+            {
+                RectTransform nRt = bioNameText.rectTransform;
+                nRt.offsetMin = new Vector2(100f, nRt.offsetMin.y);
+                nRt.offsetMax = new Vector2(-216f, nRt.offsetMax.y);
+            }
+            if (bioRoleHeightText != null)
+            {
+                RectTransform rRt = bioRoleHeightText.rectTransform;
+                rRt.offsetMin = new Vector2(100f, rRt.offsetMin.y);
+            }
+
+            if (bioOvrBadgeText == null)
+            {
+                Transform existingOvr = plaqueTf.Find("BioOvrBadgeText");
+                if (existingOvr != null)
+                {
+                    bioOvrBadgeText = existingOvr.GetComponent<Text>();
+                }
+                else
+                {
+                    bioOvrBadgeText = SpikeMetaVisualFactory.CreateText(
+                        "BioOvrBadgeText",
+                        plaqueTf,
+                        "LV.01 · OVR 120",
+                        23,
+                        FontStyle.Bold,
+                        SpikeMetaVisualFactory.TextPrimary,
+                        TextAnchor.LowerRight,
+                        exactSize: true);
+                    RectTransform oRt = bioOvrBadgeText.rectTransform;
+                    oRt.anchorMin = new Vector2(0.52f, 0.50f);
+                    oRt.anchorMax = new Vector2(1f, 0.92f);
+                    oRt.offsetMin = Vector2.zero;
+                    oRt.offsetMax = new Vector2(-20f, 0f);
+                }
             }
         }
 
@@ -196,6 +287,237 @@ namespace Spike.UI.Meta
                 return true;
             }
             return false;
+        }
+
+        private void EnsureUpgradeResourceBarAndButtonLayout()
+        {
+            if (commitUpgradeBtnBg == null) return;
+            Transform rightCardTf = commitUpgradeBtnBg.transform.parent;
+            if (rightCardTf == null) return;
+
+            // 1. Nudge BreakthroughStrip slightly lower (y: 14..102) and push Btn_CommitUpgrade down (y: 112..186)
+            if (openStoneVaultBtn != null && openStoneVaultBtn.transform.parent is RectTransform btStripRt && btStripRt.parent == rightCardTf)
+            {
+                btStripRt.anchorMin = new Vector2(0f, 0f);
+                btStripRt.anchorMax = new Vector2(1f, 0f);
+                btStripRt.offsetMin = new Vector2(28f, 14f);
+                btStripRt.offsetMax = new Vector2(-28f, 102f);
+            }
+
+            RectTransform upgRt = commitUpgradeBtnBg.rectTransform;
+            upgRt.anchorMin = new Vector2(0f, 0f);
+            upgRt.anchorMax = new Vector2(1f, 0f);
+            upgRt.offsetMin = new Vector2(28f, 112f);
+            upgRt.offsetMax = new Vector2(-28f, 186f);
+
+            // Compact StatStepperArea vertical spacing slightly so 4 stat rows stay generously above the new Resource Bar
+            if (statRows != null && statRows.Length > 0 && statRows[0].root != null && statRows[0].root.parent is RectTransform statsAreaRt)
+            {
+                statsAreaRt.anchorMin = new Vector2(0f, 0f);
+                statsAreaRt.anchorMax = new Vector2(1f, 1f);
+                statsAreaRt.offsetMin = new Vector2(28f, 266f);
+                statsAreaRt.offsetMax = new Vector2(-28f, -142f);
+                for (int i = 0; i < statRows.Length; i++)
+                {
+                    if (statRows[i].root == null) continue;
+                    float top = -i * 78f;
+                    statRows[i].root.offsetMin = new Vector2(0f, top - 64f);
+                    statRows[i].root.offsetMax = new Vector2(0f, top);
+                }
+            }
+
+            // 2. Build or bind dedicated UpgradeResourceRequirementBar directly above Btn_CommitUpgrade (y: 196..256)
+            if (resourceRequirementBarRoot == null)
+            {
+                Transform existing = rightCardTf.Find("UpgradeResourceRequirementBar");
+                if (existing != null)
+                {
+                    resourceRequirementBarRoot = existing.GetComponent<RectTransform>();
+                    resourceReqTitleText = existing.Find("ReqTitle")?.GetComponent<Text>();
+                    resourceReqGoldText = existing.Find("GoldValue")?.GetComponent<Text>();
+                    resourceReqExpText = existing.Find("ExpValue")?.GetComponent<Text>();
+                }
+                else
+                {
+                    Image barBg = SpikeMetaVisualFactory.CreateFiniSlicedImage(
+                        "UpgradeResourceRequirementBar",
+                        rightCardTf,
+                        SpikeMetaVisualFactory.GetFiniHudHousingSprite(),
+                        Color.white,
+                        ppuMultiplier: 1.45f,
+                        raycastTarget: false);
+                    resourceRequirementBarRoot = barBg.rectTransform;
+
+                    resourceReqTitleText = SpikeMetaVisualFactory.CreateText(
+                        "ReqTitle",
+                        resourceRequirementBarRoot,
+                        "TÀI NGUYÊN CẦN",
+                        20,
+                        FontStyle.Bold,
+                        SpikeMetaVisualFactory.TextSecondary,
+                        TextAnchor.MiddleLeft,
+                        exactSize: true);
+                    resourceReqTitleText.rectTransform.anchorMin = new Vector2(0f, 0f);
+                    resourceReqTitleText.rectTransform.anchorMax = new Vector2(0.35f, 1f);
+                    resourceReqTitleText.rectTransform.offsetMin = new Vector2(18f, 0f);
+                    resourceReqTitleText.rectTransform.offsetMax = new Vector2(-6f, 0f);
+
+                    Image goldIcon = SpikeMetaVisualFactory.CreateFiniTactileIcon(
+                        "GoldIcon",
+                        resourceRequirementBarRoot,
+                        MetaIconKind.Gold,
+                        new Vector2(30f, 30f),
+                        Color.white);
+                    goldIcon.rectTransform.anchorMin = new Vector2(0.36f, 0.5f);
+                    goldIcon.rectTransform.anchorMax = new Vector2(0.36f, 0.5f);
+                    goldIcon.rectTransform.pivot = new Vector2(0f, 0.5f);
+                    goldIcon.rectTransform.anchoredPosition = Vector2.zero;
+
+                    resourceReqGoldText = SpikeMetaVisualFactory.CreateText(
+                        "GoldValue",
+                        resourceRequirementBarRoot,
+                        "0 VÀNG",
+                        23,
+                        FontStyle.Bold,
+                        SpikeMetaVisualFactory.Gold,
+                        TextAnchor.MiddleLeft,
+                        exactSize: true);
+                    resourceReqGoldText.supportRichText = true;
+                    resourceReqGoldText.rectTransform.anchorMin = new Vector2(0.36f, 0f);
+                    resourceReqGoldText.rectTransform.anchorMax = new Vector2(0.68f, 1f);
+                    resourceReqGoldText.rectTransform.offsetMin = new Vector2(38f, 0f);
+                    resourceReqGoldText.rectTransform.offsetMax = new Vector2(-6f, 0f);
+
+                    Image expIcon = SpikeMetaVisualFactory.CreateFiniTactileIcon(
+                        "ExpIcon",
+                        resourceRequirementBarRoot,
+                        MetaIconKind.Exp,
+                        new Vector2(30f, 30f),
+                        Color.white);
+                    expIcon.rectTransform.anchorMin = new Vector2(0.69f, 0.5f);
+                    expIcon.rectTransform.anchorMax = new Vector2(0.69f, 0.5f);
+                    expIcon.rectTransform.pivot = new Vector2(0f, 0.5f);
+                    expIcon.rectTransform.anchoredPosition = Vector2.zero;
+
+                    resourceReqExpText = SpikeMetaVisualFactory.CreateText(
+                        "ExpValue",
+                        resourceRequirementBarRoot,
+                        "0 EXP",
+                        23,
+                        FontStyle.Bold,
+                        SpikeMetaVisualFactory.Emerald,
+                        TextAnchor.MiddleLeft,
+                        exactSize: true);
+                    resourceReqExpText.supportRichText = true;
+                    resourceReqExpText.rectTransform.anchorMin = new Vector2(0.69f, 0f);
+                    resourceReqExpText.rectTransform.anchorMax = new Vector2(1f, 1f);
+                    resourceReqExpText.rectTransform.offsetMin = new Vector2(38f, 0f);
+                    resourceReqExpText.rectTransform.offsetMax = new Vector2(-14f, 0f);
+                }
+            }
+
+            if (resourceRequirementBarRoot != null)
+            {
+                resourceRequirementBarRoot.anchorMin = new Vector2(0f, 0f);
+                resourceRequirementBarRoot.anchorMax = new Vector2(1f, 0f);
+                resourceRequirementBarRoot.offsetMin = new Vector2(28f, 196f);
+                resourceRequirementBarRoot.offsetMax = new Vector2(-28f, 256f);
+            }
+        }
+
+        private void BindUpgradeResourceRequirementBar(
+            SpikeMetaDataService svc,
+            in UpgradePreviewResult preview,
+            bool isOwned,
+            bool hasDraftChanges)
+        {
+            if (resourceRequirementBarRoot == null) return;
+            string goldWord = SpikeLocalization.Tr("VÀNG", "GOLD");
+
+            if (!isOwned)
+            {
+                if (resourceReqTitleText != null)
+                {
+                    resourceReqTitleText.text = SpikeLocalization.Tr("TÀI NGUYÊN CẦN", "REQUIRED");
+                    resourceReqTitleText.color = SpikeMetaVisualFactory.TextMuted;
+                }
+                if (resourceReqGoldText != null)
+                {
+                    resourceReqGoldText.text = $"-- {goldWord}";
+                    resourceReqGoldText.color = SpikeMetaVisualFactory.TextMuted;
+                }
+                if (resourceReqExpText != null)
+                {
+                    resourceReqExpText.text = "-- EXP";
+                    resourceReqExpText.color = SpikeMetaVisualFactory.TextMuted;
+                }
+                return;
+            }
+
+            if (hasDraftChanges && preview.positiveUpgradeSteps > 0)
+            {
+                bool enoughGold = svc.PlayerData.gold >= preview.goldCost;
+                bool enoughExp = svc.PlayerData.upgradeExp >= preview.upgradeExpCost;
+                if (resourceReqTitleText != null)
+                {
+                    resourceReqTitleText.text = (!enoughGold || !enoughExp)
+                        ? SpikeLocalization.Tr("THIẾU TÀI NGUYÊN", "INSUFFICIENT")
+                        : SpikeLocalization.Tr("TÀI NGUYÊN CẦN", "REQUIRED");
+                    resourceReqTitleText.color = (!enoughGold || !enoughExp)
+                        ? new Color32(240, 106, 91, 255)
+                        : SpikeMetaVisualFactory.TextPrimary;
+                }
+                if (resourceReqGoldText != null)
+                {
+                    resourceReqGoldText.text = $"{preview.goldCost:N0} {goldWord}";
+                    resourceReqGoldText.color = enoughGold
+                        ? SpikeMetaVisualFactory.Gold
+                        : new Color32(240, 106, 91, 255);
+                }
+                if (resourceReqExpText != null)
+                {
+                    resourceReqExpText.text = $"{preview.upgradeExpCost:N0} EXP";
+                    resourceReqExpText.color = enoughExp
+                        ? new Color32(103, 183, 232, 255)
+                        : new Color32(240, 106, 91, 255);
+                }
+            }
+            else if (hasDraftChanges)
+            {
+                if (resourceReqTitleText != null)
+                {
+                    resourceReqTitleText.text = SpikeLocalization.Tr("GIẢM CHỈ SỐ", "DOWNGRADE");
+                    resourceReqTitleText.color = SpikeMetaVisualFactory.Emerald;
+                }
+                if (resourceReqGoldText != null)
+                {
+                    resourceReqGoldText.text = $"0 {goldWord}";
+                    resourceReqGoldText.color = SpikeMetaVisualFactory.Emerald;
+                }
+                if (resourceReqExpText != null)
+                {
+                    resourceReqExpText.text = "0 EXP";
+                    resourceReqExpText.color = SpikeMetaVisualFactory.Emerald;
+                }
+            }
+            else
+            {
+                if (resourceReqTitleText != null)
+                {
+                    resourceReqTitleText.text = SpikeLocalization.Tr("TÀI NGUYÊN CẦN", "REQUIRED");
+                    resourceReqTitleText.color = SpikeMetaVisualFactory.TextSecondary;
+                }
+                if (resourceReqGoldText != null)
+                {
+                    resourceReqGoldText.text = $"0 {goldWord}";
+                    resourceReqGoldText.color = SpikeMetaVisualFactory.TextMuted;
+                }
+                if (resourceReqExpText != null)
+                {
+                    resourceReqExpText.text = "0 EXP";
+                    resourceReqExpText.color = SpikeMetaVisualFactory.TextMuted;
+                }
+            }
         }
 
         private void ClearPendingSteps()
@@ -243,48 +565,53 @@ namespace Spike.UI.Meta
             CharacterVisualProfile selProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, selectedBase);
             SpikeMetaVisualFactory.ApplyCharacterStageRigProfile(stageRig, in selProfile, showWatermark: true, dimmedLocked: !isOwned);
 
+            // UI-017: Hide duplicate static bioPoolRing on left bio card so only the right interactive upgradePoolRing represents the pool,
+            // and lazily populate BioHeaderPlaque with a Rarity badge + live OVR / preview delta readout!
+            if (bioPoolRing.root != null && bioPoolRing.root.gameObject.activeSelf)
+            {
+                bioPoolRing.root.gameObject.SetActive(false);
+            }
+            EnsureBioHeaderRarityAndOvrWidgets();
             if (bioRarityBadge.background != null)
             {
                 bioRarityBadge.Bind(svc.BaseData, selectedBase.rarity);
             }
-
-            int maxPool = svc.GetMaxUpgradePointPool(selectedBase);
-            int pointCap = svc.GetPerStatPointCap(selectedBase);
-            int spentPts = owned != null ? owned.SpentUpgradePoints : 0;
-
-            bioPoolRing.BindPool(spentPts, maxPool, poolRarityColor, 0);
             int lv = owned != null ? owned.level : 1;
-            _ = lv;
             if (bioNameText != null) bioNameText.text = selectedBase.name;
             if (bioRoleHeightText != null)
             {
-                bioRoleHeightText.text = $"{selProfile.classFullLabel}  ·  {selProfile.jerseyTag}  ·  {selectedBase.HeightCm} CM";
-            }
-            if (bioOvrBadgeText != null)
-            {
-                bioOvrBadgeText.text = string.Empty;
+                string locRole = SpikeLocalization.LocalizeClassFullLabel(selProfile.classCode, selProfile.classFullLabel);
+                bioRoleHeightText.text = $"{locRole}  |  {selProfile.jerseyTag}  |  {selectedBase.HeightCm} CM";
             }
 
             if (equipBtn != null) equipBtn.interactable = isOwned && !isEquipped;
             if (equipBtnBg != null)
             {
-                equipBtnBg.sprite = isEquipped
-                    ? SpikeMetaVisualFactory.GetFiniSelectedAmberCardSprite()
-                    : SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
+                equipBtnBg.sprite = SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite();
                 equipBtnBg.type = Image.Type.Sliced;
                 equipBtnBg.color = Color.white;
             }
             if (equipBtnBorder != null)
             {
-                equipBtnBorder.color = new Color(1f, 1f, 1f, 0f);
+                Color eqRim = SpikeMetaVisualFactory.GoldBright;
+                SpikeMetaVisualFactory.ApplyHollowCardBorder(
+                    equipBtnBorder,
+                    isEquipped ? new Color(eqRim.r, eqRim.g, eqRim.b, 0.95f) : new Color(1f, 1f, 1f, 0.18f));
             }
             if (equipBtnLabel != null)
             {
-                equipBtnLabel.text = !isOwned ? "LOCKED" : (isEquipped ? "★  ACTIVE ON COURT" : "EQUIP TO COURT");
-                equipBtnLabel.color = isEquipped ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextPrimary;
+                equipBtnLabel.text = !isOwned
+                    ? SpikeLocalization.LockedLabel
+                    : (isEquipped
+                        ? SpikeLocalization.Tr("★  ĐANG RA SÂN", "★  ACTIVE ON COURT")
+                        : SpikeLocalization.Tr("CHO RA SÂN", "EQUIP TO COURT"));
+                equipBtnLabel.color = isEquipped ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
             }
 
             // 2. Right Stat Pool & +10/-10 Steppers
+            int maxPool = svc.GetMaxUpgradePointPool(selectedBase);
+            int pointCap = svc.GetPerStatPointCap(selectedBase);
+            int spentPts = owned != null ? owned.SpentUpgradePoints : 0;
             UpgradePreviewResult preview = svc.PreviewUpgrade(
                 selectedBase.id,
                 pendingSteps[0],
@@ -293,16 +620,51 @@ namespace Spike.UI.Meta
                 pendingSteps[3]);
 
             int pendingPts = preview.pointsSpentInPreview;
+            bool hasDraftChanges = preview.hasAnyChange;
             upgradePoolRing.BindPool(spentPts, maxPool, poolRarityColor, pendingPts);
 
             if (poolRemainingText != null)
             {
-                poolRemainingText.text = pendingPts > 0
-                    ? $"POOL  <color=#F2B84B>{spentPts} (+{pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>"
-                    : $"POOL  <color=#FCFAF5>{spentPts}</color> <color=#9BA3B0>/ {maxPool}</color>";
+                if (pendingPts > 0)
+                {
+                    poolRemainingText.text = $"POOL  <color=#F2B84B>{spentPts} (+{pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>";
+                }
+                else if (pendingPts < 0)
+                {
+                    poolRemainingText.text = $"POOL  <color=#63D297>{spentPts} ({pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>";
+                }
+                else if (spentPts >= maxPool && maxPool > 0)
+                {
+                    poolRemainingText.text = $"POOL  <color=#F0B64C>MAX</color> <color=#9BA3B0>/ {maxPool}</color>";
+                }
+                else
+                {
+                    poolRemainingText.text = $"POOL  <color=#FCFAF5>{spentPts}</color> <color=#9BA3B0>/ {maxPool}</color>";
+                }
             }
 
             svc.GetEffectiveStatCaps(selectedBase.id, out int capAtk, out int capDef, out int capSpd, out int capJmp);
+            int[] baseStats =
+            {
+                selectedBase.baseAttack,
+                selectedBase.baseDefense,
+                selectedBase.baseSpeed,
+                selectedBase.baseJump
+            };
+            int[] committedPointStats =
+            {
+                selectedBase.baseAttack + (owned != null ? Mathf.Max(0, owned.spentAtkPoints) : 0),
+                selectedBase.baseDefense + (owned != null ? Mathf.Max(0, owned.spentDefPoints) : 0),
+                selectedBase.baseSpeed + (owned != null ? Mathf.Max(0, owned.spentSpdPoints) : 0),
+                selectedBase.baseJump + (owned != null ? Mathf.Max(0, owned.spentJmpPoints) : 0)
+            };
+            int[] btBonuses =
+            {
+                owned != null ? Mathf.Max(0, owned.bonusAtkFromBt) : 0,
+                owned != null ? Mathf.Max(0, owned.bonusDefFromBt) : 0,
+                owned != null ? Mathf.Max(0, owned.bonusSpdFromBt) : 0,
+                owned != null ? Mathf.Max(0, owned.bonusJmpFromBt) : 0
+            };
             int[] curStats =
             {
                 owned != null ? owned.attack : selectedBase.baseAttack,
@@ -312,61 +674,105 @@ namespace Spike.UI.Meta
             };
             int[] caps = { isOwned ? capAtk : pointCap, isOwned ? capDef : pointCap, isOwned ? capSpd : pointCap, isOwned ? capJmp : pointCap };
             bool[] canAdd = { preview.canAddAttackStep, preview.canAddDefenseStep, preview.canAddSpeedStep, preview.canAddJumpStep };
+            bool[] canRemove = { preview.canRemoveAttackStep, preview.canRemoveDefenseStep, preview.canRemoveSpeedStep, preview.canRemoveJumpStep };
+            int[] nextStepGolds = { preview.nextAtkStepGold, preview.nextDefStepGold, preview.nextSpdStepGold, preview.nextJmpStepGold };
+            int[] nextStepExps = { preview.nextAtkStepExp, preview.nextDefStepExp, preview.nextSpdStepExp, preview.nextJmpStepExp };
+            string[] statLabels = { "ATK", "DEF", "SPD", "JMP" };
 
-            for (int s = 0; s < 4 && s < statRows.Length; s++)
+            int curStatSum = curStats[0] + curStats[1] + curStats[2] + curStats[3];
+            int curOvr = owned != null ? owned.Overall : selectedBase.BaseOverall;
+            int projOvr = (curOvr == curStatSum)
+                ? (curStatSum + pendingPts)
+                : Mathf.RoundToInt((curStatSum + pendingPts) / 4f);
+            if (bioOvrBadgeText != null)
             {
-                statRows[s].Bind(curStats[s], caps[s], pendingSteps[s] * SpikeMetaDataService.UpgradeStepPoints);
-                if (statRows[s].minusStepBtn != null) statRows[s].minusStepBtn.interactable = isOwned && pendingSteps[s] > 0;
-                if (statRows[s].plusStepBtn != null) statRows[s].plusStepBtn.interactable = isOwned && canAdd[s];
+                if (!bioOvrBadgeText.gameObject.activeSelf) bioOvrBadgeText.gameObject.SetActive(true);
+                bioOvrBadgeText.supportRichText = true;
+                bioOvrBadgeText.resizeTextForBestFit = true;
+                bioOvrBadgeText.resizeTextMinSize = 16;
+                bioOvrBadgeText.resizeTextMaxSize = 24;
+                bioOvrBadgeText.text = hasDraftChanges
+                    ? $"LV.{lv:00} -> {preview.projectedLevel:00}  |  OVR <color=#FCFAF5>{curOvr}</color> <color=#F2B84B>-> {projOvr}</color>"
+                    : $"LV.{lv:00}  |  <color=#F0B64C>OVR {curOvr}</color>";
             }
 
-            if (resetStepsBtn != null) resetStepsBtn.interactable = pendingPts > 0;
+            int maxBarScale = Mathf.Max(215, Mathf.Max(Mathf.Max(caps[0], caps[1]), Mathf.Max(caps[2], caps[3])));
+            for (int s = 0; s < 4 && s < statRows.Length; s++)
+            {
+                statRows[s].BindGrowthRow(
+                    statLabels[s],
+                    baseStats[s],
+                    committedPointStats[s],
+                    btBonuses[s],
+                    pointCap,
+                    caps[s],
+                    pendingSteps[s] * SpikeMetaDataService.UpgradeStepPoints,
+                    nextStepGolds[s],
+                    nextStepExps[s],
+                    canAdd[s],
+                    preview.isPoolExhausted,
+                    isOwned,
+                    maxBarScale);
+
+                if (statRows[s].minusStepBtn != null)
+                {
+                    statRows[s].minusStepBtn.interactable = isOwned && (pendingSteps[s] > 0 || canRemove[s]);
+                }
+                if (statRows[s].plusStepBtn != null)
+                {
+                    statRows[s].plusStepBtn.interactable = isOwned && canAdd[s];
+                }
+            }
+
+            EnsureUpgradeResourceBarAndButtonLayout();
+
+            if (resetStepsBtn != null) resetStepsBtn.interactable = hasDraftChanges;
             if (upgradeCostPreviewText != null)
             {
+                upgradeCostPreviewText.supportRichText = true;
+                upgradeCostPreviewText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                upgradeCostPreviewText.verticalOverflow = VerticalWrapMode.Overflow;
+                upgradeCostPreviewText.resizeTextForBestFit = false;
+                upgradeCostPreviewText.fontSize = 21;
+
+                int remPoolAfterPreview = Mathf.Max(0, maxPool - (spentPts + pendingPts));
                 if (!isOwned)
                 {
-                    upgradeCostPreviewText.text = "<color=#8A919B>SCOUT TO UNLOCK</color>";
+                    upgradeCostPreviewText.text = SpikeLocalization.Tr(
+                        "<color=#8A919B>CHIÊU MỘ ĐỂ MỞ KHÓA NÂNG CẤP</color>",
+                        "<color=#8A919B>SCOUT TO UNLOCK UPGRADE</color>");
                 }
                 else if (pendingPts > 0)
                 {
-                    upgradeCostPreviewText.text = $"<color=#F2B84B>+{pendingPts}</color>  ·  <color=#E5A93C>{preview.goldCost:N0}G</color> + <color=#9BA3B0>{preview.upgradeExpCost:N0} EXP</color>";
+                    upgradeCostPreviewText.text = SpikeLocalization.Tr(
+                        $"ĐANG CHỌN <color=#F2B84B>+{pendingPts} ĐIỂM</color>  (CÒN {remPoolAfterPreview} ĐIỂM)",
+                        $"SELECTED <color=#F2B84B>+{pendingPts} PTS</color>  ({remPoolAfterPreview} LEFT)");
+                }
+                else if (pendingPts < 0)
+                {
+                    int freedPts = Mathf.Abs(pendingPts);
+                    upgradeCostPreviewText.text = SpikeLocalization.Tr(
+                        $"<color=#63D297>HOÀN LẠI +{freedPts} ĐIỂM POOL  (MIỄN PHÍ)</color>",
+                        $"<color=#63D297>REFUND +{freedPts} POOL PTS  (FREE)</color>");
                 }
                 else if (preview.isPoolExhausted)
                 {
-                    upgradeCostPreviewText.text = "<color=#F2B84B>MAX POOL REACHED</color>";
+                    upgradeCostPreviewText.text = SpikeLocalization.Tr(
+                        "<color=#F2B84B>ĐÃ ĐẦY POOL  -  BẤM (-) ĐỂ GIẢM CHỈ SỐ</color>",
+                        "<color=#F2B84B>MAX POOL  -  TAP (-) TO LOWER STATS</color>");
                 }
                 else
                 {
-                    int bestIdx = -1;
-                    int lowestStat = int.MaxValue;
-                    for (int s = 0; s < 4; s++)
-                    {
-                        if (canAdd[s] && curStats[s] < lowestStat)
-                        {
-                            lowestStat = curStats[s];
-                            bestIdx = s;
-                        }
-                    }
-
-                    if (bestIdx < 0)
-                    {
-                        upgradeCostPreviewText.text = "<color=#F2B84B>ALL STATS CAPPED</color>";
-                    }
-                    else
-                    {
-                        UpgradePreviewResult nextStepProbe = svc.PreviewUpgrade(
-                            selectedBase.id,
-                            bestIdx == 0 ? 1 : 0,
-                            bestIdx == 1 ? 1 : 0,
-                            bestIdx == 2 ? 1 : 0,
-                            bestIdx == 3 ? 1 : 0);
-                        upgradeCostPreviewText.text = $"+10  ·  <color=#E5A93C>{nextStepProbe.goldCost:N0}G</color> + <color=#9BA3B0>{nextStepProbe.upgradeExpCost:N0} EXP</color>";
-                    }
+                    upgradeCostPreviewText.text = SpikeLocalization.Tr(
+                        $"CÒN LẠI <color=#FCFAF5>{remPoolAfterPreview}</color> ĐIỂM NÂNG CẤP",
+                        $"<color=#FCFAF5>{remPoolAfterPreview}</color> UPGRADE POINTS AVAILABLE");
                 }
             }
 
-            bool canCommit = isOwned && pendingPts > 0 && preview.canCommit;
-            if (commitUpgradeBtn != null) commitUpgradeBtn.interactable = isOwned && pendingPts > 0;
+            BindUpgradeResourceRequirementBar(svc, in preview, isOwned, hasDraftChanges);
+
+            bool canCommit = isOwned && hasDraftChanges && preview.canCommit;
+            if (commitUpgradeBtn != null) commitUpgradeBtn.interactable = isOwned && hasDraftChanges;
             if (commitUpgradeBtnBg != null)
             {
                 commitUpgradeBtnBg.sprite = canCommit
@@ -375,17 +781,21 @@ namespace Spike.UI.Meta
                 commitUpgradeBtnBg.type = Image.Type.Sliced;
                 commitUpgradeBtnBg.color = canCommit
                     ? Color.white
-                    : (pendingPts > 0 ? new Color(0.75f, 0.42f, 0.42f, 0.92f) : new Color(0.68f, 0.70f, 0.75f, 0.72f));
+                    : (hasDraftChanges ? new Color(0.75f, 0.42f, 0.42f, 0.92f) : new Color(0.68f, 0.70f, 0.75f, 0.72f));
             }
             if (commitUpgradeBtnLabel != null)
             {
-                commitUpgradeBtnLabel.text = pendingPts > 0
-                    ? (canCommit ? $"UPGRADE (+{pendingPts})" : "NEED GOLD / EXP")
-                    : (preview.isPoolExhausted ? "POOL MAXED" : "UPGRADE");
+                commitUpgradeBtnLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+                commitUpgradeBtnLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                commitUpgradeBtnLabel.resizeTextForBestFit = false;
+                commitUpgradeBtnLabel.fontSize = 30;
+                commitUpgradeBtnLabel.text = (hasDraftChanges && preview.positiveUpgradeSteps == 0)
+                    ? SpikeLocalization.Tr("GIẢM CHỈ SỐ", "DOWNGRADE")
+                    : SpikeLocalization.Tr("NÂNG CẤP", "UPGRADE");
                 commitUpgradeBtnLabel.color = canCommit ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.TextSecondary;
             }
 
-            // 3. Bottom Breakthrough Strip
+            // 3. Bottom Breakthrough Strip (Distinct Breakthrough Orange #FF7824 Identity)
             string matKey = selectedBase.MaterialKey;
             int matCount = svc.GetMaterialCount(matKey);
             int curBt = owned != null ? owned.breakthroughTier : 0;
@@ -397,18 +807,19 @@ namespace Spike.UI.Meta
             }
             if (stoneCountPillText != null)
             {
-                stoneCountPillText.text = $"STONE · {selectedBase.rarity}  <color=#F2B84B>×{matCount}</color> <color=#9BA3B0>/ 1 ›</color>";
+                string stoneLbl = SpikeLocalization.Tr($"ĐÁ HẠNG {selectedBase.rarity}", $"RANK {selectedBase.rarity} STONE");
+                stoneCountPillText.text = $"{stoneLbl}  <color=#FF7824>x{matCount:N0}</color> <color=#9BA3B0>/ 1</color>";
             }
             if (btTierText != null)
             {
-                btTierText.text = $"BT <color=#F2B84B>+{curBt}</color> / {maxBt}";
+                btTierText.text = $"BT <color=#FF7824>+{curBt}</color> / {maxBt}";
             }
             if (btPips != null)
             {
                 for (int p = 0; p < btPips.Length; p++)
                 {
                     if (btPips[p] == null) continue;
-                    btPips[p].color = p < curBt ? SpikeMetaVisualFactory.Gold : new Color(1f, 1f, 1f, 0.14f);
+                    btPips[p].color = p < curBt ? SerializedStatBarRow.BreakthroughOrangeColor : new Color(1f, 1f, 1f, 0.14f);
                 }
             }
 
@@ -465,7 +876,22 @@ namespace Spike.UI.Meta
         public void OnClickMinusStatStep(int statIndex)
         {
             if (statIndex < 0 || statIndex >= 4) return;
-            if (pendingSteps[statIndex] <= 0) return;
+            SpikeMetaDataService svc = subscribedService ?? SpikeMetaDataService.Instance;
+            OwnedCharacterData owned = svc?.GetOwnedCharacter(selectedCharacterId);
+            if (owned == null) return;
+
+            int stepPts = SpikeMetaDataService.UpgradeStepPoints;
+            int spentOnThisStat = statIndex == 0 ? Mathf.Max(0, owned.spentAtkPoints)
+                : (statIndex == 1 ? Mathf.Max(0, owned.spentDefPoints)
+                : (statIndex == 2 ? Mathf.Max(0, owned.spentSpdPoints)
+                : Mathf.Max(0, owned.spentJmpPoints)));
+
+            int minAllowedStep = -(spentOnThisStat / Mathf.Max(1, stepPts));
+            if (pendingSteps[statIndex] <= minAllowedStep)
+            {
+                return;
+            }
+
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
             pendingSteps[statIndex]--;
             Refresh();
@@ -533,9 +959,10 @@ namespace Spike.UI.Meta
         private void PlayUpgradeCommitPolish(CharacterBaseData selBase)
         {
             CacheStatRowMotionTargetsIfNeeded();
+
             for (int s = 0; s < 4 && s < statRows.Length; s++)
             {
-                if (committedStepsBuffer[s] <= 0) continue;
+                if (committedStepsBuffer[s] == 0) continue;
 
                 RectTransform fillRt = cachedStatBarFillRects[s];
                 if (fillRt != null)
@@ -585,6 +1012,7 @@ namespace Spike.UI.Meta
             statMotionTargetsCached = true;
 
             FieldInfo[] fields = typeof(SerializedStatBarRow).GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+
             for (int s = 0; s < 4 && s < statRows.Length; s++)
             {
                 object boxedRow = statRows[s];
@@ -647,8 +1075,8 @@ namespace Spike.UI.Meta
                 if (btBonusStatsText != null)
                 {
                     btBonusStatsText.text =
-                        $"ATK <color=#F2B84B>+{btRes.addedAttack}</color>   ·   DEF <color=#F2B84B>+{btRes.addedDefense}</color>\n" +
-                        $"SPD <color=#F2B84B>+{btRes.addedSpeed}</color>   ·   JMP <color=#F2B84B>+{btRes.addedJump}</color>";
+                        $"ATK <color=#FF7824>+{btRes.addedAttack}</color>   ·   DEF <color=#FF7824>+{btRes.addedDefense}</color>\n" +
+                        $"SPD <color=#FF7824>+{btRes.addedSpeed}</color>   ·   JMP <color=#FF7824>+{btRes.addedJump}</color>";
                 }
                 btBonusModalRoot.SetAsLastSibling();
                 btBonusModalRoot.gameObject.SetActive(true);

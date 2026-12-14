@@ -198,19 +198,20 @@ namespace Simulation
         private static readonly Regex MultiplierRealityRegex =
             new Regex("\"multiplierReality\"\\s*:\\s*([-+]?\\d*\\.?\\d+(?:[eE][-+]?\\d+)?)", RegexOptions.Compiled);
 
-        private const float DefaultAttackServeBaseA = -13.0f;
-        private const float DefaultAttackServeMaxA = -9.5f;
-        private const float DefaultAttackServeBaseC = 425.0f;
-        private const float DefaultAttackServeMaxC = 736.4667f;
+        private const float DefaultAttackServeBaseA = -42.0f;
+        private const float DefaultAttackServeMaxA = -23.0f;
+        private const float DefaultAttackServeBaseC = 590.0f;
+        private const float DefaultAttackServeMaxC = 860.0f;
+        private const float PreviousAttackServeMaxC = 736.4667f;
         private const float LegacyAttackServeMaxC = 595.0f;
         private const float LegacyCppAttackServeMaxC = 609.0f;
         private const float UnscaledAttackServeMaxC1x = 972.2f;
-        private const float TargetAttackServeBallTopMeters = 9.20f;
+        private const float TargetAttackServeBallTopMeters = 11.51625f;
         private const float AttackServeBallHeightSimPx = 28.8f;
         private const float AttackServeFloorSimY = 265.0f;
         private const float AttackServePixelsPerMeter = 80.0f;
-        private const float DefaultAttackServeTotalStep = 60.0f;
-        private const float DefaultAttackServeTossV0 = 56.0f;
+        private const float DefaultAttackServeTotalStep = 54.0f;
+        private const float DefaultAttackServeTossV0 = 46.5f;
 
         private const uint PlayerEntityId = 0u;
         private const uint Teammate1EntityId = 1u;
@@ -737,6 +738,7 @@ namespace Simulation
 
         public void ExitMatchToMainMenu()
         {
+            Network.FirebaseMatchLogReporter.NotifyActiveMatchTerminated("exit_menu");
             MetaReturnPanel returnPanel = SpikeMetaSession.Mode == MetaMatchMode.Tutorial
                 ? SpikeMetaSession.ReturnPanelOnExit
                 : MetaReturnPanel.Home;
@@ -1529,6 +1531,7 @@ namespace Simulation
         /// <summary>Restarts the match: native Sim_Reset + empty table (tick restarts from 0).</summary>
         public void ResetMatch()
         {
+            Network.FirebaseMatchLogReporter.NotifyActiveMatchTerminated("restart");
             if (IsInteractiveTutorialActive)
             {
                 StopInteractiveTutorial(restoreNormalMatch: false);
@@ -1736,8 +1739,25 @@ namespace Simulation
         {
             return Mathf.Abs(val - LegacyAttackServeMaxC) < 0.1f ||
                    Mathf.Abs(val - LegacyCppAttackServeMaxC) < 0.5f ||
+                   Mathf.Abs(val - PreviousAttackServeMaxC) < 0.5f ||
                    Mathf.Abs(val - DefaultAttackServeMaxC) < 0.5f ||
                    Mathf.Abs(val - UnscaledAttackServeMaxC1x) < 0.5f;
+        }
+
+        private static void UpgradeLegacyAttackServeConfigFields(ref NativeAttackServeConfig cfg)
+        {
+            bool isLegacySplayedToss =
+                Mathf.Abs(cfg.baseA - (-13.0f)) < 0.05f &&
+                Mathf.Abs(cfg.maxA - (-9.5f)) < 0.05f &&
+                Mathf.Abs(cfg.baseC - 425.0f) < 0.5f;
+            if (isLegacySplayedToss)
+            {
+                cfg.baseA = DefaultAttackServeBaseA;
+                cfg.maxA = DefaultAttackServeMaxA;
+                cfg.baseC = DefaultAttackServeBaseC;
+                cfg.totalStep = DefaultAttackServeTotalStep;
+                cfg.tossV0 = DefaultAttackServeTossV0;
+            }
         }
 
         private void SyncDefaultAttackServeMaxCWithCurrentReality()
@@ -1789,6 +1809,7 @@ namespace Simulation
             }
 
             NativeAttackServeConfig inspectorCfg = GetInspectorAttackServeConfig();
+            UpgradeLegacyAttackServeConfigFields(ref inspectorCfg);
             if (IsDefaultOrLegacyAttackServeMaxC(inspectorCfg.maxC))
             {
                 inspectorCfg.maxC = targetRawMaxC;
