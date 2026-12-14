@@ -119,7 +119,7 @@ void PopulateCharacterEntitySnapshot(
                            (ballGp != nullptr && ballGp->stateFrame == BallStateFrame::Reset);
     if (isTossing)
     {
-        animId = SIM_ANIM_TOSS;
+        animId = isMovingHoriz ? SIM_ANIM_MOVE : SIM_ANIM_TOSS;
     }
     else if (actStatus == ActionState::Serve)
     {

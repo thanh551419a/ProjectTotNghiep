@@ -365,12 +365,12 @@ namespace SystemConfig
     };
 
     inline SimAttackServeConfig g_attackServeConfig = {
-        -13.00f,      // baseA (1.0x reality; scaled by GetMultiplierReality() in GetScaledAttackServeConfig)
-        -9.50f,       // maxA  (1.0x reality)
-        425.0f,       // baseC (1.0x reality: 2.00m apex)
-        595.0f,       // maxC  (1.0x reality: 4.125m apex)
-        60.0f,        // totalStep (1.00s hold @ 60Hz)
-        56.0f         // tossV0 (2.24 px/tick -> ~1.30s up + 1.39s down = 2.69s)
+        -42.00f,      // baseA (1.0x reality -> ~2.08m tight vertical min-charge span at 2.0x reality)
+        -23.00f,      // maxA  (1.0x reality -> ~3.90m max-charge span matching original game's 3.91m, zero splay)
+        590.0f,       // baseC (1.0x reality -> 752.5 px min-charge apex at 2.0x reality)
+        860.0f,       // maxC  (1.0x reality -> 1157.5 px max-charge apex at 2.0x reality, 2.74m above S-rank max jump)
+        54.0f,        // totalStep (0.90s full charge @ 60Hz matching original game's 0.86-0.90s charge)
+        46.5f         // tossV0 (1.86 px/tick -> 1.36s ascent to apex & ~2.10s run-up-to-spike matching original game)
     };
 
     // =========================================================
