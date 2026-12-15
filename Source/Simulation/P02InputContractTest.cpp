@@ -1321,9 +1321,23 @@ bool TestConfiguredInvalidActiveBallActions(const char* mappingPath)
                    std::fabs(afterTrajectory.b - beforeTrajectory.b) <= 0.001f &&
                    std::fabs(afterTrajectory.c - beforeTrajectory.c) <= 0.001f &&
                    std::fabs(afterGameplay.landingX - beforeGameplay.landingX) <= 0.001f);
+        float expectedHoverX = beforeBall.position.position.x;
+        float expectedHoverY = beforeBall.position.position.y;
+        if (ids[i] == 3)
+        {
+            SystemConfig::ComputeServeTossHoverPos(
+                attempted.entities[0].position.position.x,
+                attempted.entities[0].position.position.y,
+                attempted.entities[0].size.size.x,
+                attempted.entities[0].size.size.y,
+                MatchObjectConfig::BallSize.x,
+                false,
+                expectedHoverX,
+                expectedHoverY);
+        }
         const bool movementUnchanged =
-            std::fabs(afterBall.position.position.x - beforeBall.position.position.x) <= 0.001f &&
-            std::fabs(afterBall.position.position.y - beforeBall.position.position.y) <= 0.001f &&
+            std::fabs(afterBall.position.position.x - expectedHoverX) <= 0.001f &&
+            std::fabs(afterBall.position.position.y - expectedHoverY) <= 0.001f &&
             afterTrajectory.type == beforeTrajectory.type &&
             std::fabs(afterTrajectory.speed - beforeTrajectory.speed) <= 0.001f &&
             trajectoryParamsUnchangedOrPrepared &&
@@ -1626,11 +1640,21 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
         }
         const float hoverX = h.entities[2].position.position.x;
         const float hoverY = h.entities[2].position.position.y;
+        // Moving horizontally while holding Bump in Reset must emit SIM_ANIM_MOVE (not freeze in Idle/Toss) while keeping ball pinned to hand:
+        data hMove = Get_data(InputWith({2, 3})); // MoveRight (2) + Hold Bump (3)
+        CHECK(hMove.entities[0].characterPresentation.animId == SIM_ANIM_MOVE);
+        CHECK(hMove.entities[0].position.position.x > h.entities[0].position.position.x);
+        float exMove = 0.0f, eyMove = 0.0f;
+        SystemConfig::ComputeServeTossHoverPos(hMove.entities[0].position.position.x, hMove.entities[0].position.position.y,
+                                               hMove.entities[0].size.size.x, hMove.entities[0].size.size.y,
+                                               MatchObjectConfig::BallSize.x, false, exMove, eyMove);
+        CHECK(std::fabs(hMove.entities[2].position.position.x - exMove) < 0.01f);
+        CHECK(std::fabs(hMove.entities[2].position.position.y - eyMove) < 0.01f);
         data rel = Get_data(Input{});
         CHECK(rel.entities[0].characterPresentation.animId != SIM_ANIM_TOSS);
         CHECK(rel.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
-        CHECK(std::fabs(rel.entities[2].position.position.x - hoverX) < 5.0f);
-        CHECK(std::fabs(rel.entities[2].position.position.y - hoverY) < 5.0f);
+        CHECK(std::fabs(rel.entities[2].position.position.x - exMove) < 5.0f);
+        CHECK(rel.entities[2].position.position.y > hoverY && (rel.entities[2].position.position.y - hoverY) < 15.0f);
         Sim_Reset();
         data afterReset = Get_data(Input{});
         CHECK(afterReset.entities[0].characterPresentation.animId != SIM_ANIM_TOSS);
@@ -1956,17 +1980,17 @@ void TestAuthoritativeAnimAndCooldownGetDataContract()
         CHECK(std::fabs((serveCfg2x.maxC - SystemConfig::MIN_Y) - 1.5f * (serveCfg1x.maxC - SystemConfig::MIN_Y)) < 1e-4f);
         CHECK(std::fabs(toss2x.landingX - toss1x.landingX) < 0.05f);
 
-        // Also verify live Get_data Hold-Bump -> LaunchAttackServe at multiplierReality=2.0f reaches 1.5x maxC (760 px) & maxA (-0.01425):
+        // Also verify live Get_data Hold-Bump -> LaunchAttackServe at multiplierReality=2.0f reaches 1.5x maxC (1157.5 px) & maxA (-0.0345):
         Sim_Reset();
         data holdSnap = Get_data(Input{});
         for (int h = 0; h < 70; ++h)
             holdSnap = Get_data(InputWith({3}));
-        CHECK(std::fabs(holdSnap.entities[2].ballTrajectory.a - (-0.01425f)) < 1e-6f);
-        CHECK(std::fabs(holdSnap.entities[2].ballTrajectory.c - 760.0f) < 1e-3f);
+        CHECK(std::fabs(holdSnap.entities[2].ballTrajectory.a - serveCfg2x.maxA) < 1e-6f);
+        CHECK(std::fabs(holdSnap.entities[2].ballTrajectory.c - serveCfg2x.maxC) < 1e-3f);
         data launchSnap = Get_data(Input{});
         CHECK(launchSnap.entities[2].ballGameplayState.stateFrame == BallStateFrame::Alive);
-        CHECK(std::fabs(launchSnap.entities[2].ballTrajectory.a - (-0.01425f)) < 1e-6f);
-        CHECK(std::fabs(launchSnap.entities[2].ballTrajectory.c - 760.0f) < 1e-3f);
+        CHECK(std::fabs(launchSnap.entities[2].ballTrajectory.a - serveCfg2x.maxA) < 1e-6f);
+        CHECK(std::fabs(launchSnap.entities[2].ballTrajectory.c - serveCfg2x.maxC) < 1e-3f);
 
         Sim_SetMultiplierReality(1.0f);
         CHECK(std::fabs(Sim_GetMultiplierReality() - 1.0f) < 1e-6f);
