@@ -237,3 +237,7 @@ release_note_draft.txt
 # Du lieu train va header model sinh tu dong (self-play)
 /Logs/
 Source/AI/GeneratedAuto/
+
+# Khoa bi mat (service account Firebase / Google Cloud): KHONG BAO GIO commit, de ngoai repo.
+*firebase-adminsdk*.json
+*service-account*.json

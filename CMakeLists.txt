@@ -194,4 +194,28 @@ if(SPIKE_BUILD_MATCH_RUNNER)
     target_compile_options(MatchRunner PRIVATE /utf-8 /bigobj)
   endif()
   message(STATUS "MatchRunner model = ${_auto_model}")
+
+  # [Replay] ReplayRunner: mô phỏng lại một trận từ file JSON input (Headless/ReplayRunner.cpp), cùng lõi
+  # với MatchRunner. ReplayFileTest: unit test phần đọc file JSON.
+  set(REPLAY_RUNNER_SOURCES ${MATCH_RUNNER_SOURCES})
+  list(REMOVE_ITEM REPLAY_RUNNER_SOURCES Headless/MatchRunner.cpp)
+  list(APPEND REPLAY_RUNNER_SOURCES
+    Headless/ReplayRunner.cpp
+    Headless/Replay/ReplayFile.cpp
+    Headless/Replay/ReplayDriver.cpp)
+  add_executable(ReplayRunner ${REPLAY_RUNNER_SOURCES})
+  add_executable(ReplayFileTest Headless/Replay/ReplayFileTest.cpp Headless/Replay/ReplayFile.cpp)
+  foreach(_t ReplayRunner ReplayFileTest)
+    set_target_properties(${_t} PROPERTIES
+      CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
+      RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/runner")
+    target_include_directories(${_t} PRIVATE "${_core}" "${_core}/ThirdParty" "${CMAKE_CURRENT_SOURCE_DIR}/Headless")
+    target_compile_definitions(${_t} PRIVATE
+      SIM_BUILD_DLL _CRT_SECURE_NO_WARNINGS
+      GAME_VERSION="core-${GAME_GIT_SHA}-runner"
+      SPIKE_AI_ACTION_MODEL_HEADER="${_auto_model}")
+    if(MSVC)
+      target_compile_options(${_t} PRIVATE /utf-8 /bigobj)
+    endif()
+  endforeach()
 endif()

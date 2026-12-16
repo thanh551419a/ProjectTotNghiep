@@ -19,9 +19,31 @@
 //     theo tham số dòng lệnh TRƯỚC khi tạo bất kỳ hệ thống nào.
 //
 // Không có luật chơi nào ở đây - chỉ là ai điều khiển nhân vật nào và ghi log ra sao.
+
+// [Replay] Nguồn ý định đọc từ file (Headless/ReplayRunner). Khi RunModeData::replay khác null, mọi
+// AIInputSystem ghi đúng ý định nguồn trả về cho nhân vật của nó (cùng chỗ, cùng bước 3 của tick như
+// PlayerInputSystem/AIInputSystem). IntentFor trả false = frame này nhân vật không bấm gì.
+// Game và MatchRunner không đặt trường này nên chạy y như cũ.
+struct ReplayIntentSource
+{
+    virtual ~ReplayIntentSource() = default;
+    virtual bool IntentFor(int entity, float& moveX, int& finalIntent) = 0;
+    // true = lúc ghi, bên này là BOT: vẫn cho bot tự quyết như thường rồi mới ghi đè bằng ý định trong
+    // file. Bắt buộc, vì bot luật rút std::rand - chính bộ random của core (thời gian chờ sau điểm,
+    // slow-mo, đỡ vỡ) - nên bỏ qua bot là chuỗi random của core lệch đi. false = người chơi: chỉ lấy từ file.
+    virtual bool ShadowBot(int /*entity*/) const { return false; }
+    // Ý định bot tự quyết ở chế độ ShadowBot, trước khi bị ghi đè: khác file = dấu hiệu mô phỏng đã lệch.
+    virtual void OnBotDecided(int /*entity*/, float /*moveX*/, int /*finalIntent*/) {}
+};
+
 struct RunModeData
 {
+    ReplayIntentSource* replay = nullptr;
     const BotProfiles::BotProfile* botProfile = nullptr; // nullptr = policy legacy
+    // [Đánh giá người chơi] NGƯỜI CHƠI GIẢ LẬP ở sân trái (chỉ MatchRunner): profile kỹ năng riêng
+    // (--left-profile-file) và có dùng chuyên gia ghi điểm làm "đầu óc" hay không (--left-expert).
+    const BotProfiles::BotProfile* leftProfile = nullptr;
+    bool leftExpert = false;
     bool expertOriginal = false; // chỉ true khi chọn profile bất biến một cách tường minh
     bool botVsBot      = MatchRuleConfig::ENABLE_BOT_VS_BOT;  // sân trái do bot luật điều khiển
     bool dagger        = MatchRuleConfig::DAGGER_SESSION;     // người giành quyền sân phải bằng phím Player 2
@@ -44,6 +66,10 @@ struct RunModeData
     // giữa các cú đập chắc ăn hay không. MatchRunner: --expert-ground-after-set P, --expert-varied 0|1.
     float expertGroundAfterSet = 0.25f;
     bool expertVaried          = true;
+    // [Bot Medium] Chuyên gia "nới": cú đập chọn ngẫu nhiên ĐỀU trong các cú qua lưới + rơi trong sân
+    // (không xét đối thủ có đỡ kịp không), không đập ngay khi có khoảng dư, không ưu tiên SpikeStrong
+    // trên không - luôn Set -> Jump -> Spike. MatchRunner: --expert-style relaxed. Mặc định tắt = như trước.
+    bool expertRelaxed         = false;
     // Tỉ lệ lượt cầm bóng chuyên gia "đập nhanh": quả đầu vào vùng detect là đập luôn (nếu có cú qua lưới,
     // vào sân), không Set. MatchRunner: --expert-quick-spike P. Mặc định 0 = như trước.
     float expertQuickSpike     = 0.0f;

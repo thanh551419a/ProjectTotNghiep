@@ -27,6 +27,10 @@ public:
     static bool RunModelGoldenTest();
 
 private:
+    // Bot tự quyết ý định của frame này (toàn bộ logic luật + model). update() gọi hàm này, hoặc ở chế độ
+    // [Replay] thì gọi rồi ghi đè bằng ý định trong file (RunModeData::replay).
+    void Decide(float deltaMs);
+
     // ============================================================
     // XU HƯỚNG CỦA BÓNG (dùng cho phase PHÒNG THỦ)
     // ============================================================
@@ -57,6 +61,15 @@ private:
     bool _profileContactSeen = false;
     float _profileLandingError = 0.0f;
     float _profileTargetX = 0.0f;
+    // [Bot Easy] Lỗi thực hiện của profile (missProb, spikeNetProb, slowPhase...), rút thăm theo _profileRng.
+    bool _profileMissThis = false;      // lần chạm hiện tại: đỡ hụt
+    bool _profileSpikeFailThis = false; // lần chạm hiện tại: cú đập hỏng
+    bool _profileSpikeInsteadThis = false; // lần chạm hiện tại: đập thay cho Bump/Set
+    int _profileSlowFrames = 0;         // đếm frame tới lần rút thăm pha chậm tiếp theo
+    bool _profileSlowPhase = false;
+    float _profileSlowAccum = 0.0f;
+    // Áp các lỗi thực hiện lên intent cuối của frame (chỉ khi có profile).
+    void ApplyProfileFaults(const BotProfiles::BotProfile& profile, CharacterIntent& intent, PositionComponent* ballPos);
 
     // ---------------- cấu hình theo phía sân (tính một lần trong constructor) ----------------
     GameConfig::Entity _self = GameConfig::OPPONENT_1;

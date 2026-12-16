@@ -34,12 +34,15 @@ struct Options
     long long maxFrames    = 54000;  // ~15 phút; chặn pha bóng vô tận giữa hai bot
     unsigned int seed      = 1;
     std::string tag        = "auto";
+    std::string leftProfileFile;  // --left-profile-file: người chơi giả lập sân trái (profile kỹ năng)
+    int leftExpert = 0;           // --left-expert 1: người chơi giả lập dùng chuyên gia làm đầu óc
     std::string leftModel;  // --left-model: sân trái do model (.bin) này điều khiển thay bot luật
     float expertProb       = 0.0f;  // xac suat giao luot cam bong cua bot ML cho chuyen gia
     float jumpAfterSet     = -1.0f; // <0: giu mac dinh cua game (0,314)
     int modelMayJump       = -1;    // <0: giu mac dinh cua game (khong)
     float expertGround     = -1.0f; // <0: giu mac dinh (0,25)
     int expertVaried       = -1;    // <0: giu mac dinh (co)
+    int expertRelaxed      = -1;    // --expert-style relaxed|best; <0: giu mac dinh (best)
     int safeSpikeMask      = -1;    // <0: giu mac dinh (co)
     int safeRuleAttack     = -1;    // <0: giu mac dinh (co)
     float expertQuick      = -1.0f; // <0: giu mac dinh (0)
@@ -101,6 +104,16 @@ bool Parse(int argc, char** argv, Options& o)
             o.expertGround = static_cast<float>(std::atof(argv[++i]));
         else if (a == "--expert-varied" && hasValue)
             o.expertVaried = std::atoi(argv[++i]);
+        else if (a == "--expert-style" && hasValue)
+        {
+            const std::string style = argv[++i];
+            if (style != "relaxed" && style != "best")
+            {
+                std::fprintf(stderr, "--expert-style phai la relaxed hoac best, khong phai %s\n", style.c_str());
+                return false;
+            }
+            o.expertRelaxed = style == "relaxed" ? 1 : 0;
+        }
         else if (a == "--safe-spike-mask" && hasValue)
             o.safeSpikeMask = std::atoi(argv[++i]);
         else if (a == "--safe-rule-attack" && hasValue)
@@ -149,6 +162,10 @@ bool Parse(int argc, char** argv, Options& o)
         }
         else if (a == "--random-stats")
             o.randomStats = true;
+        else if (a == "--left-profile-file" && hasValue)
+            o.leftProfileFile = argv[++i];
+        else if (a == "--left-expert" && hasValue)
+            o.leftExpert = std::atoi(argv[++i]);
         else if (a == "--left-model" && hasValue)
             o.leftModel = argv[++i];
         else if (a == "--keep-slowmo")
@@ -171,6 +188,8 @@ bool Parse(int argc, char** argv, Options& o)
                      "  [--jump-after-set P] [--model-may-jump 0|1]\n"
                      "  [--left-stats atk,def,spd,jump] [--right-stats atk,def,spd,jump] [--random-stats] [--keep-slowmo]\n"
                      "  [--left-model file.bin]  (san trai = model nay thay bot luat)\n"
+                     "  [--left-profile-file f.txt] [--left-expert 0|1]  (nguoi choi gia lap san trai)\n"
+                     "  [--expert-style relaxed|best]  (relaxed = chuyen gia nhe cho bot Medium)\n"
                      "  [--expert-place P] [--expert-one-touch P] [--expert-bump-over P] [--expert-place-wait N] [--ml-quick-spike P] [--ml-quick-air 0|1] [--ml-quick-ground 0|1]\n");
         return false;
     }
@@ -308,6 +327,20 @@ int main(int argc, char** argv)
         mode.playerId      = "MLLEFT";
         std::fprintf(stderr, "San trai: model %s\n", o.leftModel.c_str());
     }
+    if (!o.leftProfileFile.empty())
+    {
+        // [Đánh giá người chơi] Người chơi giả lập: profile kỹ năng cho sân trái (đọc như file profile bot).
+        static BotProfiles::BotProfile leftProfile;
+        std::string error;
+        if (!BotProfiles::LoadProfileFile(o.leftProfileFile, leftProfile, error))
+        {
+            std::fprintf(stderr, "Left profile file %s: %s\n", o.leftProfileFile.c_str(), error.c_str());
+            return 2;
+        }
+        mode.leftProfile = &leftProfile;
+        mode.playerId    = "SIMPLAYER";
+    }
+    mode.leftExpert    = o.leftExpert != 0;
     mode.expertProb    = o.expertProb;
     if (o.jumpAfterSet >= 0.0f)
         mode.jumpAfterSetProb = o.jumpAfterSet;
@@ -317,6 +350,8 @@ int main(int argc, char** argv)
         mode.expertGroundAfterSet = o.expertGround;
     if (o.expertVaried >= 0)
         mode.expertVaried = o.expertVaried != 0;
+    if (o.expertRelaxed >= 0)
+        mode.expertRelaxed = o.expertRelaxed != 0;
     if (o.safeSpikeMask >= 0)
         mode.safeSpikeMask = o.safeSpikeMask != 0;
     if (o.safeRuleAttack >= 0)

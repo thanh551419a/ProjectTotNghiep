@@ -267,6 +267,12 @@ void AIInputSystem::Reset()
     _profileContactSeen        = false;
     _profileLandingError       = 0.0f;
     _profileTargetX            = _readyX;
+    _profileMissThis           = false;
+    _profileSpikeFailThis      = false;
+    _profileSpikeInsteadThis   = false;
+    _profileSlowFrames         = 0;
+    _profileSlowPhase          = false;
+    _profileSlowAccum          = 0.0f;
     _lastOwnContact            = FinalIntent::None;
     _jumpDrawnForSet           = false;
     _jumpPlanned               = false;
@@ -542,6 +548,7 @@ FinalIntent AIInputSystem::BestSpike(PositionComponent* ballPos, float* marginOu
     FinalIntent best = FinalIntent::None;
     float bestMargin = -1e9f;
     float margins[3];
+    bool insideAll[3] = {false, false, false};
     for (int i = 0; i < 3; ++i)
     {
         margins[i]    = -1e9f;
@@ -558,6 +565,7 @@ FinalIntent AIInputSystem::BestSpike(PositionComponent* ballPos, float* marginOu
                                      : (landing >= _oppOuterLineX + safety && landing < BigRect::NET_X);
         if (!inside)
             continue;
+        insideAll[i] = true;
         margins[i] = std::fabs(landing - oppCenter) - SystemConfig::SPEED * frames - OPPONENT_REACH;
         if (margins[i] > bestMargin)
         {
@@ -569,7 +577,23 @@ FinalIntent AIInputSystem::BestSpike(PositionComponent* ballPos, float* marginOu
     // Đa dạng (chuyên gia, varied = true): khi có NHIỀU cú chắc ăn (khoảng dư > 0), rút thăm giữa chúng,
     // cú càng chắc càng dễ được chọn - thay vì luôn đúng một cú tốt nhất. Nhờ vậy model học được cả bỏ nhỏ
     // (SpikeLight) lẫn đập mạnh ở cùng loại tình huống, như người chơi "tuỳ quả".
-    if (varied && bestMargin > 0.0f)
+    // [Bot Medium] Chuyên gia nới (expertRelaxed): rút thăm ĐỀU giữa mọi cú qua lưới + rơi trong sân,
+    // không nhìn đối thủ (khoảng dư) - đập "đúng luật" nhưng không chọn chỗ trống. marginOut vẫn là
+    // khoảng dư thật của cú tốt nhất (ExpertDecide ở chế độ nới không dùng nó để đập sớm).
+    if (RunMode::Get().expertRelaxed)
+    {
+        int candidates[3];
+        int n = 0;
+        for (int i = 0; i < 3; ++i)
+            if (insideAll[i])
+                candidates[n++] = i;
+        if (n > 0)
+        {
+            std::mt19937& rng = EpochRng(9, 2654435789u, 23u);  // khe riêng: không đổi chuỗi rút thăm cũ
+            best = options[candidates[std::uniform_int_distribution<int>(0, n - 1)(rng)]].intent;
+        }
+    }
+    else if (varied && bestMargin > 0.0f)
     {
         float total = 0.0f;
         for (int i = 0; i < 3; ++i)
@@ -695,7 +719,7 @@ FinalIntent AIInputSystem::ExpertDecide(FinalIntent ruleIntent, const RallyState
         // Đo 50 trận (seed 1600000): đập trên không chỉ SpikeStrong ghi điểm (chuyên gia 520/1105,
         // bot ML 277/706); SpikeMedium trên không 0/2298 - bot luật luôn đỡ được. Nên trên không ưu
         // tiên SpikeStrong nếu cú đó qua lưới và rơi chắc trong sân (expertAirStrong).
-        if (mode.expertAirStrong && SpikeLandsInCourt(FinalIntent::SpikeStrong, ballPos))
+        if (mode.expertAirStrong && !mode.expertRelaxed && SpikeLandsInCourt(FinalIntent::SpikeStrong, ballPos))
             return FinalIntent::SpikeStrong;
         return BestSpike(ballPos, nullptr, varied);
     }
@@ -738,7 +762,9 @@ FinalIntent AIInputSystem::ExpertDecide(FinalIntent ruleIntent, const RallyState
         // đập qua lưới + rơi trong sân (margin > -1e8) thì đập luôn, không Set - cách ghi điểm người dùng
         // muốn ("bóng vào vùng detect thì spike luôn"), áp cho một phần các lượt (expertQuickSpike).
         const bool quick = quickOn && teamTouches == 0 && margin > mode.expertQuickMinMargin;
-        if (margin > 0.0f || !canSet || quick)
+        // Chuyên gia nới (Medium) không "thấy" chỗ trống: chỉ đập ở đây khi hết chạm để Set.
+        const bool seesGap = margin > 0.0f && !mode.expertRelaxed;
+        if (seesGap || !canSet || quick)
             return spike;
     }
 
@@ -1058,10 +1084,127 @@ bool AIInputSystem::RunModelGoldenTest()
     return spike_ai::action_random_forest::RunGoldenTest();
 }
 
+void AIInputSystem::ApplyProfileFaults(const BotProfiles::BotProfile& p, CharacterIntent& intent,
+                                       PositionComponent* ballPos)
+{
+    // 1. Không nhảy: bỏ mọi lệnh Jump (cả do model lẫn do luật nhảy sau Set).
+    if (p.noJump && intent.finalIntent == FinalIntent::Jump)
+    {
+        intent.finalIntent = FinalIntent::None;
+        _jumpPlanned       = false;
+        _airSpikePending   = false;
+    }
+    // 1b. Lượt đập (spikeInsteadProb): quả đầu Set thay cho Bump (Bump sân phải là đỡ thẳng qua lưới), rồi
+    //     chờ bóng rơi vào tầm và ĐẬP TỪ MẶT ĐẤT (cú hợp lệ của bot luật; Easy không nhảy). Không có cú
+    //     hợp lệ thì PickAttackIntent trả None -> bóng rơi, là một lỗi "đập hỏng" tự nhiên.
+    const auto* rally       = _componentStorage->GetRallyStatePool().get(DEFAULT_MATCH);
+    const bool afterOwnSet  = rally && _lastOwnContact == FinalIntent::Set && rally->lastTouch == _self;
+    if (_profileSpikeInsteadThis && ballPos && intent.finalIntent != FinalIntent::Serve)
+    {
+        if (afterOwnSet)
+        {
+            if (BallInDetectZone(FinalIntent::SpikeMedium))
+            {
+                // Không cú nào chắc vào sân (thường gặp khi Set xa lưới): vẫn ĐẬP, thành cú hỏng (đâm lưới /
+                // ra ngoài) thay vì đứng nhìn bóng rơi - đúng kiểu lỗi của người mới.
+                FinalIntent s = PickAttackIntent(ballPos);
+                if (s == FinalIntent::None)
+                {
+                    // Phép kiểm tra cũ (chỉ xét điểm rơi, không xét lưới/vạch cuối) rộng hơn: rút thăm trong các
+                    // cú nó cho qua - có cú vào sân thật, có cú đâm lưới. Không cú nào thì SpikeLight (hỏng).
+                    const AttackOption* opts = AttackOptions();
+                    FinalIntent loose[3];
+                    int n = 0;
+                    for (int i = 0; i < 3; ++i)
+                        if (LandsInsideOpponentCourt(PredictAttackLandingX(opts[i], ballPos)))
+                            loose[n++] = opts[i].intent;
+                    s = n > 0 ? loose[std::uniform_int_distribution<int>(0, n - 1)(_profileRng)] : opts[0].intent;
+                }
+                intent.finalIntent = s;
+            }
+            else if (FramesUntilGroundSpike() >= 0)
+            {
+                // Bóng sẽ rơi vào tầm đập nếu ĐỨNG YÊN: đứng chờ (không chạy theo điểm rơi làm lệch tầm).
+                intent.finalIntent = IsContactIntent(intent.finalIntent) ? FinalIntent::None : intent.finalIntent;
+                intent.moveX       = 0.0f;
+            }
+        }
+        else if (intent.finalIntent == FinalIntent::Bump && BallInDetectZone(FinalIntent::Set))
+            intent.finalIntent = FinalIntent::Set;
+    }
+    const bool contact = IsContactIntent(intent.finalIntent) && intent.finalIntent != FinalIntent::Serve;
+    // 2. Đỡ hụt: cả lần chạm này không bấm gì dù bóng đã trong vùng detect -> bóng rơi.
+    if (contact && _profileMissThis)
+        intent.finalIntent = FinalIntent::None;
+    // 3. Đập hỏng: thay bằng cú KHÔNG vào sân (đâm lưới hoặc ra ngoài) nếu có; cả 3 cú đều vào sân thì
+    //    đập trượt (không bấm) - cả lần chạm này, để bot không "thử lại" ở frame sau.
+    else if (IsSpikeIntent(intent.finalIntent) && _profileSpikeFailThis && ballPos)
+    {
+        FinalIntent bad          = FinalIntent::None;
+        const AttackOption* opts = AttackOptions();
+        for (int i = 0; i < 3 && bad == FinalIntent::None; ++i)
+            if (!SpikeLandsInCourt(opts[i].intent, ballPos))
+                bad = opts[i].intent;
+        intent.finalIntent = bad;
+    }
+    // 4. Pha chậm: chỉ giữ phím di chuyển ở tỉ lệ slowFactor số frame (0.6 = chạy 60% tốc độ).
+    if (_profileSlowPhase && intent.moveX != 0.0f)
+    {
+        _profileSlowAccum += p.slowFactor;
+        if (_profileSlowAccum >= 1.0f)
+            _profileSlowAccum -= 1.0f;
+        else
+            intent.moveX = 0.0f;
+    }
+}
+
 void AIInputSystem::update(float deltaMs)
 {
-    const bool mlForProfile = IsMlAgent();
-    const auto* profile = mlForProfile ? RunMode::Get().botProfile : nullptr;
+    ReplayIntentSource* replay = RunMode::Get().replay;
+    if (replay == nullptr)
+    {
+        Decide(deltaMs);
+        return;
+    }
+    // [Replay] ReplayRunner: ý định lấy từ file. Bên lúc ghi là bot thì bot vẫn quyết trước (xem ShadowBot).
+    const int self = static_cast<int>(_self);
+    auto& pool     = _intentStorage->GetCharacterIntentPool();
+    if (replay->ShadowBot(self))
+    {
+        Decide(deltaMs);
+        const CharacterIntent* mine = pool.get(_self);
+        replay->OnBotDecided(self, mine ? mine->moveX : 0.0f, mine ? static_cast<int>(mine->finalIntent) : 0);
+    }
+    float moveX     = 0.0f;
+    int finalIntent = 0;
+    const bool any  = replay->IntentFor(self, moveX, finalIntent);
+    CharacterIntent* existing = pool.get(_self);
+    if (existing && (any || replay->ShadowBot(self)))
+    {
+        // Bot: ghi đè cả khi file trống (bot vừa quyết gì cũng bỏ). Người chơi: như PlayerInputSystem, file
+        // trống thì để nguyên ý định đã có (vd bước đi về vị trí FramePreparationSystem thêm ở bước 2).
+        existing->moveX       = any ? moveX : 0.0f;
+        existing->finalIntent = any ? static_cast<FinalIntent>(finalIntent) : FinalIntent::None;
+    }
+    else if (!existing && any)
+    {
+        CharacterIntent intent{};
+        intent.moveX       = moveX;
+        intent.finalIntent = static_cast<FinalIntent>(finalIntent);
+        pool.add(_self, intent);
+    }
+}
+
+void AIInputSystem::Decide(float deltaMs)
+{
+
+    // Profile (mức khó) chỉ áp cho bot sân PHẢI (mlAgentEntity) - bot người chơi đấu. Model sân trái
+    // (MatchRunner --left-model, đối thủ khi train/đo) giữ nguyên sức để làm mốc cố định.
+    const bool mlForProfile = static_cast<int>(_self) == RunMode::Get().mlAgentEntity;
+    // [Đánh giá người chơi] Người chơi giả lập sân trái có profile kỹ năng riêng (leftProfile).
+    const bool simPlayer = _onLeft && RunMode::Get().leftProfile != nullptr;
+    const auto* profile = mlForProfile ? RunMode::Get().botProfile
+                        : simPlayer    ? RunMode::Get().leftProfile : nullptr;
     bool profileCanDecide = true;
     if (profile)
     {
@@ -1081,6 +1224,20 @@ void AIInputSystem::update(float deltaMs)
             _profileContactSeen = true;
             _profileLandingError = std::uniform_real_distribution<float>(-profile->landingErrorPx,
                                                                          profile->landingErrorPx)(_profileRng);
+            // [Bot Easy] Rút thăm lỗi cho lần chạm này. Chỉ rút khi xác suất > 0 để chuỗi random của các
+            // profile cũ (không dùng lỗi thực hiện) giữ y nguyên.
+            std::uniform_real_distribution<float> coin(0.0f, 1.0f);
+            _profileMissThis      = profile->missProb > 0.0f && coin(_profileRng) < profile->missProb;
+            _profileSpikeFailThis = profile->spikeNetProb > 0.0f && coin(_profileRng) < profile->spikeNetProb;
+            // Lượt đập rút thăm MỘT lần mỗi lượt cầm bóng (khi bóng từ đối thủ sang), giữ qua cú Set của mình.
+            if (profile->spikeInsteadProb > 0.0f && rally->lastTouch != _self)
+                _profileSpikeInsteadThis = coin(_profileRng) < profile->spikeInsteadProb;
+        }
+        // [Bot Easy] Pha di chuyển chậm: mỗi 60 frame (~1 giây) rút thăm lại có chạy chậm không.
+        if (profile->slowPhaseProb > 0.0f && --_profileSlowFrames <= 0)
+        {
+            _profileSlowFrames = 60;
+            _profileSlowPhase  = std::uniform_real_distribution<float>(0.0f, 1.0f)(_profileRng) < profile->slowPhaseProb;
         }
         profileCanDecide = _profileTiming.Advance(*profile, rally->contactSerial, active, deltaMs);
     }
@@ -1222,7 +1379,10 @@ void AIInputSystem::update(float deltaMs)
     // Lượt cầm bóng được giao cho chuyên gia thì chuyên gia quyết định thay model + luật nhảy.
     // Di chuyển vẫn theo luật như mọi bot khác, nên trạng thái bot gặp là trạng thái bot ML thật.
     // Lượt chuyên gia chỉ của sân phải (mlAgentEntity): sân trái là đối thủ cố định, không sinh nhãn.
-    const bool expertNow = static_cast<int>(_self) == RunMode::Get().mlAgentEntity && UpdateExpertPossession(rallyState, ballGameplayState, matchState);
+    // [Đánh giá người chơi] Người chơi giả lập sân trái (leftExpert): chuyên gia cầm MỌI lượt.
+    const bool expertNow = (_onLeft && RunMode::Get().leftExpert) ||
+                           (static_cast<int>(_self) == RunMode::Get().mlAgentEntity &&
+                            UpdateExpertPossession(rallyState, ballGameplayState, matchState));
     if (expertNow)
     {
         intent.finalIntent = ExpertDecide(intent.finalIntent, rallyState, ballGameplayState, ballPos, AI1Pos);
@@ -1658,6 +1818,9 @@ void AIInputSystem::update(float deltaMs)
     if (profile && IsContactIntent(intent.finalIntent) && intent.finalIntent != FinalIntent::Serve &&
         !BallInDetectZone(intent.finalIntent))
         intent.finalIntent = FinalIntent::None;
+    // [Bot Easy] Lỗi thực hiện của profile: đỡ hụt, đập hỏng, không nhảy, lúc chạy chậm.
+    if (profile)
+        ApplyProfileFaults(*profile, intent, ballPos);
 
     // [Core mới] Người giao bóng KHÔNG được chạm lại quả mình vừa giao (luật bóng chuyền). Bóng giao
     // của core mới bay chậm, 2 frame sau vẫn trong tầm Set: model v10 học từ vật lý cũ đã Set ngay

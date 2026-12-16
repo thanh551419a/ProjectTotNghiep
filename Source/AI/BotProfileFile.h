@@ -74,6 +74,16 @@ inline bool LoadProfileFile(const std::string& path, BotProfile& out, std::strin
     p.actionWeights.bump      = static_cast<float>(take("weightBump", 0.01, 10, false));
     p.actionWeights.set       = static_cast<float>(take("weightSet", 0.01, 10, false));
     p.actionWeights.spike     = static_cast<float>(take("weightSpike", 0.01, 10, false));
+    // [Bot Easy] Lỗi thực hiện: KHÔNG bắt buộc (file cũ vẫn hợp lệ), thiếu thì dùng mặc định "không lỗi".
+    const auto optional = [&](const char* name, double fallback, double min, double max) -> double {
+        return values.count(name) ? take(name, min, max, false) : fallback;
+    };
+    p.missProb      = static_cast<float>(optional("missProb", 0, 0, 1));
+    p.spikeNetProb  = static_cast<float>(optional("spikeNetProb", 0, 0, 1));
+    p.noJump        = optional("noJump", 0, 0, 1) >= 0.5;
+    p.slowPhaseProb = static_cast<float>(optional("slowPhaseProb", 0, 0, 1));
+    p.slowFactor    = static_cast<float>(optional("slowFactor", 1, 0.05, 1));
+    p.spikeInsteadProb = static_cast<float>(optional("spikeInsteadProb", 0, 0, 1));
     if (error.empty() && !values.empty()) error = "tham so la: " + values.begin()->first;
     if (!error.empty()) return false;
     out = p;
