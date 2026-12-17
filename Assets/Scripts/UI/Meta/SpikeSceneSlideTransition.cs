@@ -17,22 +17,22 @@ namespace Spike.UI.Meta
         private const float CenterSeamOverlapPx = 24f;
         private const float LobbyBgmFadeOutDuration = 0.25f;
 
-        private const float MenuInDuration = 0.15f;
-        private const float MenuOutDuration = 0.18f;
+        private const float MenuInDuration = 0.28f;
+        private const float MenuOutDuration = 0.30f;
 
-        private const float CutInSlamDuration = 0.18f;
-        private const float CutInHoldDuration = 0.11f;
-        private const float CutInSplitDuration = 0.22f;
+        private const float CutInSlamDuration = 0.30f;
+        private const float CutInHoldDuration = 0.16f;
+        private const float CutInSplitDuration = 0.32f;
 
         private static readonly Color ObsidianTopColor = new Color32(19, 23, 32, 255);      // #131720
         private static readonly Color ObsidianBottomColor = new Color32(11, 13, 18, 255);   // #0B0D12
-        private static readonly Color GraphiteTopColor = new Color32(34, 41, 56, 255);
-        private static readonly Color GraphiteBottomColor = new Color32(22, 27, 38, 255);
-        private static readonly Color AmberGoldColor = new Color32(229, 169, 60, 255);      // #E5A93C
-        private static readonly Color AmberSoftGlowColor = new Color(229f / 255f, 169f / 255f, 60f / 255f, 0.26f);
-        private static readonly Color CinnabarColor = new Color32(206, 78, 62, 255);        // #CE4E3E
-        private static readonly Color IvoryWhiteColor = new Color32(244, 241, 234, 255);    // #F4F1EA
-        private static readonly Color IvoryPinColor = new Color(244f / 255f, 241f / 255f, 234f / 255f, 0.85f);
+        private static readonly Color GraphiteTopColor = new Color32(28, 34, 46, 255);
+        private static readonly Color GraphiteBottomColor = new Color32(18, 22, 31, 255);
+        private static readonly Color AmberGoldColor = new Color32(196, 145, 58, 165);      // Softened muted gold (anti-glare)
+        private static readonly Color AmberSoftGlowColor = new Color(196f / 255f, 145f / 255f, 58f / 255f, 0.08f);
+        private static readonly Color CinnabarColor = new Color32(184, 72, 58, 175);        // Softened muted cinnabar
+        private static readonly Color IvoryWhiteColor = new Color32(226, 223, 216, 235);    // Warm low-glare ivory
+        private static readonly Color IvoryPinColor = new Color(226f / 255f, 223f / 255f, 216f / 255f, 0.28f);
 
         private static SpikeSceneSlideTransition instance;
 
@@ -451,8 +451,8 @@ namespace Spike.UI.Meta
             cachedMenuBladeWidth = cachedWidth + cachedSlantSpan + 160f;
             ConfigureCenterBladeRect(mainObsidianVeilRect, cachedMenuBladeWidth, cachedHeight + 4f);
             ConfigureCenterBladeRect(midGraphiteBladeRect, 140f + cachedSlantSpan * 0.25f, cachedHeight + 4f);
-            ConfigureCenterBladeRect(leadingAmberSlashRect, 14f, cachedHeight + 4f);
-            ConfigureCenterBladeRect(leadingAmberGlowRect, 72f, cachedHeight + 4f);
+            ConfigureCenterBladeRect(leadingAmberSlashRect, 6f, cachedHeight + 4f);
+            ConfigureCenterBladeRect(leadingAmberGlowRect, 44f, cachedHeight + 4f);
 
             // Tier 2 sizing: each shutter spans past half-screen + diagonal overscan + center seam overlap
             cachedCutBladeWidth = cachedWidth * 0.65f + cachedSlantSpan + 160f;
@@ -531,13 +531,13 @@ namespace Spike.UI.Meta
                 PositionMenuSwipeBlades(enterStartX, dir, halfVeil, progressInOut: 0f);
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.SlideWhoosh);
 
-                // Phase 1: Kinetic sweep in (0.15s)
+                // Phase 1: Smooth low-glare sweep in (0.28s)
                 float elapsed = 0f;
                 while (elapsed < MenuInDuration)
                 {
                     elapsed += Time.unscaledDeltaTime;
                     float t = Mathf.Clamp01(elapsed / MenuInDuration);
-                    float eased = EaseOutQuart(t);
+                    float eased = EaseInOutCubic(t);
                     float veilX = Mathf.LerpUnclamped(enterStartX, 0f, eased);
                     PositionMenuSwipeBlades(veilX, dir, halfVeil, eased);
                     yield return null;
@@ -637,21 +637,21 @@ namespace Spike.UI.Meta
                     float lt = Mathf.Clamp01((rawT - leftLeadBias) / (1f - leftLeadBias));
                     float rt = Mathf.Clamp01((rawT - rightLeadBias) / (1f - rightLeadBias));
 
-                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseOutExpo(lt)), 0f);
-                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseOutExpo(rt)), 0f);
+                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseInOutCubic(lt)), 0f);
+                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseInOutCubic(rt)), 0f);
 
                     float emblemT = Mathf.Clamp01((rawT - 0.18f) / 0.82f);
-                    float emblemEase = EaseOutQuart(emblemT);
+                    float emblemEase = EaseInOutCubic(emblemT);
                     matchEmblemGroup.alpha = emblemEase;
-                    float scale = Mathf.LerpUnclamped(1.12f, 1.0f, emblemEase);
+                    float scale = Mathf.LerpUnclamped(1.05f, 1.0f, emblemEase);
                     matchEmblemRect.localScale = new Vector3(scale, scale, 1f);
                     amberRuleRect.localScale = new Vector3(emblemEase, 1f, 1f);
 
-                    // Radial impact ring bursts outward at seam lock
-                    float ringScale = Mathf.Lerp(0.55f, 1.85f, emblemEase);
+                    // Subtle low-glare radial ring at seam lock
+                    float ringScale = Mathf.Lerp(0.75f, 1.40f, emblemEase);
                     impactRingRect.localScale = new Vector3(ringScale, ringScale, 1f);
                     Color ringCol = isPvp ? CinnabarColor : AmberGoldColor;
-                    ringCol.a = (1f - emblemEase) * 0.55f;
+                    ringCol.a = (1f - emblemEase) * 0.16f;
                     impactRingImage.color = ringCol;
 
                     volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -150f * rawT);
@@ -693,7 +693,7 @@ namespace Spike.UI.Meta
                 {
                     elapsed += Time.unscaledDeltaTime;
                     float t = Mathf.Clamp01(elapsed / CutInSplitDuration);
-                    float splitEase = EaseInOutQuart(t);
+                    float splitEase = EaseInOutCubic(t);
 
                     leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftClosedX, leftOpenX, splitEase), 0f);
                     rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightClosedX, rightOpenX, splitEase), 0f);
@@ -765,20 +765,20 @@ namespace Spike.UI.Meta
                     float lt = Mathf.Clamp01((rawT - leftLeadBias) / (1f - leftLeadBias));
                     float rt = Mathf.Clamp01((rawT - rightLeadBias) / (1f - rightLeadBias));
 
-                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseOutExpo(lt)), 0f);
-                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseOutExpo(rt)), 0f);
+                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseInOutCubic(lt)), 0f);
+                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseInOutCubic(rt)), 0f);
 
                     float emblemT = Mathf.Clamp01((rawT - 0.18f) / 0.82f);
-                    float emblemEase = EaseOutQuart(emblemT);
+                    float emblemEase = EaseInOutCubic(emblemT);
                     matchEmblemGroup.alpha = emblemEase;
-                    float scale = Mathf.LerpUnclamped(1.12f, 1.0f, emblemEase);
+                    float scale = Mathf.LerpUnclamped(1.05f, 1.0f, emblemEase);
                     matchEmblemRect.localScale = new Vector3(scale, scale, 1f);
                     amberRuleRect.localScale = new Vector3(emblemEase, 1f, 1f);
 
-                    float ringScale = Mathf.Lerp(0.55f, 1.85f, emblemEase);
+                    float ringScale = Mathf.Lerp(0.75f, 1.40f, emblemEase);
                     impactRingRect.localScale = new Vector3(ringScale, ringScale, 1f);
                     Color ringCol = isPvp ? CinnabarColor : AmberGoldColor;
-                    ringCol.a = (1f - emblemEase) * 0.55f;
+                    ringCol.a = (1f - emblemEase) * 0.16f;
                     impactRingImage.color = ringCol;
 
                     volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -150f * rawT);
@@ -826,7 +826,7 @@ namespace Spike.UI.Meta
                 {
                     elapsed += Time.unscaledDeltaTime;
                     float t = Mathf.Clamp01(elapsed / CutInSplitDuration);
-                    float splitEase = EaseInOutQuart(t);
+                    float splitEase = EaseInOutCubic(t);
 
                     leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftClosedX, leftOpenX, splitEase), 0f);
                     rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightClosedX, rightOpenX, splitEase), 0f);

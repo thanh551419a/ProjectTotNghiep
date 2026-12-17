@@ -220,9 +220,17 @@ namespace Network
         {
             if (!enableServerLogging || dataTable == null || !dataTable.IsInitialized) return;
 
-            // Deduplicate frozen ticks during 1/6 full-world slow-motion
-            if (tick == lastRecordedTick) return;
-            lastRecordedTick = tick;
+            ulong physicsTick = dataTable.CurrentPhysicsTick;
+
+            // Detect native Sim_Reset() tick rollback before deduplicating slow-motion freeze frames
+            if (lastRecordedTick != ulong.MaxValue && physicsTick > 0 && physicsTick < lastRecordedTick)
+            {
+                BeginNewMatch();
+            }
+
+            // Deduplicate frozen ticks during full-world slow-motion using authoritative lower-layer PhysicsTick
+            if (physicsTick == 0 || physicsTick == lastRecordedTick) return;
+            lastRecordedTick = physicsTick;
 
             // Detect new match reset (score dropped back to 0-0 after previous match)
             var match = dataTable.MatchRecord;
@@ -230,6 +238,7 @@ namespace Network
             if ((prevMatchFinished && !match.finished) || (prevTotalScore > 0 && totalScore == 0))
             {
                 BeginNewMatch();
+                lastRecordedTick = physicsTick;
             }
             prevMatchFinished = match.finished;
             prevTotalScore = totalScore;
@@ -241,7 +250,7 @@ namespace Network
             if (prevStateFrame == StateFrameReset && currStateFrame == StateFrameAlive)
             {
                 currentRallyEvents.Clear();
-                currentRallyStartTick = tick;
+                currentRallyStartTick = physicsTick;
                 prevPlayerEvent = "None";
                 prevBotEvent = "None";
             }
@@ -263,7 +272,7 @@ namespace Network
                 {
                     currentRallyEvents.Add(new RallyTickEvent
                     {
-                        tick = tick,
+                        tick = physicsTick,
                         player_event = playerEvent,
                         bot_event = botEvent
                     });
@@ -276,7 +285,7 @@ namespace Network
             // End of rally: Alive (-1) -> PostPointBounce (>0) => flush ONCE per rally
             if (prevStateFrame == StateFrameAlive && currStateFrame > StateFrameReset)
             {
-                EnqueueCompletedRally(tick);
+                EnqueueCompletedRally(physicsTick);
             }
 
             prevStateFrame = currStateFrame;

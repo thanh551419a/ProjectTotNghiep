@@ -112,6 +112,49 @@ namespace Simulation
             EnsureButtons(scene, out _);
         }
 
+        public static void EnsureTouchCompatibleInputModule(EventSystem es)
+        {
+#if ENABLE_LEGACY_INPUT_MANAGER
+            if (es == null) return;
+            Input.multiTouchEnabled = true;
+
+            StandaloneInputModule standalone = es.GetComponent<StandaloneInputModule>();
+            BaseInputModule[] modules = es.GetComponents<BaseInputModule>();
+            bool removedIncompatibleModule = false;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                BaseInputModule mod = modules[i];
+                if (mod == null || mod is StandaloneInputModule) continue;
+                if (Application.isPlaying)
+                {
+                    mod.enabled = false;
+                    UnityEngine.Object.Destroy(mod);
+                    removedIncompatibleModule = true;
+                }
+            }
+
+            if (standalone == null && Application.isPlaying)
+            {
+                standalone = es.gameObject.AddComponent<StandaloneInputModule>();
+                removedIncompatibleModule = true;
+            }
+
+            if (standalone != null)
+            {
+                standalone.enabled = true;
+#if UNITY_EDITOR
+                // Required so Unity Remote 5 touch packets activate the UI module immediately without a prior mouse move
+                standalone.forceModuleActive = true;
+#endif
+                if (removedIncompatibleModule && es.enabled)
+                {
+                    es.enabled = false;
+                    es.enabled = true;
+                }
+            }
+#endif
+        }
+
         public static bool IsMetaMenuScene(Scene scene)
         {
             if (!scene.IsValid()) return false;
@@ -188,8 +231,11 @@ namespace Simulation
             if (managerCount != 1) return Fail("Expected one active SpikeSimulationManager.", out error);
             int eventCount = 0;
             foreach (var candidate in UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude))
-                if (candidate.gameObject.scene == scene && candidate.isActiveAndEnabled &&
-                    candidate.GetComponent<BaseInputModule>() != null) eventCount++;
+            {
+                if (candidate.gameObject.scene != scene || !candidate.isActiveAndEnabled) continue;
+                EnsureTouchCompatibleInputModule(candidate);
+                if (candidate.GetComponent<BaseInputModule>() != null) eventCount++;
+            }
             if (eventCount != 1) return Fail("Expected one active EventSystem.", out error);
 
             Canvas canvas = null;

@@ -285,7 +285,8 @@ namespace Presentation.Feedback
         private const float SpikeAssistBaseJumpStat = 170.0f;
         private const float SpikeAssistStaminaMinJumpMultiplier = 0.75f;
         private const float SpikeAssistMinSpikeHeightRatio = 0.80f;
-        private const float SpikeAssistTargetJumpRatio = 0.90f;
+        private const float SpikeAssistTargetJumpRatio = 1.00f;
+        private const float SpikeAssistMinBelowShoulderPx = 58.0f;
         private const float SpikeAssistSpikeHeightPercentChange = 56.0f;
         private const float SpikeAssistSweetDxPx = 60.0f;
         private const float SpikeAssistSweetDyPx = 26.0f;
@@ -9084,7 +9085,7 @@ namespace Presentation.Feedback
                 float shoulderOffsetY = (0.5f + 0.005f * SpikeAssistSpikeHeightPercentChange) * charH;
                 float minUnlockShoulderY = minUnlockPlayerY + shoulderOffsetY;
                 float idealBallPosY = idealPlayerY + shoulderOffsetY + SpikeAssistSweetDyPx - ballHalf;
-                float minValidBallPosY = minUnlockShoulderY - 34.0f - ballHalf;
+                float minValidBallPosY = minUnlockShoulderY - SpikeAssistMinBelowShoulderPx - ballHalf;
                 if (ball.trajC >= minValidBallPosY + 4.0f)
                 {
                     float sweetBallPosY = Mathf.Min(idealBallPosY, ball.trajC - 6.0f);
@@ -9095,14 +9096,19 @@ namespace Presentation.Feedback
                     float sweetBallCenterY = sweetBallPosY + ballHalf;
 
                     int jumpUpFrames = Mathf.Max(1, Mathf.RoundToInt(0.45f * (jumpStat / SpikeAssistBaseJumpStat) * SimTicksPerSecond));
-                    float targetShoulderY = Mathf.Clamp(sweetBallCenterY - SpikeAssistSweetDyPx, minUnlockShoulderY, idealPlayerY + shoulderOffsetY);
+                    float maxPeakShoulderY = idealPlayerY + shoulderOffsetY;
+                    float targetShoulderY = Mathf.Clamp(sweetBallCenterY - SpikeAssistSweetDyPx, minUnlockShoulderY, maxPeakShoulderY);
                     float targetJumpRatio = maxLift > 1e-3f
                         ? Mathf.Clamp((targetShoulderY - SpikeAssistSimMinY - shoulderOffsetY) / maxLift, SpikeAssistMinSpikeHeightRatio, SpikeAssistTargetJumpRatio)
                         : SpikeAssistTargetJumpRatio;
-                    float timeRatio = targetJumpRatio <= 0.80f
+                    float ascentTimeRatio = targetJumpRatio <= 0.80f
                         ? (0.70f * (targetJumpRatio / 0.80f))
                         : (0.70f + 0.30f * ((targetJumpRatio - 0.80f) / 0.20f));
-                    float idealLeadTicks = Mathf.Max(4.0f, timeRatio * jumpUpFrames);
+                    // When character's 100% peak shoulder is significantly higher than the ball's sweet spot,
+                    // guide jumping up through 100% peak + apex hang (6 ticks) and striking on descent instead of a cramped 80% jump.
+                    float idealLeadTicks = (targetJumpRatio < 0.96f)
+                        ? Mathf.Max(4.0f, jumpUpFrames + 6.0f + (1.0f - ascentTimeRatio) * jumpUpFrames)
+                        : Mathf.Max(4.0f, ascentTimeRatio * jumpUpFrames);
                     float phase2MaxPreviewTicks = Mathf.Max(SpikeAssistPhase2MaxPreviewTicks, idealLeadTicks * 2.20f);
                     float phase2MaxValidTicks = Mathf.Max(SpikeAssistPhase2MaxValidTicks, phase2MaxPreviewTicks + 35.0f);
 

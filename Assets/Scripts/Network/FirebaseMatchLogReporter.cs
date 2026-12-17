@@ -7,6 +7,7 @@ using Assets.Table;
 using Firebase.Extensions;
 using Firebase.Firestore;
 using Native;
+using Network.PveLog;
 using Spike.Meta;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -41,8 +42,9 @@ namespace Network
 
         public static FirebaseMatchLogReporter Instance { get; private set; }
 
-        [Header("Continuous 1000-Event Batch Match Logging")]
+        [Header("Continuous 1000-Event Batch Match Logging (Dual-Sink: Firebase + MongoDB HTTPS)")]
         [SerializeField] private bool enableFirebaseMatchLogging = true;
+        [SerializeField] private bool enableMongoPveServerLogging = true;
         [SerializeField] private bool logUploadsToConsole = true;
 
         [Serializable]
@@ -90,10 +92,12 @@ namespace Network
         }
 
         private readonly List<SpoolFrameDto> currentBatchStack = new List<SpoolFrameDto>(BatchFlushEventThreshold + 32);
+        private readonly List<PveLogServerSink.FrameEntry> pveFrameScratch = new List<PveLogServerSink.FrameEntry>(BatchFlushEventThreshold + 32);
         private readonly HashSet<string> inFlightSpoolFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> inFlightDocumentKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private FirebaseTelemetryService telemetry;
+        private PveLogServerSink pveLogSink;
         private SimulationDataTable boundDataTable;
 
         private bool hasActiveMatchSession;
@@ -112,9 +116,8 @@ namespace Network
         private SpoolStatsDto currentPlayerStartStats = new SpoolStatsDto();
         private SpoolStatsDto currentBotStartStats = new SpoolStatsDto();
 
-        private ulong matchBaseTick;
-        private bool hasMatchBaseTick;
-        private ulong lastObservedTick = ulong.MaxValue;
+        private ulong lastObservedRawTick = ulong.MaxValue;
+        private ulong lastObservedPhysicsTick = ulong.MaxValue;
         private bool prevMatchFinished;
         private int prevTotalScore;
         private int lastKnownPlayerScore;
@@ -127,6 +130,9 @@ namespace Network
         public int CurrentBatchSequence => currentBatchSequence;
         public bool HasActiveMatchSession => hasActiveMatchSession && !matchCompletedAndSealed;
         public int TotalBatchesSpooledCount { get; private set; }
+        public int TotalMongoPacketsSpooledCount => pveLogSink != null ? pveLogSink.TotalPacketsSpooled : 0;
+        public int TotalMongoPacketsUploadedCount => pveLogSink != null ? pveLogSink.TotalPacketsUploaded : 0;
+        public PveLogServerSink MongoPveLogSink => pveLogSink;
         public string LastSealedEndReason { get; private set; } = "";
 
         private string SpoolDirectoryPath => Path.Combine(Application.persistentDataPath, SpoolFolderName);
@@ -150,6 +156,18 @@ namespace Network
             }
         }
 
+        /// <summary>
+        /// Explicitly seals and flushes the final Action batch + End packet as soon as a PvE/PvP (11-pt)
+        /// or Exhibition (15-pt) match settles, sending immediately to both Firebase and MongoDB pve-log-server.
+        /// </summary>
+        public static void NotifyActiveMatchCompleted(int finalPlayerScore, int finalBotScore)
+        {
+            if (Instance != null)
+            {
+                Instance.SealActiveMatchToSpoolAndFlushImmediate("completed", finalPlayerScore, finalBotScore);
+            }
+        }
+
         private void Awake()
         {
             if (Instance == null)
@@ -157,13 +175,19 @@ namespace Network
                 Instance = this;
             }
             telemetry = GetComponent<FirebaseTelemetryService>();
+            pveLogSink = new PveLogServerSink(this);
             SceneManager.sceneUnloaded += HandleSceneUnloaded;
         }
 
         private void OnEnable()
         {
             if (Instance == null) Instance = this;
+            if (pveLogSink == null) pveLogSink = new PveLogServerSink(this);
             AttachTelemetry();
+            if (enableMongoPveServerLogging)
+            {
+                pveLogSink.InitializeAsync();
+            }
             TryDrainSpoolDirectory();
         }
 
@@ -201,7 +225,7 @@ namespace Network
 
         private void Update()
         {
-            if (!enableFirebaseMatchLogging) return;
+            if (!enableFirebaseMatchLogging && !enableMongoPveServerLogging) return;
 
             if (telemetry == null && FirebaseTelemetryService.Instance != null)
             {
@@ -285,7 +309,7 @@ namespace Network
             }
         }
 
-        private void BeginNewMatchSession(ulong initialTick, string sealPreviousReason = "restart")
+        private void BeginNewMatchSession(string sealPreviousReason = "restart")
         {
             SealActiveMatchToSpoolAndFlushImmediate(sealPreviousReason);
 
@@ -304,8 +328,6 @@ namespace Network
 
             hasActiveMatchSession = true;
             matchCompletedAndSealed = false;
-            hasMatchBaseTick = initialTick > 0;
-            matchBaseTick = initialTick > 0 ? (initialTick - 1UL) : 0UL;
             lastKnownPlayerScore = 0;
             lastKnownBotScore = 0;
             currentBatchStack.Clear();
@@ -352,17 +374,29 @@ namespace Network
 
         private void HandleSnapshotCommitted(ulong tick)
         {
-            if (!enableFirebaseMatchLogging || boundDataTable == null || !boundDataTable.IsInitialized)
+            if ((!enableFirebaseMatchLogging && !enableMongoPveServerLogging) || boundDataTable == null || !boundDataTable.IsInitialized)
                 return;
 
-            // Deduplicate frozen ticks during 1/6 slow-motion
-            if (tick == lastObservedTick) return;
+            ulong physicsTick = boundDataTable.CurrentPhysicsTick;
 
-            // Detect native Sim_Reset() tick rollback BEFORE updating lastObservedTick (catches 0:0 restarts!)
-            bool tickRollbackDetected = hasActiveMatchSession &&
-                                        lastObservedTick != ulong.MaxValue &&
-                                        tick < lastObservedTick;
-            lastObservedTick = tick;
+            // Detect native Sim_Reset() tick rollback BEFORE updating lastObserved* (catches 0:0 restarts!)
+            bool tickRollbackDetected =
+                hasActiveMatchSession &&
+                ((lastObservedRawTick != ulong.MaxValue && tick < lastObservedRawTick) ||
+                 (lastObservedPhysicsTick != ulong.MaxValue && physicsTick < lastObservedPhysicsTick) ||
+                 (lastObservedRawTick == 1UL && tick == 1UL && boundDataTable.CommitCount == 1));
+            lastObservedRawTick = tick;
+
+            if (tickRollbackDetected)
+            {
+                lastObservedPhysicsTick = ulong.MaxValue;
+            }
+
+            // Deduplicate frozen ticks during slow-motion & victoryFreeze using authoritative lower-layer PhysicsTick
+            if (physicsTick == 0 || physicsTick == lastObservedPhysicsTick)
+                return;
+
+            lastObservedPhysicsTick = physicsTick;
 
             SimulationMatchRecord match = boundDataTable.MatchRecord;
             int totalScore = match.leftScore + match.rightScore;
@@ -372,13 +406,9 @@ namespace Network
                 (prevMatchFinished && !match.finished) ||
                 (prevTotalScore > 0 && totalScore == 0 && !match.finished))
             {
-                BeginNewMatchSession(tick, "restart");
-            }
-
-            if (!hasMatchBaseTick && tick > 0)
-            {
-                hasMatchBaseTick = true;
-                matchBaseTick = tick - 1UL;
+                BeginNewMatchSession("restart");
+                lastObservedRawTick = tick;
+                lastObservedPhysicsTick = physicsTick;
             }
 
             prevMatchFinished = match.finished;
@@ -387,9 +417,6 @@ namespace Network
             lastKnownBotScore = match.rightScore;
 
             if (matchCompletedAndSealed) return;
-
-            long relativeFrame = tick > matchBaseTick ? (long)(tick - matchBaseTick) : (long)tick;
-            if (relativeFrame <= 0) relativeFrame = 1;
 
             SimulationEntityRecord player = boundDataTable.GetEntity(SimulationDataTable.ENTITY_PLAYER);
             SimulationEntityRecord bot = boundDataTable.GetEntity(SimulationDataTable.ENTITY_OPPONENT_1);
@@ -411,7 +438,7 @@ namespace Network
             {
                 currentBatchStack.Add(new SpoolFrameDto
                 {
-                    Frame = relativeFrame,
+                    Frame = (long)physicsTick,
                     PlayerAction = playerAction,
                     PlayerMove = playerMove,
                     BotAction = botAction,
@@ -462,6 +489,8 @@ namespace Network
 
             hasActiveMatchSession = false;
             matchCompletedAndSealed = true;
+            lastObservedRawTick = ulong.MaxValue;
+            lastObservedPhysicsTick = ulong.MaxValue;
             LastSealedEndReason = reason ?? "completed";
 
             // Discard completely idle sessions where 0 actions/movements ever occurred
@@ -495,59 +524,113 @@ namespace Network
             // Skip empty final batch only if nothing was ever recorded in this match
             if (isFinalEndBatch && currentBatchStack.Count == 0 && totalEventFramesInCurrentMatch == 0) return;
 
-            try
+            string knownUid = (telemetry != null && !string.IsNullOrWhiteSpace(telemetry.UserId))
+                ? telemetry.UserId
+                : (telemetry != null ? (telemetry.CachedLocalUserId ?? "") : "");
+
+            string ydm = currentMatchStartLocalTime.ToString("yyyyddMM");
+            string time = currentMatchStartLocalTime.ToString("HHmmssfff");
+
+            // Sink 1: Existing Firebase Firestore spool (matches/{match_id})
+            if (enableFirebaseMatchLogging)
             {
-                string knownUid = (telemetry != null && !string.IsNullOrWhiteSpace(telemetry.UserId))
-                    ? telemetry.UserId
-                    : (telemetry != null ? (telemetry.CachedLocalUserId ?? "") : "");
-
-                string ydm = currentMatchStartLocalTime.ToString("yyyyddMM");
-                string time = currentMatchStartLocalTime.ToString("HHmmssfff");
-                int cumulativeInPart = flushedFramesInCurrentPart + currentBatchStack.Count;
-
-                var dto = new SpoolMatchBatchDto
+                try
                 {
-                    userId = knownUid,
-                    matchYdm = ydm,
-                    matchTime = time,
-                    partIndex = currentPartIndex,
-                    batchSequence = currentBatchSequence,
-                    isFinalEndBatch = isFinalEndBatch,
-                    hasMoreParts = hasMoreParts,
-                    endReason = string.IsNullOrWhiteSpace(endReason) ? (isFinalEndBatch ? "completed" : "") : endReason,
-                    cumulativePartEventFrames = cumulativeInPart,
-                    totalMatchEventFrames = totalEventFramesInCurrentMatch,
-                    mode = currentMatchModeName,
-                    sceneName = currentMatchSceneName,
-                    stageId = currentMatchStageId,
-                    startedAtUtcIso = currentMatchStartedUtcIso,
-                    endedAtUtcIso = isFinalEndBatch ? DateTime.UtcNow.ToString("o") : "",
-                    playerStart = currentPlayerStartStats,
-                    botStart = currentBotStartStats,
-                    actions = new List<SpoolFrameDto>(currentBatchStack),
-                    playerScore = playerScore,
-                    botScore = botScore
-                };
+                    int cumulativeInPart = flushedFramesInCurrentPart + currentBatchStack.Count;
 
-                string dir = SpoolDirectoryPath;
-                if (!Directory.Exists(dir))
+                    var dto = new SpoolMatchBatchDto
+                    {
+                        userId = knownUid,
+                        matchYdm = ydm,
+                        matchTime = time,
+                        partIndex = currentPartIndex,
+                        batchSequence = currentBatchSequence,
+                        isFinalEndBatch = isFinalEndBatch,
+                        hasMoreParts = hasMoreParts,
+                        endReason = string.IsNullOrWhiteSpace(endReason) ? (isFinalEndBatch ? "completed" : "") : endReason,
+                        cumulativePartEventFrames = cumulativeInPart,
+                        totalMatchEventFrames = totalEventFramesInCurrentMatch,
+                        mode = currentMatchModeName,
+                        sceneName = currentMatchSceneName,
+                        stageId = currentMatchStageId,
+                        startedAtUtcIso = currentMatchStartedUtcIso,
+                        endedAtUtcIso = isFinalEndBatch ? DateTime.UtcNow.ToString("o") : "",
+                        playerStart = currentPlayerStartStats,
+                        botStart = currentBotStartStats,
+                        actions = new List<SpoolFrameDto>(currentBatchStack),
+                        playerScore = playerScore,
+                        botScore = botScore
+                    };
+
+                    string dir = SpoolDirectoryPath;
+                    if (!Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+
+                    string fileName = $"match_{ydm}_{time}_p{currentPartIndex:D2}_b{currentBatchSequence:D4}.json";
+                    string fullPath = Path.Combine(dir, fileName);
+                    File.WriteAllText(fullPath, JsonUtility.ToJson(dto, false), Encoding.UTF8);
+                    TotalBatchesSpooledCount++;
+                }
+                catch (Exception ex)
                 {
-                    Directory.CreateDirectory(dir);
+                    Debug.LogWarning("[FirebaseMatchLog] Failed spooling match batch to local disk: " + ex.Message);
+                }
+            }
+
+            // Sink 2: MongoDB HTTPS pve-log-server spool (Start -> Action[<=1000] -> End)
+            if (enableMongoPveServerLogging && pveLogSink != null)
+            {
+                pveFrameScratch.Clear();
+                for (int i = 0; i < currentBatchStack.Count; i++)
+                {
+                    SpoolFrameDto f = currentBatchStack[i];
+                    pveFrameScratch.Add(new PveLogServerSink.FrameEntry
+                    {
+                        Frame = f.Frame,
+                        PlayerMove = f.PlayerMove,
+                        PlayerAction = f.PlayerAction,
+                        BotMove = f.BotMove,
+                        BotAction = f.BotAction
+                    });
                 }
 
-                string fileName = $"match_{ydm}_{time}_p{currentPartIndex:D2}_b{currentBatchSequence:D4}.json";
-                string fullPath = Path.Combine(dir, fileName);
-                File.WriteAllText(fullPath, JsonUtility.ToJson(dto, false), Encoding.UTF8);
-                TotalBatchesSpooledCount++;
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[FirebaseMatchLog] Failed spooling match batch to local disk: " + ex.Message);
+                var pStart = new PveLogServerSink.StatsSnapshot
+                {
+                    atk = currentPlayerStartStats.atk,
+                    def = currentPlayerStartStats.def,
+                    speed = currentPlayerStartStats.speed,
+                    jump = currentPlayerStartStats.jump
+                };
+                var bStart = new PveLogServerSink.StatsSnapshot
+                {
+                    atk = currentBotStartStats.atk,
+                    def = currentBotStartStats.def,
+                    speed = currentBotStartStats.speed,
+                    jump = currentBotStartStats.jump
+                };
+
+                pveLogSink.SpoolMatchBatch(
+                    knownUserId: knownUid,
+                    matchYdm: ydm,
+                    matchTime: time,
+                    isFinalEndBatch: isFinalEndBatch,
+                    playerStart: pStart,
+                    botStart: bStart,
+                    eventFrames: pveFrameScratch,
+                    playerScore: playerScore,
+                    botScore: botScore);
             }
         }
 
         private void TryDrainSpoolDirectory()
         {
+            if (enableMongoPveServerLogging && pveLogSink != null)
+            {
+                pveLogSink.TryStartDrain();
+            }
+
             if (!enableFirebaseMatchLogging) return;
             if (telemetry == null || !telemetry.IsFirebaseReady) return;
             if (telemetry.FirestoreDb == null || string.IsNullOrWhiteSpace(telemetry.UserId)) return;

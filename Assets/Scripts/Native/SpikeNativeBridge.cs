@@ -791,9 +791,15 @@ namespace Native
         private static Del_Sim_LaunchTutorialBall fn_Sim_LaunchTutorialBall;
         private static Del_Sim_SetEntityPosition fn_Sim_SetEntityPosition;
         private static Del_Sim_SetCharacterStaminaPercent fn_Sim_SetCharacterStaminaPercent;
+        private static Del_Sim_Ulong fn_Sim_GetPhysicsTick;
+        private static Del_Sim_SetInt fn_Sim_SetSlowMotionEnabled;
+        private static Del_Sim_Int fn_Sim_GetSlowMotionEnabled;
 
         public static string ActiveShadowDllPath => activeShadowDllPath;
         private static bool nativeSpikeHeightExportMissing;
+        private static bool nativePhysicsTickExportMissing;
+        private static bool localSlowMotionEnabled = true;
+        private static bool hasLocalSlowMotionOverride;
         private static bool localSpikeAssistEnabled = true;
         private static bool hasLocalSpikeAssistOverride;
         private static bool localTutorialModeEnabled;
@@ -822,6 +828,9 @@ namespace Native
             hasUserAttackServeConfigOverride = false;
             hasLoggedAttackServeRamConfig = false;
             nativeSpikeHeightExportMissing = false;
+            nativePhysicsTickExportMissing = false;
+            localSlowMotionEnabled = true;
+            hasLocalSlowMotionOverride = false;
             localSpikeAssistEnabled = true;
             hasLocalSpikeAssistOverride = false;
             localTutorialModeEnabled = false;
@@ -934,6 +943,7 @@ namespace Native
                 loadedSourceLength = length;
                 activeShadowDllPath = loadTargetPath;
                 nativeSpikeHeightExportMissing = false;
+                nativePhysicsTickExportMissing = false;
 
                 fn_Sim_Initialize = BindExport<Del_Sim_Initialize>(newHandle, nameof(Sim_Initialize));
                 fn_Sim_Reset = BindExport<Del_Sim_Void>(newHandle, nameof(Sim_Reset));
@@ -970,6 +980,9 @@ namespace Native
                 fn_Sim_LaunchTutorialBall = BindExport<Del_Sim_LaunchTutorialBall>(newHandle, nameof(Sim_LaunchTutorialBall), required: false);
                 fn_Sim_SetEntityPosition = BindExport<Del_Sim_SetEntityPosition>(newHandle, nameof(Sim_SetEntityPosition), required: false);
                 fn_Sim_SetCharacterStaminaPercent = BindExport<Del_Sim_SetCharacterStaminaPercent>(newHandle, nameof(Sim_SetCharacterStaminaPercent), required: false);
+                fn_Sim_GetPhysicsTick = BindExport<Del_Sim_Ulong>(newHandle, nameof(Sim_GetPhysicsTick), required: false);
+                fn_Sim_SetSlowMotionEnabled = BindExport<Del_Sim_SetInt>(newHandle, nameof(Sim_SetSlowMotionEnabled), required: false);
+                fn_Sim_GetSlowMotionEnabled = BindExport<Del_Sim_Int>(newHandle, nameof(Sim_GetSlowMotionEnabled), required: false);
 
                 if (fn_Sim_GetAttackServeConfigPtr != null)
                 {
@@ -1006,6 +1019,10 @@ namespace Native
                     if (hasLocalSpikeAssistOverride && fn_Sim_SetSpikeAssistEnabled != null)
                     {
                         try { fn_Sim_SetSpikeAssistEnabled(localSpikeAssistEnabled ? 1 : 0); } catch { }
+                    }
+                    if (hasLocalSlowMotionOverride && fn_Sim_SetSlowMotionEnabled != null)
+                    {
+                        try { fn_Sim_SetSlowMotionEnabled(localSlowMotionEnabled ? 1 : 0); } catch { }
                     }
                     if (fn_Sim_SetTutorialMode != null)
                     {
@@ -1067,6 +1084,10 @@ namespace Native
             if (initialized && hasLocalSpikeAssistOverride)
             {
                 SetSpikeAssistEnabled(localSpikeAssistEnabled);
+            }
+            if (initialized && hasLocalSlowMotionOverride)
+            {
+                SetSlowMotionEnabled(localSlowMotionEnabled);
             }
             if (initialized && !hasUserAttackServeConfigOverride)
             {
@@ -1224,6 +1245,104 @@ namespace Native
             if (fn_Sim_GetTick != null) return fn_Sim_GetTick();
             if (hotModuleHandle != IntPtr.Zero) throw new EntryPointNotFoundException(nameof(Sim_GetTick));
             return PInvoke_Sim_GetTick();
+        }
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_GetPhysicsTick", CallingConvention = CallingConvention.Cdecl)]
+        private static extern ulong PInvoke_Sim_GetPhysicsTick();
+
+        public static ulong Sim_GetPhysicsTick()
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_GetPhysicsTick != null) return fn_Sim_GetPhysicsTick();
+            if (hotModuleHandle != IntPtr.Zero) throw new EntryPointNotFoundException(nameof(Sim_GetPhysicsTick));
+            return PInvoke_Sim_GetPhysicsTick();
+        }
+
+        /// <summary>
+        /// Reads the authoritative lower-layer physics frame counter (1, 2, 3...) from C++.
+        /// Unlike raw Sim_GetTick(), this counter never increments during slow-motion freeze ticks or victory freeze.
+        /// </summary>
+        public static ulong GetPhysicsTick(ulong fallbackTick = 0UL)
+        {
+            if (nativePhysicsTickExportMissing) return fallbackTick;
+            try
+            {
+                return Sim_GetPhysicsTick();
+            }
+            catch (EntryPointNotFoundException)
+            {
+                nativePhysicsTickExportMissing = true;
+                return fallbackTick;
+            }
+            catch (DllNotFoundException)
+            {
+                nativePhysicsTickExportMissing = true;
+                return fallbackTick;
+            }
+        }
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_SetSlowMotionEnabled", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void PInvoke_Sim_SetSlowMotionEnabled(int enabled);
+
+        [DllImport(DLL_NAME, EntryPoint = "Sim_GetSlowMotionEnabled", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int PInvoke_Sim_GetSlowMotionEnabled();
+
+        public static void Sim_SetSlowMotionEnabled(int enabled)
+        {
+            int normalized = enabled != 0 ? 1 : 0;
+            localSlowMotionEnabled = normalized != 0;
+            hasLocalSlowMotionOverride = true;
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_SetSlowMotionEnabled != null)
+            {
+                fn_Sim_SetSlowMotionEnabled(normalized);
+                return;
+            }
+            if (hotModuleHandle != IntPtr.Zero) return;
+            PInvoke_Sim_SetSlowMotionEnabled(normalized);
+        }
+
+        public static int Sim_GetSlowMotionEnabled()
+        {
+            EnsureNativeLibraryLoaded();
+            if (fn_Sim_GetSlowMotionEnabled != null)
+            {
+                int val = fn_Sim_GetSlowMotionEnabled();
+                localSlowMotionEnabled = val != 0;
+                return localSlowMotionEnabled ? 1 : 0;
+            }
+            if (hotModuleHandle != IntPtr.Zero) return localSlowMotionEnabled ? 1 : 0;
+            int nativeVal = PInvoke_Sim_GetSlowMotionEnabled();
+            localSlowMotionEnabled = nativeVal != 0;
+            return localSlowMotionEnabled ? 1 : 0;
+        }
+
+        public static void SetSlowMotionEnabled(bool enabled)
+        {
+            localSlowMotionEnabled = enabled;
+            hasLocalSlowMotionOverride = true;
+            try
+            {
+                Sim_SetSlowMotionEnabled(enabled ? 1 : 0);
+            }
+            catch (EntryPointNotFoundException) { }
+            catch (DllNotFoundException) { }
+        }
+
+        public static bool GetSlowMotionEnabled()
+        {
+            try
+            {
+                return Sim_GetSlowMotionEnabled() != 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return localSlowMotionEnabled;
+            }
+            catch (DllNotFoundException)
+            {
+                return localSlowMotionEnabled;
+            }
         }
 
         /// <summary>buffer may be null with capacity 0 to query the size (includes the NUL).</summary>

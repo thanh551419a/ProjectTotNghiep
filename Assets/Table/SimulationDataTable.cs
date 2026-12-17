@@ -280,6 +280,12 @@ namespace Assets.Table
         private readonly object lockObj = new object();
 
         public ulong CurrentTick { get; private set; }
+        /// <summary>
+        /// Authoritative lower-layer physics frame counter from C++ Sim_GetPhysicsTick().
+        /// Resets to 0 on Sim_Initialize / Sim_Reset and advances strictly on real ECS physics steps
+        /// (staying constant across frozen slow-motion ticks and victory-freeze ticks).
+        /// </summary>
+        public ulong CurrentPhysicsTick { get; private set; }
         public int LastStatus { get; private set; }
         public SimulationMatchRecord MatchRecord { get; private set; }
         public SimulationEntityRecord Ball => GetEntity(ENTITY_BALL);
@@ -491,6 +497,7 @@ namespace Assets.Table
 
             var nextMatch = SimulationMatchRecord.FromNative(snapshot.matchState, snapshot.rallyState);
             float resolvedSpikeHeight = ResolveSpikeContactHeight(in snapshot);
+            ulong resolvedPhysicsTick = SpikeNativeBridge.GetPhysicsTick(snapshot.tick);
             nextMatch.spikeContactHeight = resolvedSpikeHeight;
 
             // Atomic O(1) reference swap to front buffer (zero entry copy / zero allocation)
@@ -504,6 +511,7 @@ namespace Assets.Table
                 SlowMoFramesRemaining = snapshot.rallyState.slowMoFramesRemaining;
                 SpikeContactHeight = resolvedSpikeHeight;
                 CurrentTick = snapshot.tick;
+                CurrentPhysicsTick = resolvedPhysicsTick;
                 LastStatus = snapshot.status;
                 MatchRecord = nextMatch;
                 IsInitialized = true;
@@ -791,6 +799,7 @@ namespace Assets.Table
                 frontEntities.Clear();
                 backEntities.Clear();
                 CurrentTick = 0;
+                CurrentPhysicsTick = 0;
                 LastStatus = 0;
                 MatchRecord = default;
                 SlowMoFramesRemaining = 0;

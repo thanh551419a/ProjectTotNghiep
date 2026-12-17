@@ -92,6 +92,8 @@ namespace Simulation
         private const float PointerMoveEpsilonSq = 1f;
         private const float MillisecondsPerSecond = 1000f;
         private const int AirborneSpikeBufferWindowTicks = 6;
+        private const int AirborneServeBufferWindowTicks = 32;
+        private const int SlideBufferWindowTicks = 10;
 
         [SerializeField] private bool enableKeyboard = true;
         [SerializeField] private bool logSpikeMDiagnostics = true;
@@ -126,6 +128,11 @@ namespace Simulation
         private int bufferedAirborneSpikeActionIndex = -1;
         private SpikeInputSource bufferedAirborneSpikeSource;
         private int bufferedAirborneSpikeUiButtonId = NoUiButtonId;
+        private int bufferedAirborneServeTicksRemaining;
+        private SpikeInputSource bufferedAirborneServeSource;
+        private int bufferedAirborneServeUiButtonId = NoUiButtonId;
+        private int bufferedSlideTicksRemaining;
+        private SpikeInputSource bufferedSlideSource;
         private SpikeAction? hoveredSpikeOption;
         private int dedicatedSpikePointerId = int.MinValue;
         private Vector2 dedicatedSpikePointerPos;
@@ -180,6 +187,7 @@ namespace Simulation
                 uiHeld[(int)SpikeAction.Serve] = false;
                 uiPulse[(int)SpikeAction.Serve] = false;
                 keyLatch[(int)SpikeAction.Serve] = false;
+                ClearAirborneServeBuffer();
             }
             if ((allowedMask & (1 << UiJump)) == 0)
             {
@@ -193,6 +201,7 @@ namespace Simulation
             {
                 uiSlidePulse = false;
                 keySlideLatch = false;
+                ClearSlideBuffer();
             }
             if ((allowedMask & (1 << UiDedicatedSpike)) == 0)
             {
@@ -471,6 +480,61 @@ namespace Simulation
             bufferedAirborneSpikeActionIndex = -1;
             bufferedAirborneSpikeSource = SpikeInputSource.None;
             bufferedAirborneSpikeUiButtonId = NoUiButtonId;
+            ClearAirborneServeBuffer();
+            ClearSlideBuffer();
+        }
+
+        private void ClearAirborneServeBuffer()
+        {
+            bufferedAirborneServeTicksRemaining = 0;
+            bufferedAirborneServeSource = SpikeInputSource.None;
+            bufferedAirborneServeUiButtonId = NoUiButtonId;
+        }
+
+        private void ClearSlideBuffer()
+        {
+            bufferedSlideTicksRemaining = 0;
+            bufferedSlideSource = SpikeInputSource.None;
+        }
+
+        private bool IsBufferedAirborneServeAcceptedOrEnded()
+        {
+            var table = SimulationDataTable.Instance;
+            if (table == null || !table.IsInitialized)
+            {
+                return true;
+            }
+
+            if (!IsLiveBallInResetState())
+            {
+                return true;
+            }
+
+            SimAnimId anim = table.GetEntityAnim(SpikeNativeBridge.ENTITY_PLAYER);
+            return anim != SimAnimId.Jumping && anim != SimAnimId.Fall;
+        }
+
+        private bool IsBufferedSlideAcceptedOrEnded()
+        {
+            var table = SimulationDataTable.Instance;
+            if (table == null || !table.IsInitialized)
+            {
+                return true;
+            }
+
+            if (IsLiveBallInResetState())
+            {
+                return true;
+            }
+
+            if (table.TryGetEntityCooldown(SpikeNativeBridge.ENTITY_PLAYER, out SimActionState cdAction, out float remainMs, out _) &&
+                cdAction == SimActionState.Slide &&
+                remainMs > 0f)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private bool IsPlayerAscendingWithoutCooldown()
@@ -1152,7 +1216,7 @@ namespace Simulation
             bool ballInReset = IsLiveBallInResetState();
             bool spaceDown = Input.GetKeyDown(KeyCode.Space);
             bool enterDown = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            if (IsUiButtonAllowedInCurrentTutorial(UiServe) && (enterDown || (spaceDown && !airborne && !ballInReset)))
+            if (IsUiButtonAllowedInCurrentTutorial(UiServe) && (enterDown || (spaceDown && ballInReset)))
             {
                 keyLatch[(int)SpikeAction.Serve] = true;
             }
@@ -1320,6 +1384,33 @@ namespace Simulation
             bool lockLiveSpikeInReset = IsLiveBallInResetState();
             bool playerAirborneNow = IsPlayerAirborne();
             bool playerAscendingPre80Candidate = playerAirborneNow && !lockLiveSpikeInReset && IsPlayerAscendingWithoutCooldown();
+            bool playerAscendingServePre80Candidate = playerAirborneNow && lockLiveSpikeInReset && IsPlayerAscendingWithoutCooldown();
+
+            bool retryBufferedServe = false;
+            SpikeInputSource retryBufferedServeSource = SpikeInputSource.None;
+            int retryBufferedServeUiButtonId = NoUiButtonId;
+            if (bufferedAirborneServeTicksRemaining > 0)
+            {
+                if (InjectionExclusive || !lockLiveSpikeInReset || IsBufferedAirborneServeAcceptedOrEnded())
+                {
+                    ClearAirborneServeBuffer();
+                }
+                else
+                {
+                    bool isServePulseTick = (bufferedAirborneServeTicksRemaining & 1) == 1;
+                    bufferedAirborneServeTicksRemaining--;
+                    if (isServePulseTick)
+                    {
+                        retryBufferedServe = true;
+                        retryBufferedServeSource = bufferedAirborneServeSource;
+                        retryBufferedServeUiButtonId = bufferedAirborneServeUiButtonId;
+                    }
+                    if (bufferedAirborneServeTicksRemaining == 0)
+                    {
+                        ClearAirborneServeBuffer();
+                    }
+                }
+            }
 
             int retryBufferedButtonId = 0;
             int retryBufferedActionIndex = -1;
@@ -1369,11 +1460,18 @@ namespace Simulation
                 }
                 bool held = sources != SpikeInputSource.None;
                 bool isBufferedRetry = false;
+                bool isBufferedServeRetry = false;
                 if (!held && i == retryBufferedActionIndex && retryBufferedButtonId > 0)
                 {
                     held = true;
                     sources = retryBufferedSource;
                     isBufferedRetry = true;
+                }
+                else if (!held && a == SpikeAction.Serve && retryBufferedServe)
+                {
+                    held = true;
+                    sources = retryBufferedServeSource;
+                    isBufferedServeRetry = true;
                 }
                 uiPulse[i] = false;
                 keyLatch[i] = false;
@@ -1409,9 +1507,11 @@ namespace Simulation
                     }
                     int resolvedUiButtonId = isBufferedRetry
                         ? retryBufferedUiButtonId
-                        : ((sources & SpikeInputSource.UiPointer) != 0
-                            ? (pulsedFromDedicatedSpike && a == activeDedicatedSpikeAction ? UiDedicatedSpike : UiButtonIdForAction(a))
-                            : NoUiButtonId);
+                        : (isBufferedServeRetry
+                            ? retryBufferedServeUiButtonId
+                            : ((sources & SpikeInputSource.UiPointer) != 0
+                                ? (pulsedFromDedicatedSpike && a == activeDedicatedSpikeAction ? UiDedicatedSpike : UiButtonIdForAction(a))
+                                : NoUiButtonId));
                     SpikeInputSource liveSources = sources & (SpikeInputSource.UiPointer | SpikeInputSource.Keyboard);
                     if (!isBufferedRetry &&
                         liveSources != SpikeInputSource.None &&
@@ -1423,6 +1523,15 @@ namespace Simulation
                         bufferedAirborneSpikeSource = liveSources;
                         bufferedAirborneSpikeUiButtonId = resolvedUiButtonId;
                         bufferedAirborneSpikeTicksRemaining = AirborneSpikeBufferWindowTicks;
+                    }
+                    else if (!isBufferedServeRetry &&
+                             a == SpikeAction.Serve &&
+                             liveSources != SpikeInputSource.None &&
+                             playerAscendingServePre80Candidate)
+                    {
+                        bufferedAirborneServeSource = liveSources;
+                        bufferedAirborneServeUiButtonId = resolvedUiButtonId;
+                        bufferedAirborneServeTicksRemaining = AirborneServeBufferWindowTicks;
                     }
 
                     SetButton(ref input, (int)input.buttonCount, buttonId);
@@ -1465,14 +1574,51 @@ namespace Simulation
                 }
             }
 
-            bool slideRequested = injectedSlide || (!InjectionExclusive && (keySlideLatch || uiSlidePulse));
+            bool freshLiveSlidePressed = !InjectionExclusive && (keySlideLatch || uiSlidePulse);
+            bool retryBufferedSlide = false;
+            SpikeInputSource retryBufferedSlideSource = SpikeInputSource.None;
+            if (!freshLiveSlidePressed && bufferedSlideTicksRemaining > 0)
+            {
+                if (InjectionExclusive || lockLiveSpikeInReset || IsBufferedSlideAcceptedOrEnded())
+                {
+                    ClearSlideBuffer();
+                }
+                else
+                {
+                    bool isSlidePulseTick = (bufferedSlideTicksRemaining & 1) == 1;
+                    bufferedSlideTicksRemaining--;
+                    if (isSlidePulseTick)
+                    {
+                        retryBufferedSlide = true;
+                        retryBufferedSlideSource = bufferedSlideSource;
+                    }
+                    if (bufferedSlideTicksRemaining == 0)
+                    {
+                        ClearSlideBuffer();
+                    }
+                }
+            }
+
+            bool slideRequested = injectedSlide || freshLiveSlidePressed || retryBufferedSlide;
             if (slideRequested && input.buttonCount < SpikeNativeBridge.MAX_INPUT_BUTTONS)
             {
                 SpikeInputSource slideSrc = injectedSlide ? SpikeInputSource.TestInjection : SpikeInputSource.None;
                 if (!InjectionExclusive)
                 {
-                    if (uiSlidePulse) slideSrc |= SpikeInputSource.UiPointer;
-                    if (keySlideLatch) slideSrc |= SpikeInputSource.Keyboard;
+                    if (freshLiveSlidePressed)
+                    {
+                        if (uiSlidePulse) slideSrc |= SpikeInputSource.UiPointer;
+                        if (keySlideLatch) slideSrc |= SpikeInputSource.Keyboard;
+                        if (!lockLiveSpikeInReset)
+                        {
+                            bufferedSlideSource = slideSrc;
+                            bufferedSlideTicksRemaining = SlideBufferWindowTicks;
+                        }
+                    }
+                    else if (retryBufferedSlide)
+                    {
+                        slideSrc |= retryBufferedSlideSource;
+                    }
                 }
                 injectedSlide = false;
                 keySlideLatch = false;

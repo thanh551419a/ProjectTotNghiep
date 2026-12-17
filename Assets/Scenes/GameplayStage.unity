@@ -15905,29 +15905,29 @@ MonoBehaviour:
   defaultBackgroundSprite: {fileID: 21300000, guid: e93f5b8201d34f29c46302b98f5217cd, type: 3}
   pvpArenaBackgroundSprite: {fileID: 0}
   stageBackgrounds:
-  - stageOrEnvironmentKey: stage_1
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_01
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b101, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_2
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_02
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b102, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_3
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_03
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b103, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_4
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_04
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b104, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_5
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_05
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b105, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_6
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_06
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b106, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_7
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_07
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b107, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - stageOrEnvironmentKey: stage_8
-    backgroundSprite: {fileID: 0}
+  - stageOrEnvironmentKey: stage_08
+    backgroundSprite: {fileID: 21300000, guid: a4c1e08172b54d3991e2f0a83c47b108, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
 --- !u!4 &1617525147
 Transform:

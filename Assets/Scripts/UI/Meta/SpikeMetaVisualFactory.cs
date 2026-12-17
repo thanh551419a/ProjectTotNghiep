@@ -1537,11 +1537,45 @@ namespace Spike.UI.Meta
         // =====================================================================
         public static void EnsureEventSystemExists()
         {
+#if ENABLE_LEGACY_INPUT_MANAGER
+            Input.multiTouchEnabled = true;
+#endif
             EventSystem existing = UnityEngine.Object.FindAnyObjectByType<EventSystem>();
             if (existing != null)
             {
                 if (!existing.gameObject.activeSelf) existing.gameObject.SetActive(true);
                 existing.enabled = true;
+#if ENABLE_LEGACY_INPUT_MANAGER
+                StandaloneInputModule existingStandalone = existing.GetComponent<StandaloneInputModule>();
+                if (Application.isPlaying)
+                {
+                    BaseInputModule[] mods = existing.GetComponents<BaseInputModule>();
+                    bool swapped = false;
+                    for (int i = 0; i < mods.Length; i++)
+                    {
+                        if (mods[i] != null && !(mods[i] is StandaloneInputModule))
+                        {
+                            mods[i].enabled = false;
+                            UnityEngine.Object.Destroy(mods[i]);
+                            swapped = true;
+                        }
+                    }
+                    if (existingStandalone == null)
+                    {
+                        existingStandalone = existing.gameObject.AddComponent<StandaloneInputModule>();
+                        swapped = true;
+                    }
+                    existingStandalone.enabled = true;
+#if UNITY_EDITOR
+                    existingStandalone.forceModuleActive = true;
+#endif
+                    if (swapped)
+                    {
+                        existing.enabled = false;
+                        existing.enabled = true;
+                    }
+                }
+#endif
                 return;
             }
 
@@ -1551,7 +1585,10 @@ namespace Spike.UI.Meta
             var inputModule = esGo.AddComponent<InputSystemUIInputModule>();
             inputModule.AssignDefaultActions();
 #else
-            esGo.AddComponent<StandaloneInputModule>();
+            var standaloneMod = esGo.AddComponent<StandaloneInputModule>();
+#if UNITY_EDITOR
+            standaloneMod.forceModuleActive = true;
+#endif
 #endif
         }
 

@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "endpointUrl": "https://103.77.208.216:8443/api/v1/logs",
+  "healthUrl": "https://103.77.208.216:8443/api/v1/health",
+  "apiKey": "PUT_YOUR_16_PLUS_CHAR_GAME_API_KEY_IN_pve_log_config.local.json",
+  "certSha256": "900B00750A3109E8709DBE505B794B8500DF46A4BEDDF1F03CEE9A7ABCE6C4E0",
+  "requestTimeoutSeconds": 20,
+  "logUploadsToConsole": true
+}

@@ -112,3 +112,11 @@ InitTestScene*.unity*
 *.locked_old.meta
 /[Aa]ssets/_Recovery/
 
+# Local secret PVE Log Server configs (never commit X-API-Key)
+/[Aa]ssets/[Ss]treaming[Aa]ssets/pve_log_config.local.json
+/[Aa]ssets/[Ss]treaming[Aa]ssets/pve_log_config.local.json.meta
+/[Aa]ssets/[Ss]treaming[Aa]ssets/pve_log_config.json
+/[Aa]ssets/[Ss]treaming[Aa]ssets/pve_log_config.json.meta
+pve_log_config.local.json
+pve_log_config.json
+

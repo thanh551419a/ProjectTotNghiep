@@ -111,6 +111,13 @@ namespace Simulation
                     return;
                 }
 
+                if (TryLoadBuiltInStageBackgroundSprite(activeStageId, out Sprite builtInStageSprite, out string resolvedStageKey))
+                {
+                    LastResolvedStageKey = resolvedStageKey;
+                    ApplyBackgroundSprite(builtInStageSprite, Color.white);
+                    return;
+                }
+
                 string envKey = SpikeMetaSession.Environment;
                 if (TryFindMatchingEntry(envKey, out StageBackgroundEntry envEntry))
                 {
@@ -256,6 +263,38 @@ namespace Simulation
             }
 
             return false;
+        }
+
+        private static readonly string[] BuiltInStageResourcePaths =
+        {
+            "Background/Stages/01_Sakura_Academy",  // stage_01 -> Campaign Stage 04 (District Gym Warmup)
+            "Background/Stages/06_Sunset_Rooftop",  // stage_02 -> Campaign Stage 05 (City Arena Trial)
+            "Background/Stages/07_Forest_Pavilion", // stage_03 -> Campaign Stage 06 (Prefecture Prelims)
+            "Background/Stages/02_Metro_Nights",    // stage_04 -> Campaign Stage 07 (Regional Quarterfinal)
+            "Background/Stages/04_Alpine_Lodge",    // stage_05 -> Campaign Stage 08 (High-Flyer Camp)
+            "Background/Stages/05_Crimson_Finals",  // stage_06 -> Campaign Stage 09 (National Semifinal - Crimson Wall)
+            "Background/Stages/08_Ocean_Dome",      // stage_07 -> Campaign Stage 10 (All-Japan Showcase)
+            "Background/Stages/10_Aurora_Cup"       // stage_08 -> Campaign Stage 11 (World Summit Finals)
+        };
+
+        public static bool TryLoadBuiltInStageBackgroundSprite(
+            string stageKey,
+            out Sprite sprite,
+            out string canonicalStageKey)
+        {
+            sprite = null;
+            canonicalStageKey = string.Empty;
+
+            int stageIndex1Based = TryParseStageNumber(stageKey);
+            if (stageIndex1Based < 1 || stageIndex1Based > BuiltInStageResourcePaths.Length)
+            {
+                return false;
+            }
+
+            canonicalStageKey = $"stage_{stageIndex1Based:00}";
+            string resPath = BuiltInStageResourcePaths[stageIndex1Based - 1];
+            sprite = Resources.Load<Sprite>(resPath);
+            return sprite != null;
         }
 
         private static int TryParseStageNumber(string rawKey)

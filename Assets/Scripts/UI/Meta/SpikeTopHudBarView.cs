@@ -179,12 +179,129 @@ namespace Spike.UI.Meta
             ApplyModeVisibility();
         }
 
+        private bool isConfiguringBottomDock;
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (isHomeHeader && !isConfiguringBottomDock && isActiveAndEnabled)
+            {
+                ConfigureArenaBottomMainDock(true);
+            }
+        }
+
         private void ApplyModeVisibility()
         {
             if (homeAccountGroup != null) homeAccountGroup.SetActive(isHomeHeader);
             if (subSceneNavGroup != null) subSceneNavGroup.SetActive(!isHomeHeader);
+            ConfigureArenaBottomMainDock(isHomeHeader);
             RefreshLocalizedHeaderTexts();
             RefreshActiveDockHighlight();
+        }
+
+        private void ConfigureArenaBottomMainDock(bool showOnMainMenu)
+        {
+            if (isConfiguringBottomDock) return;
+            isConfiguringBottomDock = true;
+            try
+            {
+                RectTransform dockRt = homeDockButton != null ? homeDockButton.transform.parent as RectTransform : null;
+                if (dockRt == null) return;
+
+                if (!showOnMainMenu)
+                {
+                    if (dockRt.gameObject.activeSelf)
+                    {
+                        dockRt.gameObject.SetActive(false);
+                    }
+                    return;
+                }
+
+                if (!dockRt.gameObject.activeSelf)
+                {
+                    dockRt.gameObject.SetActive(true);
+                }
+
+                // Reparent to SafeContentLayer on MainMenu so the 4-button dock anchors cleanly to the bottom edge (Liên Quân / AoV style)
+                RectTransform safeParent = transform.parent as RectTransform;
+                if (safeParent != null && dockRt.parent != safeParent)
+                {
+                    dockRt.SetParent(safeParent, false);
+                    dockRt.SetAsLastSibling();
+                }
+
+                const float DockWidth = 652f;
+                const float DockHeight = 128f;
+                const float LeftHeroPlaqueReserve = 584f;
+                const float RightPlayConsoleReserve = 588f;
+
+                dockRt.anchorMin = new Vector2(0.5f, 0f);
+                dockRt.anchorMax = new Vector2(0.5f, 0f);
+                dockRt.pivot = new Vector2(0.5f, 0f);
+                dockRt.sizeDelta = new Vector2(DockWidth, DockHeight);
+                dockRt.anchoredPosition = new Vector2(-2f, 12f);
+
+                float adaptiveScale = 1f;
+                if (safeParent != null && safeParent.rect.width > 400f)
+                {
+                    float availableCenterWidth = safeParent.rect.width - LeftHeroPlaqueReserve - RightPlayConsoleReserve;
+                    if (availableCenterWidth < DockWidth)
+                    {
+                        adaptiveScale = Mathf.Clamp(availableCenterWidth / DockWidth, 0.65f, 1f);
+                    }
+                }
+                dockRt.localScale = new Vector3(adaptiveScale, adaptiveScale, 1f);
+
+                LayoutBottomDockTab(homeDockButton, homeDockIcon, homeDockActiveBar, -234f, null);
+                LayoutBottomDockTab(scoutingDockButton, scoutingDockIcon, scoutingDockActiveBar, -78f, null);
+                LayoutBottomDockTab(playersDockButton, playersDockIcon, playersDockActiveBar, 78f, playersOwnedPipRoot);
+                LayoutBottomDockTab(bagDockButton, bagDockIcon, bagDockActiveBar, 234f, bagStonesPipRoot);
+            }
+            finally
+            {
+                isConfiguringBottomDock = false;
+            }
+        }
+
+        private static void LayoutBottomDockTab(Button btn, Image icon, GameObject activeBar, float xOffset, GameObject pipRoot)
+        {
+            if (btn == null) return;
+            RectTransform btnRt = btn.transform as RectTransform;
+            if (btnRt != null)
+            {
+                btnRt.anchorMin = new Vector2(0.5f, 0.5f);
+                btnRt.anchorMax = new Vector2(0.5f, 0.5f);
+                btnRt.pivot = new Vector2(0.5f, 0.5f);
+                btnRt.sizeDelta = new Vector2(150f, 108f);
+                btnRt.anchoredPosition = new Vector2(xOffset, 0f);
+            }
+
+            if (icon != null)
+            {
+                RectTransform icRt = icon.rectTransform;
+                icRt.anchorMin = new Vector2(0.5f, 0.5f);
+                icRt.anchorMax = new Vector2(0.5f, 0.5f);
+                icRt.pivot = new Vector2(0.5f, 0.5f);
+                icRt.sizeDelta = new Vector2(54f, 54f);
+                icRt.anchoredPosition = new Vector2(0f, 16f);
+            }
+
+            if (activeBar != null && activeBar.transform is RectTransform barRt)
+            {
+                barRt.anchorMin = new Vector2(0.5f, 0f);
+                barRt.anchorMax = new Vector2(0.5f, 0f);
+                barRt.pivot = new Vector2(0.5f, 0f);
+                barRt.sizeDelta = new Vector2(88f, 4f);
+                barRt.anchoredPosition = new Vector2(0f, 3f);
+            }
+
+            if (pipRoot != null && pipRoot.transform is RectTransform pipRt)
+            {
+                pipRt.anchorMin = new Vector2(1f, 1f);
+                pipRt.anchorMax = new Vector2(1f, 1f);
+                pipRt.pivot = new Vector2(1f, 1f);
+                pipRt.anchoredPosition = new Vector2(-6f, -6f);
+                pipRt.sizeDelta = new Vector2(Mathf.Max(34f, pipRt.sizeDelta.x), 26f);
+            }
         }
 
         private void RefreshLocalizedHeaderTexts()
@@ -239,10 +356,18 @@ namespace Spike.UI.Meta
                 NightTicketButtonFX.Attach(btn, NightButtonEffectKind.Keycap3D, SpikeMetaVisualFactory.Gold);
             }
 
+            RectTransform btnRt = btn.transform as RectTransform;
+            bool isLargeBottomDock = btnRt != null && btnRt.sizeDelta.y >= 96f;
+
             if (icon != null)
             {
                 RectTransform icRt = icon.rectTransform;
-                if (Mathf.Abs(icRt.anchorMin.y - 0.5f) < 0.05f && icRt.anchoredPosition.y < 6f)
+                if (isLargeBottomDock)
+                {
+                    icRt.sizeDelta = new Vector2(54f, 54f);
+                    icRt.anchoredPosition = new Vector2(0f, 16f);
+                }
+                else if (Mathf.Abs(icRt.anchorMin.y - 0.5f) < 0.05f && icRt.anchoredPosition.y < 6f)
                 {
                     icRt.anchoredPosition = new Vector2(icRt.anchoredPosition.x, 7f);
                     if (icRt.sizeDelta.y > 34f)
@@ -264,27 +389,27 @@ namespace Spike.UI.Meta
                 go.transform.SetParent(btn.transform, false);
                 txt = go.GetComponent<CrispUiText>();
                 txt.font = SpikeMetaVisualFactory.GetBoldFont();
-                txt.fontStyle = FontStyle.Normal;
-                txt.fontSize = 13;
                 txt.alignment = TextAnchor.LowerCenter;
                 txt.raycastTarget = false;
                 txt.resizeTextForBestFit = true;
-                txt.resizeTextMinSize = 10;
-                txt.resizeTextMaxSize = 13;
                 txt.horizontalOverflow = HorizontalWrapMode.Wrap;
                 txt.verticalOverflow = VerticalWrapMode.Truncate;
-                RectTransform rt = txt.rectTransform;
-                rt.anchorMin = new Vector2(0f, 0f);
-                rt.anchorMax = new Vector2(1f, 0.34f);
-                rt.offsetMin = new Vector2(3f, 4f);
-                rt.offsetMax = new Vector2(-3f, 0f);
             }
 
             if (txt != null)
             {
+                txt.fontStyle = isLargeBottomDock ? FontStyle.Bold : FontStyle.Normal;
+                txt.fontSize = isLargeBottomDock ? 19 : 13;
+                txt.resizeTextMinSize = isLargeBottomDock ? 14 : 10;
+                txt.resizeTextMaxSize = isLargeBottomDock ? 19 : 13;
+                RectTransform rt = txt.rectTransform;
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(1f, isLargeBottomDock ? 0.36f : 0.34f);
+                rt.offsetMin = new Vector2(4f, isLargeBottomDock ? 9f : 4f);
+                rt.offsetMax = new Vector2(-4f, 0f);
                 txt.text = label;
                 bool isActive = icon != null && icon.color.a > 0.95f && icon.color.r > 0.90f;
-                txt.color = isActive ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextSecondary;
+                txt.color = isActive ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
             }
         }
 
@@ -566,22 +691,22 @@ namespace Spike.UI.Meta
         public void OnClickOpenShop()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
-            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenShopScouting();
-            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.ShopScoutingSceneName, true, true);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenShopScoutingTab();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.ShopScoutingSceneName, false, true);
         }
 
         public void OnClickOpenPlayers()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
-            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenPlayerManagement();
-            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PlayerManagementSceneName, true, true);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenPlayerManagementTab();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.PlayerManagementSceneName, false, true);
         }
 
         public void OnClickOpenInventory()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
-            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenInventoryVault();
-            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, true, true);
+            if (SpikeSceneRouter.Instance != null) SpikeSceneRouter.Instance.OpenInventoryVaultTab();
+            else SpikeSceneRouter.NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, false, true);
         }
 
         public void OnClickOpenSettings()

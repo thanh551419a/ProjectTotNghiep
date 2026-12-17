@@ -827,6 +827,11 @@ namespace Simulation
 
         public void EnterExhibitionMatchResultFreeze()
         {
+            if (dataTable != null && dataTable.IsInitialized)
+            {
+                var rec = dataTable.MatchRecord;
+                Network.FirebaseMatchLogReporter.NotifyActiveMatchCompleted(rec.leftScore, rec.rightScore);
+            }
             ClearPendingMatchEndSettleState();
             isPaused = false;
             isExhibitionResultActive = true;
@@ -1385,6 +1390,7 @@ namespace Simulation
                     {
                         if (ManualTickMode || matchEndResultDelayTicks <= 0)
                         {
+                            Network.FirebaseMatchLogReporter.NotifyActiveMatchCompleted(matchRec.leftScore, matchRec.rightScore);
                             SpikeMetaSession.SettleActiveMatch(SpikeMetaDataService.Instance, matchRec.leftScore, matchRec.rightScore);
                             EnterMetaMatchResultFreeze();
                             Spike.UI.Meta.SpikeMatchResultOverlay.ShowForCurrentSession(this);
@@ -1522,6 +1528,7 @@ namespace Simulation
         {
             int finalLeft = pendingMetaLeftScore;
             int finalRight = pendingMetaRightScore;
+            Network.FirebaseMatchLogReporter.NotifyActiveMatchCompleted(finalLeft, finalRight);
             ClearPendingMatchEndSettleState();
             SpikeMetaSession.SettleActiveMatch(SpikeMetaDataService.Instance, finalLeft, finalRight);
             EnterMetaMatchResultFreeze();

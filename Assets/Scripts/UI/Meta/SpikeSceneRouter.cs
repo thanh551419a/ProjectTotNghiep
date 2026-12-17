@@ -390,6 +390,24 @@ namespace Spike.UI.Meta
             NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, pushCurrentToHistory: true, slideRightToLeft: true);
         }
 
+        public void OpenShopScoutingTab()
+        {
+            NavigationHistory.Clear();
+            NavigateToScene(SpikeMetaSession.ShopScoutingSceneName, pushCurrentToHistory: false, slideRightToLeft: true);
+        }
+
+        public void OpenPlayerManagementTab()
+        {
+            NavigationHistory.Clear();
+            NavigateToScene(SpikeMetaSession.PlayerManagementSceneName, pushCurrentToHistory: false, slideRightToLeft: true);
+        }
+
+        public void OpenInventoryVaultTab()
+        {
+            NavigationHistory.Clear();
+            NavigateToScene(SpikeMetaSession.InventoryVaultSceneName, pushCurrentToHistory: false, slideRightToLeft: true);
+        }
+
         public void GoBack()
         {
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Back);
@@ -448,9 +466,16 @@ namespace Spike.UI.Meta
                 return;
             }
 
-            if (pushCurrentToHistory && current.IsValid() && !string.IsNullOrEmpty(current.name))
+            if (string.Equals(targetSceneName, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase))
             {
-                if (NavigationHistory.Count == 0 || !string.Equals(NavigationHistory.Peek(), current.name, StringComparison.OrdinalIgnoreCase))
+                NavigationHistory.Clear();
+            }
+            else if (pushCurrentToHistory && current.IsValid() && !string.IsNullOrEmpty(current.name))
+            {
+                // Cap back-navigation to at most 1 non-MainMenu previous scene so history never stacks loops;
+                // when entering from MainMenu, keep history empty so Back returns directly to MainMenu.
+                NavigationHistory.Clear();
+                if (!string.Equals(current.name, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase))
                 {
                     NavigationHistory.Push(current.name);
                 }
