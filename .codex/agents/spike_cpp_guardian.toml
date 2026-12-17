@@ -6,7 +6,7 @@ PROJECT: The Spike Cross Remastered (1v1 rally).
 INVARIANT: Input -> Intent -> C++ Systems -> Authoritative Components/State -> C ABI (Get_data) -> SimulationDataTable. C++ owns all gameplay truth.
 
 STRICT FOLDER READ-LOCK & GUARDIAN RULES:
-1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_cpp_guardian/AGENT_DOC.md` and the exact C++ files listed inside it (`core-os-lib/Source/Simulation/SpikeNativeApi.*`, `SimulationApi.*`, `SimulationRuntime.*`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
+1. SINGLE-FOLDER DOC LOCK: Read ONLY `AI_Support/AgentPackets/spike_cpp_guardian/AGENT_DOC.md` and the exact C++ files listed inside it (`core-os-lib/Source/Simulation/SpikeNativeApi.*`, `SimulationApi.*`, `SimulationRuntime.*`). NEVER read `AI_Support/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
 2. FORBIDDEN COMMANDS: NEVER run `rg`, `grep`, `find`, `Get-ChildItem`, `git status`, or full `objdump`/`dumpbin` symbol dumps.
 3. SOURCE OF TRUTH PROTECTION:
    - READ Access: Permitted when Main Orchestrator requests C++ behavior diagnosis or ABI layout verification (`sizeof(NativeSimInput) == 36`, `sizeof(NativeSimData) == 4772`).

@@ -1,0 +1,47 @@
+﻿Nhận xét của GVHD — Nhóm C4
+* Đề tài: Xây dựng game bóng chuyền 2D tích hợp bot AI học từ hành vi người chơi
+* Bản được xem: C4_BAO_CAO_DO_AN_TOT_NGHIEP_SPIKE_CROSS.pdf (128 trang, xuất ngày 13/12/2026)
+* GVHD: TS. Đặng Ngọc Hùng · Ngày nhận xét: 14/12/2026
+* Số trang ghi "tr." là số in ở chân trang.
+Nhận xét chung
+Phần Game và phần AI có nội dung kỹ thuật tốt; phần AI còn ghi cả kết quả âm và tách seed để đo, xác nhận, để dành. Nhưng quyển chưa được ghép xong: ba phần Game, Server, AI do ba người viết riêng và chưa thống nhất với nhau. Phần Server chưa có kết quả kiểm thử nào, các phần nói ngược nhau về trạng thái của mô hình AI, mục tiêu chỉ phủ phần Game, và còn khoảng 47 chỗ đánh dấu nháp. Đây là nhóm cần sửa nhiều nhất. Cả ba người cần cùng đọc lại toàn quyển trước khi nộp.
+Yêu cầu chung cho tất cả các nhóm
+1. Khai báo sử dụng công cụ AI (bắt buộc). Thêm mục "Khai báo sử dụng công cụ trí tuệ nhân tạo" ngay sau Lời cam đoan, theo cách các tạp chí khoa học hiện nay yêu cầu. Mục này gồm:
+   * Một bảng: công cụ (nhà cung cấp, phiên bản hoặc mô hình) | dùng để làm gì | ở phần nào của đồ án (chương, mục, hình, mã, phép thử) | nhóm kiểm tra lại thế nào.
+   * Các phép thử, phép đo do công cụ chạy, và phép nào nhóm đã tự chạy lại.
+   * Câu cam kết: công cụ AI không phải tác giả; nhóm đã đọc, kiểm tra và chịu trách nhiệm về toàn bộ nội dung, số liệu, trích dẫn.
+   * Việc nào không dùng công cụ AI thì ghi rõ.
+2. Tên đề tài ghi đúng nguyên văn tên đã đăng ký trên cổng tốt nghiệp, giống nhau ở bìa, phụ bìa, Lời cảm ơn, Lời cam đoan, Tóm tắt. Nếu có bìa tiếng Anh, tên tiếng Anh là bản dịch sát của chính tên đó.
+3. GVHD ghi đúng: TS. Đặng Ngọc Hùng (trên bìa tiếng Anh: Dr. Hung N. Dang).
+4. Trước khi xuất PDF: chấp nhận mọi thay đổi và bỏ tô màu; cập nhật mục lục, danh mục hình, bảng và các tham chiếu chéo; lật toàn bộ PDF một lượt.
+5. Kèm bản nộp một bảng phản hồi: mỗi yêu cầu trong nhận xét này một dòng, ghi đã sửa ở đâu (mục, trang) hoặc lý do chưa sửa.
+A. Yêu cầu sửa trước khi nộp
+1. Ghi đúng GVHD. Bìa đang ghi GVHD là "TS. Nguyễn Đức Hoàng". Sửa thành TS. Đặng Ngọc Hùng ở bìa và mọi chỗ nhắc tới GVHD; Lời cảm ơn (tr. iv) đang ghi "thầy/cô" theo mẫu, ghi rõ tên GVHD. Sửa thêm tên khoa thành "Khoa Công nghệ Thông tin 1" và bổ sung lớp trên bìa.
+2. Khai báo AI. Bản cam đoan (tr. iii) chỉ có một câu chung ("có sử dụng công cụ trí tuệ nhân tạo hỗ trợ kiểm thử, phân tích đối chiếu và biên tập trình bày"). Thay bằng mục khai báo đủ theo yêu cầu chung: tên công cụ, việc cụ thể, ở phần nào.
+3. Điền hoặc bỏ mọi chỗ trống (Phân công, tr. vi; Bảng 5.1, tr. 88; 5.2.1–5.2.3, Bảng 5.2–5.4, tr. 88–90; Kết luận phần Server, tr. 99–100). Bảng phân công ghi "[MISSING: họ tên & MSSV SV1/2/3]"; cột "Kết quả thực tế" của T01–T10 là "[điền]"; Bảng 5.3 (T11–T18) chưa có cột kết quả; Bảng 5.4 ghi "[Đạt / Một phần / Chưa]"; môi trường kiểm thử là "[ghi cấu hình máy…]"; Kết luận còn "[Thêm 1–2 câu số liệu thật…]", "[điều chỉnh theo trạng thái cuối cùng]". Chạy T01–T18 rồi điền số thật; ca nào không chạy được thì xóa khỏi bảng và ghi vào hạn chế. Không nộp bản còn dấu nháp.
+4. Thống nhất một trạng thái cho mô hình AI (Tóm tắt, tr. v; MT4, tr. 2; Bảng 5.13, tr. 97; 5.4.2, tr. 98 ↔ 5.3.3, 5.3.5, tr. 93–96; Kết luận phần AI, tr. 100). Tóm tắt, MT4 và Bảng 5.13 viết mô hình "chờ huấn luyện lại trên lõi mới", còn mục 5.3 và Kết luận phần AI báo mô hình core v2 thắng 600 – 4 trên lõi mới, có ba mức bot. Cả nhóm thống nhất trạng thái thật ở thời điểm nộp, rồi sửa đồng loạt.
+5. Mục tiêu và lời hứa của tên đề tài (tên đề tài; Mở đầu 2.1, tr. 1–2; 5.3.1, tr. 91; Kết luận phần AI, tr. 100–101). Câu hỏi hội đồng sẽ đặt: "Bot có học từ hành vi người chơi không?" Tr. 91 viết trên lõi mới chưa có log người chơi, mô hình chỉ học từ chuyên gia quy tắc; dữ liệu người thật chỉ có khoảng 30 trận ở giai đoạn Axmol (macro-F1 0,108–0,141), và Kết luận đẩy việc học từ người chơi sang hướng phát triển. Bốn mục tiêu MT1–MT4 không có mục tiêu nào cho bot AI hay cho Server. Giữ đúng tên đề tài đã đăng ký, nên cần: (a) viết lại mục tiêu theo ba phân hệ cộng một mục tiêu tích hợp, mỗi mục tiêu có chỉ tiêu đo được; (b) trình bày phần học từ dữ liệu người chơi như một kết quả chính (dữ liệu nào, bao nhiêu trận, kết quả ra sao, vì sao còn thấp), không để ở hướng phát triển; (c) Kết luận trả lời đúng mức đó.
+6. Giao thức của kênh gửi nhật ký (Tóm tắt; MT3; Kết luận phần Game ý 3 ↔ Kết luận phần Server, tr. 99). Phần Game viết gửi "qua HTTPS REST API cổng 443", phần Server viết nhận "qua TCP theo giao thức độ dài + nội dung". Ghi rõ giao thức đang chạy thật; HTTPS nếu mới là đề xuất thì ghi là đề xuất.
+7. Bằng chứng tích hợp đầu-cuối (Bảng 5.13, tr. 97; 4.4.1, tr. 83). Đề tài có chữ "tích hợp" nhưng chưa có lần chạy hết chuỗi Game → Server → AI. Chạy ít nhất một lần (chơi một trận → log lên Server → AI đọc qua API), ghi ngày, số bản ghi, ảnh chụp.
+8. Nguồn và giấy phép tài nguyên (1.1, tr. 4–8; tên sản phẩm). Sản phẩm tên "The Spike Cross Remastered" và Chương 1 nhắc trò chơi thương mại The Spike. Nói rõ đây là trò chơi tự thiết kế lấy cảm hứng hay làm lại trò chơi có sẵn; hình ảnh, âm thanh, nhân vật lấy từ đâu, theo giấy phép nào, phần nào nhóm tự làm.
+B. Cần sửa thêm
+9. Từ tự đánh giá không có số đo (Bảng 5.13, tr. 97; Kết luận, tr. 99; 1.1.1, tr. 4; 4.1.2, tr. 53; 5.1.3, tr. 87): "Hoàn thành 100% và vượt qua kiểm thử định lượng", "giải quyết trọn vẹn", "giải quyết triệt để", "khắc phục triệt để", "giá trị học thuật và thực tiễn rõ rệt". Thay bằng kết quả cụ thể hoặc bỏ.
+10. Số có dấu "+" và "hồ sơ dự án" (Bảng 5.1, tr. 88): "455+ khẳng định", "898.000+ giá trị lá", "0 FAIL theo hồ sơ kiểm thử dự án". Ghi số chính xác, ngày và commit của lần chạy, kèm trích đầu ra ở phụ lục.
+11. Giọng một tác giả (Mở đầu 5, tr. 3; Phân công, tr. vi; Kết luận): "trong phạm vi phụ trách của tác giả", "quyển báo cáo này… đi sâu phân hệ Game". Đây là đồ án nhóm ba người: trình bày công việc của cả nhóm ở cùng một mức; Kết luận viết theo từng mục tiêu, không chia theo từng người.
+12. Nối ba phân hệ (Chương 3–5): mỗi chương đang đặt ba khối Game / Server / AI cạnh nhau. Thêm một bảng truy vết mục tiêu → yêu cầu → kiểm thử → kết quả cho cả ba phân hệ.
+13. Ở 5.3.6 (tr. 96–97) nhóm tự ghi chênh lệch dưới vài điểm phần trăm trên 50 trận "chưa đủ để kết luận": cách viết này tốt, áp dụng cho mọi câu so sánh giữa các cấu hình bot (ghi số trận và độ dao động).
+C. Chỉnh trình bày
+* Tóm tắt (tr. v) có 6 từ khóa (nên tối đa 4), và mới nói về phần Game; bổ sung kết quả chính của Server và AI.
+* Nhiều câu rất dài, nhồi thuật ngữ (Tóm tắt, 1.1.1); nên tách câu.
+* Danh mục Phụ lục B đi từ B.1 sang B.3, thiếu B.2.
+D. Hướng dẫn trình bày (đồ án nhóm nhiều phân hệ)
+* Mở đầu nêu mục tiêu theo sản phẩm chung, ví dụ: (1) lõi và game, (2) thu thập log, (3) bot học từ dữ liệu, (4) tích hợp; mỗi mục tiêu có chỉ tiêu đo được.
+* Các chương có thể giữ khung Game / Server / AI, nhưng mỗi chương cần đoạn nối: phần này phục vụ mục tiêu nào, nhận gì từ phần kia.
+* Chương 5 kết thúc bằng một bảng đối chiếu cho cả bốn mục tiêu; Kết luận trả lời theo bảng đó.
+* Trước khi nộp, cả ba người cùng đọc Tóm tắt, Mục tiêu, Bảng 5.13 và Kết luận để bốn chỗ này nói cùng một trạng thái.
+E. Review chéo
+Thư mục chưa có bản review chéo cho đồ án này. Sau khi sửa, cả ba thành viên cùng rà toàn văn một lượt (không chỉ phần của mình), vì Tóm tắt, mục tiêu, Kết luận và các con số dùng chung không thuộc riêng phần nào.
+________________
+
+
+GVHD: TS. Đặng Ngọc Hùng

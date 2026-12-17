@@ -5,18 +5,18 @@ These governance rules apply strictly to this workspace (`Y:\Learn\ProjectTotNgh
 
 ## 0. OPERATING MODES & PROMPT-TAIL QA SWITCH (`MODE A` / `MODE B` / `MODE C`)
 - **Mode A — Project Onboarding / Architecture Study (When the Owner starts a new session and asks AI to read, understand, audit, or explain the project):**
-  - Read [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_START_HERE.md) + the canonical root `.md` maps (`AGENTS.md`, `core-os-lib/README.md`, `AI_READ_SCOPE.md`, `SIMULATION_SYSTEM_FLOW.md`, `COMPONENT_STORAGE_DATA_MAP.md`, `STATE_STORAGE_DATA_MAP.md`, `THE_SPIKE_DATA_FLOW.md`) in **1 fast parallel batch (`< 20 seconds`)**.
+  - Read [AI_START_HERE.md](file:///y:/Learn/ProjectTotNghiep/AI_Support/AI_START_HERE.md) + the canonical AI `.md` maps (`AGENTS.md`, `core-os-lib/README.md`, `AI_Support/AI_READ_SCOPE.md`, `AI_Support/SIMULATION_SYSTEM_FLOW.md`, `AI_Support/COMPONENT_STORAGE_DATA_MAP.md`, `AI_Support/STATE_STORAGE_DATA_MAP.md`, `AI_Support/THE_SPIKE_DATA_FLOW.md`) in **1 fast parallel batch (`< 20 seconds`)**.
   - **STRICT ZERO-CRAWL BAN:** Do **NOT** crawl `core-os-lib/Source/**`, `presentation layer/**`, `Library/`, `build*/`, or the 80+ historical `report/report_*.md` files during onboarding — 95–100% of the codebase, `36B/156B/4772B` ABI, system flow, extensibility hooks, conscious Phase-1 tech debt (`Bot.atk = 20`, separate `ballPositionPool`, etc.), and Owner workflow are already mapped in those `.md` files!
 - **Mode B — Full Department Coding / Release Gate (`[QA:2]` / `[FULL]` / `-q2`):**
   - Follow Sections `1–5` below in full (`Coding -> spike_unity_guardian -> spike_qa_release Full P02–P05 + Release csc + UnityDecoderHarness -> report/report_*.md`). Mandatory whenever touching C++ (`ALLOW`), ABI/Snapshot contracts, or preparing builds/commits.
-- **Mode C — Fast Polish & Iterative Tuning (`[QA:0]` / `[QA:1]` — Default for Small Presentation/UI Tweaks; see [AGENTS_TUNING.md](file:///y:/Learn/ProjectTotNghiep/AGENTS_TUNING.md)):**
+- **Mode C — Fast Polish & Iterative Tuning (`[QA:0]` / `[QA:1]` — Default for Small Presentation/UI Tweaks; see [AGENTS_TUNING.md](file:///y:/Learn/ProjectTotNghiep/AI_Support/AGENTS_TUNING.md)):**
   - Parse the Owner's prompt-tail tag first (`[QA:0]`/`[FAST]`/`-q0`, `[QA:1]`/`[DELTA]`/`-q1`, `[QA:2]`/`[FULL]`/`-q2`):
     1. **`[QA:0]` (`[FAST]` / `-q0` — Default for `<= 80`-line Camera/VFX/Audio/Anim/UI tuning with `cppAccess: NONE`):** Dispatch **1 owning Coding SubAgent ONLY** (targeted line-window read `<= 180` lines -> edit -> inline 4-point Guardian check -> `0` compiler errors via `validate_script` / fast `dotnet build`). Skip separate Analyst, skip separate Guardian, skip `spike_qa_release`, skip rewriting aesthetic tests, and skip `report/report_*.md`.
     2. **`[QA:1]` (`[DELTA]` / `-q1` — Targeted Suite QA):** Coding SubAgent -> `spike_qa_release (QA:1)` running `refresh_unity` + `read_console` (`0` errors) + **ONLY the 1 affected suite** (`P02`, `P03`, `P04`, or `P05`). Skip `UnityDecoderHarness`, skip 4-config Release `csc`, and skip `report/report_*.md`.
     3. **`[QA:2]` (`[FULL]` / `-q2`):** Executes full **Mode B** above.
 
 ## 1. ROLES & ROSTER (MAIN + `AgentThinking` C2C MCP + 7 SUBAGENTS)
-- **Main Orchestrator (Main Codex Session):** Pure coordinator and router (does NOT analyze code or own a documentation packet folder). Sends user requests to `AgentThinking` (ChatGPT Web via `c2c` MCP Call #1), reads **ONLY** `docs/AgentPackets/pkt_manifest.json` (never reads `MASTER_PROJECT_DOCS.md` or any SubAgent's `AGENT_DOC.md`), lazy-loads only the required SubAgents once per session (`report/session/loaded_agents.json`) with `fork_turns: "none"`, enforces `0 FAIL` log-only QA and Guardian gates, writes `report/report_<timestamp>.md`, and issues the Owner Game-Feel prompt.
+- **Main Orchestrator (Main Codex Session):** Pure coordinator and router (does NOT analyze code or own a documentation packet folder). Sends user requests to `AgentThinking` (ChatGPT Web via `c2c` MCP Call #1), reads **ONLY** `AI_Support/AgentPackets/pkt_manifest.json` (never reads `MASTER_PROJECT_DOCS.md` or any SubAgent's `AGENT_DOC.md`), lazy-loads only the required SubAgents once per session (`report/session/loaded_agents.json`) with `fork_turns: "none"`, enforces `0 FAIL` log-only QA and Guardian gates, writes `report/LichSu_PhienLamViec/report_<timestamp>.md`, and issues the Owner Game-Feel prompt.
 - **`AgentThinking` (ChatGPT Web via `codex-with-chatgpt` / `c2c` MCP):**
   - **Call #1 (from Main Orchestrator):** Analyzes the user's request (`What to do` / `Which layer` / `Cross-layer?`), splits tasks into `PARALLEL` vs `DEPENDENT`, assigns target SubAgents, decides `isGameFeel: true/false`, and specifies `cppAccess: NONE | READ | NEED_OWNER_ALLOW`.
   - **Call #2 & #3 (Reference Search, `<= 300 tokens`):** Used strictly as a **Reference Search Tool** (finding UI layouts, color palettes, framing ratios, VFX/audio parameters) — never to write the SubAgent's code flow.
@@ -29,21 +29,21 @@ These governance rules apply strictly to this workspace (`Y:\Learn\ProjectTotNgh
   6. `spike_cpp_guardian` — C++ Simulation Source-of-Truth guardian: read-only C++ diagnosis, ABI byte-layout check (`36B` input, `156B` entity, `4772B` data), and 100% write-lock on `core-os-lib/Source/**` without an explicit Owner `ALLOW` token.
   7. `spike_qa_release` — Exclusive holder of `editor.lock`: runs compile checks, native/`UnityDecoderHarness` checks, and 100% Log-Only Acceptance Tests (`P02`, `P03`, `P04`), requiring `0 FAIL` with zero screenshots/video.
 
-## 2. STRICT DOCUMENTATION PARTITIONING & FOLDER READ-LOCK (`docs/AgentPackets/`)
-1. **Master Project Documentation (`docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md`):**
+## 2. STRICT DOCUMENTATION PARTITIONING & FOLDER READ-LOCK (`AI_Support/AgentPackets/`)
+1. **Master Project Documentation (`AI_Support/AgentPackets/_master/MASTER_PROJECT_DOCS.md`):**
    - **Sole Writer:** `spike_discovery_analyst`.
-   - **FORBIDDEN READERS:** `Main Orchestrator` and every Coding, Guardian, and QA SubAgent (`spike_presentation_a`, `spike_presentation_b`, `spike_contract_engineer`, `spike_unity_guardian`, `spike_cpp_guardian`, `spike_qa_release`) are **STRICTLY FORBIDDEN** from reading `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md`!
-2. **Per-Coding-Agent Isolated Folders (`docs/AgentPackets/<agent_name>/AGENT_DOC.md`):**
+   - **FORBIDDEN READERS:** `Main Orchestrator` and every Coding, Guardian, and QA SubAgent (`spike_presentation_a`, `spike_presentation_b`, `spike_contract_engineer`, `spike_unity_guardian`, `spike_cpp_guardian`, `spike_qa_release`) are **STRICTLY FORBIDDEN** from reading `AI_Support/AgentPackets/_master/MASTER_PROJECT_DOCS.md`!
+2. **Per-Coding-Agent Isolated Folders (`AI_Support/AgentPackets/<agent_name>/AGENT_DOC.md`):**
    - `spike_discovery_analyst` partitions the Master Doc into 6 isolated folders (`<= 75` lines each; **no folder for Main Orchestrator**):
-     - `docs/AgentPackets/spike_presentation_a/AGENT_DOC.md`
-     - `docs/AgentPackets/spike_presentation_b/AGENT_DOC.md`
-     - `docs/AgentPackets/spike_contract_engineer/AGENT_DOC.md`
-     - `docs/AgentPackets/spike_unity_guardian/AGENT_DOC.md`
-     - `docs/AgentPackets/spike_cpp_guardian/AGENT_DOC.md`
-     - `docs/AgentPackets/spike_qa_release/AGENT_DOC.md`
+     - `AI_Support/AgentPackets/spike_presentation_a/AGENT_DOC.md`
+     - `AI_Support/AgentPackets/spike_presentation_b/AGENT_DOC.md`
+     - `AI_Support/AgentPackets/spike_contract_engineer/AGENT_DOC.md`
+     - `AI_Support/AgentPackets/spike_unity_guardian/AGENT_DOC.md`
+     - `AI_Support/AgentPackets/spike_cpp_guardian/AGENT_DOC.md`
+     - `AI_Support/AgentPackets/spike_qa_release/AGENT_DOC.md`
    - **Strict Single-Folder Read Lock:**
-     - `Main Orchestrator` may read **ONLY** `docs/AgentPackets/pkt_manifest.json` (never read any `AGENT_DOC.md` or source code file in `Main`).
-     - Each SubAgent may read **ONLY** the single `AGENT_DOC.md` inside its own named folder (`docs/AgentPackets/<own_agent_name>/AGENT_DOC.md`) plus the exact absolute source code files listed in its task card. Reading another SubAgent's folder or running `rg`, `grep`, `find`, `Get-ChildItem`, or `git status` is strictly forbidden.
+     - `Main Orchestrator` may read **ONLY** `AI_Support/AgentPackets/pkt_manifest.json` (never read any `AGENT_DOC.md` or source code file in `Main`).
+     - Each SubAgent may read **ONLY** the single `AGENT_DOC.md` inside its own named folder (`AI_Support/AgentPackets/<own_agent_name>/AGENT_DOC.md`) plus the exact absolute source code files listed in its task card. Reading another SubAgent's folder or running `rg`, `grep`, `find`, `Get-ChildItem`, or `git status` is strictly forbidden.
 
 ## 3. TARGETED LAZY-LOAD REGISTRY & ANTI-TOKEN-BLOAT SPAWN RULES
 1. **Lazy-Load Once Per Session (`report/session/loaded_agents.json`):**

@@ -1,5 +1,5 @@
 # Phase router and gates
-Work inside `game-ui-design/`; project code is read-only for Design AI. State paths are relative to that workspace. Draft files can change; releases cannot. Gates apply to the candidate version and evidence; mark pending/approved/invalidated/blocked explicitly. Only G1, G2 and G5 are user approvals; G0/G3/G4 are evidence checkpoints. User may additionally review G3.
+Work inside `Tools/game-ui-design/`; project code is read-only for Design AI. State paths are relative to that workspace. Draft files can change; releases cannot. Gates apply to the candidate version and evidence; mark pending/approved/invalidated/blocked explicitly. Only G1, G2 and G5 are user approvals; G0/G3/G4 are evidence checkpoints. User may additionally review G3.
 
 | Phase | Load only | Exit evidence |
 |---|---|---|

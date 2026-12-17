@@ -1,8 +1,6 @@
 # Heavy & generated folders excluded from C2C ChatGPT Web MCP bridge
-Env/
-RapidJson/
-build_win/
-build_android_arm64/
+ThirdParty/
+Release/
 core-os-lib/.vs/
 core-os-lib/proj.win32/
 core-os-lib/out/

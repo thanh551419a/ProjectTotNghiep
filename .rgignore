@@ -1,14 +1,12 @@
 # Reference & Map Indexes (On-Demand Only — Never Broadly Grep)
-AI_READ_SCOPE.md
-*_MAP.md
+AI_Support/AI_READ_SCOPE.md
+AI_Support/*_MAP.md
 
 # Axmol Engine, Third-Party & Heavy Build Outputs (Category B)
-Env/
-RapidJson/
+ThirdParty/
+Release/
 AI/
 Tài liệu/
-build_win/
-build_android_arm64/
 core-os-lib/build/
 core-os-lib/build_native/
 core-os-lib/build_android_arm64/

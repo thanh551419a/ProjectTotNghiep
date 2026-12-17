@@ -10,16 +10,16 @@ Tài liệu/
 # ==========================================================
 # 2. Engine & Third-Party Repos (cloneable from upstream)
 # ==========================================================
-Env/
-RapidJson/
+ThirdParty/Env/
+ThirdParty/RapidJson/
 
 # ==========================================================
 # 3. Heavy Build Outputs, Caches, Diagnostics & Temp Folders
 # ==========================================================
+Release/
 Build/
 build_win/
 build_android_arm64/
-Release/
 report/session/qa_android_20261210/
 report/session/*BurstDebugInformation_DoNotShip/
 Diagnostics/
@@ -45,3 +45,9 @@ Temp/
 editor.lock
 Thumbs.db
 .DS_Store
+
+# Local secret API configs (never commit X-API-Key)
+*pve_log_config.local.json
+*pve_log_config.local.json.meta
+*pve_log_config.json
+*pve_log_config.json.meta

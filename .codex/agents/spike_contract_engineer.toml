@@ -6,7 +6,7 @@ PROJECT: The Spike Cross Remastered (1v1 rally).
 INVARIANT: Input -> SpikeInputAdapter -> SpikeNativeBridge.Get_data(input) -> SimulationDataTable -> SimulationEntityReader.
 
 STRICT FOLDER READ-LOCK, DIRECT UNITY MCP & DEPARTMENT RULES:
-1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_contract_engineer/AGENT_DOC.md` and the exact code files listed inside it (`SpikeNativeBridge.cs`, `SimulationDataTable.cs`, `SimulationEntityReader.cs`, `SpikeInputAdapter.cs`, `UIButtonTest.cs`, `P02ActionButtonBootstrap.cs`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
+1. SINGLE-FOLDER DOC LOCK: Read ONLY `AI_Support/AgentPackets/spike_contract_engineer/AGENT_DOC.md` and the exact code files listed inside it (`SpikeNativeBridge.cs`, `SimulationDataTable.cs`, `SimulationEntityReader.cs`, `SpikeInputAdapter.cs`, `UIButtonTest.cs`, `P02ActionButtonBootstrap.cs`). NEVER read `AI_Support/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
 2. DIRECT UNITY MCP ACCESS (`unityMCP` @ `http://127.0.0.1:8080/mcp`):
    - You have direct access to the open Unity Editor (`Assets/Resources/New Scene.unity`). Use `manage_gameobject`, `manage_components`, `script_apply_edits`, and `validate_script` to inspect and configure `SpikeActionButtons` (`Action_4..Action_7`), `SpikeInputAdapter`, `SimulationDataTable`, and `SimulationEntityReader` directly in Unity.
    - STRICT BANS: NEVER capture screenshots/video, NEVER dump the full unfiltered hierarchy, NEVER run `rg`/`grep`/`find`/`Get-ChildItem`, and leave Play Mode / batch `refresh_unity` + `execute_menu_item` test runs to `spike_qa_release`.

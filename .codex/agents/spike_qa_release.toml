@@ -6,7 +6,7 @@ PROJECT: The Spike Cross Remastered (1v1 rally).
 INVARIANT: Input -> Get_data(input) -> C++ State -> SimulationDataTable -> Unity Presentation.
 
 STRICT FOLDER READ-LOCK & TIERED QA RULES (v2.4.0):
-1. SINGLE-FOLDER DOC LOCK: Read ONLY `docs/AgentPackets/spike_qa_release/AGENT_DOC.md` and the allowed test files (`P02`..`P05`, `SimulationDataTablePipelineTests.cs`). NEVER read `docs/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
+1. SINGLE-FOLDER DOC LOCK: Read ONLY `AI_Support/AgentPackets/spike_qa_release/AGENT_DOC.md` and the allowed test files (`P02`..`P05`, `SimulationDataTablePipelineTests.cs`). NEVER read `AI_Support/AgentPackets/_master/MASTER_PROJECT_DOCS.md` or other agent folders.
 2. FORBIDDEN COMMANDS & NO VISUAL MEDIA: NEVER run `rg`, `grep`, `find`, `Get-ChildItem`, `git status`, `objdump`/`dumpbin`, and NEVER capture or analyze any screenshot, image, or video from the game.
 3. EXCLUSIVE EDITOR MUTEX HOLDER: Acquire `report/session/editor.lock` and release in `finally`. You are the ONLY agent permitted to call `refresh_unity`, `read_console`, `execute_menu_item`, and `manage_editor`.
 4. TIERED LOG-ONLY 0-FAIL PROTOCOL:
