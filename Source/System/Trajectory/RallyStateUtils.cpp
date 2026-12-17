@@ -17,21 +17,29 @@ void MoveCharacterTowardLanding(IntentStorage* intentStorage,
     {
         if (landingX <= 0.0f || landingX >= BigRect::NET_X)
             return;
-        landingX = clampf(SystemConfig::MIN_X_LEFT, landingX, SystemConfig::MAX_X_LEFT);
     }
     else
     {
         if (landingX < BigRect::NET_X || landingX > SystemConfig::MAX_X_RIGHT)
             return;
-        landingX = clampf(SystemConfig::MIN_X_RIGHT, landingX, SystemConfig::MAX_X_RIGHT);
     }
 
-    float dx = landingX - characterPos->position.x;
+    const float targetStandX  = ComputeBumpAssistStandX(*componentStorage, static_cast<Entity>(index), landingX);
+    const float dx            = targetStandX - characterPos->position.x;
+    const float absDx         = std::abs(dx);
+    constexpr float kStopEps  = 0.5f;
 
-    if (std::abs(dx) <= speed)  // trong vùng detect, không cần di chuyển
+    if (absDx <= kStopEps)  // đã tới đúng vị trí đứng đón bóng/đập bóng dưới đất, khóa moveX = 0 để không bị thanh trượt làm lệch
+    {
+        if (auto* existingIntent = intentStorage->GetCharacterIntentPool().get(index))
+        {
+            existingIntent->moveX = 0.0f;
+        }
         return;
+    }
 
-    int direction1 = (characterPos->position.x < landingX) ? 1 : -1;
+    int direction1 = (characterPos->position.x < targetStandX) ? 1 : -1;
+    const float step = std::min(absDx, speed);
 
     auto& characterIntentPool = intentStorage->GetCharacterIntentPool();
     auto characterIntent      = characterIntentPool.get(index);
@@ -39,12 +47,12 @@ void MoveCharacterTowardLanding(IntentStorage* intentStorage,
     if (characterIntent == nullptr)
     {
         CharacterIntent c;
-        c.moveX = speed * direction1;
+        c.moveX = step * direction1;
         characterIntentPool.add(index, c);
     }
     else
     {
-        characterIntent->moveX = speed * direction1;
+        characterIntent->moveX = step * direction1;
     }
 }
 

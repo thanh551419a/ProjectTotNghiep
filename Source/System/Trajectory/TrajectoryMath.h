@@ -87,6 +87,10 @@ bool TrySolvePlayerSpikeAssistSweetSpot(const ComponentStorage& storage,
                                         float& outTargetPlayerX,
                                         int& outTicksToSweet);
 
+float ComputeBumpAssistStandX(const ComponentStorage& storage,
+                              Entity entity,
+                              float fallbackLandingX);
+
 float CalculateC(float v0, float decreaseCPercent = 0.0f);
 float CalculateB(float a, float c, float x0, float y0, int direction, int isSpike);
 SimMath::Vec2 CalculateLandingPoint(const SimMath::Vec2& startPos, BallTrajectoryComponent* trajectory, float groundY);

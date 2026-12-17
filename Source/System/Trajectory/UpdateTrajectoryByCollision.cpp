@@ -63,6 +63,7 @@ void ResolveNetCollisionResponse(ComponentStorage* componentStorage,
         }
         trajectory->c = std::max(ballPos->position.y, SystemConfig::MIN_Y);
         trajectory->b = -ballPos->position.x;
+        componentStorage->ClearReceiveSpeedBuff();
         return;
     }
 
@@ -126,6 +127,11 @@ void ResolveNetCollisionResponse(ComponentStorage* componentStorage,
     if (ballState != nullptr && ballState->stateFrame == BallStateFrame::Alive)
     {
         UpdateLandingX(componentStorage);
+        componentStorage->RefreshReceiveSpeedBuff();
+    }
+    else
+    {
+        componentStorage->ClearReceiveSpeedBuff();
     }
 }
 

@@ -235,6 +235,9 @@ SIM_API int32_t Sim_SetTutorialBallStationary(float ballPosX, float ballPosY, in
 SIM_API int32_t Sim_LaunchTutorialBall(float startPosX, float startPosY, float targetPosX, float targetPosY, float apexC, float speedAbsPxPerTick, int32_t touchTeam, int32_t lastActionCode);
 SIM_API int32_t Sim_SetEntityPosition(uint32_t entityId, float posX, float posY);
 SIM_API int32_t Sim_SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent);
+SIM_API uint64_t Sim_GetPhysicsTick(void);
+SIM_API void Sim_SetSlowMotionEnabled(int32_t enabled);
+SIM_API int32_t Sim_GetSlowMotionEnabled(void);
 
 } // extern "C"
 #if defined(__clang__)

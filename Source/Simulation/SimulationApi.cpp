@@ -249,8 +249,8 @@ SIM_API data Get_data(Input inputSend)
         rt.SetInput(GameConfig::PLAYER, buttonMask, moveAxisX);
     }
 
-    // 2. Advance exactly one simulation tick (fixed 60 Hz = 1/60 s)
-    rt.Update(1.0f / 60.0f);
+    // 2. Advance exactly one simulation tick (using SystemConfig::TIME_PER_FRAME)
+    rt.Update(SystemConfig::TIME_PER_FRAME);
 
     // 3. Build snapshot for exactly four entities: PLAYER, OPPONENT_1, BALL, NET
     data result{};
@@ -552,6 +552,27 @@ SIM_API int32_t Sim_SetEntityPosition(uint32_t entityId, float posX, float posY)
 SIM_API int32_t Sim_SetCharacterStaminaPercent(uint32_t entityId, float staminaPercent)
 {
     return SimulationRuntime::GetInstance().SetCharacterStaminaPercent(entityId, staminaPercent) ? 1 : 0;
+}
+
+SIM_API uint64_t Sim_GetPhysicsTick(void)
+{
+    return SimulationRuntime::GetInstance().GetPhysicsTick();
+}
+
+SIM_API void Sim_SetSlowMotionEnabled(int32_t enabled)
+{
+    const bool enableFlag = (enabled != 0);
+    SystemConfig::g_enableSlowMotion = enableFlag;
+    if (!enableFlag && SimulationRuntime::GetInstance().IsInitialized())
+    {
+        auto& st = const_cast<ComponentStorage&>(SimulationRuntime::GetInstance().GetComponentStorage());
+        st.TriggerSlowMotion(0);
+    }
+}
+
+SIM_API int32_t Sim_GetSlowMotionEnabled(void)
+{
+    return SystemConfig::g_enableSlowMotion ? 1 : 0;
 }
 
 } // extern "C"

@@ -2,6 +2,7 @@
 #include "SimulationRuntime.h"
 #include "../Config/ECS/ChunkConfig.h"
 #include "../Config/Match/MatchRuleConfig.h"
+#include "../Config/System/SystemConf.h"
 #include "../ECSCore/ComponentStorage/ComponentStorage.h"
 #include "../Utils/SimLog.h"
 
@@ -182,6 +183,7 @@ SIM_API void Sim_SetLegacyLogEnabled(int32_t enabled)
 SIM_API void Sim_SeedRandom(uint32_t seed)
 {
     std::srand(seed);
+    SystemConfig::SeedSlowMoVisualRand(seed);
 }
 
 }

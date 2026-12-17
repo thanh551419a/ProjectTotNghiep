@@ -38,6 +38,7 @@ public:
     // ---------------- complete data contract (read-only) ----------------
     bool IsInitialized() const { return _initialized; }
     uint64_t GetTick() const { return _frameNumber; }
+    uint64_t GetPhysicsTick() const { return _physicsFrameNumber; }
     uint64_t GetStateVersion() const { return _stateVersion; }
     SimStateView MakeView() const;
     const std::string& GetSnapshotJson();      // cached per state version
@@ -89,6 +90,7 @@ private:
 
     bool _initialized = false;
     uint64_t _frameNumber = 0;
+    uint64_t _physicsFrameNumber = 0;
     uint64_t _stateVersion = 1;
     int64_t _intentsProducedByTick = -1;
     bool _lastUpdateFrozenByVictory = false;

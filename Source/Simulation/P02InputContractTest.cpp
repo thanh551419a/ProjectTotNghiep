@@ -3888,6 +3888,78 @@ void TestWorldImpactPipelineAndSpikeAssistJumpContract()
         CHECK(effectiveDxLow > SystemConfig::SPIKE_ASSIST_SWEET_DX_PX + 1.0f);
         CHECK(effectiveDxLow <= SystemConfig::SPIKE_ASSIST_MAX_ADAPTIVE_DX_PX + 1e-3f);
 
+        // 6. High-jump (214) assisted jump preserves 100% natural max jump apex even when striking a lower Set at 80-85% ascent,
+        //    captures late shrinking-ring jumps (ticksFloat ~ 5) & min-charge AttackServe (c = 752.5), and blocks airborne Bump X-drift:
+        Sim_SetCharacterStats(GameConfig::PLAYER, 215.0f, 141.0f, 200.0f, 214.0f);
+        tr->c     = 752.5f; // min-charge AttackServe at 2.0x reality
+        tr->speed = 6.0f;
+        st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(1065.0f, 750.0f); // late ring jump (~5 ticks before sweet spot)
+        float cx214 = 0.0f, cy214 = 0.0f, tx214 = 0.0f;
+        int ticks214 = 0;
+        CHECK(TrySolvePlayerSpikeAssistSweetSpot(st, cx214, cy214, tx214, ticks214));
+        st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(tx214, SystemConfig::MIN_Y);
+
+        const float expectedMaxY214 = SystemConfig::MIN_Y + SystemConfig::ComputeMaxJumpDisplacementAboveMinYPx(214.0f, 160.0f);
+        data dTakeoff214            = Get_data(InputWith({5})); // Jump with SpikeAssist ON
+        CHECK(st.GetWorldImpactPool().get(GameConfig::PLAYER)->assistActive == 1);
+        float peakAssistedY = dTakeoff214.entities[0].position.position.y;
+        bool firedMidAscent = false;
+        for (int step = 0; step < 50; ++step)
+        {
+            st.GetBallPositionPool().get(GameConfig::BALL)->position = SimMath::Vec2(tx214 + 50.0f, 745.0f);
+            // Hold MoveRight (2) + Bump (3) continuously while airborne, and fire SpikeMedium (7) as soon as >= 80% unlocks!
+            const bool trySpike = (!firedMidAscent && step >= 24);
+            data dAir           = trySpike ? Get_data(InputWith({2, 3, 7})) : Get_data(InputWith({2, 3}));
+            if (dAir.entities[0].actionState.status == SIM_ACTION_SPIKE_MEDIUM)
+            {
+                firedMidAscent = true;
+            }
+            peakAssistedY = std::max(peakAssistedY, dAir.entities[0].position.position.y);
+            if (dAir.entities[0].position.position.y > SystemConfig::MIN_Y + 0.5f)
+            {
+                // X must remain 100% locked at tx214 despite holding MoveRight + Bump in mid-air!
+                CHECK(std::fabs(dAir.entities[0].position.position.x - tx214) < 1e-2f);
+            }
+        }
+        CHECK(firedMidAscent);
+        CHECK(std::fabs(peakAssistedY - expectedMaxY214) < 1.0f); // Reached 100% full jump height, zero early drop!
+
+        // 7. Hold-Bump Grounded Positioning (ComputeBumpAssistStandX): parks behind ball's standing shoulder-height point
+        //    so Grounded SpikeMedium connects cleanly on BOTH Left->Right friendly Bump and Right->Left opponent shots!
+        {
+            Sim_Reset();
+            (void)Get_data(Input{});
+            st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->stateFrame = BallStateFrame::Alive;
+            st.GetRallyStatePool().get(DEFAULT_MATCH)->touchCount        = 1u;
+            st.GetRallyStatePool().get(DEFAULT_MATCH)->lastTouch         = GameConfig::PLAYER;
+            st.GetBallPositionPool().get(GameConfig::BALL)->position     = SimMath::Vec2(820.0f, 720.0f);
+            tr->type                                                     = TrajectoryType::Parabolic;
+            tr->a                                                        = -0.0040f;
+            tr->b                                                        = -800.0f;
+            tr->c                                                        = 780.0f;
+            tr->speed                                                    = 4.8f; // Left -> Right friendly ball
+            UpdateLandingX(&st);
+            const float floorLandX = st.GetBallGameplayStatePool().get(DEFAULT_MATCH)->landingX;
+            const float standX     = ComputeBumpAssistStandX(st, GameConfig::PLAYER, floorLandX);
+            CHECK(standX < floorLandX - 45.0f); // Stands well behind floor landingX so falling ball drops IN FRONT of shoulder!
+
+            st.GetCharacterPositionPool().get(GameConfig::PLAYER)->position = SimMath::Vec2(standX - 140.0f, SystemConfig::MIN_Y);
+            bool hitGroundedSpike = false;
+            for (int step = 0; step < 90; ++step)
+            {
+                const float curBallY = st.GetBallPositionPool().get(GameConfig::BALL)->position.y;
+                // Hold Bump (3) to auto-run to standX; when ball descends to standing shoulder zone (~395px), tap Grounded SpikeMedium (7)!
+                data dStep = (curBallY <= 405.0f && curBallY >= 365.0f) ? Get_data(InputWith({7})) : Get_data(InputWith({3}));
+                if (dStep.entities[0].actionState.status == SIM_ACTION_SPIKE_MEDIUM &&
+                    dStep.entities[2].ballGameplayState.landingX > BigRect::NET_X)
+                {
+                    hitGroundedSpike = true;
+                    break;
+                }
+            }
+            CHECK(hitGroundedSpike);
+        }
+
         Sim_SetMultiplierReality(1.0f);
         Sim_Shutdown();
     }
@@ -4134,6 +4206,174 @@ void TestStaminaFatigueProbabilisticGuardBreakAndTutorialAbiContract()
     }
 }
 
+void TestPhysicsTickSlowMoFreezeAndDeterministicReplayContract()
+{
+    CHECK(sizeof(Input) == 36);
+    CHECK(sizeof(SimEntityData) == 156);
+    CHECK(sizeof(data) == 4772);
+
+    InputMapping& mapping = InputMapping::GetInstance();
+    CHECK(mapping.LoadFromString(kFormatB));
+
+    struct PhysicsStepState
+    {
+        uint64_t physicsTick = 0;
+        Input appliedInput{};
+        float ballX   = 0.0f;
+        float ballY   = 0.0f;
+        float playerX = 0.0f;
+        float playerY = 0.0f;
+        float botX    = 0.0f;
+        float botY    = 0.0f;
+        int leftScore  = 0;
+        int rightScore = 0;
+    };
+
+    // Pass 1: Live play WITH Slow-Motion ENABLED
+    Sim_Shutdown();
+    CHECK(Sim_Initialize(nullptr));
+    CHECK(mapping.LoadFromString(kFormatB));
+    SeedRuntimeTestStats();
+    Sim_SetSlowMotionEnabled(1);
+    CHECK(Sim_GetSlowMotionEnabled() == 1);
+    Sim_SeedRandom(20261215u);
+    Sim_Reset();
+    CHECK(Sim_GetTick() == 0);
+    CHECK(Sim_GetPhysicsTick() == 0);
+
+    // Position ball stationary right at PLAYER JumpSpike sweet-spot so JumpSpike triggers Slow-Motion deterministically
+    std::vector<PhysicsStepState> livePhysicsFrames;
+    livePhysicsFrames.reserve(180);
+
+    bool observedSlowMoFreeze = false;
+    uint64_t frozenTickCount  = 0;
+    uint64_t lastPhys         = 0;
+
+    // Scripted input schedule keyed by target upcoming physics step (1-based)
+    auto buildInputForNextPhysicsStep = [](uint64_t nextPhys) -> Input {
+        if (nextPhys == 2)
+            return InputWith({3}); // Hold Bump 1 step
+        if (nextPhys >= 3 && nextPhys <= 10)
+            return InputWith({3}); // Charge AttackServe toss
+        if (nextPhys == 11)
+            return Input{};        // Release Bump -> LaunchAttackServe
+        if (nextPhys >= 14 && nextPhys <= 24)
+            return InputWith({2}); // MoveRight toward tossed ball
+        if (nextPhys == 25)
+            return InputWith({5}); // Jump (27 frames ascent -> >=80% height & jump cooldown clear by step 46)
+        if (nextPhys == 48)
+            return InputWith({9}); // Button 9 = JumpSpike -> ActionState::Spike -> triggers Slow-Motion on contact!
+        return Input{};
+    };
+
+    // Run until 140 real physics ticks have executed
+    int safetyRawGuard = 0;
+    while (Sim_GetPhysicsTick() < 140 && safetyRawGuard < 600)
+    {
+        ++safetyRawGuard;
+        const uint64_t nextTargetPhys = Sim_GetPhysicsTick() + 1;
+        Input in                      = buildInputForNextPhysicsStep(nextTargetPhys);
+
+        // At physics step 47 (right before JumpSpike at step 48 when PLAYER is at >=80% apex), place stationary alive ball right in shoulder fan
+        if (Sim_GetPhysicsTick() == 47 && lastPhys == 47)
+        {
+            const auto& st  = SimulationRuntime::GetInstance().GetComponentStorage();
+            const auto* pPs = st.characterPositionPool.get(GameConfig::PLAYER);
+            const auto* pSz = st.characterSizePool.get(GameConfig::PLAYER);
+            if (pPs && pSz)
+            {
+                Sim_SetTutorialBallStationary(
+                    pPs->position.x + pSz->size.x * 0.5f + 22.0f - MatchObjectConfig::BallSize.x * 0.5f,
+                    pPs->position.y + pSz->size.y * 0.78f + 6.0f - MatchObjectConfig::BallSize.y * 0.5f,
+                    1);
+            }
+        }
+
+        data snap               = Get_data(in);
+        const uint64_t currPhys = Sim_GetPhysicsTick();
+        if (currPhys == lastPhys)
+        {
+            // Frozen slow-motion tick: raw tick advanced, physics tick did NOT advance!
+            observedSlowMoFreeze = true;
+            ++frozenTickCount;
+            CHECK(snap.rallyState.slowMoFramesRemaining >= 0);
+            continue;
+        }
+
+        CHECK(currPhys == lastPhys + 1);
+        lastPhys = currPhys;
+
+        PhysicsStepState rec{};
+        rec.physicsTick  = currPhys;
+        rec.appliedInput = in;
+        rec.ballX        = snap.entities[2].position.position.x;
+        rec.ballY        = snap.entities[2].position.position.y;
+        rec.playerX      = snap.entities[0].position.position.x;
+        rec.playerY      = snap.entities[0].position.position.y;
+        rec.botX         = snap.entities[1].position.position.x;
+        rec.botY         = snap.entities[1].position.position.y;
+        rec.leftScore    = snap.matchState.leftScore;
+        rec.rightScore   = snap.matchState.rightScore;
+        livePhysicsFrames.push_back(rec);
+    }
+
+    const int nextGameplayRandAfterLive = std::rand();
+    CHECK(observedSlowMoFreeze);
+    CHECK(frozenTickCount == static_cast<uint64_t>(SystemConfig::SLOW_MO_SPEED_DIVISOR - 1));
+    CHECK(livePhysicsFrames.size() == 140u);
+    CHECK(Sim_GetTick() == Sim_GetPhysicsTick() + frozenTickCount);
+
+    // Verify Sim_Reset resets BOTH Sim_GetTick and Sim_GetPhysicsTick to 0
+    Sim_Reset();
+    CHECK(Sim_GetTick() == 0);
+    CHECK(Sim_GetPhysicsTick() == 0);
+
+    // Pass 2: Headless Replay WITH Slow-Motion DISABLED (Sim_SetSlowMotionEnabled(0))
+    Sim_SetSlowMotionEnabled(0);
+    CHECK(Sim_GetSlowMotionEnabled() == 0);
+    SeedRuntimeTestStats();
+    Sim_SeedRandom(20261215u);
+    Sim_Reset();
+
+    for (size_t i = 0; i < livePhysicsFrames.size(); ++i)
+    {
+        const auto& expected = livePhysicsFrames[i];
+        if (Sim_GetPhysicsTick() == 47)
+        {
+            const auto& st  = SimulationRuntime::GetInstance().GetComponentStorage();
+            const auto* pPs = st.characterPositionPool.get(GameConfig::PLAYER);
+            const auto* pSz = st.characterSizePool.get(GameConfig::PLAYER);
+            if (pPs && pSz)
+            {
+                Sim_SetTutorialBallStationary(
+                    pPs->position.x + pSz->size.x * 0.5f + 22.0f - MatchObjectConfig::BallSize.x * 0.5f,
+                    pPs->position.y + pSz->size.y * 0.78f + 6.0f - MatchObjectConfig::BallSize.y * 0.5f,
+                    1);
+            }
+        }
+
+        data replaySnap = Get_data(expected.appliedInput);
+        CHECK(Sim_GetPhysicsTick() == expected.physicsTick);
+        CHECK(Sim_GetTick() == expected.physicsTick); // 0 frozen slow-mo frames!
+        CHECK(replaySnap.rallyState.slowMoFramesRemaining == 0);
+        CHECK(std::fabs(replaySnap.entities[2].position.position.x - expected.ballX) < 1e-4f);
+        CHECK(std::fabs(replaySnap.entities[2].position.position.y - expected.ballY) < 1e-4f);
+        CHECK(std::fabs(replaySnap.entities[0].position.position.x - expected.playerX) < 1e-4f);
+        CHECK(std::fabs(replaySnap.entities[0].position.position.y - expected.playerY) < 1e-4f);
+        CHECK(std::fabs(replaySnap.entities[1].position.position.x - expected.botX) < 1e-4f);
+        CHECK(std::fabs(replaySnap.entities[1].position.position.y - expected.botY) < 1e-4f);
+        CHECK(replaySnap.matchState.leftScore == expected.leftScore);
+        CHECK(replaySnap.matchState.rightScore == expected.rightScore);
+    }
+
+    // Gameplay std::rand() stream MUST also be 100% identical despite slow-mo firing in Pass 1 and disabled in Pass 2!
+    const int nextGameplayRandAfterReplay = std::rand();
+    CHECK(nextGameplayRandAfterLive == nextGameplayRandAfterReplay);
+
+    Sim_SetSlowMotionEnabled(1);
+    Sim_Shutdown();
+}
+
 int main(int argc, char** argv)
 {
     InputMapping& mapping = InputMapping::GetInstance();
@@ -4152,6 +4392,7 @@ int main(int argc, char** argv)
     TestBottomNetCornerAndCloseSpikeNetDropContract();
     TestWorldImpactPipelineAndSpikeAssistJumpContract();
     TestStaminaFatigueProbabilisticGuardBreakAndTutorialAbiContract();
+    TestPhysicsTickSlowMoFreezeAndDeterministicReplayContract();
     CHECK(mapping.LoadFromString(kFormatB));
     if (argc >= 3 && std::string(argv[1]) == "--get-data")
         TestConfiguredGetDataJump(argv[2]);

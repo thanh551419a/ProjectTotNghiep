@@ -79,7 +79,8 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
         }
         else
         {
-            intent.moveX = 0.0f;
+            wi->assistMoveDir = 0;
+            intent.moveX      = 0.0f;
         }
     }
     else
@@ -125,14 +126,10 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
             intent.finalIntent = FinalIntent::Jump;
         }
 
-        if (mapping.IsActionTriggered(input.holdingButtons, GameAction::Bump))
+        if ((wi == nullptr || wi->assistActive == 0) &&
+            mapping.IsActionTriggered(input.holdingButtons, GameAction::Bump))
         {
             intent.finalIntent = FinalIntent::Bump;
-        }
-
-        if (mapping.IsActionTriggered(input.pressedButtons, GameAction::Slide))
-        {
-            intent.finalIntent = FinalIntent::Slide;
         }
 
         if (isPlayerServeReset)
@@ -173,6 +170,12 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
         {
             intent.finalIntent = FinalIntent::SpikeStrong;
         }
+
+        // Explicit Slide press in live rally wins over held Bump / grounded actions so Slide is never swallowed
+        if (!isPlayerServeReset && mapping.IsActionTriggered(input.pressedButtons, GameAction::Slide))
+        {
+            intent.finalIntent = FinalIntent::Slide;
+        }
     }
     else if (canTriggerAirborneAction)
     {
@@ -187,7 +190,8 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
             intent.finalIntent = FinalIntent::Jump;
         }
 
-        if (mapping.IsActionTriggered(input.holdingButtons, GameAction::Bump))
+        if ((wi == nullptr || wi->assistActive == 0) &&
+            mapping.IsActionTriggered(input.holdingButtons, GameAction::Bump))
         {
             intent.finalIntent = FinalIntent::Bump;
         }
@@ -269,17 +273,24 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
             const float absDelta = std::fabs(delta);
             if (absDelta <= SystemConfig::SPIKE_ASSIST_MAX_CAPTURE_DX_PX)
             {
-                const int dir         = (delta >= 0.0f) ? 1 : -1;
-                const float k         = 0.5f * speed;
-                const float effJump   = (playerJumpStat > 1.0f) ? playerJumpStat : SystemConfig::BASE_JUMP_STAT;
-                const int jumpUpTicks = std::max(1, SystemConfig::ComputeJumpUpFrames(effJump));
-                const int maxAirTicks = std::max(
+                const int dir           = (delta >= 0.0f) ? 1 : -1;
+                const float k           = 0.5f * speed;
+                const float effJump     = (playerJumpStat > 1.0f) ? playerJumpStat : SystemConfig::BASE_JUMP_STAT;
+                const int jumpUpTicks   = std::max(1, SystemConfig::ComputeJumpUpFrames(effJump));
+                const int minUnlockSpan = std::max(0, static_cast<int>(SystemConfig::JUMP_FAST_TIME_RATIO * static_cast<float>(jumpUpTicks)));
+                const int effectiveLead = (ticksToSweet > 1) ? std::max(ticksToSweet - 1, minUnlockSpan) : minUnlockSpan;
+                const int maxAirTicks   = std::max(
                     0,
-                    std::min(ticksToSweet - 1,
-                             jumpUpTicks + SystemConfig::JUMP_APEX_HANG_FRAMES + 4));
+                    std::min(effectiveLead,
+                             jumpUpTicks + SystemConfig::JUMP_APEX_HANG_FRAMES + (jumpUpTicks / 2)));
                 const int idealMTicks = static_cast<int>(std::lround(absDelta / k));
                 const int mTicks      = std::min(idealMTicks, maxAirTicks);
-                const float phanDuX   = delta - static_cast<float>(dir) * (static_cast<float>(mTicks) * k);
+                float phanDuX         = delta - static_cast<float>(dir) * (static_cast<float>(mTicks) * k);
+                if (idealMTicks > maxAirTicks)
+                {
+                    const float maxTakeoffShift = 2.0f * speed;
+                    phanDuX                     = std::clamp(phanDuX, -maxTakeoffShift, maxTakeoffShift);
+                }
 
                 wi->pendingDx         = phanDuX;
                 wi->pendingDy         = 0.0f;
@@ -297,6 +308,7 @@ void PlayerInputSystem::update(float delta, const SimInputFrame& input)
               intent.finalIntent == FinalIntent::SpikeStrong))
     {
         wi->assistRemainTicks = 0;
+        wi->assistMoveDir     = 0;
         intent.moveX          = 0.0f;
     }
 

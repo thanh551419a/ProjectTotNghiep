@@ -27,7 +27,7 @@ namespace SystemConfig
     // ECS SIMULATION
     // =========================================================
     static constexpr int TICK_RATE       = 60;
-    static constexpr float FIXED_DT      = 1.0f / static_cast<float>(TICK_RATE);
+    static constexpr float FIXED_DT      = 1.0f / 60.0f;
     static constexpr float TIME_PER_FRAME = 1.0f / static_cast<float>(TICK_RATE);
 
     // =========================================================
@@ -290,10 +290,17 @@ namespace SystemConfig
     inline bool g_enableSpikeAssist                          = true;   // Cờ bật/tắt hỗ trợ nhảy đón điểm ngọt Spike cho PLAYER
     static constexpr float SPIKE_ASSIST_SWEET_DX_PX          = 60.0f;  // Khoảng cách ngang tâm vai -> tâm bóng tại điểm ngọt (~31.9% reach, +23.4°)
     static constexpr float SPIKE_ASSIST_SWEET_DY_PX          = 26.0f;  // Độ cao tâm bóng trên tâm vai tại điểm ngọt
-    static constexpr float SPIKE_ASSIST_TARGET_JUMP_RATIO    = 0.90f;  // Tỉ lệ độ cao nhảy mục tiêu khi đón bóng (>= 0.80f ngưỡng mở khóa Spike)
-    static constexpr float SPIKE_ASSIST_MAX_CAPTURE_DX_PX    = 360.0f; // Bán kính bắt hỗ trợ nhảy ngang tối đa trên sân trái (4.50m)
-    static constexpr float SPIKE_ASSIST_MIN_BELOW_SHOULDER_PX = 34.0f; // Ngưỡng thấp dưới vai ở 80% jump (nằm gọn trong quạt -25° / 48%)
+    static constexpr float SPIKE_ASSIST_TARGET_JUMP_RATIO    = 1.00f;  // Ưu tiên 100% đỉnh nhảy tối đa để không hạ thấp điểm đón bóng so với tắt hỗ trợ
+    static constexpr float SPIKE_ASSIST_MAX_CAPTURE_DX_PX    = 600.0f; // Bán kính bắt hỗ trợ nhảy ngang trên sân trái (7.50m, bao phủ chạy đà vạch 9m)
+    static constexpr float SPIKE_ASSIST_MIN_BELOW_SHOULDER_PX = 58.0f; // Cho phép nhân vật Jump cao (200+) vẫn bắt hỗ trợ với bóng Set / Attack Serve thấp
     static constexpr float SPIKE_ASSIST_MAX_ADAPTIVE_DX_PX   = 76.0f;  // Độ mở ngang thích ứng tối đa khi đón bóng dưới vai ở 80% jump
+
+    // =========================================================
+    // GROUNDED HOLD-BUMP POSITIONING CONFIG (Bump Receive + Grounded Spike Alignment)
+    // =========================================================
+    static constexpr float BUMP_ASSIST_STRIKE_HEIGHT_OFFSET_PX    = 14.0f; // Tâm bóng cao hơn tâm vai đứng (+14px -> ~403.8px) tại điểm đón chuẩn
+    static constexpr float BUMP_ASSIST_FRONT_SHOULDER_DX_PX       = 44.0f; // Đứng lùi sau bóng 44px tính từ tâm vai để đập dưới đất đạt ô mạnh nhất D1/D2-A1 và đỡ Bump chuẩn (27%)
+    static constexpr float BUMP_FRIENDLY_MAX_CONTACT_HEIGHT_RATIO = 0.76f; // Với bóng phe mình (Touch 2/3), giữ Bump chỉ bắt bóng khi hạ xuống tầm ngực/cánh tay (<= 76% chiều cao) để không cướp bóng trên đầu trước khi người chơi bấm đập dưới đất
 
     // =========================================================
     // DECREASE SIZE CHARACTER
@@ -306,8 +313,11 @@ namespace SystemConfig
     // DISTANCE DETECTION
     //=========================================================
 
-    static constexpr float DISTANCE_DETECTION_SET  = 100.0f; // khoảng cách detection của player với ball
-    static constexpr float DISTANCE_DETECTION_BUMP = 42.0f;  // tầm với tay đỡ bước 1 thực tế (42% chiều cao nhân vật)
+    static constexpr float DISTANCE_DETECTION_SET        = 100.0f; // khoảng cách detection của player với ball
+    static constexpr float DISTANCE_DETECTION_BUMP       = 42.0f;  // tầm với tay đỡ bước 1 thực tế (42% chiều cao nhân vật)
+    static constexpr float BUMP_RECEIVE_BUFF_MIN_KMH     = 80.0f;  // Ngưỡng vận tốc vi phân 2D (km/h) bắt đầu bật cờ buffSpeed (trên Serve=73, Bump=39, SpikeLight<=45)
+    static constexpr float BUMP_RECEIVE_BUFF_MAX_KMH     = 200.0f; // Vận tốc vi phân 2D (km/h) đạt hệ số buffSpeed tối đa (ứng với Boss atk=180)
+    static constexpr float BUMP_RECEIVE_SPEED_MULTIPLIER = 3.40f;  // Hệ số buffSpeed tối đa khi giữ Bump đón cú đập mạnh của đối phương
 
     // =========================================================
     // CHARACTER STAMINA CONFIG (Kiểu 3: MaxStamina = DEF, Drain on Opponent Bump Only)
@@ -332,6 +342,20 @@ namespace SystemConfig
     static constexpr int SLOW_MO_SCORE_DELAY_MAX_MS   = 220;  // k_max (ms) trễ sau khi ăn điểm
     static constexpr int SLOW_MO_DURATION_MS          = 167;  // Thời lượng Slow-Motion (167ms -> (167*60)/1000 = 10 frames ở 60Hz)
     static constexpr int SLOW_MO_SPEED_DIVISOR        = 10;   // Hệ số làm chậm 1/10 (chạy 1 tick, đóng băng 9 ticks)
+
+    inline bool g_enableSlowMotion         = true;  // Cờ bật/tắt hiệu ứng Slow-Motion (tắt khi chạy Headless Replay để khớp 1-1 PhysicsTick)
+    inline uint32_t g_slowMoVisualRngState = 1u;    // PRNG độc lập cho hiệu ứng Slow-Motion (không làm trượt chuỗi std::rand() của Gameplay/AI)
+
+    inline void SeedSlowMoVisualRand(uint32_t seed)
+    {
+        g_slowMoVisualRngState = (seed != 0u) ? seed : 1u;
+    }
+
+    inline int NextSlowMoVisualRand()
+    {
+        g_slowMoVisualRngState = g_slowMoVisualRngState * 1664525u + 1013904223u;
+        return static_cast<int>((g_slowMoVisualRngState >> 16) & 0x7FFFu);
+    }
 
     // =========================================================
     // DEAD-BALL GROUND BOUNCE CONFIG (Post-Ground-Impact Parabolic Bounce)

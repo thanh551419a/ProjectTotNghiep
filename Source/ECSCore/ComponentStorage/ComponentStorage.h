@@ -214,6 +214,81 @@ public:
         _shouldZoomInCamera = SystemConfig::ShouldZoomInCameraForBallAction(static_cast<uint8_t>(_lastBallAction), stateFrame);
     }
 
+    // Receive Speed Buff flag (driven purely by lastTouch + parabolic differential speed at landingX; consumed only when finalIntent == Bump)
+    bool _receiveSpeedBuffActive      = false;
+    float _receiveSpeedBuffMultiplier = 1.0f;
+
+    void ClearReceiveSpeedBuff()
+    {
+        _receiveSpeedBuffActive     = false;
+        _receiveSpeedBuffMultiplier = 1.0f;
+    }
+
+    bool IsReceiveSpeedBuffActive() const { return _receiveSpeedBuffActive; }
+    float GetReceiveSpeedBuffMultiplier() const { return _receiveSpeedBuffActive ? _receiveSpeedBuffMultiplier : 1.0f; }
+
+    bool IsReceiveSpeedBuffActiveForEntity(Entity entityId) const
+    {
+        return _receiveSpeedBuffActive && (entityId < static_cast<Entity>(ChunkConfig::CHARACTER_PER_MATCH / 2));
+    }
+
+    void RefreshReceiveSpeedBuff()
+    {
+        const auto* ballState  = ballGameplayStatePool.get(ChunkConfig::DEFAULT_MATCH);
+        const auto* rallyState = rallyStatePool.get(ChunkConfig::DEFAULT_MATCH);
+        const auto* traj       = ballTrajectoryPool.get(GameConfig::BALL);
+        if (ballState == nullptr || rallyState == nullptr || traj == nullptr ||
+            ballState->stateFrame != BallStateFrame::Alive ||
+            rallyState->touchCount == 0)
+        {
+            ClearReceiveSpeedBuff();
+            return;
+        }
+
+        const bool lastTouchByOpponent =
+            (rallyState->lastTouch >= GameConfig::OPPONENT_1 && rallyState->lastTouch <= GameConfig::OPPONENT_3);
+        if (!lastTouchByOpponent)
+        {
+            ClearReceiveSpeedBuff();
+            return;
+        }
+
+        const float absDx = std::fabs(traj->speed);
+        if (absDx <= 1e-4f)
+        {
+            ClearReceiveSpeedBuff();
+            return;
+        }
+
+        // Vi phân độ dài cung ds trên phương trình Parabol y(x) = a*(x + b)^2 + c tại x = landingX:
+        // dy/dx = 2*a*(x + b) / S_traj  =>  ds = |dx| * sqrt(1 + (dy/dx)^2)  =>  V_kmh = 2.70 * ds
+        float dsPxPerTick = absDx;
+        if (traj->type == TrajectoryType::Parabolic && std::fabs(traj->a) > 1e-7f)
+        {
+            const float trajScale = std::max(0.01f, SystemConfig::GetBallTrajectoryMultiplier());
+            const float xEval     = ballState->landingX;
+            const float slopeDyDx = (2.0f * traj->a * (xEval + traj->b)) / trajScale;
+            dsPxPerTick           = absDx * std::sqrt(1.0f + slopeDyDx * slopeDyDx);
+        }
+        else if (traj->type == TrajectoryType::Linear)
+        {
+            dsPxPerTick = absDx * std::sqrt(1.0f + traj->a * traj->a);
+        }
+
+        constexpr float kSimPxPerTickToKmh = (60.0f / SystemConfig::PIXELS_PER_METER) * 3.6f; // 2.70f
+        const float diffSpeedKmh           = dsPxPerTick * kSimPxPerTickToKmh;
+        if (diffSpeedKmh <= SystemConfig::BUMP_RECEIVE_BUFF_MIN_KMH)
+        {
+            ClearReceiveSpeedBuff();
+            return;
+        }
+
+        const float spanKmh = std::max(1.0f, SystemConfig::BUMP_RECEIVE_BUFF_MAX_KMH - SystemConfig::BUMP_RECEIVE_BUFF_MIN_KMH);
+        const float t       = std::clamp((diffSpeedKmh - SystemConfig::BUMP_RECEIVE_BUFF_MIN_KMH) / spanKmh, 0.0f, 1.0f);
+        _receiveSpeedBuffActive     = true;
+        _receiveSpeedBuffMultiplier = 1.0f + (SystemConfig::BUMP_RECEIVE_SPEED_MULTIPLIER - 1.0f) * t;
+    }
+
     // Per-character Slide runtime state (not part of serialized ECS pools -> preserves SimSnapshotCoverageTest)
     int _slideDirection[ChunkConfig::CHARACTER_PER_MATCH]     = {0, 0, 0, 0, 0, 0};
     bool _slideBallConsumed[ChunkConfig::CHARACTER_PER_MATCH] = {false, false, false, false, false, false};
@@ -416,6 +491,7 @@ public:
         _preparingAttackServe = false;
         _lastBallAction = ActionState::None;
         _shouldZoomInCamera = true;
+        ClearReceiveSpeedBuff();
         ClearAllSlideStates();
         RefillAllCharacterStamina();
         characterPositionPool.clear();

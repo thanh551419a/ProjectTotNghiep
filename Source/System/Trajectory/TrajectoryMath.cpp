@@ -520,9 +520,9 @@ bool TrySolvePlayerSpikeAssistSweetSpot(const ComponentStorage& storage,
     const float idealLeadTicks = std::max(4.0f, timeRatio * static_cast<float>(jumpUpFrames));
     (void)idealLeadTicks;
 
-    const float minCaptureTicks = std::max(4.0f, 0.45f * static_cast<float>(jumpUpFrames));
+    const float minCaptureTicks = -2.0f;
     const float maxCaptureTicks = static_cast<float>(jumpUpFrames + SystemConfig::JUMP_APEX_HANG_FRAMES) +
-                                  0.65f * static_cast<float>(jumpUpFrames);
+                                  0.85f * static_cast<float>(jumpUpFrames);
     const float ticksFloat = (sweetBallPosX - ballPos->position.x) / ballTraj->speed;
     if (ticksFloat < minCaptureTicks || ticksFloat > maxCaptureTicks)
     {
@@ -552,6 +552,68 @@ bool TrySolvePlayerSpikeAssistSweetSpot(const ComponentStorage& storage,
         SystemConfig::MAX_X_LEFT);
     outTicksToSweet = std::max(1, static_cast<int>(std::lround(ticksFloat)));
     return true;
+}
+
+float ComputeBumpAssistStandX(const ComponentStorage& storage,
+                              Entity entity,
+                              float fallbackLandingX)
+{
+    const bool isLeftTeam     = (entity < ChunkConfig::CHARACTER_PER_MATCH / 2);
+    const float minCourtX     = isLeftTeam ? SystemConfig::MIN_X_LEFT : SystemConfig::MIN_X_RIGHT;
+    const float maxCourtX     = isLeftTeam ? SystemConfig::MAX_X_LEFT : SystemConfig::MAX_X_RIGHT;
+    const float clampedLandX  = std::clamp(fallbackLandingX, minCourtX, maxCourtX);
+
+    const auto* ballState = storage.ballGameplayStatePool.get(ChunkConfig::DEFAULT_MATCH);
+    const auto* ballTraj  = storage.ballTrajectoryPool.get(GameConfig::BALL);
+    const auto* ballPos   = storage.ballPositionPool.get(GameConfig::BALL);
+    const auto* charSize  = storage.characterSizePool.get(entity);
+
+    if (ballState == nullptr || ballTraj == nullptr || ballPos == nullptr ||
+        ballState->stateFrame != BallStateFrame::Alive ||
+        ballTraj->type != TrajectoryType::Parabolic ||
+        ballTraj->a >= -1e-7f ||
+        std::fabs(ballTraj->speed) <= 0.05f)
+    {
+        return clampedLandX;
+    }
+
+    BallTrajectoryComponent trajCopy = *ballTraj;
+    const float floorX               = CalculateLandingPoint(ballPos->position, &trajCopy, SystemConfig::MIN_Y).x;
+    if (std::fabs(floorX - fallbackLandingX) > 2.0f || ballTraj->c <= SystemConfig::MIN_Y + 4.0f)
+    {
+        return clampedLandX;
+    }
+
+    const float charW           = (charSize != nullptr && charSize->size.x > 0.0f) ? charSize->size.x : 40.0f;
+    const float charH           = (charSize != nullptr && charSize->size.y > 0.0f) ? charSize->size.y : 160.0f;
+    const float ballHalf        = MatchObjectConfig::BallSize.x * 0.5f;
+    const float shoulderOffsetY = (0.5f + 0.005f * SystemConfig::SPIKE_HEIGHT_PERCENT_CHANGE) * charH;
+    const float idealBallPosY   = SystemConfig::MIN_Y + shoulderOffsetY +
+                                  SystemConfig::BUMP_ASSIST_STRIKE_HEIGHT_OFFSET_PX - ballHalf;
+
+    const float yTarget       = std::clamp(idealBallPosY, SystemConfig::MIN_Y, ballTraj->c - 2.0f);
+    const float dxVertex      = std::sqrt(std::max(0.0f, (yTarget - ballTraj->c) / ballTraj->a));
+    const float xStrike       = -ballTraj->b + ((ballTraj->speed >= 0.0f) ? dxVertex : -dxVertex);
+    const float strikeCenterX = xStrike + ballHalf;
+    const float frontDx       = SystemConfig::BUMP_ASSIST_FRONT_SHOULDER_DX_PX;
+    const float idealStandX   = isLeftTeam
+                                    ? (strikeCenterX - (0.5f * charW + frontDx))
+                                    : (strikeCenterX + frontDx - 0.5f * charW);
+    const float clampedStandX = std::clamp(idealStandX, minCourtX, maxCourtX);
+
+    const bool passedStrike = (ballTraj->speed >= 0.0f)
+                                  ? (ballPos->position.x > xStrike + 1.0f)
+                                  : (ballPos->position.x < xStrike - 1.0f);
+    if (passedStrike && yTarget > SystemConfig::MIN_Y + 1.0f)
+    {
+        const float tLow = std::clamp(
+            (ballPos->position.y - SystemConfig::MIN_Y) / (yTarget - SystemConfig::MIN_Y),
+            0.0f,
+            1.0f);
+        return std::clamp(clampedLandX + tLow * (clampedStandX - clampedLandX), minCourtX, maxCourtX);
+    }
+
+    return clampedStandX;
 }
 
 float CalculateC(float v0, float decreaseCPercent)

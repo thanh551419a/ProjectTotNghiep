@@ -45,12 +45,13 @@ void ApplyBallHitTrajectory(ActionState action,
     *ballTrajectory = resolvedTraj;
     UpdateLandingX(componentStorage);
 
-    if (action == ActionState::Spike &&
+    if (SystemConfig::g_enableSlowMotion &&
+        action == ActionState::Spike &&
         ballState != nullptr &&
         ballState->stateFrame == BallStateFrame::Alive &&
         componentStorage->GetSlowMoFramesRemaining() == 0)
     {
-        if ((std::rand() % 100) < SystemConfig::SLOW_MO_CHANCE_PERCENT)
+        if ((SystemConfig::NextSlowMoVisualRand() % 100) < SystemConfig::SLOW_MO_CHANCE_PERCENT)
         {
             constexpr int kSlowMoDurationFrames = (SystemConfig::SLOW_MO_DURATION_MS * SystemConfig::TICK_RATE) / 1000;
             componentStorage->TriggerSlowMotion(kSlowMoDurationFrames);

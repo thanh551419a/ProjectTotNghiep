@@ -106,21 +106,28 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
 
             const float baseSpeed   = SystemConfig::BASE_SPEED_STAT;
             const float statSpeed   = _componentStorage->GetEffectiveCharacterSpeedStat(index);
-            const float moveSpeed   = SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
-            MoveCharacterTowardLanding(_intentStorage, _componentStorage, index, ballState->landingX, moveSpeed);
+            const float normalSpeed = SPEED * (baseSpeed > 0.0f ? (statSpeed / baseSpeed) : 0.0f);
+            MoveCharacterTowardLanding(_intentStorage, _componentStorage, index, ballState->landingX, normalSpeed);
 
             const float baseDefense = SystemConfig::BASE_DEFENSE_STAT;
             const float statDefense = _componentStorage->GetCharacterDefenseStat(index);
             const float bumpRadius  = SystemConfig::DISTANCE_DETECTION_BUMP * (baseDefense > 0.0f ? (statDefense / baseDefense) : 0.0f);
+            const Team lastTouchTeam = (rallyState != nullptr)
+                ? GetEntityTeam1(static_cast<Entity>(rallyState->lastTouch))
+                : Team::NONE;
+            const bool isFriendlySetupBall = (rallyState != nullptr &&
+                                              rallyState->touchCount > 0 &&
+                                              lastTouchTeam == entityTeam);
+            const float maxFriendlyBumpCenterY =
+                data[index].pos.y + data[index].size.y * SystemConfig::BUMP_FRIENDLY_MAX_CONTACT_HEIGHT_RATIO;
+            const bool withinBumpHeightGate = !isFriendlySetupBall || (ballCenter.y <= maxFriendlyBumpCenterY);
 
             if (ball != nullptr &&
+                withinBumpHeightGate &&
                 detection.distancePercent <= bumpRadius &&
                 !IsReachBlockedByNet(charCenter, ballCenter, entityTeam))
             {
                 bool guardBroken = false;
-                const Team lastTouchTeam = (rallyState != nullptr)
-                    ? GetEntityTeam1(static_cast<Entity>(rallyState->lastTouch))
-                    : Team::NONE;
                 if (rallyState != nullptr &&
                     rallyState->touchCount > 0 &&
                     lastTouchTeam != Team::NONE &&
@@ -292,6 +299,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
                         rallyState->touchCount = 0;
                         rallyState->lastTouch  = static_cast<Entity>(index);
                     }
+                    _componentStorage->RefreshReceiveSpeedBuff();
                     // CRITICAL: Keep rallyState->touchCount == 0 (do NOT set lastEvent or call UpdateRallyTouch)
                     // so the server's mid-air jump spike counts as touch 1!
                 }
@@ -383,9 +391,14 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
             {
                 if (auto* jumpUp = _componentStorage->GetJumpUpFramePool().get(index))
                 {
-                    jumpUp->jumpUpTime      = 0.0f;
-                    jumpUp->remainingFrames = 0;
-                    jumpUp->apexHangTime    = 0.0f;
+                    // Preserve upward jump momentum (jumpUpTime > 0) so characters with high Jump stat
+                    // finish ascending to 100% natural max jump height instead of dropping early at a lower sweet spot;
+                    // only cancel remaining apexHangTime when striking while already at the apex.
+                    if (jumpUp->jumpUpTime <= 1e-5f)
+                    {
+                        jumpUp->remainingFrames = 0;
+                        jumpUp->apexHangTime    = 0.0f;
+                    }
                 }
             }
         };
@@ -400,6 +413,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
 
             auto maxCharacterPerSideCourt = ChunkConfig::CHARACTER_PER_MATCH / 2;
             UpdateRallyTouch(_componentStorage, index, maxCharacterPerSideCourt);
+            _componentStorage->RefreshReceiveSpeedBuff();
 
             ApplyCharacterActionState(_componentStorage, index, lastEvent);
         }
@@ -464,6 +478,7 @@ void UpdateTrajectoryFromIntent::update(ObjectData* data, float delta, std::ofst
                         SystemConfig::BASE_ATTACK_STAT, ball->position, teamDir);
                     ApplyBallHitTrajectory(ActionState::Slide, slideTraj, _componentStorage);
                     UpdateRallyTouch(_componentStorage, e, ChunkConfig::CHARACTER_PER_MATCH / 2);
+                    _componentStorage->RefreshReceiveSpeedBuff();
                     LogTrajectoryEvent(logFile, testTrajectory.frame, e, ActionState::Slide, _componentStorage);
                 }
             }

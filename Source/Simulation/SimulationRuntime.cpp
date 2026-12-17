@@ -192,8 +192,9 @@ bool SimulationRuntime::Initialize(const char* configJsonPath)
     _gameRuleEvaluationSystem =
         std::make_unique<GameRuleEvaluationSystem>(&_storage, &_intentStorage);
 
-    _frameNumber     = 0;
-    _prevButtonMask  = 0;
+    _frameNumber        = 0;
+    _physicsFrameNumber = 0;
+    _prevButtonMask     = 0;
     _latchedPressedButtons = 0;
     _latchedReleasedButtons = 0;
     _currentInput    = SimInputFrame{};
@@ -218,8 +219,9 @@ void SimulationRuntime::Reset()
     if (_aiInputSystem)
         _aiInputSystem->Reset();
     TestTrajectory::getInstance().Reset();
-    _frameNumber    = 0;
-    _prevButtonMask = 0;
+    _frameNumber        = 0;
+    _physicsFrameNumber = 0;
+    _prevButtonMask     = 0;
     _latchedPressedButtons = 0;
     _latchedReleasedButtons = 0;
     _currentInput   = SimInputFrame{};
@@ -317,6 +319,9 @@ int32_t SimulationRuntime::SubmitButtonInput(uint32_t entityId, int32_t buttonId
 
 void SimulationRuntime::Update(float dt)
 {
+    (void)dt;
+    constexpr float timePerFrame = SystemConfig::TIME_PER_FRAME;
+
     if (!_initialized)
     {
         Initialize(nullptr);
@@ -355,6 +360,10 @@ void SimulationRuntime::Update(float dt)
     // Mỗi tick khi slowMoFramesRemaining > 0, trừ đi 1 frame (tương đương -= frameTime).
     // Nếu không chia hết cho 6 (5/6 số frame) thì return sớm ở đầu vòng lặp (đóng băng toàn bộ thế giới);
     // nếu chia hết cho 6 (1/6 số frame) thì chạy tiếp toàn bộ pipeline -> tốc độ toàn thế giới = 1/6.
+    if (!SystemConfig::g_enableSlowMotion && _storage.GetSlowMoFramesRemaining() > 0)
+    {
+        _storage.TriggerSlowMotion(0);
+    }
     if (_storage.GetSlowMoFramesRemaining() > 0)
     {
         const int remaining = _storage.DecrementSlowMoFrames();
@@ -374,20 +383,21 @@ void SimulationRuntime::Update(float dt)
         _intentStorage.clear();
         _intentsProducedByTick = static_cast<int64_t>(tick);
         _framePreparationSystem->update();
-        _playerInputSystem->update(dt, _currentInput);
+        _playerInputSystem->update(timePerFrame, _currentInput);
         if (MatchRuleConfig::ENABLE_BOT && !_storage.IsTutorialBotDisabled())
         {
             _aiInputSystem->update();
         }
-        _updateCharacterActionStateSystem->update(dt * 1000.0f);
-        _jumpStartSystem->update(dt);
+        _updateCharacterActionStateSystem->update(timePerFrame * 1000.0f);
+        _jumpStartSystem->update(timePerFrame);
         _worldImpactIntentSystem->update();
         ObjectData* legacyData = GetPositionData(&_storage);
-        _legacyUpdateTrajectory->update(legacyData, dt, nullptr);
-        _velocityIntentSystem->update(dt, legacyData);
+        _legacyUpdateTrajectory->update(legacyData, timePerFrame, nullptr);
+        _velocityIntentSystem->update(timePerFrame, legacyData);
         ApplyIntentToComponent(&_intentStorage, &_storage, nullptr);
         _gameRuleEvaluationSystem->update();
         _frameNumber++;
+        _physicsFrameNumber++;
         ++_stateVersion;
         return;
     }
@@ -412,7 +422,7 @@ void SimulationRuntime::Update(float dt)
     _diag.RunSystem(tick, order++, "FramePreparationSystem", view, [&] { _framePreparationSystem->update(); });
 
     // 3. Input processing -> intents
-    _diag.RunSystem(tick, order++, "PlayerInputSystem", view, [&] { _playerInputSystem->update(dt, _currentInput); });
+    _diag.RunSystem(tick, order++, "PlayerInputSystem", view, [&] { _playerInputSystem->update(timePerFrame, _currentInput); });
 
     if (MatchRuleConfig::ENABLE_BOT && !_storage.IsTutorialBotDisabled())
     {
@@ -421,22 +431,22 @@ void SimulationRuntime::Update(float dt)
 
     // 4. Cooldown timers
     _diag.RunSystem(tick, order++, "UpdateCharacterActionStateSystem", view,
-                    [&] { _updateCharacterActionStateSystem->update(dt * 1000.0f); });
+                    [&] { _updateCharacterActionStateSystem->update(timePerFrame * 1000.0f); });
 
     // 5. Jump initiation & WorldImpact intent consumption
-    _diag.RunSystem(tick, order++, "JumpStartSystem", view, [&] { _jumpStartSystem->update(dt); });
+    _diag.RunSystem(tick, order++, "JumpStartSystem", view, [&] { _jumpStartSystem->update(timePerFrame); });
     _diag.RunSystem(tick, order++, "WorldImpactIntentSystem", view, [&] { _worldImpactIntentSystem->update(); });
 
     // 6. Ball trajectory & collision physics (body of UpdateTrajectory::update)
     ObjectData* data = nullptr;
     _diag.RunSystem(tick, order++, "GetPositionData", view, [&] { data = GetPositionData(&_storage); });
     _diag.RunSystem(tick, order++, "UpdateTrajectoryFromIntent", view,
-                    [&] { _updateTrajectoryFromIntent->update(data, dt, nullptr); });
+                    [&] { _updateTrajectoryFromIntent->update(data, timePerFrame, nullptr); });
     _diag.RunSystem(tick, order++, "UpdateTrajectoryByCollision", view,
-                    [&] { _updateTrajectoryByCollision->update(data, dt, nullptr); });
+                    [&] { _updateTrajectoryByCollision->update(data, timePerFrame, nullptr); });
 
     // 7. Gravity intent
-    _diag.RunSystem(tick, order++, "VelocityIntentSystem", view, [&] { _velocityIntentSystem->update(dt, data); });
+    _diag.RunSystem(tick, order++, "VelocityIntentSystem", view, [&] { _velocityIntentSystem->update(timePerFrame, data); });
 
     // 8. Integration of intents into component storage (body of ApplyIntentToComponent)
     _diag.RunSystem(tick, order++, "ApplyJumpFrames", view, [&] { ApplyJumpFrames(&_intentStorage, &_storage); });
@@ -465,8 +475,9 @@ void SimulationRuntime::Update(float dt)
                 intentMoveX, beforeAction, afterAction, (beforeX != afterX || beforeY != afterY ? "YES" : "NO"));
     }
 
-    // Advance frame counter
+    // Advance frame counter (and authoritative physics step counter)
     _frameNumber++;
+    _physicsFrameNumber++;
     ++_stateVersion;
 
     _diag.Intents(tick, view);
@@ -633,6 +644,7 @@ bool SimulationRuntime::SetTutorialBallStationary(float ballPosX, float ballPosY
 
     _storage.SetLastBallAction(ActionState::None, BallStateFrame::Alive);
     _storage.TriggerSlowMotion(0);
+    _storage.ClearReceiveSpeedBuff();
     _storage.SetPreparingAttackServe(false);
     _storage.ClearWorldImpactForEntity(GameConfig::PLAYER);
     ++_stateVersion;
@@ -690,6 +702,7 @@ bool SimulationRuntime::LaunchTutorialBall(float startPosX,
     rallyState->lastTouch  = (touchTeam == 0) ? GameConfig::TEAMMATE_1 : GameConfig::OPPONENT_1;
 
     _storage.TriggerSlowMotion(0);
+    _storage.RefreshReceiveSpeedBuff();
     _storage.SetPreparingAttackServe(false);
     _storage.ClearWorldImpactForEntity(GameConfig::PLAYER);
     ++_stateVersion;

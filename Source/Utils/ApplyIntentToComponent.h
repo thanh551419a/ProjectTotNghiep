@@ -343,7 +343,32 @@ inline void ApplyHorizontalMovement(IntentStorage* intentStorage, ComponentStora
         if (!pos)
             continue;
 
-        const float charDx            = (pos->position.y > SystemConfig::MIN_Y) ? (intent.moveX * 0.5f) : intent.moveX;
+        float charDx = (pos->position.y > SystemConfig::MIN_Y) ? (intent.moveX * 0.5f) : intent.moveX;
+        if (pos->position.y > SystemConfig::MIN_Y)
+        {
+            if (const auto* wi = componentStorage->GetWorldImpactPool().get(entity))
+            {
+                if (wi->assistActive != 0 && wi->assistMoveDir == 0)
+                {
+                    charDx = 0.0f;
+                }
+            }
+        }
+        if (intent.finalIntent == FinalIntent::Bump &&
+            pos->position.y <= SystemConfig::MIN_Y &&
+            componentStorage->IsReceiveSpeedBuffActiveForEntity(entity) &&
+            BallGameplayState != nullptr &&
+            BallGameplayState->landingX > 0.0f &&
+            BallGameplayState->landingX < BigRect::NET_X)
+        {
+            const float targetStandX    = ComputeBumpAssistStandX(*componentStorage, entity, BallGameplayState->landingX);
+            const float remainToLanding = targetStandX - pos->position.x;
+            charDx *= componentStorage->GetReceiveSpeedBuffMultiplier();
+            if (std::fabs(charDx) > std::fabs(remainToLanding))
+            {
+                charDx = remainToLanding;
+            }
+        }
         const WorldImpactIntent* wInt = worldImpactIntentPool.get(entity);
         const float worldDx           = (wInt != nullptr) ? wInt->dx : 0.0f;
         pos->position.x += (charDx + worldDx);
@@ -679,6 +704,7 @@ inline void ApplyParabolicTrajectory(ComponentStorage* componentStorage)
     if (crossesFloor)
     {
         componentStorage->TriggerSlowMotion(0);
+        componentStorage->ClearReceiveSpeedBuff();
         const float impactSpeed = std::fabs(trajectory->speed);
         const float beforeC     = trajectory->c;
         const float k           = SystemConfig::BOUNCE_SPEED_THRESHOLD_K;
@@ -786,6 +812,7 @@ inline void ApplyLinearTrajectory(ComponentStorage* componentStorage)
     if (crossesFloor)
     {
         componentStorage->TriggerSlowMotion(0);
+        componentStorage->ClearReceiveSpeedBuff();
         trajectory->type = TrajectoryType::Parabolic;
         trajectory->a    = TrajectoryConfig::GetLinearFallbackParabolicA();
         const float impactSpeed = std::fabs(trajectory->speed);
@@ -839,6 +866,7 @@ inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* 
     //==============================
     if (gameplayState->stateFrame > BallStateFrame::Reset)
     {
+        componentStorage->ClearReceiveSpeedBuff();
         gameplayState->stateFrame--;
         if (gameplayState->stateFrame == BallStateFrame::Reset)
         {
@@ -861,6 +889,7 @@ inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* 
     }
     else if (gameplayState->stateFrame == BallStateFrame::Reset)
     {
+        componentStorage->ClearReceiveSpeedBuff();
         // Khi bóng đang ở trạng thái chờ phát bóng (stateFrame == Reset):
         // Giữ nguyên các hệ số parabol (a, b, c) đã được tích lũy bởi PrepareAttackServe (không xóa về 0),
         // chỉ giữ speed = 0 để bóng nằm trên tay cầu thủ phát bóng.
@@ -924,8 +953,13 @@ inline void ApplyBallTrajectory(IntentStorage* intentStorage, ComponentStorage* 
         ApplyLinearTrajectory(componentStorage);
         break;
     }
-    if (gameplayState->stateFrame > BallStateFrame::Reset)
+    if (gameplayState->stateFrame == BallStateFrame::Alive)
     {
+        componentStorage->RefreshReceiveSpeedBuff();
+    }
+    else if (gameplayState->stateFrame > BallStateFrame::Reset)
+    {
+        componentStorage->ClearReceiveSpeedBuff();
         componentStorage->TickPendingSlowMotion();
     }
     auto ballPos = componentStorage->GetBallPositionPool().get(GameConfig::BALL);
