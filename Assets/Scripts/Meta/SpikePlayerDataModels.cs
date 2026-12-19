@@ -21,6 +21,9 @@ namespace Spike.Meta
         public bool useTouchControls = true;
         public bool hasCompletedTutorial = false;
         public int activePvpEscrowDiamonds = 0;
+        public string last_Recieve_Gift = "";
+        public string dailyGiftCycleStartDate = "";
+        public int dailyGiftClaimDay = 0;
         public List<OwnedCharacterData> ownedCharacters = new List<OwnedCharacterData>();
         public List<BreakthroughMaterialEntry> breakthroughMaterials = new List<BreakthroughMaterialEntry>();
         public List<StageProgressData> stageProgress = new List<StageProgressData>();

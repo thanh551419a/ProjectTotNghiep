@@ -515,6 +515,17 @@ namespace Presentation.Feedback
         private Gradient spikeMediumTrailGradient;
         private Gradient spikeStrongTrailGradient;
         private int lastAppliedTrailGradientId;
+
+        // Per-character rarity ball trail cache (14 rarities D-..SS x 4 intensity modes = 56 zero-GC gradients)
+        private const int RarityTierCount = 14;
+        private const int RarityTrailModesPerTier = 4; // 0=Normal, 1=SpikeLight, 2=SpikeMedium/Serve, 3=SpikeStrong
+        private const int TrailGradientRarityBaseId = 100;
+        private Gradient[] rarityTrailGradients;
+        private int activeTrailOwnerSide; // 0 = Player side (<3), 1 = Opponent side (>=3)
+        private string cachedPlayerRarityRaw;
+        private int cachedPlayerRarityTierIndex = 4; // Default "C"
+        private string cachedOpponentRarityRaw;
+        private int cachedOpponentRarityTierIndex = 1; // Default "D"
         private Gradient runtimeSpikeBeamGradient;
         private Gradient runtimeSpikeBeamShadowGradient;
         private readonly GradientColorKey[] cachedBeamColorKeys = new GradientColorKey[3];
@@ -2000,6 +2011,18 @@ namespace Presentation.Feedback
                 tick,
                 enteredResetThisTick || teleported,
                 ref setPlayedThisTick);
+            if (acceptedTouchEntity >= 0)
+            {
+                activeTrailOwnerSide = acceptedTouchEntity >= NativeCharactersPerSide ? 1 : 0;
+            }
+            else if (match.touchCount > 0u && match.lastTouchEntity >= 0)
+            {
+                activeTrailOwnerSide = match.lastTouchEntity >= NativeCharactersPerSide ? 1 : 0;
+            }
+            else if (match.touchCount == 0u)
+            {
+                activeTrailOwnerSide = match.servingTeam == 1 ? 1 : 0;
+            }
             if (!setPlayedThisTick && ballTrajectoryChangedThisTick && ball.stateFrame == -1 &&
                 ball.lastAct == (int)SimActionState.Set)
             {
@@ -2612,7 +2635,7 @@ namespace Presentation.Feedback
                             spikeBeamTimer = 0f;
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
                             if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
-                            ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
+                            ApplyRarityTrailForOwner(entityId >= NativeCharactersPerSide ? 1 : 0, 0);
                             bool isLowStaminaBump = table != null &&
                                                     table.GetCharacterStaminaPercent(entityId) < GuardBreakStaminaThresholdPercent;
                             bool isShankLanding = currentBall.landingX < CourtGeometry.Left9mX ||
@@ -2648,7 +2671,7 @@ namespace Presentation.Feedback
                             spikeBeamTimer = 0f;
                             if (spikeLaserBeam != null) spikeLaserBeam.enabled = false;
                             if (spikeLaserBeamShadow != null) spikeLaserBeamShadow.enabled = false;
-                            ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
+                            ApplyRarityTrailForOwner(entityId >= NativeCharactersPerSide ? 1 : 0, 0);
                             if (PlayOneShot(setClip, setVolume))
                             {
                                 SetSoundCount++;
@@ -2690,8 +2713,14 @@ namespace Presentation.Feedback
                             }
                             spikeAcceptedThisTick = true;
                             isHighSpeedServeFlight = false;
+                            activeTrailOwnerSide = entityId >= NativeCharactersPerSide ? 1 : 0;
                             ApplySpikeTierTrail(state);
                             EmitSpikeShockwave(character, currentBall, state);
+                            if (entityId < NativeCharactersPerSide &&
+                                (state == SimActionState.SpikeStrong || state == SimActionState.Spike))
+                            {
+                                TriggerStrongSpikeMobileHaptic();
+                            }
                         }
                         else
                         {
@@ -2866,18 +2895,170 @@ namespace Presentation.Feedback
             if (state == SimActionState.SpikeLight)
             {
                 activeSpikeTier = 1;
-                ApplyTrailGradientIfChanged(TrailGradientSpikeLightId, spikeLightTrailGradient);
+                ApplyRarityTrailForOwner(activeTrailOwnerSide, 1);
             }
             else if (state == SimActionState.SpikeMedium)
             {
                 activeSpikeTier = 2;
-                ApplyTrailGradientIfChanged(TrailGradientSpikeMediumId, spikeMediumTrailGradient);
+                ApplyRarityTrailForOwner(activeTrailOwnerSide, 2);
             }
             else
             {
                 activeSpikeTier = 3;
-                ApplyTrailGradientIfChanged(TrailGradientSpikeStrongId, spikeStrongTrailGradient);
+                ApplyRarityTrailForOwner(activeTrailOwnerSide, 3);
             }
+        }
+
+        private void ApplyRarityTrailForOwner(int ownerSide, int intensityMode)
+        {
+            int clampedMode = Mathf.Clamp(intensityMode, 0, RarityTrailModesPerTier - 1);
+            int rarityIdx = ResolveActiveRarityTierIndex(ownerSide);
+            if (rarityTrailGradients != null)
+            {
+                int slot = rarityIdx * RarityTrailModesPerTier + clampedMode;
+                if (slot >= 0 && slot < rarityTrailGradients.Length && rarityTrailGradients[slot] != null)
+                {
+                    ApplyTrailGradientIfChanged(TrailGradientRarityBaseId + slot, rarityTrailGradients[slot]);
+                    return;
+                }
+            }
+
+            // Fallback if rarity cache not initialized yet
+            if (clampedMode == 1) ApplyTrailGradientIfChanged(TrailGradientSpikeLightId, spikeLightTrailGradient);
+            else if (clampedMode == 2) ApplyTrailGradientIfChanged(TrailGradientSpikeMediumId, spikeMediumTrailGradient);
+            else if (clampedMode == 3) ApplyTrailGradientIfChanged(TrailGradientSpikeStrongId, spikeStrongTrailGradient);
+            else ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
+        }
+
+        private int ResolveActiveRarityTierIndex(int ownerSide)
+        {
+            if (ownerSide == 0)
+            {
+                string raw = Spike.Meta.SpikeMetaSession.IsMetaMatchActive
+                    ? Spike.Meta.SpikeMetaSession.PlayerRarity
+                    : (Spike.Meta.SpikeMetaDataService.HasInstance
+                        ? Spike.Meta.SpikeMetaDataService.Instance.GetEquippedBaseCharacter()?.rarity
+                        : Spike.Meta.SpikeMetaSession.PlayerRarity);
+                if (!ReferenceEquals(raw, cachedPlayerRarityRaw))
+                {
+                    cachedPlayerRarityRaw = raw;
+                    cachedPlayerRarityTierIndex = MapRarityCodeToTierIndex(raw);
+                }
+                return cachedPlayerRarityTierIndex;
+            }
+            else
+            {
+                string raw = Spike.Meta.SpikeMetaSession.OpponentRarity;
+                if (!ReferenceEquals(raw, cachedOpponentRarityRaw))
+                {
+                    cachedOpponentRarityRaw = raw;
+                    cachedOpponentRarityTierIndex = MapRarityCodeToTierIndex(raw);
+                }
+                return cachedOpponentRarityTierIndex;
+            }
+        }
+
+        private static int MapRarityCodeToTierIndex(string rarity)
+        {
+            if (string.IsNullOrWhiteSpace(rarity)) return 4; // "C"
+            string r = rarity.Trim().ToUpperInvariant();
+            switch (r)
+            {
+                case "D-": return 0;
+                case "D": return 1;
+                case "D+": return 2;
+                case "C-": return 3;
+                case "C": return 4;
+                case "C+": return 5;
+                case "B-": return 6;
+                case "B": return 7;
+                case "B+": return 8;
+                case "A-": return 9;
+                case "A": return 10;
+                case "A+": return 11;
+                case "S": return 12;
+                case "SS": return 13;
+                default:
+                    if (r.StartsWith("SS", StringComparison.Ordinal)) return 13;
+                    if (r.StartsWith("S", StringComparison.Ordinal)) return 12;
+                    if (r.StartsWith("A", StringComparison.Ordinal)) return 10;
+                    if (r.StartsWith("B", StringComparison.Ordinal)) return 7;
+                    if (r.StartsWith("C", StringComparison.Ordinal)) return 4;
+                    return 1;
+            }
+        }
+
+        private static Gradient[] BuildAllRarityTrailGradients()
+        {
+            string[] codes =
+            {
+                "D-", "D", "D+",
+                "C-", "C", "C+",
+                "B-", "B", "B+",
+                "A-", "A", "A+",
+                "S", "SS"
+            };
+            var result = new Gradient[RarityTierCount * RarityTrailModesPerTier];
+            for (int r = 0; r < RarityTierCount; r++)
+            {
+                Color baseCol = Spike.UI.Meta.SpikeMetaVisualFactory.ResolveRarityColor(null, codes[r]);
+                // Slightly boost saturation/value for trail readability against court floors
+                Color.RGBToHSV(baseCol, out float h, out float s, out float v);
+                Color vividCol = Color.HSVToRGB(h, Mathf.Clamp01(s * 1.12f), Mathf.Clamp01(Mathf.Max(v, 0.68f) * 1.08f));
+                Color tailCol = Color.HSVToRGB(h, Mathf.Clamp01(s * 1.18f), Mathf.Clamp01(v * 0.82f));
+
+                for (int mode = 0; mode < RarityTrailModesPerTier; mode++)
+                {
+                    float coreWhiteMix = mode == 0 ? 0.52f : (mode == 1 ? 0.60f : (mode == 2 ? 0.42f : 0.72f));
+                    float headAlpha = mode == 0 ? 0.68f : (mode == 1 ? 0.76f : (mode == 2 ? 0.88f : 0.98f));
+                    float midAlpha = mode == 0 ? 0.36f : (mode == 1 ? 0.46f : (mode == 2 ? 0.62f : 0.78f));
+
+                    Color headCol = Color.Lerp(vividCol, Color.white, coreWhiteMix);
+                    var g = new Gradient();
+                    g.SetKeys(
+                        new[]
+                        {
+                            new GradientColorKey(headCol, 0.0f),
+                            new GradientColorKey(vividCol, mode == 3 ? 0.22f : 0.32f),
+                            new GradientColorKey(tailCol, 1.0f)
+                        },
+                        new[]
+                        {
+                            new GradientAlphaKey(headAlpha, 0.0f),
+                            new GradientAlphaKey(midAlpha, 0.52f),
+                            new GradientAlphaKey(0.0f, 1.0f)
+                        });
+                    result[r * RarityTrailModesPerTier + mode] = g;
+                }
+            }
+            return result;
+        }
+
+        private static void TriggerStrongSpikeMobileHaptic()
+        {
+            if (!Application.isPlaying || Application.isBatchMode) return;
+            if (Spike.Meta.SpikeSettingsService.Instance != null &&
+                !Spike.Meta.SpikeSettingsService.Instance.Current.enableHaptics)
+            {
+                return;
+            }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var window = activity?.Call<AndroidJavaObject>("getWindow"))
+                using (var decorView = window?.Call<AndroidJavaObject>("getDecorView"))
+                {
+                    // HapticFeedbackConstants.LONG_PRESS = 0 (requires zero Android manifest permissions)
+                    decorView?.Call<bool>("performHapticFeedback", 0);
+                }
+            }
+            catch (Exception)
+            {
+                // Ignore safely on devices without haptic actuator
+            }
+#endif
         }
 
         private static bool IsSameTeam(int firstEntityId, int secondEntityId) =>
@@ -2949,11 +3130,12 @@ namespace Presentation.Feedback
             if (activeSpikeTier > 0)
             {
                 baseTrailTime = Mathf.Max(0.05f, fastTrailDuration);
+                ApplyRarityTrailForOwner(activeTrailOwnerSide, activeSpikeTier);
             }
             else if (isHighSpeedServeFlight && simSpeed >= HighSpeedConnectingThresholdSim)
             {
                 baseTrailTime = Mathf.Max(0.05f, fastTrailDuration);
-                ApplyTrailGradientIfChanged(TrailGradientHighSpeedServeId, highSpeedServeTrailGradient);
+                ApplyRarityTrailForOwner(activeTrailOwnerSide, 2);
             }
             else
             {
@@ -2961,7 +3143,7 @@ namespace Presentation.Feedback
                 float minLowTime = Mathf.Max(0.05f, slowTrailDuration);
                 float maxLowTime = Mathf.Max(minLowTime, fastTrailDuration * 0.72f);
                 baseTrailTime = Mathf.Lerp(minLowTime, maxLowTime, lowSpeedT);
-                ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
+                ApplyRarityTrailForOwner(activeTrailOwnerSide, 0);
             }
 
             float activeTrailTime = Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
@@ -3313,6 +3495,7 @@ namespace Presentation.Feedback
             spikeLightTrailGradient = CreateSpikeLightTrailGradient();
             spikeMediumTrailGradient = CreateSpikeMediumTrailGradient();
             spikeStrongTrailGradient = CreateSpikeStrongTrailGradient();
+            rarityTrailGradients = BuildAllRarityTrailGradients();
             trail.emitting = false;
             trail.time = slowTrailDuration;
             trail.minVertexDistance = DefaultTrailMinVertexDistanceMeters;
@@ -5616,6 +5799,24 @@ namespace Presentation.Feedback
             DisableAllStrikeExplosionsAndFlightRings();
             ClearBallSquashStretch();
             ApplyTrailGradientIfChanged(TrailGradientDefaultId, defaultTrailGradient);
+        }
+
+        public void PurgeTransientVfxForSceneOrStageTransition()
+        {
+            cachedPlayerRarityRaw = null;
+            cachedOpponentRarityRaw = null;
+            activeSpikeTier = 0;
+            isHighSpeedServeFlight = false;
+            ClearTrail();
+            DisableOverlayVisuals();
+            if (impactParticles != null)
+            {
+                impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            if (whiffParticles != null)
+            {
+                whiffParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
         }
 
         private void EnsureAttackServeTrajectoryRoot(int sortingLayerId, int baseOrder)

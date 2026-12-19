@@ -404,11 +404,11 @@ namespace Spike.UI.Meta
         {
             randomizationInvocationCount++;
 
-            List<PvpRivalData> rivals = svc.BaseData.pvpRivals;
-            int rivalCount = rivals != null ? rivals.Count : 0;
+            List<PvpRivalData> allRivals = svc.BaseData.pvpRivals;
+            int allRivalCount = allRivals != null ? allRivals.Count : 0;
             MatchRulesConfig rules = svc.BaseData.matchRules ?? new MatchRulesConfig();
 
-            if (rivalCount <= 0)
+            if (allRivalCount <= 0)
             {
                 return new PvpWagerCandidate
                 {
@@ -429,22 +429,43 @@ namespace Spike.UI.Meta
                 };
             }
 
-            int targetOffset = rivalCount > 1 ? UnityEngine.Random.Range(1, rivalCount) : 0;
-            int chosenIndex = ((cursorIndex + targetOffset) % rivalCount + rivalCount) % rivalCount;
+            // Filter strictly to the exclusive rival pool assigned to this wager tier (stakeTier == stakeDiamonds).
+            // Falls back to allRivals only when mock/legacy data has no stakeTier tags.
+            var tierIndices = new List<int>(32);
+            for (int i = 0; i < allRivalCount; i++)
+            {
+                PvpRivalData r = allRivals[i];
+                if (r != null && r.stakeTier == stakeDiamonds)
+                {
+                    tierIndices.Add(i);
+                }
+            }
+            if (tierIndices.Count == 0)
+            {
+                for (int i = 0; i < allRivalCount; i++)
+                {
+                    if (allRivals[i] != null) tierIndices.Add(i);
+                }
+            }
+
+            int poolCount = tierIndices.Count;
+            int localPos = UnityEngine.Random.Range(0, poolCount);
+            int chosenIndex = tierIndices[localPos];
             cursorIndex = chosenIndex;
 
-            PvpRivalData chosenRival = rivals[chosenIndex];
+            PvpRivalData chosenRival = allRivals[chosenIndex];
 
-            // Single bounded step to avoid immediately repeating the exact consumed (rivalId + stake) combination
-            if (rivalCount > 1 &&
+            // Single bounded step within the wager's own pool to avoid immediately repeating the exact consumed rival
+            if (poolCount > 1 &&
                 chosenRival != null &&
                 stakeDiamonds == lastConsumedStake &&
                 !string.IsNullOrEmpty(lastConsumedRivalId) &&
                 string.Equals(chosenRival.id, lastConsumedRivalId, StringComparison.Ordinal))
             {
-                int stepOffset = UnityEngine.Random.Range(1, rivalCount);
-                chosenIndex = (chosenIndex + stepOffset) % rivalCount;
-                chosenRival = rivals[chosenIndex];
+                int stepOffset = UnityEngine.Random.Range(1, poolCount);
+                localPos = (localPos + stepOffset) % poolCount;
+                chosenIndex = tierIndices[localPos];
+                chosenRival = allRivals[chosenIndex];
                 cursorIndex = chosenIndex;
             }
 

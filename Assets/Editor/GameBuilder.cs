@@ -13,9 +13,11 @@ namespace EditorTests
         public const string GameplayScene = "Assets/Resources/New Scene.unity";
         public const string AndroidSoPath = "Assets/Plugins/Android/libs/arm64-v8a/libSpikeCrossCore.so";
         public const string MappingPath = "Assets/StreamingAssets/button_mapping.json";
-        public const string DefaultAppIconAssetPath = "Assets/Resources/NightTicketSprites/volleyball_icon.png";
-        public const string TargetCompanyName = "SpikeCrossStudio";
-        public const string TargetApplicationIdentifier = "com.projecttotnghiep.thespikecross";
+        public const string DefaultAppIconAssetPath = "Assets/Resources/NightTicketSprites/store_icon_512x512.png";
+        public const string FallbackAppIconAssetPath = "Assets/Resources/NightTicketSprites/volleyball_icon.png";
+        public const string TargetCompanyName = "VolleyAceStudio";
+        public const string TargetProductName = "Volley Ace 2D";
+        public const string TargetApplicationIdentifier = "com.volleyace.sports2d";
 
         [InitializeOnLoadMethod]
         private static void RegisterBrandingSyncOnLoad()
@@ -31,6 +33,11 @@ namespace EditorTests
             if (PlayerSettings.companyName != TargetCompanyName)
             {
                 PlayerSettings.companyName = TargetCompanyName;
+                dirty = true;
+            }
+            if (PlayerSettings.productName != TargetProductName)
+            {
+                PlayerSettings.productName = TargetProductName;
                 dirty = true;
             }
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone) != TargetApplicationIdentifier)
@@ -54,22 +61,63 @@ namespace EditorTests
                 dirty = true;
             }
 
-            Texture2D[] curIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
-            if (curIcons == null || curIcons.Length == 0 || curIcons[0] == null)
+            Texture2D iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultAppIconAssetPath);
+            if (iconTex == null)
             {
-                Texture2D iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultAppIconAssetPath);
-                if (iconTex != null)
-                {
-                    PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
-                    dirty = true;
-                }
+                iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(FallbackAppIconAssetPath);
+            }
+            Texture2D[] curIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            if (iconTex != null && (curIcons == null || curIcons.Length == 0 || curIcons[0] != iconTex))
+            {
+                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
+                dirty = true;
             }
 
             if (dirty)
             {
                 AssetDatabase.SaveAssets();
             }
+
+            // Always restore in-memory keystore passwords on Editor load/domain reload so File > Build never fails
+            TryApplyReleaseKeystoreInMemory(logConfigured: false);
         }
+
+        public static bool TryApplyReleaseKeystoreInMemory(bool logConfigured)
+        {
+            string ksPath = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PATH");
+            if (string.IsNullOrWhiteSpace(ksPath)) ksPath = ReleaseKeystorePath;
+            if (!File.Exists(ksPath)) return false;
+
+            string ksPass = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+            if (string.IsNullOrWhiteSpace(ksPass))
+            {
+                string passFile = Path.ChangeExtension(ksPath, ".pass");
+                if (File.Exists(passFile))
+                {
+                    ksPass = File.ReadAllText(passFile).Trim();
+                }
+            }
+            if (string.IsNullOrWhiteSpace(ksPass)) return false;
+            string aliasName = Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_NAME");
+            if (string.IsNullOrWhiteSpace(aliasName)) aliasName = "upload";
+            string aliasPass = Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_PASS");
+            if (string.IsNullOrWhiteSpace(aliasPass)) aliasPass = ksPass;
+
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = ksPath;
+            PlayerSettings.Android.keystorePass = ksPass;
+            PlayerSettings.Android.keyaliasName = aliasName;
+            PlayerSettings.Android.keyaliasPass = aliasPass;
+
+            if (logConfigured)
+            {
+                Debug.Log("[BUILDER] Configured Release Upload Keystore: " + ksPath + " (alias=" + aliasName + ")");
+            }
+            return true;
+        }
+
+        public static string GooglePlayReleaseFolderDir =>
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "GooglePlay_Release_Folder"));
 
         private static readonly string[] FallbackOrderedScenePaths =
         {
@@ -87,7 +135,13 @@ namespace EditorTests
             Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
 
         public static string ReleaseApkPath =>
-            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "TheSpikeCross-v1.0-arm64.apk"));
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "VolleyAce2D-v1.0-arm64.apk"));
+
+        public static string ReleaseAabPath =>
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "VolleyAce2D-v1.0.0-vc1.aab"));
+
+        public static string ReleaseKeystorePath =>
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Keystore", "volley_ace_upload.keystore"));
 
         public static string WindowsDevOutputPath =>
             Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Builds", "WindowsDev", "TheSpikeCross.exe"));
@@ -261,13 +315,23 @@ namespace EditorTests
             }
         }
 
+        [MenuItem("Tools/Build/Build Signed Android APK (Phone Test)")]
+        public static void MenuBuildAndroidApk()
+        {
+            BuildAndroidApkInternal(exitEditorOnFinish: Application.isBatchMode);
+        }
+
         public static void BuildAndroidApk()
         {
+            BuildAndroidApkInternal(exitEditorOnFinish: Application.isBatchMode);
+        }
+
+        private static void BuildAndroidApkInternal(bool exitEditorOnFinish)
+        {
             Debug.Log("==================================================================");
-            Debug.Log("[BUILDER] Building The Spike Cross Android APK...");
+            Debug.Log("[BUILDER] Building Volley Ace 2D Signed Android APK...");
             Debug.Log("==================================================================");
 
-            // Configure SDK, NDK, JDK paths dynamically from active Editor installation
             string androidPlaybackRoot = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines", "AndroidPlayer");
             string ndkPath = Path.Combine(androidPlaybackRoot, "NDK");
             string sdkPath = Path.Combine(androidPlaybackRoot, "SDK");
@@ -292,11 +356,26 @@ namespace EditorTests
                 Environment.SetEnvironmentVariable("JAVA_HOME", jdkPath);
             }
 
+            TelemetryEnvBuildSync.SyncAllFromEnv(logSummary: true);
             SyncGraduationBrandingSettings();
+
+            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            PlayerSettings.stripEngineCode = true;
+
+            if (!TryApplyReleaseKeystoreInMemory(logConfigured: true))
+            {
+                Debug.LogError("[BUILDER] Release Upload Keystore missing at: " + ReleaseKeystorePath);
+                if (exitEditorOnFinish) EditorApplication.Exit(4);
+                return;
+            }
+
             string[] scenes = GetEnabledBuildScenes();
             string outputPath = ReleaseApkPath;
             string outputDir = Path.GetDirectoryName(outputPath);
-
             if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
             {
                 Directory.CreateDirectory(outputDir);
@@ -306,7 +385,7 @@ namespace EditorTests
             if (preflight != null)
             {
                 Debug.LogError("[BUILDER] Android preflight failed: " + preflight);
-                EditorApplication.Exit(2);
+                if (exitEditorOnFinish) EditorApplication.Exit(2);
                 return;
             }
 
@@ -322,36 +401,207 @@ namespace EditorTests
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
 
-            BuildPlayerOptions options = new BuildPlayerOptions
+            TelemetryEnvBuildSync.StashLocalVpsSecretOutOfStreamingAssets();
+            BuildReport report;
+            try
             {
-                scenes = scenes,
-                locationPathName = outputPath,
-                target = BuildTarget.Android,
-                options = BuildOptions.None
-            };
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = outputPath,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None
+                });
+            }
+            finally
+            {
+                TelemetryEnvBuildSync.RestoreLocalVpsSecretToStreamingAssets();
+            }
 
-            BuildReport report = BuildPipeline.BuildPlayer(options);
             BuildSummary summary = report.summary;
-
-            if (summary.result == BuildResult.Succeeded)
+            if (summary.result == BuildResult.Succeeded && File.Exists(outputPath))
             {
-                Debug.Log($"[BUILDER] Android APK build succeeded ({scenes.Length} scenes)! Size: {summary.totalSize} bytes. Location: {outputPath}");
+                Debug.Log($"[BUILDER] Android APK build succeeded ({scenes.Length} scenes)! Size: {new FileInfo(outputPath).Length} bytes. Location: {outputPath}");
                 try
                 {
                     VerifyApk(outputPath);
+                    if (Directory.Exists(GooglePlayReleaseFolderDir))
+                    {
+                        string mirrorApk = Path.Combine(GooglePlayReleaseFolderDir, Path.GetFileName(outputPath));
+                        File.Copy(outputPath, mirrorApk, overwrite: true);
+                        Debug.Log("[BUILDER] Mirrored APK to: " + mirrorApk);
+                    }
                 }
                 catch (Exception ex)
                 {
                     Debug.LogError("[BUILDER] " + ex.Message);
-                    EditorApplication.Exit(3);
+                    if (exitEditorOnFinish) EditorApplication.Exit(3);
                     return;
                 }
-                EditorApplication.Exit(0);
+                if (exitEditorOnFinish) EditorApplication.Exit(0);
             }
             else
             {
                 Debug.LogError($"[BUILDER] Android APK build failed with result: {summary.result}");
-                EditorApplication.Exit(1);
+                if (exitEditorOnFinish) EditorApplication.Exit(1);
+            }
+        }
+
+        [MenuItem("Tools/Build/Build Google Play Release AAB")]
+        public static void MenuBuildAndroidAab()
+        {
+            BuildAndroidAabInternal(exitEditorOnFinish: Application.isBatchMode);
+        }
+
+        public static void BuildAndroidAab()
+        {
+            BuildAndroidAabInternal(exitEditorOnFinish: Application.isBatchMode);
+        }
+
+        private static void BuildAndroidAabInternal(bool exitEditorOnFinish)
+        {
+            Debug.Log("==================================================================");
+            Debug.Log("[BUILDER] Building Volley Ace 2D Google Play Release AAB...");
+            Debug.Log("==================================================================");
+
+            string androidPlaybackRoot = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines", "AndroidPlayer");
+            string ndkPath = Path.Combine(androidPlaybackRoot, "NDK");
+            string sdkPath = Path.Combine(androidPlaybackRoot, "SDK");
+            string jdkPath = Path.Combine(androidPlaybackRoot, "OpenJDK");
+
+            if (Directory.Exists(ndkPath))
+            {
+                EditorPrefs.SetString("AndroidNdkRoot", ndkPath);
+                EditorPrefs.SetString("AndroidNdkRootR27", ndkPath);
+                Environment.SetEnvironmentVariable("ANDROID_NDK_ROOT", ndkPath);
+                Environment.SetEnvironmentVariable("ANDROID_NDK_HOME", ndkPath);
+            }
+            if (Directory.Exists(sdkPath))
+            {
+                EditorPrefs.SetString("AndroidSdkRoot", sdkPath);
+                Environment.SetEnvironmentVariable("ANDROID_HOME", sdkPath);
+                Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdkPath);
+            }
+            if (Directory.Exists(jdkPath))
+            {
+                EditorPrefs.SetString("JdkPath", jdkPath);
+                Environment.SetEnvironmentVariable("JAVA_HOME", jdkPath);
+            }
+
+            TelemetryEnvBuildSync.SyncAllFromEnv(logSummary: true);
+            SyncGraduationBrandingSettings();
+
+            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            PlayerSettings.stripEngineCode = true;
+
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+
+            // Configure Release Upload Keystore signing (mandatory for Google Play Console AAB upload)
+            string ksPath = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PATH");
+            if (string.IsNullOrWhiteSpace(ksPath)) ksPath = ReleaseKeystorePath;
+            string ksPass = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+            if (string.IsNullOrWhiteSpace(ksPass))
+            {
+                string passFile = Path.ChangeExtension(ksPath, ".pass");
+                if (File.Exists(passFile))
+                {
+                    ksPass = File.ReadAllText(passFile).Trim();
+                }
+            }
+            string aliasName = Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_NAME");
+            if (string.IsNullOrWhiteSpace(aliasName)) aliasName = "upload";
+            string aliasPass = Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_PASS");
+            if (string.IsNullOrWhiteSpace(aliasPass)) aliasPass = ksPass;
+
+            if (File.Exists(ksPath) && !string.IsNullOrWhiteSpace(ksPass))
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = ksPath;
+                PlayerSettings.Android.keystorePass = ksPass;
+                PlayerSettings.Android.keyaliasName = aliasName;
+                PlayerSettings.Android.keyaliasPass = aliasPass;
+                Debug.Log("[BUILDER] Configured Release Upload Keystore: " + ksPath + " (alias=" + aliasName + ")");
+            }
+            else
+            {
+                Debug.LogError("[BUILDER] Release Upload Keystore missing at: " + ksPath);
+                if (exitEditorOnFinish) EditorApplication.Exit(4);
+                return;
+            }
+
+            string preflight = AndroidPreflight();
+            if (preflight != null)
+            {
+                Debug.LogError("[BUILDER] Android preflight failed: " + preflight);
+                if (exitEditorOnFinish) EditorApplication.Exit(2);
+                return;
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            string outputPath = ReleaseAabPath;
+            string outputDir = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
+            {
+                Directory.CreateDirectory(outputDir);
+            }
+
+            EditorUserBuildSettings.buildAppBundle = true;
+            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.Generic;
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.optimizedFramePacing = true;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+
+            TelemetryEnvBuildSync.StashLocalVpsSecretOutOfStreamingAssets();
+            BuildReport report;
+            try
+            {
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = outputPath,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None
+                });
+            }
+            finally
+            {
+                TelemetryEnvBuildSync.RestoreLocalVpsSecretToStreamingAssets();
+                EditorUserBuildSettings.buildAppBundle = false;
+            }
+
+            BuildSummary summary = report.summary;
+            if (summary.result == BuildResult.Succeeded && File.Exists(outputPath))
+            {
+                long sizeBytes = new FileInfo(outputPath).Length;
+                Debug.Log($"[BUILDER] Google Play AAB build SUCCEEDED ({scenes.Length} scenes)! Size: {sizeBytes} bytes -> {outputPath}");
+                try
+                {
+                    if (Directory.Exists(GooglePlayReleaseFolderDir))
+                    {
+                        string mirrorAab = Path.Combine(GooglePlayReleaseFolderDir, Path.GetFileName(outputPath));
+                        File.Copy(outputPath, mirrorAab, overwrite: true);
+                        Debug.Log("[BUILDER] Mirrored AAB to: " + mirrorAab);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning("[BUILDER] Mirror AAB warning: " + ex.Message);
+                }
+                if (exitEditorOnFinish) EditorApplication.Exit(0);
+            }
+            else
+            {
+                Debug.LogError($"[BUILDER] Google Play AAB build FAILED: {summary.result} (errors={summary.totalErrors})");
+                if (exitEditorOnFinish) EditorApplication.Exit(1);
             }
         }
     }

@@ -65,6 +65,8 @@ namespace Spike.UI.Meta
         private GameObject interactiveTutorialNewBadgeObj;
 
         public Button FeaturedPosterBtn => featuredPosterBtn;
+        public Image FeaturedPosterPoseImg => featuredPosterPoseImg;
+        public SerializedCharacterStageRig StageRig => stageRig;
         public Button ManageEquippedBtn => manageEquippedBtn;
         public Button StageChipBtn => stageChipBtn;
         public Button PlayPvETicketBtn => playPvETicketBtn;
@@ -375,6 +377,13 @@ namespace Spike.UI.Meta
 
             // 4. Tutorial is now the first 3 PvE Campaign stages (hide any legacy MainMenu tutorial button without spawning one)
             HideLegacyInteractiveTutorialButtonIfPresent();
+
+            // 5. Attach standalone MainMenu idle liveliness & check Daily Gift popup eligibility
+            if (Application.isPlaying)
+            {
+                MainMenuAmbientMotion.AttachOrRefresh(this);
+                SpikeDailyGiftModal.TryShowIfEligible();
+            }
         }
 
         private void HideLegacyInteractiveTutorialButtonIfPresent()
@@ -629,6 +638,11 @@ namespace Spike.UI.Meta
         {
             List<CharacterBaseData> list = svc?.BaseData?.characters;
             if (list == null || list.Count == 0) return null;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i] != null && string.Equals(list[i].rarity, "SS", StringComparison.OrdinalIgnoreCase))
+                    return list[i];
+            }
             for (int i = list.Count - 1; i >= 0; i--)
             {
                 if (list[i] != null && string.Equals(list[i].rarity, "S", StringComparison.OrdinalIgnoreCase))

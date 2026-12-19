@@ -169,6 +169,7 @@ namespace Spike.UI.Meta
                     onCovered: () =>
                     {
                         Time.timeScale = 1f;
+                        SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: false);
                         beforeLoad?.Invoke();
                         SceneManager.LoadScene(targetSceneName);
                     }));
@@ -180,6 +181,7 @@ namespace Spike.UI.Meta
                     onCovered: () =>
                     {
                         Time.timeScale = 1f;
+                        SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: false);
                         beforeLoad?.Invoke();
                         SceneManager.LoadScene(targetSceneName);
                     }));
@@ -208,7 +210,11 @@ namespace Spike.UI.Meta
                 resolvedLabel,
                 isPvp,
                 stopLobbyBgm: false,
-                onCovered: onCovered));
+                onCovered: () =>
+                {
+                    SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: true);
+                    onCovered?.Invoke();
+                }));
         }
 
         public static void PlayInPlaceCourtShutter(Action onCovered, bool slideRightToLeft = true, string statusLabel = "LOADING COURT...")
@@ -233,7 +239,11 @@ namespace Spike.UI.Meta
                 resolvedLabel,
                 isPvp,
                 stopLobbyBgm: false,
-                onCovered: onCovered));
+                onCovered: () =>
+                {
+                    SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: true);
+                    onCovered?.Invoke();
+                }));
         }
 
         public static bool PlayPreMatchAsyncActivationCutIn(

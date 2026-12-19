@@ -1794,6 +1794,8 @@ namespace Spike.UI.Meta
             string r = rarity.Trim().ToUpperInvariant();
 
             // Fini Rule 1 Mineral & Metal Palette (Zero electric cyan, zero neon green/purple)
+            if (r.StartsWith("SS", StringComparison.Ordinal))
+                return new Color32(255, 56, 86, 255);   // #FF3856 Mythic Crimson-Ruby (SS Exclusive)
             if (r.StartsWith("S", StringComparison.Ordinal))
                 return new Color32(229, 169, 60, 255);  // #E5A93C Woven Athletic Gold
             if (r.StartsWith("A+", StringComparison.Ordinal))
@@ -1978,6 +1980,13 @@ namespace Spike.UI.Meta
             out bool isSRank)
         {
             string r = string.IsNullOrWhiteSpace(rarity) ? string.Empty : rarity.Trim().ToUpperInvariant();
+            if (r.StartsWith("SS", StringComparison.Ordinal))
+            {
+                auraColor = ResolveRarityColor(baseData, "SS");
+                isHighRarity = true;
+                isSRank = true;
+                return;
+            }
             if (r.StartsWith("S", StringComparison.Ordinal))
             {
                 auraColor = HighRaritySolarGold;

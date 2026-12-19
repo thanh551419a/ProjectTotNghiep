@@ -16,14 +16,21 @@ namespace Spike.Meta
         public const string PlayerSaveFileName = "player_data.json";
         public const string DefaultStarterEquippedId = "char_k_tanaka";
         public const string DefaultStarterSecondaryId = "char_m_sato";
-        public const int NewPlayerStarterGold = 999999;
-        public const int NewPlayerStarterUpgradeExp = 999999;
-        public const int NewPlayerStarterDiamonds = 999999;
+        public const int NewPlayerStarterGold = 1000;
+        public const int NewPlayerStarterUpgradeExp = 1000;
+        public const int NewPlayerStarterDiamonds = 100;
+        public const int DailyGiftDiamondsReward = 1000;
+        public const int DailyGiftGoldReward = 10000;
+        public const int DailyGiftUpgradeExpReward = 10000;
+        public const int DailyGiftResetCycleDays = 30;
+        public const string LastRecieveGiftPrefsKey = "last_Recieve_Gift";
         public const int UpgradeStepPoints = 10;
-        public const int GlobalMaxUpgradeAttributeCap = 200;
+        public const int GlobalMaxUpgradeAttributeCap = 250;
         public const int StoneFusionCostPerUnit = 3;
 
         private static SpikeMetaDataService sharedInstance;
+
+        public static bool HasInstance => sharedInstance != null;
 
         public static SpikeMetaDataService Instance
         {
@@ -651,6 +658,17 @@ namespace Spike.Meta
                 playerData.sfxVolume = Mathf.Clamp01(preservedSettings.sfxVolume);
                 playerData.useTouchControls = preservedSettings.useTouchControls;
             }
+            if (persistToDisk)
+            {
+                PlayerPrefs.DeleteKey(LastRecieveGiftPrefsKey);
+                PlayerPrefs.Save();
+                try
+                {
+                    string bakPath = SaveFilePath + ".bak";
+                    if (File.Exists(bakPath)) File.Delete(bakPath);
+                }
+                catch { }
+            }
             SavePlayerData();
         }
 
@@ -749,6 +767,7 @@ namespace Spike.Meta
             if (owned == null) return false;
             playerData.equippedCharacterId = owned.characterId;
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyCharacterEquip(owned.characterId);
             return true;
         }
 
@@ -894,6 +913,17 @@ namespace Spike.Meta
             playerData.diamonds -= cost;
             RecruitmentOutcome outcome = ApplyRolledCharacterInMemory(rolledBase, playerData.diamonds);
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyGachaPull(
+                1,
+                cost,
+                outcome.isDuplicate ? 0 : 1,
+                outcome.materialAwarded,
+                rolledBase.rarity ?? "D-",
+                outcome.overflowGoldAwarded,
+                outcome.overflowExpAwarded,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
             return outcome;
         }
 
@@ -996,6 +1026,35 @@ namespace Spike.Meta
                 baseData.GetRaritySortOrder(b.rarity).CompareTo(baseData.GetRaritySortOrder(a.rarity)));
 
             SavePlayerData();
+            string bestRarity = "D-";
+            int bestOrder = -1;
+            if (batch.results != null)
+            {
+                for (int r = 0; r < batch.results.Count; r++)
+                {
+                    string rar = batch.results[r]?.characterBase?.rarity;
+                    if (!string.IsNullOrWhiteSpace(rar))
+                    {
+                        int ord = baseData.GetRaritySortOrder(rar);
+                        if (ord > bestOrder)
+                        {
+                            bestOrder = ord;
+                            bestRarity = rar;
+                        }
+                    }
+                }
+            }
+            Network.Tracking.GameTrackingManager.NotifyGachaPull(
+                batch.pullCount,
+                batch.totalDiamondsSpent,
+                batch.newCharactersCount,
+                batch.duplicateStonesCount,
+                bestRarity,
+                batch.overflowGoldTotal,
+                batch.overflowExpTotal,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
             return batch;
         }
 
@@ -1201,8 +1260,149 @@ namespace Spike.Meta
             if (nextCfg == null || string.IsNullOrWhiteSpace(nextCfg.rarity))
                 return false;
 
+            // SS is strictly Gacha-only (0.005%); stone fusion stops at S!
+            if (string.Equals(nextCfg.rarity.Trim(), "SS", StringComparison.OrdinalIgnoreCase))
+                return false;
+
             nextRarity = nextCfg.rarity.Trim();
             return true;
+        }
+
+        // ==============================================================
+        // DAILY GIFT (LOCAL TIME "last_Recieve_Gift", 30-DAY CYCLE RESET)
+        // ==============================================================
+        public struct DailyGiftClaimResult
+        {
+            public bool claimed;
+            public int cycleDayNumber; // 1..30
+            public bool didReset30DayCycle;
+            public int diamondsAdded;
+            public int goldAdded;
+            public int expAdded;
+            public string bonusStoneRarity;
+            public int bonusStoneCount;
+            public string claimedLocalDate;
+        }
+
+        public bool CanClaimDailyGift()
+        {
+            EnsureInitialized();
+            if (playerData == null) return false;
+            string todayLocal = DateTime.Now.ToString("yyyy-MM-dd");
+            string savedDate = !string.IsNullOrWhiteSpace(playerData.last_Recieve_Gift)
+                ? playerData.last_Recieve_Gift.Trim()
+                : "";
+            return !string.Equals(savedDate, todayLocal, StringComparison.Ordinal);
+        }
+
+        public int PeekNextDailyGiftDay(out string bonusStoneRarity)
+        {
+            EnsureInitialized();
+            bonusStoneRarity = null;
+            DateTime todayDate = DateTime.Now.Date;
+            int nextDay = ComputeNextCycleDay(todayDate, out _);
+            bonusStoneRarity = ResolveMilestoneBonusStoneRarity(nextDay);
+            return nextDay;
+        }
+
+        public DailyGiftClaimResult TryClaimDailyGift()
+        {
+            EnsureInitialized();
+            var res = new DailyGiftClaimResult();
+            if (playerData == null || !CanClaimDailyGift())
+            {
+                return res;
+            }
+
+            DateTime todayDate = DateTime.Now.Date;
+            string todayStr = todayDate.ToString("yyyy-MM-dd");
+            int nextDay = ComputeNextCycleDay(todayDate, out bool resetCycle);
+
+            if (resetCycle || string.IsNullOrWhiteSpace(playerData.dailyGiftCycleStartDate))
+            {
+                playerData.dailyGiftCycleStartDate = todayStr;
+            }
+
+            playerData.dailyGiftClaimDay = nextDay;
+            playerData.last_Recieve_Gift = todayStr;
+
+            if (persistToDisk)
+            {
+                PlayerPrefs.SetString(LastRecieveGiftPrefsKey, todayStr);
+                PlayerPrefs.Save();
+            }
+
+            playerData.diamonds += DailyGiftDiamondsReward;
+            playerData.gold += DailyGiftGoldReward;
+            playerData.upgradeExp += DailyGiftUpgradeExpReward;
+
+            string milestoneRarity = ResolveMilestoneBonusStoneRarity(nextDay);
+            int milestoneCount = 0;
+            if (!string.IsNullOrEmpty(milestoneRarity))
+            {
+                milestoneCount = 1;
+                AddBreakthroughMaterialInternal("WS", milestoneRarity, milestoneCount);
+            }
+
+            SavePlayerData();
+
+            Network.Tracking.GameTrackingManager.Instance?.CompanySdk?.TrackCurrencyChange(
+                "daily_gift_day_" + nextDay,
+                DailyGiftGoldReward,
+                DailyGiftUpgradeExpReward,
+                DailyGiftDiamondsReward,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
+
+            res.claimed = true;
+            res.cycleDayNumber = nextDay;
+            res.didReset30DayCycle = resetCycle;
+            res.diamondsAdded = DailyGiftDiamondsReward;
+            res.goldAdded = DailyGiftGoldReward;
+            res.expAdded = DailyGiftUpgradeExpReward;
+            res.bonusStoneRarity = milestoneRarity;
+            res.bonusStoneCount = milestoneCount;
+            res.claimedLocalDate = todayStr;
+            return res;
+        }
+
+        private int ComputeNextCycleDay(DateTime todayDate, out bool resetCycle)
+        {
+            resetCycle = false;
+            if (playerData == null) return 1;
+
+            bool hasCycleStart = DateTime.TryParseExact(
+                playerData.dailyGiftCycleStartDate ?? "",
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out DateTime cycleStart);
+
+            if (!hasCycleStart ||
+                playerData.dailyGiftClaimDay <= 0 ||
+                playerData.dailyGiftClaimDay >= DailyGiftResetCycleDays ||
+                Math.Abs((todayDate - cycleStart.Date).TotalDays) >= DailyGiftResetCycleDays)
+            {
+                resetCycle = playerData.dailyGiftClaimDay > 0;
+                return 1;
+            }
+
+            return Mathf.Clamp(playerData.dailyGiftClaimDay + 1, 1, DailyGiftResetCycleDays);
+        }
+
+        private static string ResolveMilestoneBonusStoneRarity(int cycleDay)
+        {
+            // Never awards SS stones (SS is strictly Gacha-only)
+            switch (cycleDay)
+            {
+                case 3: return "A";
+                case 7: return "A+";
+                case 14: return "A+";
+                case 21: return "S";
+                case 30: return "S";
+                default: return null;
+            }
         }
 
         public static void ParseMaterialKey(string materialKey, out string position, out string rarity)
@@ -1329,6 +1529,15 @@ namespace Spike.Meta
                 remainingSourceCount = remSrc,
                 newTargetCount = newDst
             };
+            Network.Tracking.GameTrackingManager.NotifyMaterialFusion(
+                result.sourceMaterialKey,
+                result.targetMaterialKey,
+                result.sourceRarity,
+                result.targetRarity,
+                result.consumedCount,
+                result.createdCount,
+                result.remainingSourceCount,
+                result.newTargetCount);
             return true;
         }
 
@@ -1656,6 +1865,18 @@ namespace Spike.Meta
             summary.currentSpentPoints = owned.SpentUpgradePoints;
             summary.currentRemainingPoints = summary.projectedRemainingPoints;
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyCharacterStatAdjust(
+                characterId,
+                atkSteps,
+                defSteps,
+                spdSteps,
+                jmpSteps,
+                summary.goldCost,
+                summary.upgradeExpCost,
+                owned.level,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
             return true;
         }
 
@@ -1766,6 +1987,13 @@ namespace Spike.Meta
             };
 
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyCharacterBreakthrough(
+                characterId,
+                matKey,
+                prevTier,
+                owned.breakthroughTier,
+                remainingMat,
+                totalPoints);
             return true;
         }
 
@@ -1884,6 +2112,12 @@ namespace Spike.Meta
             outcome.newAccountLevel = playerData.accountLevel;
 
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyPvESettled(
+                outcome,
+                playerData.accountLevel,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
             return outcome;
         }
 
@@ -1909,6 +2143,11 @@ namespace Spike.Meta
             playerData.diamonds -= stakeDiamonds;
             playerData.activePvpEscrowDiamonds = stakeDiamonds;
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyPvPWagerEntered(
+                stakeDiamonds,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
             error = null;
             return true;
         }
@@ -1926,6 +2165,7 @@ namespace Spike.Meta
 
             playerData.activePvpEscrowDiamonds = 0;
             SavePlayerData();
+            Network.Tracking.GameTrackingManager.NotifyPvPEscrowForfeited();
             return true;
         }
 
@@ -1962,7 +2202,7 @@ namespace Spike.Meta
             }
 
             SavePlayerData();
-            return new PvPSettlementResult
+            var pvpOutcome = new PvPSettlementResult
             {
                 valid = true,
                 playerWon = won,
@@ -1973,6 +2213,13 @@ namespace Spike.Meta
                 netDiamondDelta = won ? effectiveStake : -effectiveStake,
                 remainingDiamonds = playerData.diamonds
             };
+            Network.Tracking.GameTrackingManager.NotifyPvPSettled(
+                pvpOutcome,
+                playerData.accountLevel,
+                playerData.gold,
+                playerData.upgradeExp,
+                playerData.diamonds);
+            return pvpOutcome;
         }
     }
 }

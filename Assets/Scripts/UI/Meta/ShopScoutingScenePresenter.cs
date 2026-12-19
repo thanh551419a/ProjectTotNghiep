@@ -219,11 +219,11 @@ namespace Spike.UI.Meta
             List<CharacterBaseData> chars = subscribedService.BaseData.characters;
             if (chars != null && chars.Count > 0)
             {
-                // Default showcase RYUJI ACE (S-Rank)
-                featuredCharacterIndex = Mathf.Max(0, chars.Count - 2);
+                // Default showcase top Mythic SS athlete (TRẦN ĐỨC NGỌC) or RYUJI ACE
+                featuredCharacterIndex = Mathf.Max(0, chars.Count - 1);
                 for (int i = chars.Count - 1; i >= 0; i--)
                 {
-                    if (chars[i] != null && string.Equals(chars[i].id, "char_ryuji_ace", StringComparison.Ordinal))
+                    if (chars[i] != null && string.Equals(chars[i].id, "char_ss_tran_duc_ngoc", StringComparison.Ordinal))
                     {
                         featuredCharacterIndex = i;
                         break;
@@ -375,6 +375,7 @@ namespace Spike.UI.Meta
             ApplyModalTabVisual(tabPoolBg, showingPoolTab);
 
             List<RarityTierConfig> rarities = svc.BaseData.rarityConfigs;
+            EnsureDynamicOddsAndPoolCapacity(rarities != null ? rarities.Count : 0, charCount);
             if (rarities != null)
             {
                 for (int i = 0; i < oddsRows.Length; i++)
@@ -393,11 +394,19 @@ namespace Spike.UI.Meta
                         oddsRows[i].rarityLabel.text = rc.rarity;
                         oddsRows[i].rarityLabel.color = c;
                     }
-                    if (oddsRows[i].weightLabel != null) oddsRows[i].weightLabel.text = $"{rc.gachaWeightPercent:0.0}%";
+                    if (oddsRows[i].weightLabel != null)
+                    {
+                        oddsRows[i].weightLabel.text = rc.gachaWeightPercent < 0.1f
+                            ? $"{rc.gachaWeightPercent:0.###}%"
+                            : $"{rc.gachaWeightPercent:0.0}%";
+                    }
                     if (oddsRows[i].weightFill != null)
                     {
                         oddsRows[i].weightFill.color = c;
-                        oddsRows[i].weightFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(rc.gachaWeightPercent / 18f), 1f);
+                        float fillNorm = rc.gachaWeightPercent < 0.1f
+                            ? 0.015f
+                            : Mathf.Clamp01(rc.gachaWeightPercent / 18f);
+                        oddsRows[i].weightFill.rectTransform.anchorMax = new Vector2(fillNorm, 1f);
                     }
                 }
             }
@@ -439,6 +448,163 @@ namespace Spike.UI.Meta
         }
 
         private static int rivalSafeMod(int n) => Mathf.Max(1, n);
+
+        private void EnsureDynamicOddsAndPoolCapacity(int neededOddsCount, int neededPoolCount)
+        {
+            if (oddsRows != null && oddsRows.Length > 0 && neededOddsCount > oddsRows.Length && oddsRows[0].root != null)
+            {
+                Transform oddsParent = oddsRows[0].root.transform.parent;
+                if (oddsParent != null)
+                {
+                    int oldLen = oddsRows.Length;
+                    var expanded = new ScoutingOddsRowRefs[neededOddsCount];
+                    Array.Copy(oddsRows, expanded, oldLen);
+                    for (int i = oldLen; i < neededOddsCount; i++)
+                    {
+                        GameObject cloneGo = Instantiate(oddsRows[0].root, oddsParent, false);
+                        cloneGo.name = $"OddsRow_{i}";
+                        RectTransform rt = cloneGo.GetComponent<RectTransform>();
+                        if (rt != null)
+                        {
+                            int col = i / 7;
+                            int row = i % 7;
+                            float x0 = col * 0.51f;
+                            float x1 = col == 0 ? 0.49f : 1.0f;
+                            float top = -row * 90f;
+                            rt.anchorMin = new Vector2(x0, 1f);
+                            rt.anchorMax = new Vector2(x1, 1f);
+                            rt.offsetMin = new Vector2(0f, top - 76f);
+                            rt.offsetMax = new Vector2(0f, top);
+                        }
+                        Transform rTf = cloneGo.transform.Find("Rarity");
+                        Transform wTf = cloneGo.transform.Find("Weight");
+                        Transform fTf = cloneGo.transform.Find("Track/Fill");
+                        expanded[i] = new ScoutingOddsRowRefs
+                        {
+                            root = cloneGo,
+                            rarityLabel = rTf != null ? rTf.GetComponent<Text>() : null,
+                            weightLabel = wTf != null ? wTf.GetComponent<Text>() : null,
+                            weightFill = fTf != null ? fTf.GetComponent<Image>() : null
+                        };
+                    }
+                    oddsRows = expanded;
+                }
+            }
+
+            if (poolCards != null && poolCards.Length > 0 && neededPoolCount > poolCards.Length && poolCards[0].button != null)
+            {
+                RectTransform paneRt = poolPaneRoot != null ? poolPaneRoot.GetComponent<RectTransform>() : null;
+                Transform templateCell = poolCards[0].button.transform.parent;
+                if (paneRt != null && templateCell != null)
+                {
+                    RectTransform contentRt = EnsurePoolScrollContent(paneRt);
+                    int oldLen = poolCards.Length;
+                    for (int e = 0; e < oldLen; e++)
+                    {
+                        if (poolCards[e].button != null && poolCards[e].button.transform.parent != null &&
+                            poolCards[e].button.transform.parent.parent != contentRt)
+                        {
+                            poolCards[e].button.transform.parent.SetParent(contentRt, false);
+                        }
+                    }
+
+                    var expandedPool = new ScoutingPoolCardRefs[neededPoolCount];
+                    Array.Copy(poolCards, expandedPool, oldLen);
+                    for (int i = oldLen; i < neededPoolCount; i++)
+                    {
+                        GameObject cellClone = Instantiate(templateCell.gameObject, contentRt, false);
+                        cellClone.name = $"PoolCell_{i}";
+                        RectTransform cellRt = cellClone.GetComponent<RectTransform>();
+                        if (cellRt != null)
+                        {
+                            int col = i % 3;
+                            int row = i / 3;
+                            float x0 = col / 3f;
+                            float x1 = (col + 1) / 3f;
+                            float top = -row * 106f;
+                            cellRt.anchorMin = new Vector2(x0, 1f);
+                            cellRt.anchorMax = new Vector2(x1, 1f);
+                            cellRt.offsetMin = new Vector2(6f, top - 96f);
+                            cellRt.offsetMax = new Vector2(-6f, top);
+                        }
+
+                        Button clonedBtn = cellClone.GetComponentInChildren<Button>(true);
+                        Image clonedBg = clonedBtn != null ? clonedBtn.GetComponent<Image>() : null;
+                        Transform bgTf = clonedBg != null ? clonedBg.transform : cellClone.transform;
+                        Transform borderTf = bgTf.Find("Border");
+                        Transform rarTf = bgTf.Find("Rar");
+                        Transform nameTf = bgTf.Find("Name");
+                        Transform statusTf = bgTf.Find("Status");
+
+                        if (clonedBtn != null)
+                        {
+                            int capturedIdx = i;
+                            clonedBtn.onClick = new Button.ButtonClickedEvent();
+                            clonedBtn.onClick.AddListener(() => OnSelectPoolAthleteIndex(capturedIdx));
+                            SpikeMetaAudioController.BindButtonSfx(clonedBtn, MetaUiSfxKind.Tap);
+                        }
+
+                        expandedPool[i] = new ScoutingPoolCardRefs
+                        {
+                            button = clonedBtn,
+                            background = clonedBg,
+                            border = borderTf != null ? borderTf.GetComponent<Image>() : null,
+                            rarityBadge = rarTf != null
+                                ? new SerializedRarityBadge
+                                {
+                                    background = rarTf.GetComponent<Image>(),
+                                    border = rarTf.Find("Border") != null ? rarTf.Find("Border").GetComponent<Image>() : null,
+                                    label = rarTf.GetComponentInChildren<Text>(true)
+                                }
+                                : default,
+                            nameText = nameTf != null ? nameTf.GetComponent<Text>() : null,
+                            statusText = statusTf != null ? statusTf.GetComponent<Text>() : null
+                        };
+                    }
+                    poolCards = expandedPool;
+
+                    int totalRows = Mathf.CeilToInt(neededPoolCount / 3f);
+                    contentRt.sizeDelta = new Vector2(0f, totalRows * 106f + 12f);
+                }
+            }
+        }
+
+        private static RectTransform EnsurePoolScrollContent(RectTransform paneRt)
+        {
+            Transform existing = paneRt.Find("PoolScrollContent");
+            if (existing is RectTransform existingRt) return existingRt;
+
+            if (paneRt.GetComponent<RectMask2D>() == null)
+            {
+                paneRt.gameObject.AddComponent<RectMask2D>();
+            }
+            Image raycastCatcher = paneRt.GetComponent<Image>();
+            if (raycastCatcher == null)
+            {
+                raycastCatcher = paneRt.gameObject.AddComponent<Image>();
+                raycastCatcher.sprite = SpikeMetaVisualFactory.GetWhiteSprite();
+                raycastCatcher.color = new Color(0f, 0f, 0f, 0.004f);
+            }
+
+            RectTransform contentRt = SpikeMetaVisualFactory.CreateRect(
+                "PoolScrollContent",
+                paneRt,
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                Vector2.zero,
+                Vector2.zero);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+
+            ScrollRect sr = paneRt.GetComponent<ScrollRect>();
+            if (sr == null) sr = paneRt.gameObject.AddComponent<ScrollRect>();
+            sr.viewport = paneRt;
+            sr.content = contentRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 36f;
+            return contentRt;
+        }
 
         private static void ApplyModalTabVisual(Image tabBg, bool active)
         {

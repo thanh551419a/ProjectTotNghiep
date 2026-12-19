@@ -141,6 +141,31 @@ namespace Network.PveLog
 
         private static void ApplyEnvironmentOverrides(PveLogServerConfig target)
         {
+            Network.Tracking.TelemetryEnvConfig envFile = Network.Tracking.TelemetryEnvConfig.Current;
+            if (envFile != null)
+            {
+                if (envFile.HasVpsEnabledOverride)
+                {
+                    target.enabled = envFile.VpsLogEnabled;
+                }
+                if (!string.IsNullOrWhiteSpace(envFile.VpsLogEndpointUrl))
+                {
+                    target.endpointUrl = envFile.VpsLogEndpointUrl.Trim();
+                }
+                if (!string.IsNullOrWhiteSpace(envFile.VpsLogHealthUrl))
+                {
+                    target.healthUrl = envFile.VpsLogHealthUrl.Trim();
+                }
+                if (!string.IsNullOrWhiteSpace(envFile.VpsLogApiKey))
+                {
+                    target.apiKey = envFile.VpsLogApiKey.Trim();
+                }
+                if (!string.IsNullOrWhiteSpace(envFile.VpsLogCertSha256))
+                {
+                    target.certSha256 = envFile.VpsLogCertSha256.Trim();
+                }
+            }
+
             string envEnabled = Environment.GetEnvironmentVariable("SPIKE_PVE_LOG_ENABLED");
             if (!string.IsNullOrWhiteSpace(envEnabled))
             {

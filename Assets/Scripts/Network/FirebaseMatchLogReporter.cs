@@ -149,10 +149,11 @@ namespace Network
         /// </summary>
         public static void NotifyActiveMatchTerminated(string endReason)
         {
+            string safeReason = string.IsNullOrWhiteSpace(endReason) ? "terminated" : endReason;
+            Network.Tracking.GameTrackingManager.NotifyMatchTerminated(safeReason);
             if (Instance != null)
             {
-                Instance.SealActiveMatchToSpoolAndFlushImmediate(
-                    string.IsNullOrWhiteSpace(endReason) ? "terminated" : endReason);
+                Instance.SealActiveMatchToSpoolAndFlushImmediate(safeReason);
             }
         }
 
@@ -162,6 +163,7 @@ namespace Network
         /// </summary>
         public static void NotifyActiveMatchCompleted(int finalPlayerScore, int finalBotScore)
         {
+            Network.Tracking.GameTrackingManager.NotifyMatchCompleted(finalPlayerScore, finalBotScore);
             if (Instance != null)
             {
                 Instance.SealActiveMatchToSpoolAndFlushImmediate("completed", finalPlayerScore, finalBotScore);

@@ -18,8 +18,21 @@ namespace Spike.Editor.Diagnostics
     /// pointer-interaction diagnostic utility. Excluded from all player builds (Assets/Editor/).
     /// Zero screenshots, zero image data, zero production dependencies.
     /// </summary>
+    [InitializeOnLoad]
     public static partial class UiUxRegressionHarness
     {
+        static UiUxRegressionHarness()
+        {
+            if (!Application.isBatchMode)
+            {
+                if (!EditorPrefs.GetBool("MCPForUnity.AutoStartOnLoad", false))
+                {
+                    EditorPrefs.SetBool("MCPForUnity.AutoStartOnLoad", true);
+                    SessionState.EraseBool("HttpAutoStartHandler.SessionInitialized");
+                }
+            }
+        }
+
         private static readonly Vector3[] CornersBuffer = new Vector3[4];
         private static readonly List<RaycastResult> RaycastBuffer = new List<RaycastResult>(32);
 

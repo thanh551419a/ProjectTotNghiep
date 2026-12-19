@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/gcm_defaultSenderId,@string/google_storage_bucket,@string/project_id,@string/google_api_key,@string/google_crash_reporting_api_key,@string/google_app_id">
-  <string name="gcm_defaultSenderId" translatable="false">162479715134</string>
-  <string name="google_storage_bucket" translatable="false">the-spike-99bb9.firebasestorage.app</string>
-  <string name="project_id" translatable="false">the-spike-99bb9</string>
-  <string name="google_api_key" translatable="false">AIzaSyDsSkZBVHfv0uL-Exz66mUa6m9qYLA2G6o</string>
-  <string name="google_crash_reporting_api_key" translatable="false">AIzaSyDsSkZBVHfv0uL-Exz66mUa6m9qYLA2G6o</string>
-  <string name="google_app_id" translatable="false">1:162479715134:android:d22dc52ee66a1aa514b26f</string>
+  <string name="gcm_defaultSenderId" translatable="false">719685945246</string>
+  <string name="google_storage_bucket" translatable="false">the-spike-45f47.firebasestorage.app</string>
+  <string name="project_id" translatable="false">the-spike-45f47</string>
+  <string name="google_api_key" translatable="false">AIzaSyCBgLbhW6-mU77ZlZLMpPM4wHIM7r7OZ2E</string>
+  <string name="google_crash_reporting_api_key" translatable="false">AIzaSyCBgLbhW6-mU77ZlZLMpPM4wHIM7r7OZ2E</string>
+  <string name="google_app_id" translatable="false">1:719685945246:android:40bc3e5997f2cb7dc4388f</string>
 </resources>

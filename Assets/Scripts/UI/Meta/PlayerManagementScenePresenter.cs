@@ -136,6 +136,7 @@ namespace Spike.UI.Meta
                 ownedCountBadgeText.text = $"<color=#FCFAF5>{displayedOwnedList.Count}</color> <color=#9BA3B0>/ {totalCatalogCount} OWNED</color>";
             }
 
+            EnsureOwnedCardCapacity(displayedOwnedList.Count);
             int rowCount = Mathf.Max(1, Mathf.CeilToInt(displayedOwnedList.Count / (float)ColumnsPerRow));
             if (scrollContentRect != null)
             {
@@ -225,6 +226,120 @@ namespace Spike.UI.Meta
                     card.nameText.color = isEq ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
                 }
             }
+        }
+
+        private void EnsureOwnedCardCapacity(int neededCount)
+        {
+            if (ownedCards == null || ownedCards.Length == 0 || neededCount <= ownedCards.Length) return;
+            if (scrollContentRect == null || ownedCards[0].button == null) return;
+
+            Transform templateCell = ownedCards[0].button.transform.parent;
+            if (templateCell == null) return;
+
+            int oldLen = ownedCards.Length;
+            var expanded = new RosterDeckCardRefs[neededCount];
+            Array.Copy(ownedCards, expanded, oldLen);
+            float colWidth = 1f / ColumnsPerRow;
+
+            for (int i = oldLen; i < neededCount; i++)
+            {
+                GameObject cellClone = Instantiate(templateCell.gameObject, scrollContentRect, false);
+                cellClone.name = $"TileCell_{i:00}";
+                RectTransform cellRt = cellClone.GetComponent<RectTransform>();
+                if (cellRt != null)
+                {
+                    int col = i % ColumnsPerRow;
+                    int row = i / ColumnsPerRow;
+                    float x0 = col * colWidth;
+                    float x1 = (col + 1) * colWidth;
+                    float top = -row * CardRowPitch;
+                    float bot = top - (CardRowPitch - 16f);
+                    cellRt.anchorMin = new Vector2(x0, 1f);
+                    cellRt.anchorMax = new Vector2(x1, 1f);
+                    cellRt.offsetMin = new Vector2(8f, bot);
+                    cellRt.offsetMax = new Vector2(-8f, top);
+                }
+
+                Button cBtn = cellClone.GetComponentInChildren<Button>(true);
+                Image cBg = cBtn != null ? cBtn.GetComponent<Image>() : null;
+                Transform bgTf = cBg != null ? cBg.transform : cellClone.transform;
+                Transform thumbTf = bgTf.Find("HeadPortrait");
+                Transform posTf = bgTf.Find("PosCode");
+                Transform borderTf = bgTf.Find("HollowCardBorder");
+                Transform rarTf = bgTf.Find("CardRarityBadge");
+                Transform ovrTf = bgTf.Find("OvrMetaStrip/OvrLabel");
+                Transform ringTf = bgTf.Find("CardPoolRing");
+                if (ringTf == null && ownedCards[0].poolRing.root != null)
+                {
+                    ringTf = bgTf.Find(ownedCards[0].poolRing.root.name);
+                }
+                Text nameTxt = null;
+                if (ownedCards[0].nameText != null && ownedCards[0].nameText.transform.parent != null)
+                {
+                    Transform footerTf = bgTf.Find(ownedCards[0].nameText.transform.parent.name);
+                    if (footerTf != null)
+                    {
+                        Transform nm = footerTf.Find(ownedCards[0].nameText.name);
+                        if (nm != null) nameTxt = nm.GetComponent<Text>();
+                    }
+                }
+
+                if (cBtn != null)
+                {
+                    int capturedIdx = i;
+                    cBtn.onClick = new Button.ButtonClickedEvent();
+                    cBtn.onClick.AddListener(() => OnSelectOwnedAthleteIndex(capturedIdx));
+                    SpikeMetaAudioController.BindButtonSfx(cBtn, MetaUiSfxKind.Tap);
+                }
+
+                SerializedCircularPoolRing clonedRing = default;
+                if (ringTf is RectTransform ringRt)
+                {
+                    SerializedCircularPoolRing tplRing = ownedCards[0].poolRing;
+                    Transform trackTf = tplRing.trackRing != null && tplRing.trackRing.transform != ringRt
+                        ? ringRt.Find(tplRing.trackRing.name)
+                        : ringRt;
+                    Transform fillTf = tplRing.fillRing != null
+                        ? ringRt.Find(tplRing.fillRing.name)
+                        : ringRt.Find("RingFill");
+                    Transform centerTf = tplRing.mainValueText != null
+                        ? ringRt.Find(tplRing.mainValueText.name)
+                        : ringRt.Find("CenterValue");
+                    Transform subTf = tplRing.subLabelText != null
+                        ? ringRt.Find(tplRing.subLabelText.name)
+                        : ringRt.Find("SubLabel");
+                    clonedRing = new SerializedCircularPoolRing
+                    {
+                        root = ringRt,
+                        trackRing = trackTf != null ? trackTf.GetComponent<Image>() : null,
+                        fillRing = fillTf != null ? fillTf.GetComponent<Image>() : null,
+                        mainValueText = centerTf != null ? centerTf.GetComponent<Text>() : null,
+                        subLabelText = subTf != null ? subTf.GetComponent<Text>() : null
+                    };
+                }
+
+                expanded[i] = new RosterDeckCardRefs
+                {
+                    button = cBtn,
+                    background = cBg,
+                    border = borderTf != null ? borderTf.GetComponent<Image>() : null,
+                    poseThumb = thumbTf != null ? thumbTf.GetComponent<Image>() : null,
+                    rarityBadge = rarTf != null
+                        ? new SerializedRarityBadge
+                        {
+                            background = rarTf.GetComponent<Image>(),
+                            border = rarTf.Find("Border") != null ? rarTf.Find("Border").GetComponent<Image>() : null,
+                            label = rarTf.GetComponentInChildren<Text>(true)
+                        }
+                        : default,
+                    poolRing = clonedRing,
+                    positionTagText = posTf != null ? posTf.GetComponent<Text>() : null,
+                    nameText = nameTxt,
+                    ovrText = ovrTf != null ? ovrTf.GetComponent<Text>() : null
+                };
+            }
+
+            ownedCards = expanded;
         }
 
         private static void EnsureCardVisualOverlays(ref RosterDeckCardRefs card)

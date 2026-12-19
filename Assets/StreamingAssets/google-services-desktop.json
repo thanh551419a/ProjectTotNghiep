@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "162479715134",
-    "project_id": "the-spike-99bb9",
-    "storage_bucket": "the-spike-99bb9.firebasestorage.app"
+    "project_number": "719685945246",
+    "project_id": "the-spike-45f47",
+    "storage_bucket": "the-spike-45f47.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:162479715134:android:d22dc52ee66a1aa514b26f",
+        "mobilesdk_app_id": "1:719685945246:android:40bc3e5997f2cb7dc4388f",
         "android_client_info": {
-          "package_name": "com.projecttotnghiep.thespikecross"
+          "package_name": "com.volleyace.sports2d"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDsSkZBVHfv0uL-Exz66mUa6m9qYLA2G6o"
+          "current_key": "AIzaSyCBgLbhW6-mU77ZlZLMpPM4wHIM7r7OZ2E"
         }
       ],
       "services": {

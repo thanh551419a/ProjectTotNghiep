@@ -280,6 +280,7 @@ namespace Spike.Meta
         public string id;
         public string name;
         public string title;
+        public int stakeTier = 0; // 0 = legacy shared rival, >0 = exclusive wager pool (3, 5, 8, 10)
         public int jerseyNumber = 1;
         public string characterClass = "WS";
         public string rarity = "B";
@@ -296,6 +297,10 @@ namespace Spike.Meta
 
         public CharacterSimStats GetScaledStats(int stakeDiamonds, int minStake = 3)
         {
+            if (stakeTier > 0 && statPerStakeDiamond <= 0)
+            {
+                return new CharacterSimStats(attack, defense, speed, jump);
+            }
             int bonusSteps = Mathf.Max(0, stakeDiamonds - minStake);
             int delta = bonusSteps * Mathf.Max(0, statPerStakeDiamond);
             return new CharacterSimStats(attack + delta, defense + delta, speed + delta, jump + delta);

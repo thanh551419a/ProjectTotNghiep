@@ -1121,7 +1121,10 @@ namespace Spike.UI.Meta
                     capTxt.rectTransform.offsetMin = Vector2.zero;
                     capTxt.rectTransform.offsetMax = Vector2.zero;
 
-                    var pctTxt = SpikeMetaVisualFactory.CreateText("Pct", row.transform, $"{rc.gachaWeightPercent:0.0}%", 14, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleRight);
+                    string pctFormatted = rc.gachaWeightPercent < 0.1f
+                        ? $"{rc.gachaWeightPercent:0.###}%"
+                        : $"{rc.gachaWeightPercent:0.0}%";
+                    var pctTxt = SpikeMetaVisualFactory.CreateText("Pct", row.transform, pctFormatted, 14, FontStyle.Bold, SpikeMetaVisualFactory.TextPrimary, TextAnchor.MiddleRight);
                     pctTxt.rectTransform.anchorMin = new Vector2(0.76f, 0f);
                     pctTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
                     pctTxt.rectTransform.offsetMin = Vector2.zero;

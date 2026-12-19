@@ -35,12 +35,12 @@ namespace Spike.UI.Meta
         public float fadeToBlackDuration = 0.16f;
         public float twinFramesPreSpinHoldDuration = 0.14f;
 
-        [Header("PvP Vertical Slot Reel (~2.0s total)")]
-        public float slotAccelDuration = 0.28f;
-        public float slotFastDuration = 0.72f;
-        public float slotDecelDuration = 0.76f;
-        public float slotLandingDuration = 0.10f;
-        public int slotTargetSteps = 18;
+        [Header("PvP Vertical Slot Reel (~4.5s total with PLEASE WAIT)")]
+        public float slotAccelDuration = 0.45f;
+        public float slotFastDuration = 1.95f;
+        public float slotDecelDuration = 1.95f;
+        public float slotLandingDuration = 0.15f;
+        public int slotTargetSteps = 38;
         public float slotCellStepY = 152f;
 
         [Header("Opponent Reveal (~2.0s)")]
@@ -830,10 +830,10 @@ namespace Spike.UI.Meta
                 }
             }
 
-            // 3. Bind Right Rival Frame Header & Mystery Searching State
+            // 3. Bind Right Rival Frame Header & Mystery Searching State ("PLEASE WAIT...")
             if (showMysteryWhileSearching)
             {
-                slotHeaderTitleText.text = SpikeLocalization.Tr("ĐANG TÌM ĐỐI THỦ...", "SEARCHING FOR RIVAL...");
+                slotHeaderTitleText.text = SpikeLocalization.Tr("ĐANG TÌM ĐỐI THỦ  ·  PLEASE WAIT...", "SEARCHING RIVAL  ·  PLEASE WAIT...");
                 slotHeaderTitleText.color = SpikeMetaVisualFactory.GoldBright;
                 SpikeMetaVisualFactory.ApplyHollowCardBorder(rightHousingBorder, SpikeMetaVisualFactory.HairlineGoldSubtle);
 
@@ -841,9 +841,9 @@ namespace Spike.UI.Meta
                 {
                     rivalSearchingPlaceholderRoot.gameObject.SetActive(true);
                     rivalMysteryBadge.Bind(baseData, "?");
-                    rivalMysteryNameText.text = SpikeLocalization.Tr("ĐỐI THỦ BÍ ẨN", "UNKNOWN RIVAL");
+                    rivalMysteryNameText.text = SpikeLocalization.Tr("PLEASE WAIT...", "PLEASE WAIT...");
                     rivalMysteryOvrText.text = "OVR ???";
-                    rivalMysteryMetaText.text = SpikeLocalization.Tr("ĐANG QUAY TÌM ĐỐI THỦ...", "SPINNING RIVAL REEL...");
+                    rivalMysteryMetaText.text = SpikeLocalization.Tr("VUI LÒNG ĐỢI · ĐANG QUAY TÌM ĐỐI THỦ...", "PLEASE WAIT · MATCHING WAGER POOL...");
                     for (int i = 0; i < 4; i++)
                     {
                         if (rivalMysteryStatValueTexts[i] != null)
@@ -911,12 +911,31 @@ namespace Spike.UI.Meta
             float vMax = totalTravelPx / Mathf.Max(0.001f, normalizedArea);
 
             int lastCrossedStep = 0;
+            int lastDotPhase = -1;
             float elapsed = 0f;
 
             while (elapsed < tMove)
             {
                 float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
                 elapsed = Mathf.Min(tMove, elapsed + dt);
+
+                // Animate "PLEASE WAIT." -> "PLEASE WAIT.." -> "PLEASE WAIT..." during spin
+                int dotPhase = Mathf.FloorToInt(elapsed / 0.36f) % 3;
+                if (dotPhase != lastDotPhase)
+                {
+                    lastDotPhase = dotPhase;
+                    string dots = dotPhase == 0 ? "." : (dotPhase == 1 ? ".." : "...");
+                    if (slotHeaderTitleText != null)
+                    {
+                        slotHeaderTitleText.text = SpikeLocalization.Tr(
+                            $"ĐANG TÌM ĐỐI THỦ  ·  PLEASE WAIT{dots}",
+                            $"SEARCHING RIVAL  ·  PLEASE WAIT{dots}");
+                    }
+                    if (rivalMysteryNameText != null)
+                    {
+                        rivalMysteryNameText.text = $"PLEASE WAIT{dots}";
+                    }
+                }
 
                 EvaluateSlotKinematics(elapsed, tAccel, tFast, tDecel, vMax, totalTravelPx, out float dispPx, out float normSpeed);
 
@@ -1106,28 +1125,55 @@ namespace Spike.UI.Meta
 
         private List<ReelAvatarSeed> BuildAvatarSeedPool(BaseDataRoot baseData)
         {
-            var seeds = new List<ReelAvatarSeed>(16);
+            var seeds = new List<ReelAvatarSeed>(32);
+            int targetWagerTier = (lockedContext != null && lockedContext.Mode == MetaMatchMode.PvP)
+                ? lockedContext.PvpWagerDiamonds
+                : 0;
+
             if (baseData != null)
             {
                 if (baseData.pvpRivals != null)
                 {
-                    for (int i = 0; i < baseData.pvpRivals.Count; i++)
+                    // First populate strictly from the locked wager tier's exclusive rival pool
+                    if (targetWagerTier > 0)
                     {
-                        PvpRivalData r = baseData.pvpRivals[i];
-                        if (r == null) continue;
-                        CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i);
-                        Sprite face = ResolveDistinctRivalAvatarSprite(baseData, r.characterClass, i, vp.portraitSprite);
-                        seeds.Add(new ReelAvatarSeed
+                        for (int i = 0; i < baseData.pvpRivals.Count; i++)
                         {
-                            id = r.id,
-                            rarity = r.rarity,
-                            rarityColor = SpikeMetaVisualFactory.ResolveRarityColor(baseData, r.rarity),
-                            portraitSprite = face
-                        });
+                            PvpRivalData r = baseData.pvpRivals[i];
+                            if (r == null || r.stakeTier != targetWagerTier) continue;
+                            CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i);
+                            Sprite face = ResolveDistinctRivalAvatarSprite(baseData, r.characterClass, i, vp.portraitSprite);
+                            seeds.Add(new ReelAvatarSeed
+                            {
+                                id = r.id,
+                                rarity = r.rarity,
+                                rarityColor = SpikeMetaVisualFactory.ResolveRarityColor(baseData, r.rarity),
+                                portraitSprite = face
+                            });
+                        }
+                    }
+
+                    // Fallback only if mock/legacy data has no tier-tagged rivals
+                    if (seeds.Count == 0)
+                    {
+                        for (int i = 0; i < baseData.pvpRivals.Count; i++)
+                        {
+                            PvpRivalData r = baseData.pvpRivals[i];
+                            if (r == null) continue;
+                            CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i);
+                            Sprite face = ResolveDistinctRivalAvatarSprite(baseData, r.characterClass, i, vp.portraitSprite);
+                            seeds.Add(new ReelAvatarSeed
+                            {
+                                id = r.id,
+                                rarity = r.rarity,
+                                rarityColor = SpikeMetaVisualFactory.ResolveRarityColor(baseData, r.rarity),
+                                portraitSprite = face
+                            });
+                        }
                     }
                 }
 
-                if (baseData.characters != null)
+                if (seeds.Count == 0 && baseData.characters != null)
                 {
                     for (int i = 0; i < baseData.characters.Count; i++)
                     {
@@ -1688,6 +1734,12 @@ namespace Spike.UI.Meta
                 }
                 SpikeMetaSession.ClearActiveMatch(resetNativeStats: false, service: svc);
             }
+        }
+
+        public static void ForceClearIfIdle()
+        {
+            if (instance == null || instance.isSequenceRunning) return;
+            instance.TeardownOverlayImmediate();
         }
 
         private void TeardownOverlayImmediate()

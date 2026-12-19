@@ -204,6 +204,7 @@ namespace Spike.UI.Meta
 
             cachedInventory = svc.GetBreakthroughStoneInventory("WS");
             if (cachedInventory.Count == 0) return;
+            EnsureStoneSlotCapacity(cachedInventory.Count);
 
             selectedSlotIndex = Mathf.Clamp(selectedSlotIndex, 0, cachedInventory.Count - 1);
 
@@ -321,6 +322,118 @@ namespace Spike.UI.Meta
 
             RefreshEmptyFilterStateBanner(matchingFilterCount);
             BindSelectedStoneInspector(svc, cachedInventory[selectedSlotIndex]);
+        }
+
+        private void EnsureStoneSlotCapacity(int neededCount)
+        {
+            if (stoneSlots == null || stoneSlots.Length == 0 || neededCount <= stoneSlots.Length) return;
+            if (stoneSlots[0].button == null) return;
+
+            Transform templateCell = stoneSlots[0].button.transform.parent;
+            Transform lanesParent = templateCell != null ? templateCell.parent : null;
+            if (templateCell == null || lanesParent == null) return;
+
+            // Update "ALL (13)" filter chip label to "ALL (14)" if present
+            if (filterChipBgs != null && filterChipBgs.Length > 0 && filterChipBgs[0] != null)
+            {
+                Transform lblTf = filterChipBgs[0].transform.Find("Label");
+                Text lbl = lblTf != null ? lblTf.GetComponent<Text>() : null;
+                if (lbl != null && lbl.text != null && lbl.text.StartsWith("ALL (", StringComparison.Ordinal))
+                {
+                    lbl.text = $"ALL ({neededCount})";
+                }
+            }
+
+            int oldLen = stoneSlots.Length;
+            var expanded = new StoneVaultSlotRefs[neededCount];
+            Array.Copy(stoneSlots, expanded, oldLen);
+
+            for (int i = oldLen; i < neededCount; i++)
+            {
+                GameObject cellClone = Instantiate(templateCell.gameObject, lanesParent, false);
+                cellClone.name = $"StoneCell_{i:00}";
+                Button cBtn = cellClone.GetComponentInChildren<Button>(true);
+                Image cBg = cBtn != null ? cBtn.GetComponent<Image>() : null;
+                Transform bgTf = cBg != null ? cBg.transform : cellClone.transform;
+                Transform borderTf = bgTf.Find("Border");
+                Transform crystalTf = bgTf.Find("CrystalIcon");
+                Transform rarTf = bgTf.Find("Rar");
+                Transform keyTf = bgTf.Find("Key");
+                Transform cntTf = bgTf.Find("Count");
+                Transform craftTf = bgTf.Find("CraftTag");
+
+                if (cBtn != null)
+                {
+                    int capturedIdx = i;
+                    cBtn.onClick = new Button.ButtonClickedEvent();
+                    cBtn.onClick.AddListener(() => OnSelectStoneSlotIndex(capturedIdx));
+                    SpikeMetaAudioController.BindButtonSfx(cBtn, MetaUiSfxKind.Tap);
+                }
+
+                expanded[i] = new StoneVaultSlotRefs
+                {
+                    button = cBtn,
+                    background = cBg,
+                    border = borderTf != null ? borderTf.GetComponent<Image>() : null,
+                    crystalIcon = crystalTf != null ? crystalTf.GetComponent<Image>() : null,
+                    rarityBadge = rarTf != null
+                        ? new SerializedRarityBadge
+                        {
+                            background = rarTf.GetComponent<Image>(),
+                            border = rarTf.Find("Border") != null ? rarTf.Find("Border").GetComponent<Image>() : null,
+                            label = rarTf.GetComponentInChildren<Text>(true)
+                        }
+                        : default,
+                    keyLabel = keyTf != null ? keyTf.GetComponent<Text>() : null,
+                    countLabel = cntTf != null ? cntTf.GetComponent<Text>() : null,
+                    craftableTagObj = craftTf != null ? craftTf.gameObject : null
+                };
+            }
+
+            stoneSlots = expanded;
+
+            // Reflow 14 slots cleanly into 3 lanes: Lane 1 (0..4: SS..A-, 5 across), Lane 2 (5..8: B+..C+, 4 across), Lane 3 (9..13: C..D-, 5 across)
+            if (stoneSlots.Length == 14)
+            {
+                for (int i = 0; i < 14; i++)
+                {
+                    RectTransform cellRt = stoneSlots[i].button != null ? stoneSlots[i].button.transform.parent as RectTransform : null;
+                    if (cellRt == null) continue;
+
+                    float x0;
+                    float x1;
+                    float top;
+                    float bot;
+                    if (i < 5)
+                    {
+                        x0 = i / 5f;
+                        x1 = (i + 1) / 5f;
+                        top = -38f;
+                        bot = -222f;
+                    }
+                    else if (i < 9)
+                    {
+                        int k = i - 5;
+                        x0 = k / 4f;
+                        x1 = (k + 1) / 4f;
+                        top = -270f;
+                        bot = -454f;
+                    }
+                    else
+                    {
+                        int k = i - 9;
+                        x0 = k / 5f;
+                        x1 = (k + 1) / 5f;
+                        top = -502f;
+                        bot = -686f;
+                    }
+
+                    cellRt.anchorMin = new Vector2(x0, 1f);
+                    cellRt.anchorMax = new Vector2(x1, 1f);
+                    cellRt.offsetMin = new Vector2(5f, bot);
+                    cellRt.offsetMax = new Vector2(-5f, top);
+                }
+            }
         }
 
         private void RefreshEmptyFilterStateBanner(int matchingCount)

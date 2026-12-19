@@ -980,6 +980,9 @@ namespace Simulation
             if (activeDedicatedSpikeAction == action) return;
             activeDedicatedSpikeAction = action;
             OnActiveDedicatedSpikeActionChanged?.Invoke(activeDedicatedSpikeAction);
+#if UNITY_5_3_OR_NEWER
+            Network.Tracking.GameTrackingManager.NotifySpikeModeChanged(activeDedicatedSpikeAction.ToString());
+#endif
         }
 
         /// <summary>Starts a dedicated Spike gesture. Fires immediately on PointerDown when airborne; uses hold-drag radial mode switch when grounded.</summary>

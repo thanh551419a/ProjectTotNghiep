@@ -27,6 +27,10 @@ namespace Simulation
         [SerializeField] private Sprite pvpArenaBackgroundSprite;
         [SerializeField] private StageBackgroundEntry[] stageBackgrounds;
 
+        private Sprite initialSceneBackgroundSprite;
+        private bool capturedInitialSceneSprite;
+        private Sprite loadedBuiltInResourceSprite;
+
         public SpriteRenderer TargetBackgroundRenderer
         {
             get => targetBackgroundRenderer;
@@ -90,7 +94,30 @@ namespace Simulation
                 courtLineRenderer.ExternalStageBackgroundRenderer = targetBackgroundRenderer;
             }
 
+            if (targetBackgroundRenderer != null && !capturedInitialSceneSprite)
+            {
+                initialSceneBackgroundSprite = targetBackgroundRenderer.sprite;
+                capturedInitialSceneSprite = true;
+            }
+
             ApplySessionBackground();
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseLoadedBuiltInSpriteIfUnused(null);
+        }
+
+        private void ReleaseLoadedBuiltInSpriteIfUnused(Sprite newActiveSprite)
+        {
+            if (loadedBuiltInResourceSprite != null && !ReferenceEquals(loadedBuiltInResourceSprite, newActiveSprite))
+            {
+                if (targetBackgroundRenderer != null && ReferenceEquals(targetBackgroundRenderer.sprite, loadedBuiltInResourceSprite))
+                {
+                    targetBackgroundRenderer.sprite = newActiveSprite;
+                }
+                loadedBuiltInResourceSprite = null;
+            }
         }
 
         public void ApplySessionBackground()
@@ -113,6 +140,8 @@ namespace Simulation
 
                 if (TryLoadBuiltInStageBackgroundSprite(activeStageId, out Sprite builtInStageSprite, out string resolvedStageKey))
                 {
+                    ReleaseLoadedBuiltInSpriteIfUnused(builtInStageSprite);
+                    loadedBuiltInResourceSprite = builtInStageSprite;
                     LastResolvedStageKey = resolvedStageKey;
                     ApplyBackgroundSprite(builtInStageSprite, Color.white);
                     return;
@@ -150,16 +179,19 @@ namespace Simulation
                 }
             }
 
-            // Preserve whatever Sprite the Owner placed directly on StageBackground in Scene View;
-            // only fall back to defaultBackgroundSprite when the SpriteRenderer slot is empty.
-            Sprite currentOrDefault = targetBackgroundRenderer.sprite != null
-                ? targetBackgroundRenderer.sprite
-                : defaultBackgroundSprite;
+            // Release any previously loaded PvE built-in stage sprite so it never stays stuck in PvP or default matches!
+            ReleaseLoadedBuiltInSpriteIfUnused(null);
 
-            LastResolvedStageKey = targetBackgroundRenderer.sprite != null ? "SceneSprite" : "Default";
-            if (currentOrDefault != null)
+            Sprite fallbackBaseline = defaultBackgroundSprite != null
+                ? defaultBackgroundSprite
+                : (capturedInitialSceneSprite && initialSceneBackgroundSprite != null
+                    ? initialSceneBackgroundSprite
+                    : targetBackgroundRenderer.sprite);
+
+            LastResolvedStageKey = defaultBackgroundSprite != null ? "Default" : "SceneSprite";
+            if (fallbackBaseline != null)
             {
-                ApplyBackgroundSprite(currentOrDefault, NormalizeTint(targetBackgroundRenderer.color));
+                ApplyBackgroundSprite(fallbackBaseline, NormalizeTint(targetBackgroundRenderer.color));
             }
         }
 

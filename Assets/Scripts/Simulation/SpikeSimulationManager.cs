@@ -725,8 +725,13 @@ namespace Simulation
         public void SetPaused(bool paused)
         {
             if (state != RunState.Running) return;
+            bool changed = isPaused != paused;
             isPaused = paused;
             SyncUnityTimeScaleWithPauseState();
+            if (changed)
+            {
+                Network.Tracking.GameTrackingManager.NotifyMatchPauseChanged(paused, "menu");
+            }
         }
 
         public void EnterCustomHudEditMode()
@@ -853,6 +858,7 @@ namespace Simulation
 
         public void RestartActiveMetaMatchInPlace()
         {
+            Spike.UI.Meta.SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: true);
             ClearPendingMatchEndSettleState();
             isPaused = false;
             isMetaResultActive = false;
@@ -3286,7 +3292,7 @@ namespace Simulation
             GUI.DrawTexture(new Rect(card.x, card.yMax - Mathf.Max(2f, 3f * k), cardW, Mathf.Max(2f, 3f * k)), accentTex);
 
             GUI.Label(new Rect(card.x, card.y + 18f * k, cardW, 36f * k),
-                "THE SPIKE CROSS  <color=#FFB547>REMASTERED</color>", lobbyTitleStyle);
+                "VOLLEY ACE  <color=#FFB547>2D</color>", lobbyTitleStyle);
             GUI.Label(new Rect(card.x, card.y + 52f * k, cardW, 22f * k),
                 "<color=#7FD3FF>CHAMPIONSHIP STADIUM MATCH</color>  •  3 vs 3 EXHIBITION", smallStyle);
 

@@ -19,6 +19,7 @@ namespace Spike.Meta
         public float sfxVolume = 0.85f;
         public bool useTouchControls = true;
         public bool enableSpikeAssist = true;
+        public bool enableHaptics = true;
         public string languageCode = SpikeSettingsService.LangEn;
 
         public float EffectiveBgmVolume => bgmMuted ? 0f : Mathf.Clamp01(bgmVolume);
@@ -35,6 +36,7 @@ namespace Spike.Meta
                 sfxVolume = sfxVolume,
                 useTouchControls = useTouchControls,
                 enableSpikeAssist = enableSpikeAssist,
+                enableHaptics = enableHaptics,
                 languageCode = languageCode
             };
         }

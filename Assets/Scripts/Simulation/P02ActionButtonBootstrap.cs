@@ -47,6 +47,7 @@ namespace Simulation
         public const float ServeUnavailableAlpha = 0.42f;
         private static readonly Sprite[] DiscSprites = new Sprite[6];
         private static Sprite cachedVolleySlideSprite;
+        private static readonly Sprite[] cachedVolleySpikeTierSprites = new Sprite[3];
         private static readonly Color32 DiscInnerFill = new Color32(24, 28, 35, 236);
         private static readonly Color32 DiscOuterFill = new Color32(12, 14, 18, 244);
         private static readonly Color32 SpikeInnerFill = new Color32(46, 34, 14, 244);
@@ -423,9 +424,29 @@ namespace Simulation
         {
             switch (action)
             {
-                case SpikeAction.SpikeLight: return "SPIKE L";
-                case SpikeAction.SpikeStrong: return "SPIKE S";
-                default: return "SPIKE M";
+                case SpikeAction.SpikeLight: return "Light";
+                case SpikeAction.SpikeStrong: return "Strong";
+                default: return "Medium";
+            }
+        }
+
+        internal static Sprite GetSpikeActionIconSprite(SpikeAction action)
+        {
+            switch (action)
+            {
+                case SpikeAction.SpikeLight: return CreateVolleySpikeTierSprite(1);
+                case SpikeAction.SpikeStrong: return CreateVolleySpikeTierSprite(3);
+                default: return CreateVolleySpikeTierSprite(2);
+            }
+        }
+
+        internal static Color32 GetSpikeActionIconTint(SpikeAction action)
+        {
+            switch (action)
+            {
+                case SpikeAction.SpikeLight: return new Color32(124, 232, 223, 255);  // Soft Mint-Teal #7CE8DF
+                case SpikeAction.SpikeStrong: return new Color32(255, 104, 74, 255);  // Fiery Crimson-Orange #FF684A
+                default: return new Color32(252, 206, 108, 255);                      // Balanced Amber-Gold #FCCE6C
             }
         }
 
@@ -437,11 +458,17 @@ namespace Simulation
                 return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleySet);
             if (id == SpikeInputAdapter.UiSlide)
                 return CreateVolleySlideSprite();
+            if (id == SpikeInputAdapter.UiSpikeLight)
+                return CreateVolleySpikeTierSprite(1);
+            if (id == SpikeInputAdapter.UiSpikeMedium || id == SpikeInputAdapter.UiDedicatedSpike)
+                return CreateVolleySpikeTierSprite(2);
+            if (id == SpikeInputAdapter.UiSpikeStrong)
+                return CreateVolleySpikeTierSprite(3);
             if (id == SpikeInputAdapter.UiJump)
                 return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(primaryIsSpike
                     ? Spike.UI.Meta.MetaIconKind.VolleySpike
                     : Spike.UI.Meta.MetaIconKind.VolleyJump);
-            return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(Spike.UI.Meta.MetaIconKind.VolleySpike);
+            return CreateVolleySpikeTierSprite(2);
         }
 
         internal static Color32 GetActionIconTint(int id, bool primaryIsSpike = false)
@@ -449,6 +476,10 @@ namespace Simulation
             if (id == SpikeInputAdapter.UiBump) return new Color32(130, 232, 178, 255);
             if (id == SpikeInputAdapter.UiServe) return new Color32(142, 212, 250, 255);
             if (id == SpikeInputAdapter.UiSlide) return new Color32(255, 164, 138, 255);
+            if (id == SpikeInputAdapter.UiSpikeLight) return GetSpikeActionIconTint(SpikeAction.SpikeLight);
+            if (id == SpikeInputAdapter.UiSpikeMedium || id == SpikeInputAdapter.UiDedicatedSpike)
+                return GetSpikeActionIconTint(SpikeAction.SpikeMedium);
+            if (id == SpikeInputAdapter.UiSpikeStrong) return GetSpikeActionIconTint(SpikeAction.SpikeStrong);
             if (id == SpikeInputAdapter.UiJump)
                 return primaryIsSpike ? new Color32(252, 206, 108, 255) : new Color32(236, 240, 246, 255);
             return new Color32(252, 206, 108, 255);
@@ -564,6 +595,157 @@ namespace Simulation
             return cachedVolleySlideSprite;
         }
 
+        /// <summary>
+        /// Generates 3 distinct volleyball spike strength icons:
+        /// - Tier 1 (Light): Volleyball with gentle upward lob arc & 1 soft chevron.
+        /// - Tier 2 (Medium): Volleyball with balanced forward drive streak & 2 chevrons.
+        /// - Tier 3 (Strong): Volleyball with steep downward smash streaks, 3 chevrons & impact starburst.
+        /// </summary>
+        internal static Sprite CreateVolleySpikeTierSprite(int tier, int resolution = 128)
+        {
+            int idx = Mathf.Clamp(tier - 1, 0, 2);
+            if (cachedVolleySpikeTierSprites[idx] != null) return cachedVolleySpikeTierSprites[idx];
+
+            var tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
+            {
+                name = $"VolleySpikeTierIcon_{idx + 1}",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[resolution * resolution];
+            float scale = resolution / 128f;
+            float aa = 0.95f * scale;
+
+            static float DistSeg(Vector2 p, Vector2 a, Vector2 b)
+            {
+                Vector2 ab = b - a;
+                float lenSq = ab.sqrMagnitude;
+                if (lenSq <= 1e-6f) return Vector2.Distance(p, a);
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+                return Vector2.Distance(p, a + ab * t);
+            }
+
+            static float ChevronDist(Vector2 p, Vector2 tip, Vector2 dir, float armLen, float spreadDeg)
+            {
+                Vector2 back = -dir.normalized;
+                float rad = spreadDeg * Mathf.Deg2Rad;
+                float c = Mathf.Cos(rad);
+                float s = Mathf.Sin(rad);
+                Vector2 arm1 = tip + new Vector2(back.x * c - back.y * s, back.x * s + back.y * c) * armLen;
+                Vector2 arm2 = tip + new Vector2(back.x * c + back.y * s, -back.x * s + back.y * c) * armLen;
+                return Mathf.Min(DistSeg(p, tip, arm1), DistSeg(p, tip, arm2));
+            }
+
+            Vector2 ballCenter = idx == 0
+                ? new Vector2(36f, 48f) * scale
+                : (idx == 1 ? new Vector2(36f, 76f) * scale : new Vector2(34f, 92f) * scale);
+            float ballRadius = 18.5f * scale;
+            Vector2 seam1 = ballCenter + new Vector2(8f, 5f) * scale;
+            Vector2 seam2 = ballCenter + new Vector2(-7f, -6f) * scale;
+            float seamR = 17.5f * scale;
+            float seamW = 1.45f * scale;
+
+            Vector2 dir = idx == 0
+                ? new Vector2(0.86f, 0.51f).normalized     // Light: upward lob
+                : (idx == 1
+                    ? new Vector2(0.92f, -0.39f).normalized // Medium: balanced forward drive
+                    : new Vector2(0.76f, -0.65f).normalized); // Strong: steep downward smash
+
+            float strokeR = (idx == 2 ? 3.5f : 3.0f) * scale;
+            float chevArm = (idx == 0 ? 15f : (idx == 1 ? 16.5f : 18f)) * scale;
+
+            for (int y = 0; y < resolution; y++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+
+                    // Volleyball silhouette with dual curved seams
+                    float dBall = ballRadius - Vector2.Distance(p, ballCenter);
+                    float ballAlpha = Mathf.Clamp01((dBall + aa) / (2f * aa));
+                    if (ballAlpha > 0f)
+                    {
+                        float s1 = Mathf.Abs(Vector2.Distance(p, seam1) - seamR) - seamW;
+                        float s2 = Mathf.Abs(Vector2.Distance(p, seam2) - seamR) - seamW;
+                        float seamKeep = Mathf.Clamp01((Mathf.Min(s1, s2) + aa * 0.7f) / (1.4f * aa));
+                        ballAlpha *= Mathf.Lerp(0.16f, 1f, seamKeep);
+                    }
+
+                    float accentAlpha = 0f;
+                    if (idx == 0)
+                    {
+                        // Light (1 soft lob arc + 1 chevron tip)
+                        Vector2 arcCenter = new Vector2(74f, 16f) * scale;
+                        float arcRadius = 56f * scale;
+                        float dArcRing = 2.6f * scale - Mathf.Abs(Vector2.Distance(p, arcCenter) - arcRadius);
+                        if (p.x >= 46f * scale && p.x <= 104f * scale && p.y >= 52f * scale)
+                        {
+                            accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dArcRing + aa) / (2f * aa)) * 0.88f);
+                        }
+                        Vector2 tip1 = new Vector2(104f, 68f) * scale;
+                        float dChev = strokeR - ChevronDist(p, tip1, new Vector2(0.88f, -0.46f).normalized, chevArm, 38f);
+                        accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dChev + aa) / (2f * aa)));
+                    }
+                    else if (idx == 1)
+                    {
+                        // Medium (forward drive speed beam + 2 chevrons)
+                        Vector2 beamA = ballCenter + dir * (21f * scale);
+                        Vector2 beamB = ballCenter + dir * (58f * scale);
+                        float dBeam = (2.4f * scale) - DistSeg(p, beamA, beamB);
+                        accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dBeam + aa) / (2f * aa)) * 0.82f);
+
+                        for (int c = 0; c < 2; c++)
+                        {
+                            Vector2 tip = ballCenter + dir * ((52f + c * 20f) * scale);
+                            float dChev = strokeR - ChevronDist(p, tip, dir, chevArm, 36f);
+                            accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dChev + aa) / (2f * aa)));
+                        }
+                    }
+                    else
+                    {
+                        // Strong (blazing dual speed beams + 3 power chevrons + impact spark)
+                        Vector2 perp = new Vector2(-dir.y, dir.x);
+                        Vector2 b1A = ballCenter + perp * (6f * scale) + dir * (20f * scale);
+                        Vector2 b1B = ballCenter + perp * (6f * scale) + dir * (66f * scale);
+                        Vector2 b2A = ballCenter - perp * (6f * scale) + dir * (20f * scale);
+                        Vector2 b2B = ballCenter - perp * (6f * scale) + dir * (66f * scale);
+                        float dBeams = (2.3f * scale) - Mathf.Min(DistSeg(p, b1A, b1B), DistSeg(p, b2A, b2B));
+                        accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dBeams + aa) / (2f * aa)) * 0.84f);
+
+                        for (int c = 0; c < 3; c++)
+                        {
+                            Vector2 tip = ballCenter + dir * ((42f + c * 18f) * scale);
+                            float dChev = strokeR - ChevronDist(p, tip, dir, chevArm, 34f);
+                            accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dChev + aa) / (2f * aa)));
+                        }
+
+                        // Impact star cross near bottom-right strike point
+                        Vector2 starC = new Vector2(104f, 26f) * scale;
+                        float dStar = (2.2f * scale) - Mathf.Min(
+                            DistSeg(p, starC + new Vector2(-10f, 0f) * scale, starC + new Vector2(10f, 0f) * scale),
+                            DistSeg(p, starC + new Vector2(0f, -10f) * scale, starC + new Vector2(0f, 10f) * scale));
+                        accentAlpha = Mathf.Max(accentAlpha, Mathf.Clamp01((dStar + aa) / (2f * aa)) * 0.92f);
+                    }
+
+                    float alpha = Mathf.Max(ballAlpha, accentAlpha);
+                    pixels[y * resolution + x] = alpha <= 0.004f
+                        ? new Color32(0, 0, 0, 0)
+                        : new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            Sprite created = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, resolution, resolution),
+                new Vector2(0.5f, 0.5f),
+                resolution);
+            created.name = tex.name;
+            cachedVolleySpikeTierSprites[idx] = created;
+            return created;
+        }
+
         internal static Text FindMainLabel(UIButtonInputTest button)
         {
             if (button == null) return null;
@@ -653,10 +835,10 @@ namespace Simulation
             if (id == SpikeInputAdapter.UiBump) label.text = "BUMP";
             else if (id == SpikeInputAdapter.UiServe) label.text = ServeButtonLabel;
             else if (id == SpikeInputAdapter.UiJump) label.text = "JUMP";
-            else if (id == SpikeInputAdapter.UiSpikeLight) label.text = "LIGHT";
-            else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "MED";
-            else if (id == SpikeInputAdapter.UiSpikeStrong) label.text = "STRONG";
-            else if (id == SpikeInputAdapter.UiDedicatedSpike) label.text = "SPIKE M";
+            else if (id == SpikeInputAdapter.UiSpikeLight) label.text = "Light";
+            else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "Medium";
+            else if (id == SpikeInputAdapter.UiSpikeStrong) label.text = "Strong";
+            else if (id == SpikeInputAdapter.UiDedicatedSpike) label.text = "Medium";
             else if (id == SpikeInputAdapter.UiSlide) label.text = "SLIDE";
         }
 
@@ -1158,9 +1340,13 @@ namespace Simulation
             lastDedicatedSpikeAvailable = spikeAvailable;
 
             float alpha = spikeAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+            SpikeAction displayedAction = adapter != null
+                ? (adapter.HoveredSpikeOption ?? adapter.ActiveDedicatedSpikeAction)
+                : SpikeAction.SpikeMedium;
             if (dedicatedSpikeIconImage != null)
             {
-                Color iconCol = P02ActionButtonBootstrap.GetActionIconTint(SpikeInputAdapter.UiDedicatedSpike, false);
+                dedicatedSpikeIconImage.sprite = P02ActionButtonBootstrap.GetSpikeActionIconSprite(displayedAction);
+                Color iconCol = P02ActionButtonBootstrap.GetSpikeActionIconTint(displayedAction);
                 iconCol.a *= alpha;
                 dedicatedSpikeIconImage.color = iconCol;
             }
@@ -1189,11 +1375,21 @@ namespace Simulation
 
         private void UpdateDedicatedSpikeLabel()
         {
-            if (dedicatedSpikeLabel == null) return;
             SpikeAction displayedAction = adapter != null
                 ? (adapter.HoveredSpikeOption ?? adapter.ActiveDedicatedSpikeAction)
                 : SpikeAction.SpikeMedium;
-            dedicatedSpikeLabel.text = P02ActionButtonBootstrap.GetSpikeActionDisplayName(displayedAction);
+            if (dedicatedSpikeLabel != null)
+            {
+                dedicatedSpikeLabel.text = P02ActionButtonBootstrap.GetSpikeActionDisplayName(displayedAction);
+            }
+            if (dedicatedSpikeIconImage != null)
+            {
+                dedicatedSpikeIconImage.sprite = P02ActionButtonBootstrap.GetSpikeActionIconSprite(displayedAction);
+                float alpha = lastDedicatedSpikeAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+                Color iconCol = P02ActionButtonBootstrap.GetSpikeActionIconTint(displayedAction);
+                iconCol.a *= alpha;
+                dedicatedSpikeIconImage.color = iconCol;
+            }
         }
 
         private void RefreshCooldownAndHoverVisuals()

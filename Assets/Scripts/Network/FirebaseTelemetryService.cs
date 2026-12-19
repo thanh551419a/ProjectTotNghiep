@@ -61,7 +61,8 @@ namespace Network
             Instance = null;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        // Disabled in V2 Telemetry Architecture: replaced by Network.Tracking.GameTrackingManager
+        // (Env-driven FirebaseEnvAnalyticsService auto-events + Company TrackingLogSDK 1.4.1 + VPS Sink).
         private static void AutoBootstrapAfterSceneLoad()
         {
             if (Instance != null) return;

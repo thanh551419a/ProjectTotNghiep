@@ -836,6 +836,10 @@ namespace Simulation
                 HideAllPhaseIntroPanels();
             }
 
+            Network.Tracking.GameTrackingManager.NotifyTutorialSkip(
+                $"stage_tut_0{CurrentStageIndex + 1}",
+                $"T{CurrentStageIndex + 1}_{CurrentPhaseIndex + 1}",
+                CurrentPhaseIndex + 1);
             AdvanceToNextPhaseOrComplete();
         }
 
@@ -875,12 +879,23 @@ namespace Simulation
                 return;
             }
 
-            int allowedMask = ComputeAllowedButtonMaskForHighlight(activeHighlightControlId);
+            int allowedMask = ComputeAllowedButtonMaskForHighlight(activeHighlightControlId, CurrentStageIndex);
             ApplyTutorialAllowedMaskToControllers(allowedMask);
         }
 
-        private static int ComputeAllowedButtonMaskForHighlight(int highlightControlId)
+        private static int ComputeAllowedButtonMaskForHighlight(int highlightControlId, int stageIndex = -1)
         {
+            // Tutorial Stage 3 (Màn 3: Jump & Spike, stageIndex == 2):
+            // Never lock Jump or Spike buttons so the player can seamlessly Jump + Spike (and switch Light/Medium/Strong)!
+            if (stageIndex == 2)
+            {
+                return (1 << SpikeInputAdapter.UiJump) |
+                       (1 << SpikeInputAdapter.UiDedicatedSpike) |
+                       (1 << SpikeInputAdapter.UiSpikeLight) |
+                       (1 << SpikeInputAdapter.UiSpikeMedium) |
+                       (1 << SpikeInputAdapter.UiSpikeStrong);
+            }
+
             switch (highlightControlId)
             {
                 case SpikeInputAdapter.UiBump:
@@ -2337,6 +2352,13 @@ namespace Simulation
         {
             HideMicroToastImmediate();
             SetLegacyFeedback(string.Empty, CyanFeedbackColor);
+            int phaseTotal = CurrentStageIndex == 2 ? 2 : 3;
+            Network.Tracking.GameTrackingManager.NotifyTutorialStep(
+                $"T{CurrentStageIndex + 1}_{CurrentPhaseIndex + 1}",
+                CurrentPhaseIndex + 1,
+                phaseTotal,
+                "pass",
+                0);
 
             if (CurrentStageIndex == 0)
             {
