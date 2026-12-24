@@ -1047,9 +1047,9 @@ Kiến trúc lưu trữ trên `Hình 4.1` dựa trên ba quyết định thiết
 Các phép tích hợp vị trí tính theo đơn vị mô phỏng trên mỗi bước $\Delta t$, còn thời gian hồi chiêu giảm đúng $\Delta t \times 1000\text{ ms}$. Chu trình `16` bước thực thi trong mỗi nhịp mô phỏng được mô tả trên `Hình 4.2` và chuẩn hóa bằng mã giả tại `Thuật toán 4.1`.
 
 ![](assets/image16.png)
-*Hình 4.2. Biểu đồ hoạt động chu trình một nhịp mô phỏng (FIXED_DT = 1/60 s) và thứ tự thực thi 16 bước hệ thống ECS.*
+*Hình 4.2. Biểu đồ hoạt động chu trình một nhịp mô phỏng (FIXED_DT = 1/60 s) phân tách 3 khối Data-Driven trên 16 bước hệ thống ECS.*
 
-Thiết kế bốn pha trên `Hình 4.2` giải quyết đồng thời hai bài toán của mô phỏng trò chơi hành động. Thứ nhất, với **cổng `Slow-Motion` toàn thế giới** (`167 ms`, hệ số chia nhịp $D_{\text{slow}} = 10$ khi cú `Spike` trên không chạm bóng hợp lệ), thay vì thu nhỏ $\Delta t$ làm lệch bước tích phân parabol, cổng kiểm soát chỉ thực thi `1` nhịp vật lý chuẩn trên mỗi `10` nhịp đồng hồ. Hệ thống vẫn chốt thao tác nhấn mới của người chơi trong `9` nhịp đóng băng, xóa bộ đếm ngay khi bóng chạm sàn và tắt cổng này qua `Sim_SetSlowMotionEnabled(0)` ở chế độ `Headless` để khớp `1-1` nhịp vật lý. Thứ hai, về **phản xạ va chạm trước bước cam kết tọa độ**, hệ thống phản xạ lưới luôn chạy trước bước dịch chuyển bóng nhằm bảo đảm chỉ duy nhất Pha D thay đổi `PositionComponent`.
+Trên `Hình 4.2`, sau hai cổng thoát sớm đầu vòng lặp (`Bước 0` kiểm tra điểm kết thúc trận và `Bước 0b` kiểm soát `Slow-Motion`), toàn bộ `16` bước hệ thống chạy tuyến tính không rẽ nhánh ở tầng điều phối và được bao bọc thành **ba khối xử lý hướng dữ liệu (*Data-Driven*)** tách biệt: (1) **Khối Tiếp nhận & Sinh `Intent` (`Bước 1–4`)** đối chiếu thao tác thô với cấu hình `JSON`, chỉ số `CharacterStatStorage`, `Cooldown` và ngưỡng nhảy `80%` để chốt `CharacterIntent` cuối vào `IntentStorage` mà chưa chạm tới tọa độ thực thể; (2) **Khối Tổng hợp & Xử lý `Intent` (`Bước 5–10`)** tiêu thụ `CharacterIntent` cùng bảng cấu hình vật lý để trừ `Cooldown`, khởi tạo xung nhảy, giải bộ hệ số parabol $(a, b, c, \text{speed})$, phản xạ mặt lưới trước khi dịch bóng và sinh nốt `VelocityIntent`; và (3) **Khối Cập nhật dữ liệu & Luật (`Bước 11–16`)** thực hiện cam kết một điểm ghi (*Single-Commit*) tọa độ cầu thủ và tọa độ bóng vào `ComponentStorage`, đánh giá luật chấm điểm trên tọa độ đã chốt rồi xuất `Snapshot`. Với **cổng `Slow-Motion` toàn thế giới** (`167 ms`, hệ số chia nhịp $D_{\text{slow}} = 10$ khi cú `Spike` trên không chạm bóng hợp lệ), cổng chỉ thực thi `1` nhịp vật lý chuẩn trên mỗi `10` nhịp đồng hồ (vẫn chốt thao tác nhấn mới trong `9` nhịp đóng băng, xóa ngay khi bóng chạm sàn và tắt qua `Sim_SetSlowMotionEnabled(0)` ở chế độ `Headless`).
 
 [[ALGO_START:Thuật toán 4.1: Chu trình một nhịp mô phỏng tất định (UpdateTick với FIXED_DT = 1/60 s)]]
 Đầu vào / Đầu ra: Trạng thái bền vững S_t, phím bấm u_t (dt = FIXED_DT = 1/60 s) -> S_{t+1} và Snapshot
@@ -1059,14 +1059,14 @@ Thiết kế bốn pha trên `Hình 4.2` giải quyết đồng thời hai bài 
 3.  if S_t.enableSlowMo and S_t.slowMoRemaining > 0 then
 4.      S_t.slowMoRemaining <- S_t.slowMoRemaining - 1
 5.      if (S_t.slowMoRemaining mod D_slow) != 0 then return ExportSnapshot(S_t)
-6.  IntentStorage.Clear(); FramePreparationSystem(S_t)      // Pha B: Chuẩn bị pha & thu thập ý định
+6.  IntentStorage.Clear(); FramePreparationSystem(S_t)      // Khối 1 (Bước 1-4): Tiếp nhận & sinh Intent cuối
 7.  PlayerInputSystem(u_t, S_t) -> IntentStorage.characterIntent[PLAYER]
 8.  AIInputSystem(S_t)          -> IntentStorage.characterIntent[OPPONENT]
-9.  UpdateActionCooldownAndStaminaRecovery(S_t, dt)
-10. JumpStartSystem(IntentStorage, S_t); RebuildSpatialCache(S_t)   // Pha C: Động học & quỹ đạo
-11. UpdateTrajectoryFromIntent(IntentStorage, S_t)          // Kiểm định chạm bóng, sinh (a, b, c, v_x)
+9.  UpdateActionCooldownAndStaminaRecovery(S_t, dt)         // Khối 2 (Bước 5-10): Tổng hợp & xử lý Intent
+10. JumpStartSystem(IntentStorage, S_t); RebuildSpatialCache(S_t)
+11. UpdateTrajectoryFromIntent(IntentStorage, S_t)          // Kiểm định chạm bóng, giải (a, b, c, v_x)
 12. UpdateTrajectoryByCollision(S_t); VelocityIntentSystem(S_t)
-13. ApplyCharacterKinematics(IntentStorage, S_t, dt)        // Pha D: Cam kết tọa độ & xét luật đấu
+13. ApplyCharacterKinematics(IntentStorage, S_t, dt)        // Khối 3 (Bước 11-16): Cập nhật dữ liệu & xét luật
 14. ApplyBallTrajectoryAndSweptNetClamp(S_t)
 15. GameRuleEvaluationSystem(S_t); S_t.frameNumber <- S_t.frameNumber + 1
 16. return ExportSnapshot(S_t)

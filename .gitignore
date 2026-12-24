@@ -2,6 +2,7 @@
 # 1. Folders already tracked in their own dedicated Git repos
 # ==========================================================
 core-os-lib/
+axmol-client/
 presentation layer/TheSpike/My project/
 presentation layer/TheSpike/Sdk/
 AI/
