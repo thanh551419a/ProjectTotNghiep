@@ -71,7 +71,7 @@ namespace Spike.UI.Meta
             var brandSub = SpikeMetaVisualFactory.CreateText(
                 "GameBrand",
                 safe,
-                "THE SPIKE CROSS   <color=#F0B64C>•</color>   1V1 CHAMPIONSHIP CIRCUIT",
+                "VOLLEY ACE 2D   <color=#F0B64C>•</color>   1V1 CHAMPIONSHIP CIRCUIT",
                 13,
                 FontStyle.Bold,
                 new Color(0.86f, 0.88f, 0.92f, 0.68f),

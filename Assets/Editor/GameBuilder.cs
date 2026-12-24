@@ -135,10 +135,10 @@ namespace EditorTests
             Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
 
         public static string ReleaseApkPath =>
-            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "VolleyAce2D-v1.0-arm64.apk"));
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "VolleyAce2D-v1.0.1-vc2-arm64.apk"));
 
         public static string ReleaseAabPath =>
-            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "VolleyAce2D-v1.0.0-vc1.aab"));
+            Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Android", "VolleyAce2D-v1.0.1-vc2.aab"));
 
         public static string ReleaseKeystorePath =>
             Path.GetFullPath(Path.Combine(WorkspaceRootPath, "Release", "Keystore", "volley_ace_upload.keystore"));
@@ -359,8 +359,8 @@ namespace EditorTests
             TelemetryEnvBuildSync.SyncAllFromEnv(logSummary: true);
             SyncGraduationBrandingSettings();
 
-            PlayerSettings.bundleVersion = "1.0.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = "1.0.1";
+            PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
@@ -401,7 +401,10 @@ namespace EditorTests
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
 
-            TelemetryEnvBuildSync.StashLocalVpsSecretOutOfStreamingAssets();
+            if (!TelemetryEnvBuildSync.ShouldIncludeLocalVpsSecretInBundle())
+            {
+                TelemetryEnvBuildSync.StashLocalVpsSecretOutOfStreamingAssets();
+            }
             BuildReport report;
             try
             {
@@ -491,8 +494,8 @@ namespace EditorTests
             TelemetryEnvBuildSync.SyncAllFromEnv(logSummary: true);
             SyncGraduationBrandingSettings();
 
-            PlayerSettings.bundleVersion = "1.0.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = "1.0.1";
+            PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
@@ -560,7 +563,10 @@ namespace EditorTests
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
 
-            TelemetryEnvBuildSync.StashLocalVpsSecretOutOfStreamingAssets();
+            if (!TelemetryEnvBuildSync.ShouldIncludeLocalVpsSecretInBundle())
+            {
+                TelemetryEnvBuildSync.StashLocalVpsSecretOutOfStreamingAssets();
+            }
             BuildReport report;
             try
             {

@@ -58,10 +58,33 @@ namespace EditorTests
         {
             SyncAllFromEnv(logSummary: true);
 
-            // Prevent private local VPS API key from leaking into Android App Bundle (.aab)
+            // Only stash private local VPS API key out of .aab when VPS_LOG_ENABLED is false
             if (report != null && report.summary.platform == BuildTarget.Android && EditorUserBuildSettings.buildAppBundle)
             {
-                StashLocalVpsSecretOutOfStreamingAssets();
+                if (!ShouldIncludeLocalVpsSecretInBundle())
+                {
+                    StashLocalVpsSecretOutOfStreamingAssets();
+                }
+            }
+        }
+
+        public static bool ShouldIncludeLocalVpsSecretInBundle()
+        {
+            try
+            {
+                string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                string workspaceRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+                string streamingEnvPath = Path.Combine(projectRoot, StreamingEnvRelPath);
+                string rootEnvPath = Path.Combine(workspaceRoot, TelemetryEnvConfig.EnvFileName);
+                string sourcePath = File.Exists(streamingEnvPath) ? streamingEnvPath : rootEnvPath;
+                if (!File.Exists(sourcePath)) return false;
+                Dictionary<string, string> dict = TelemetryEnvConfig.ParseEnvFile(sourcePath);
+                TelemetryEnvConfig env = TelemetryEnvConfig.FromDictionary(dict);
+                return env.VpsLogEnabled;
+            }
+            catch
+            {
+                return false;
             }
         }
 

@@ -20,7 +20,7 @@ MonoBehaviour:
   RequestTimeoutSeconds: 10
   GameId: volley_ace_2d
   GameVersion: 
-  BuildId: 1.0.0
+  BuildId: 1.0.1
   Type: 0
   PlatformOverride: 
   BrowserOverride: 

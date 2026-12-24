@@ -25,7 +25,7 @@ namespace Spike.UI.Meta
     public sealed class SpikeSceneRouter : MonoBehaviour
     {
         public static string ExitGameDialogTitle => SpikeLocalization.Tr("THOÁT TRÒ CHƠI?", "EXIT GAME?");
-        public static string ExitGameDialogBody => SpikeLocalization.Tr("Bạn có chắc muốn thoát The Spike Cross?", "Are you sure you want to quit The Spike Cross?");
+        public static string ExitGameDialogBody => SpikeLocalization.Tr("Bạn có chắc muốn thoát Volley Ace 2D?", "Are you sure you want to quit Volley Ace 2D?");
         public static string ExitGameConfirmLabel => SpikeLocalization.Tr("THOÁT", "EXIT");
 
         public static string PeekPreviousSceneName()
