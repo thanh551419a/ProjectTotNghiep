@@ -249,15 +249,16 @@ namespace Simulation
             var postLr = LineGeometry.Line(root, "Post", mat, new Color(0.28f, 0.32f, 0.38f, 1f), postW * 1.15f, SortNet, false, new Vector3(0f, 0f, 0f), new Vector3(0f, top, 0f));
             if (postLr != null) postLr.useWorldSpace = false;
 
-            // Prominent Royal Blue Front Net Post (from Near Sideline -d up to lower net tape, matching The Spike Cross)
-            Color frontPostBlue = new Color(0.145f, 0.39f, 0.92f, 1f);
-            Color frontPostHighlight = new Color(0.26f, 0.52f, 0.98f, 1f);
-            LineGeometry.Quad(root, "FrontBluePost", mat, frontPostBlue,
+            // Sleek championship deep-navy padded front stanchion with gold collar band
+            Color frontPostNavy = new Color(0.08f, 0.14f, 0.28f, 1f);
+            Color frontPostHighlight = new Color(0.18f, 0.28f, 0.50f, 1f);
+            Color frontPostGoldTrim = new Color(0.96f, 0.70f, 0.21f, 1f);
+            LineGeometry.Quad(root, "FrontBluePost", mat, frontPostNavy,
                 Rect.MinMaxRect(-bluePostHalfW, nearY, bluePostHalfW, bluePostTop), SortNet + 4);
             LineGeometry.Quad(root, "FrontBluePostHighlight", mat, frontPostHighlight,
                 Rect.MinMaxRect(-bluePostHalfW * 0.65f, nearY, -bluePostHalfW * 0.15f, bluePostTop), SortNet + 5);
-            LineGeometry.Quad(root, "FrontBluePostCap", mat, tapeColor,
-                Rect.MinMaxRect(-bluePostHalfW, bluePostTop - 0.06f, bluePostHalfW, bluePostTop + 0.04f), SortNet + 5);
+            LineGeometry.Quad(root, "FrontBluePostCap", mat, frontPostGoldTrim,
+                Rect.MinMaxRect(-bluePostHalfW - 0.015f, bluePostTop - 0.08f, bluePostHalfW + 0.015f, bluePostTop + 0.04f), SortNet + 5);
 
             // Base plate on the floor
             var baseLr = LineGeometry.Line(root, "Base", mat, postColor, 0.06f, SortNet, false, new Vector3(-0.18f, 0.03f, 0f), new Vector3(0.18f, 0.03f, 0f));

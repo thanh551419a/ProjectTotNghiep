@@ -668,6 +668,43 @@ namespace Spike.UI.Meta
             return mapped;
         }
 
+        private void EnsureBossSymbolicRingLabels()
+        {
+            if (oppSymbolicPoolRing.root == null) return;
+            if (oppSymbolicPoolRing.mainValueText == null)
+            {
+                Transform ex = oppSymbolicPoolRing.root.Find("BossRankLabel");
+                Text t = ex != null
+                    ? ex.GetComponent<Text>()
+                    : SpikeMetaVisualFactory.CreateText("BossRankLabel", oppSymbolicPoolRing.root, "S", 24, FontStyle.Bold, SpikeMetaVisualFactory.GoldBright, TextAnchor.MiddleCenter, exactSize: true);
+                t.rectTransform.anchorMin = new Vector2(0.08f, 0.34f);
+                t.rectTransform.anchorMax = new Vector2(0.92f, 0.88f);
+                t.rectTransform.offsetMin = Vector2.zero;
+                t.rectTransform.offsetMax = Vector2.zero;
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 14;
+                t.resizeTextMaxSize = 26;
+                t.raycastTarget = false;
+                oppSymbolicPoolRing.mainValueText = t;
+            }
+            if (oppSymbolicPoolRing.subLabelText == null)
+            {
+                Transform ex = oppSymbolicPoolRing.root.Find("BossClassLabel");
+                Text t = ex != null
+                    ? ex.GetComponent<Text>()
+                    : SpikeMetaVisualFactory.CreateText("BossClassLabel", oppSymbolicPoolRing.root, "WS", 13, FontStyle.Bold, SpikeMetaVisualFactory.TextSecondary, TextAnchor.MiddleCenter, exactSize: true);
+                t.rectTransform.anchorMin = new Vector2(0.08f, 0.12f);
+                t.rectTransform.anchorMax = new Vector2(0.92f, 0.42f);
+                t.rectTransform.offsetMin = Vector2.zero;
+                t.rectTransform.offsetMax = Vector2.zero;
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 10;
+                t.resizeTextMaxSize = 14;
+                t.raycastTarget = false;
+                oppSymbolicPoolRing.subLabelText = t;
+            }
+        }
+
         private void BindRightDossier(SpikeMetaDataService svc, StageBaseData stg, StageProgressData prog, bool unlocked)
         {
             CharacterVisualProfile bossProfile = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(svc.BaseData, stg);
@@ -704,6 +741,9 @@ namespace Spike.UI.Meta
                 if (oppNameText != null) oppNameText.text = "???";
                 if (oppHeightText != null) oppHeightText.text = "??? CM";
                 oppSymbolicPoolRing.BindSymbolicRatio(0f, SpikeMetaVisualFactory.TextMuted, mysteryLocked: true);
+                EnsureBossSymbolicRingLabels();
+                if (oppSymbolicPoolRing.mainValueText != null) oppSymbolicPoolRing.mainValueText.text = "?";
+                if (oppSymbolicPoolRing.subLabelText != null) oppSymbolicPoolRing.subLabelText.text = string.Empty;
                 SetBtPips(0, SpikeMetaVisualFactory.TextMuted);
 
                 if (reward1StarText != null) reward1StarText.text = "1★\n<color=#8C939E>???</color>";
@@ -763,6 +803,17 @@ namespace Spike.UI.Meta
                 oppPositionText.color = Color.Lerp(stageAura, SpikeMetaVisualFactory.TextPrimary, 0.28f);
             }
             if (oppNameText != null) oppNameText.text = stg.opponentName;
+            EnsureBossSymbolicRingLabels();
+            if (oppSymbolicPoolRing.mainValueText != null)
+            {
+                oppSymbolicPoolRing.mainValueText.text = string.IsNullOrWhiteSpace(stg.opponentRarity) ? "D" : stg.opponentRarity.Trim().ToUpperInvariant();
+                oppSymbolicPoolRing.mainValueText.color = bossProfile.rarityColor;
+            }
+            if (oppSymbolicPoolRing.subLabelText != null)
+            {
+                oppSymbolicPoolRing.subLabelText.text = bossProfile.classCode;
+                oppSymbolicPoolRing.subLabelText.color = SpikeMetaVisualFactory.TextSecondary;
+            }
             if (oppHeightText != null) oppHeightText.text = $"{heightCm} CM";
 
             float avgStat = (stg.opponentAttack + stg.opponentDefense + stg.opponentSpeed + stg.opponentJump) * 0.25f;

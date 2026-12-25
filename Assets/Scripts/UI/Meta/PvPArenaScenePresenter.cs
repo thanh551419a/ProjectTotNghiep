@@ -624,12 +624,16 @@ namespace Spike.UI.Meta
             }
             if (winnerPotText != null)
             {
+                string potWord = SpikeLocalization.Tr("QUỸ", "POT");
+                winnerPotText.resizeTextForBestFit = true;
+                winnerPotText.resizeTextMinSize = 15;
+                winnerPotText.resizeTextMaxSize = 22;
                 SpikeMetaVisualFactory.BindTextWithInlineDiamond(
                     winnerPotText,
-                    $"POT <color=#E5A93C>{(selectedStake * 2):N0}</color>",
+                    $"{potWord} <color=#E5A93C>{(selectedStake * 2):N0}</color>",
                     string.Empty,
-                    iconSizePx: 26f,
-                    gapPx: 6f,
+                    iconSizePx: 22f,
+                    gapPx: 5f,
                     showDiamond: true);
             }
             if (balanceStatusText != null)
@@ -785,25 +789,30 @@ namespace Spike.UI.Meta
                 modeSubtitlePillRoot.anchoredPosition = new Vector2(0f, -96f);
                 modeSubtitlePillRoot.sizeDelta = new Vector2(360f, 34f);
 
+                string localizedModeSubtitle = SpikeLocalization.Tr("ĐẤU CƯỢC • VS AI", ModeClaritySubtitle);
                 modeSubtitleText = SpikeMetaVisualFactory.CreateText(
                     "Label",
                     modeSubtitlePillRoot,
-                    ModeClaritySubtitle,
+                    localizedModeSubtitle,
                     16,
                     FontStyle.Bold,
                     SpikeMetaVisualFactory.Gold,
                     TextAnchor.MiddleCenter,
                     exactSize: true);
                 modeSubtitleText.raycastTarget = false;
+                modeSubtitleText.resizeTextForBestFit = true;
+                modeSubtitleText.resizeTextMinSize = 12;
+                modeSubtitleText.resizeTextMaxSize = 16;
                 modeSubtitleText.rectTransform.anchorMin = Vector2.zero;
                 modeSubtitleText.rectTransform.anchorMax = Vector2.one;
                 modeSubtitleText.rectTransform.offsetMin = new Vector2(12f, 2f);
                 modeSubtitleText.rectTransform.offsetMax = new Vector2(-12f, -2f);
             }
 
-            if (modeSubtitleText != null && !string.Equals(modeSubtitleText.text, ModeClaritySubtitle, StringComparison.Ordinal))
+            string targetSubtitle = SpikeLocalization.Tr("ĐẤU CƯỢC • VS AI", ModeClaritySubtitle);
+            if (modeSubtitleText != null && !string.Equals(modeSubtitleText.text, targetSubtitle, StringComparison.Ordinal))
             {
-                modeSubtitleText.text = ModeClaritySubtitle;
+                modeSubtitleText.text = targetSubtitle;
             }
         }
 

@@ -133,7 +133,13 @@ namespace Spike.UI.Meta
 
             if (ownedCountBadgeText != null)
             {
-                ownedCountBadgeText.text = $"<color=#FCFAF5>{displayedOwnedList.Count}</color> <color=#9BA3B0>/ {totalCatalogCount} OWNED</color>";
+                string ownedWord = SpikeLocalization.Tr("SỞ HỮU", "OWNED");
+                ownedCountBadgeText.text = $"<color=#FCFAF5>{displayedOwnedList.Count}</color> <color=#9BA3B0>/ {totalCatalogCount} {ownedWord}</color>";
+            }
+            if (scoutNewBtn != null)
+            {
+                Text sLbl = scoutNewBtn.GetComponentInChildren<Text>(true);
+                if (sLbl != null) sLbl.text = SpikeLocalization.Tr("CHIÊU MỘ MỚI ›", "SCOUT NEW ›");
             }
 
             EnsureOwnedCardCapacity(displayedOwnedList.Count);

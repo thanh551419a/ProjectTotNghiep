@@ -14,8 +14,9 @@ namespace Spike.UI.Meta
     [DisallowMultipleComponent]
     public sealed class SpikeDailyGiftModal : MonoBehaviour, IMetaEscapeHandler
     {
-        public const string AuthorThankYouMessage =
-            "This is my first game , thank you for your play, if u need update or any bugs , please comment in my Product , I will read it all , thank you so much";
+        public static string AuthorThankYouMessage => SpikeLocalization.Tr(
+            "Cảm ơn bạn đã trải nghiệm Volley Ace 2D! Đây là dự án đầu tay của mình — nếu bạn có góp ý hoặc gặp lỗi nào, hãy để lại đánh giá trên Google Play nhé. Mình luôn đọc và trân trọng từng phản hồi!",
+            "Thank you for playing Volley Ace 2D! This is my first game — if you have feedback, feature ideas, or encounter any bugs, please leave a review on Google Play. I read and appreciate every single comment!");
 
         public const string GooglePlayMarketUrl = "market://details?id=com.volleyace.sports2d";
         public const string GooglePlayWebFallbackUrl = "https://play.google.com/store/apps/details?id=com.volleyace.sports2d";
@@ -169,7 +170,7 @@ namespace Spike.UI.Meta
             Text titleTxt = SpikeMetaVisualFactory.CreateText(
                 "HeaderTitle",
                 cardRect,
-                "DAILY TESTER GIFT",
+                SpikeLocalization.Tr("QUÀ TẶNG HÀNG NGÀY", "DAILY REWARD"),
                 36,
                 FontStyle.Bold,
                 SpikeMetaVisualFactory.GoldBright,
@@ -226,23 +227,23 @@ namespace Spike.UI.Meta
                 rewardsRow,
                 0,
                 MetaIconKind.Diamond,
-                new Color32(238, 186, 82, 255),
+                new Color32(245, 188, 66, 255),
                 "+1,000",
-                "DIAMONDS");
+                SpikeLocalization.Tr("KIM CƯƠNG", "DIAMONDS"));
             BuildRewardCard(
                 rewardsRow,
                 1,
                 MetaIconKind.Gold,
-                new Color32(229, 169, 60, 255),
+                new Color32(245, 179, 53, 255),
                 "+10,000",
-                "GOLD");
+                SpikeLocalization.Tr("VÀNG", "GOLD"));
             BuildRewardCard(
                 rewardsRow,
                 2,
                 MetaIconKind.Exp,
-                new Color32(118, 192, 152, 255),
+                new Color32(46, 229, 157, 255),
                 "+10,000",
-                "UPGRADE EXP");
+                SpikeLocalization.Tr("EXP NÂNG CẤP", "UPGRADE EXP"));
 
             // Optional Milestone Bonus Stone Strip (Days 3, 7, 14, 21, 30)
             Image milestoneStrip = SpikeMetaVisualFactory.CreateFiniSlicedImage(
@@ -294,7 +295,7 @@ namespace Spike.UI.Meta
             Text authorTag = SpikeMetaVisualFactory.CreateText(
                 "AuthorTag",
                 letterBox.transform,
-                "MESSAGE FROM THE DEVELOPER",
+                SpikeLocalization.Tr("LỜI NHẮN TỪ NHÀ PHÁT TRIỂN", "MESSAGE FROM THE DEVELOPER"),
                 17,
                 FontStyle.Bold,
                 SpikeMetaVisualFactory.Gold,
@@ -331,7 +332,7 @@ namespace Spike.UI.Meta
                 cardRect,
                 SpikeMetaVisualFactory.GetFiniCharcoalButtonSprite(),
                 Color.white,
-                "★  COMMENT ON GOOGLE PLAY",
+                SpikeLocalization.Tr("★  ĐÁNH GIÁ GOOGLE PLAY", "★  RATE ON GOOGLE PLAY"),
                 SpikeMetaVisualFactory.GoldBright,
                 22,
                 1.55f,
@@ -355,7 +356,7 @@ namespace Spike.UI.Meta
                 cardRect,
                 SpikeMetaVisualFactory.GetFiniAmberButtonSprite(),
                 Color.white,
-                "CLAIM DAILY GIFT",
+                SpikeLocalization.Tr("NHẬN QUÀ NGAY", "CLAIM DAILY GIFT"),
                 new Color32(24, 18, 10, 255),
                 26,
                 1.45f,
@@ -471,7 +472,9 @@ namespace Spike.UI.Meta
 
             if (headerSubtitleText != null)
             {
-                headerSubtitleText.text = $"DAY {previewDay:00} / {SpikeMetaDataService.DailyGiftResetCycleDays}  ·  RESETS EVERY 30 DAYS";
+                headerSubtitleText.text = SpikeLocalization.Tr(
+                    $"NGÀY {previewDay:00} / {SpikeMetaDataService.DailyGiftResetCycleDays}  ·  LÀM MỚI MỖI 30 NGÀY",
+                    $"DAY {previewDay:00} / {SpikeMetaDataService.DailyGiftResetCycleDays}  ·  RESETS EVERY 30 DAYS");
             }
 
             bool hasBonus = !string.IsNullOrEmpty(bonusRarity);
@@ -482,8 +485,12 @@ namespace Spike.UI.Meta
             if (milestoneBannerText != null)
             {
                 milestoneBannerText.text = hasBonus
-                    ? $"★ DAY {previewDay:00} MILESTONE BONUS: +1 RANK {bonusRarity} BREAKTHROUGH STONE!"
-                    : "★ MILESTONE STONES ON DAY 03 (A) · 07 (A+) · 14 (A+) · 21 (S) · 30 (S)";
+                    ? SpikeLocalization.Tr(
+                        $"★ MỐC NGÀY {previewDay:00}: +1 ĐÁ ĐỘT PHÁ HẠNG {bonusRarity}!",
+                        $"★ DAY {previewDay:00} MILESTONE BONUS: +1 RANK {bonusRarity} BREAKTHROUGH STONE!")
+                    : SpikeLocalization.Tr(
+                        "★ MỐC THƯỞNG ĐÁ: NGÀY 03 (A) · 07 (A+) · 14 (A+) · 21 (S) · 30 (S)",
+                        "★ MILESTONE STONES ON DAY 03 (A) · 07 (A+) · 14 (A+) · 21 (S) · 30 (S)");
                 milestoneBannerText.color = hasBonus ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextSecondary;
             }
 
@@ -502,7 +509,9 @@ namespace Spike.UI.Meta
             }
             if (claimButtonLabel != null)
             {
-                claimButtonLabel.text = canClaim ? "CLAIM DAILY GIFT" : "CLAIMED  ·  CONTINUE";
+                claimButtonLabel.text = canClaim
+                    ? SpikeLocalization.Tr("NHẬN QUÀ NGAY", "CLAIM DAILY GIFT")
+                    : SpikeLocalization.Tr("ĐÃ NHẬN  ·  TIẾP TỤC", "CLAIMED  ·  CONTINUE");
                 claimButtonLabel.color = canClaim ? new Color32(24, 18, 10, 255) : SpikeMetaVisualFactory.GoldBright;
             }
         }

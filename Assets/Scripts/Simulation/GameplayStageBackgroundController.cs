@@ -182,11 +182,14 @@ namespace Simulation
             // Release any previously loaded PvE built-in stage sprite so it never stays stuck in PvP or default matches!
             ReleaseLoadedBuiltInSpriteIfUnused(null);
 
-            Sprite fallbackBaseline = defaultBackgroundSprite != null
-                ? defaultBackgroundSprite
-                : (capturedInitialSceneSprite && initialSceneBackgroundSprite != null
-                    ? initialSceneBackgroundSprite
-                    : targetBackgroundRenderer.sprite);
+            Sprite overhaulMain = Resources.Load<Sprite>("Overhaul/Arenas/arena_championship_main");
+            Sprite fallbackBaseline = overhaulMain != null
+                ? overhaulMain
+                : (defaultBackgroundSprite != null
+                    ? defaultBackgroundSprite
+                    : (capturedInitialSceneSprite && initialSceneBackgroundSprite != null
+                        ? initialSceneBackgroundSprite
+                        : targetBackgroundRenderer.sprite));
 
             LastResolvedStageKey = defaultBackgroundSprite != null ? "Default" : "SceneSprite";
             if (fallbackBaseline != null)

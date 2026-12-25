@@ -67,7 +67,8 @@ namespace Simulation
         [SerializeField] private Color skyTop = new Color(0.09f, 0.08f, 0.07f, 1f);
         [SerializeField] private Color skyBottom = new Color(0.22f, 0.14f, 0.08f, 1f);
 
-        private const string BackgroundResourcePath = "Background/volleyball-full-court-no-lines-5440x2720";
+        private const string BackgroundResourcePath = "Overhaul/Arenas/arena_championship_main";
+        private const string LegacyBackgroundResourcePath = "Background/volleyball-full-court-no-lines-5440x2720";
         private const string BackgroundAssetPath = "Assets/Art/Background/volleyball-full-court-no-lines-5440x2720.png";
         public const float BackgroundTargetWidthWorld = 48.0f;
         public const float BackgroundTargetHeightWorld = 24.0f;

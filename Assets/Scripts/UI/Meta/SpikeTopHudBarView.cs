@@ -319,10 +319,33 @@ namespace Spike.UI.Meta
                 string localizedBack = string.IsNullOrWhiteSpace(rawDest)
                     ? SpikeLocalization.HomeLabel
                     : SpikeLocalization.LocalizeSceneTitle(rawDest);
-                backButtonLabelText.text = $"   {localizedBack}";
+                backButtonLabelText.text = $"     {localizedBack}";
+                backButtonLabelText.alignment = TextAnchor.MiddleLeft;
                 backButtonLabelText.resizeTextForBestFit = true;
                 backButtonLabelText.resizeTextMinSize = 14;
-                backButtonLabelText.resizeTextMaxSize = 22;
+                backButtonLabelText.resizeTextMaxSize = 20;
+                RectTransform blRt = backButtonLabelText.rectTransform;
+                if (blRt != null && blRt.offsetMin.x < 26f)
+                {
+                    blRt.offsetMin = new Vector2(28f, blRt.offsetMin.y);
+                }
+                if (titlePlaqueRoot != null && backButton != null && titlePlaqueRoot.transform is RectTransform tpRt && backButton.transform is RectTransform bbRt)
+                {
+                    RectTransform tpParent = tpRt.parent as RectTransform;
+                    if (tpParent != null)
+                    {
+                        Vector3 bbRightWorld = bbRt.TransformPoint(new Vector3(bbRt.rect.xMax, 0f, 0f));
+                        float bbRightInTpParent = tpParent.InverseTransformPoint(bbRightWorld).x;
+                        Vector3 tpLeftWorld = tpRt.TransformPoint(new Vector3(tpRt.rect.xMin, 0f, 0f));
+                        float tpLeftInTpParent = tpParent.InverseTransformPoint(tpLeftWorld).x;
+                        float requiredGap = 24f;
+                        float deficit = (bbRightInTpParent + requiredGap) - tpLeftInTpParent;
+                        if (deficit > 0.5f)
+                        {
+                            tpRt.anchoredPosition = new Vector2(tpRt.anchoredPosition.x + deficit, tpRt.anchoredPosition.y);
+                        }
+                    }
+                }
             }
             EnsureDockMicroLabels();
         }

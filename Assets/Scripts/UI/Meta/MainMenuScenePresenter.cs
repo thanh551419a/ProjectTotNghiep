@@ -191,6 +191,12 @@ namespace Spike.UI.Meta
                 {
                     featuredPosterPoseImg.sprite = featProfile.portraitSprite;
                     featuredPosterPoseImg.color = featProfile.spriteAtmosphereTint;
+                    featuredPosterPoseImg.preserveAspect = true;
+                    RectTransform pRt = featuredPosterPoseImg.rectTransform;
+                    pRt.anchorMin = new Vector2(0.68f, 0.04f);
+                    pRt.anchorMax = new Vector2(0.99f, 0.96f);
+                    pRt.offsetMin = Vector2.zero;
+                    pRt.offsetMax = Vector2.zero;
                     SpikeMetaVisualFactory.EnsureBacklitPortraitAura(featuredPosterPoseImg, featProfile.spotlightAuraColor, 0.30f);
                 }
                 if (featuredPosterRarityBadge.background != null)
@@ -200,10 +206,32 @@ namespace Spike.UI.Meta
                 if (featuredPosterNameText != null)
                 {
                     featuredPosterNameText.text = featuredAce.name;
+                    featuredPosterNameText.alignment = TextAnchor.MiddleLeft;
+                    featuredPosterNameText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    featuredPosterNameText.verticalOverflow = VerticalWrapMode.Truncate;
+                    featuredPosterNameText.resizeTextForBestFit = true;
+                    featuredPosterNameText.resizeTextMinSize = 15;
+                    featuredPosterNameText.resizeTextMaxSize = 26;
+                    RectTransform nRt = featuredPosterNameText.rectTransform;
+                    nRt.anchorMin = new Vector2(0.23f, 0.50f);
+                    nRt.anchorMax = new Vector2(0.65f, 0.88f);
+                    nRt.offsetMin = Vector2.zero;
+                    nRt.offsetMax = Vector2.zero;
                 }
                 if (featuredPosterSubText != null)
                 {
-                    featuredPosterSubText.text = $"{featProfile.classCode}  ·  {featProfile.jerseyTag}  ·  {SpikeLocalization.ScoutLinkLabel}";
+                    featuredPosterSubText.text = $"{featProfile.classCode} · {featProfile.jerseyTag} · {SpikeLocalization.ScoutLinkLabel}";
+                    featuredPosterSubText.alignment = TextAnchor.MiddleLeft;
+                    featuredPosterSubText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    featuredPosterSubText.verticalOverflow = VerticalWrapMode.Truncate;
+                    featuredPosterSubText.resizeTextForBestFit = true;
+                    featuredPosterSubText.resizeTextMinSize = 10;
+                    featuredPosterSubText.resizeTextMaxSize = 16;
+                    RectTransform sRt = featuredPosterSubText.rectTransform;
+                    sRt.anchorMin = new Vector2(0.23f, 0.16f);
+                    sRt.anchorMax = new Vector2(0.65f, 0.50f);
+                    sRt.offsetMin = Vector2.zero;
+                    sRt.offsetMax = Vector2.zero;
                 }
             }
 

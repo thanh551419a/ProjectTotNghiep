@@ -138,10 +138,16 @@ namespace Spike.UI.Meta
             {
                 mainValueText.text = $"{effectiveSpent}";
                 mainValueText.color = tierColor;
+                mainValueText.resizeTextForBestFit = true;
+                mainValueText.resizeTextMinSize = 11;
+                mainValueText.resizeTextMaxSize = 24;
             }
             if (subLabelText != null)
             {
                 subLabelText.text = $"/{cleanMax}";
+                subLabelText.resizeTextForBestFit = true;
+                subLabelText.resizeTextMinSize = 9;
+                subLabelText.resizeTextMaxSize = 16;
                 subLabelText.color = new Color(
                     Mathf.Lerp(tierColor.r, 0.88f, 0.18f),
                     Mathf.Lerp(tierColor.g, 0.90f, 0.18f),

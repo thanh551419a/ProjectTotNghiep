@@ -221,7 +221,13 @@ namespace Spike.UI.Meta
                     if (lblTf != null)
                     {
                         Text txt = lblTf.GetComponent<Text>();
-                        if (txt != null) txt.color = activeFilter ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
+                        if (txt != null)
+                        {
+                            if (f == 0) txt.text = SpikeLocalization.Tr($"TẤT CẢ ({cachedInventory.Count})", $"ALL ({cachedInventory.Count})");
+                            else if (f == 1) txt.text = SpikeLocalization.Tr("SỞ HỮU", "OWNED");
+                            else if (f == 2) txt.text = SpikeLocalization.Tr("GHÉP 3→1", "3→1 READY");
+                            txt.color = activeFilter ? SpikeMetaVisualFactory.GoldBright : SpikeMetaVisualFactory.TextPrimary;
+                        }
                     }
                 }
             }
@@ -283,7 +289,35 @@ namespace Spike.UI.Meta
 
                 bool isSel = matchesFilter && i == selectedSlotIndex;
                 Color tierCol = SpikeMetaVisualFactory.ResolveRarityColor(svc.BaseData, info.rarity);
+                if (stoneSlots[i].rarityBadge.background == null && stoneSlots[i].button != null)
+                {
+                    Transform rarAny = stoneSlots[i].button.transform.Find("Rarity")
+                        ?? stoneSlots[i].button.transform.Find("Rar")
+                        ?? stoneSlots[i].button.transform.Find("RarityBadge");
+                    if (rarAny != null)
+                    {
+                        stoneSlots[i].rarityBadge = new SerializedRarityBadge
+                        {
+                            background = rarAny.GetComponent<Image>(),
+                            border = rarAny.Find("Border") != null ? rarAny.Find("Border").GetComponent<Image>() : null,
+                            label = rarAny.GetComponentInChildren<Text>(true)
+                        };
+                    }
+                }
+                else if (stoneSlots[i].rarityBadge.label == null && stoneSlots[i].rarityBadge.background != null)
+                {
+                    stoneSlots[i].rarityBadge.label = stoneSlots[i].rarityBadge.background.GetComponentInChildren<Text>(true);
+                }
+                if (stoneSlots[i].craftableTagObj == null && stoneSlots[i].button != null)
+                {
+                    Transform craftAny = stoneSlots[i].button.transform.Find("CraftableBadge") ?? stoneSlots[i].button.transform.Find("CraftTag");
+                    if (craftAny != null) stoneSlots[i].craftableTagObj = craftAny.gameObject;
+                }
                 stoneSlots[i].rarityBadge.Bind(svc.BaseData, info.rarity);
+                if (stoneSlots[i].rarityBadge.label != null)
+                {
+                    stoneSlots[i].rarityBadge.label.text = info.rarity;
+                }
 
                 if (stoneSlots[i].crystalIcon != null)
                 {
@@ -317,7 +351,8 @@ namespace Spike.UI.Meta
 
             if (vaultSummaryText != null)
             {
-                vaultSummaryText.text = $"STONES <color=#FCFAF5>{totalOwnedStones}</color>";
+                string stLbl = SpikeLocalization.Tr("TỔNG ĐÁ", "STONES");
+                vaultSummaryText.text = $"{stLbl} <color=#FCFAF5>{totalOwnedStones}</color>";
             }
 
             RefreshEmptyFilterStateBanner(matchingFilterCount);

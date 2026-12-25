@@ -686,7 +686,11 @@ namespace Spike.UI.Meta
         public static Sprite GetFiniNightSpotlightArenaSprite()
         {
             if (finiNightSpotlightArenaSprite != null) return finiNightSpotlightArenaSprite;
-            finiNightSpotlightArenaSprite = LoadFiniResourceSprite("fini_arena_night_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            finiNightSpotlightArenaSprite = Resources.Load<Sprite>("Overhaul/Arenas/arena_night_hub");
+            if (finiNightSpotlightArenaSprite == null)
+            {
+                finiNightSpotlightArenaSprite = LoadFiniResourceSprite("fini_arena_night_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            }
             if (finiNightSpotlightArenaSprite == null)
             {
                 finiNightSpotlightArenaSprite = GetArenaSprite("Gym");
@@ -697,7 +701,11 @@ namespace Spike.UI.Meta
         public static Sprite GetFiniPvEBackdropSprite()
         {
             if (finiPvEBackdropSprite != null) return finiPvEBackdropSprite;
-            finiPvEBackdropSprite = LoadFiniResourceSprite("fini_arena_pve_obsidian", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            finiPvEBackdropSprite = Resources.Load<Sprite>("Overhaul/Arenas/arena_pvp_duel");
+            if (finiPvEBackdropSprite == null)
+            {
+                finiPvEBackdropSprite = LoadFiniResourceSprite("fini_arena_pve_obsidian", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            }
             if (finiPvEBackdropSprite == null)
             {
                 finiPvEBackdropSprite = GetFiniNightSpotlightArenaSprite();
@@ -708,7 +716,11 @@ namespace Spike.UI.Meta
         public static Sprite GetFiniPvPDuelBackdropSprite()
         {
             if (finiPvPDuelBackdropSprite != null) return finiPvPDuelBackdropSprite;
-            finiPvPDuelBackdropSprite = LoadFiniResourceSprite("fini_arena_pvp_duel", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            finiPvPDuelBackdropSprite = Resources.Load<Sprite>("Overhaul/Arenas/arena_pvp_duel");
+            if (finiPvPDuelBackdropSprite == null)
+            {
+                finiPvPDuelBackdropSprite = LoadFiniResourceSprite("fini_arena_pvp_duel", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            }
             if (finiPvPDuelBackdropSprite == null)
             {
                 finiPvPDuelBackdropSprite = GetFiniNightSpotlightArenaSprite();
@@ -719,7 +731,11 @@ namespace Spike.UI.Meta
         public static Sprite GetFiniScoutingBackdropSprite()
         {
             if (finiScoutingBackdropSprite != null) return finiScoutingBackdropSprite;
-            finiScoutingBackdropSprite = LoadFiniResourceSprite("fini_arena_scouting_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            finiScoutingBackdropSprite = Resources.Load<Sprite>("Overhaul/Arenas/arena_night_hub");
+            if (finiScoutingBackdropSprite == null)
+            {
+                finiScoutingBackdropSprite = LoadFiniResourceSprite("fini_arena_scouting_spotlight", new Vector2(0.5f, 0.5f), 100f, Vector4.zero);
+            }
             if (finiScoutingBackdropSprite == null)
             {
                 finiScoutingBackdropSprite = GetFiniNightSpotlightArenaSprite();
@@ -2014,6 +2030,40 @@ namespace Spike.UI.Meta
             isSRank = false;
         }
 
+        private static string ResolveOverhaulAthleteId(string charId, string classCode, string rarity, int seedHash)
+        {
+            string id = (charId ?? string.Empty).ToLowerInvariant();
+            if (id.Contains("cao_minh_thanh")) return "athlete_ss_thanh";
+            if (id.Contains("tran_duc_ngoc")) return "athlete_ss_ngoc";
+            if (id.Contains("do_duy_nam")) return "athlete_ss_nam";
+            if (id.Contains("ryuji")) return "athlete_s_ryuji";
+            if (id.Contains("shinji")) return "athlete_s_shinji";
+            if (id.Contains("akira")) return "athlete_s_akira";
+
+            string cls = (classCode ?? "WS").ToUpperInvariant();
+            string rar = (rarity ?? "D").ToUpperInvariant();
+            if (rar.StartsWith("D")) return (Math.Abs(seedHash) % 2 == 0) ? "athlete_d_rookie" : "athlete_b_ws";
+            if (rar.StartsWith("C"))
+            {
+                if (cls == "MB") return "athlete_c_mb";
+                if (cls == "SE") return "athlete_a_se";
+                return (Math.Abs(seedHash) % 2 == 0) ? "athlete_b_ws" : "athlete_d_rookie";
+            }
+            if (cls == "MB") return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_mb" : "athlete_s_shinji";
+            if (cls == "SE") return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_se" : "athlete_s_akira";
+            return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_ws" : "athlete_b_ws";
+        }
+
+        private static Sprite LoadOverhaulFullBody(string athleteId)
+        {
+            return Resources.Load<Sprite>("Overhaul/FullBody/" + athleteId);
+        }
+
+        private static Sprite LoadOverhaulPortrait(string athleteId)
+        {
+            return Resources.Load<Sprite>("Overhaul/Portraits/" + athleteId);
+        }
+
         public static CharacterVisualProfile ResolveCharacterVisualProfile(
             Spike.Meta.BaseDataRoot baseData,
             Spike.Meta.CharacterBaseData ch,
@@ -2021,13 +2071,15 @@ namespace Spike.UI.Meta
         {
             if (ch == null)
             {
+                Sprite fbFull = LoadOverhaulFullBody("athlete_ss_thanh") ?? GetCharacterPoseSprite("idle");
+                Sprite fbPort = LoadOverhaulPortrait("athlete_ss_thanh") ?? GetCharacterHeadPortraitSprite("idle");
                 return new CharacterVisualProfile
                 {
                     id = "fallback",
                     poseKey = "idle",
                     portraitKey = "head_idle",
-                    fullPoseSprite = GetCharacterPoseSprite("idle"),
-                    portraitSprite = GetCharacterHeadPortraitSprite("idle"),
+                    fullPoseSprite = fbFull,
+                    portraitSprite = fbPort,
                     rarityColor = TextSecondary,
                     spotlightAuraColor = new Color(WarmChalkHalo.r, WarmChalkHalo.g, WarmChalkHalo.b, 0.22f),
                     skylightTint = SkylightWarm,
@@ -2049,83 +2101,50 @@ namespace Spike.UI.Meta
 
             int roleOrdinal = ResolveCatalogRoleOrdinal(baseData, ch);
             int idHash = StablePositiveHash(ch.id) + Mathf.Max(0, ch.jerseyNumber);
+            string athleteId = ResolveOverhaulAthleteId(ch.id, classCode, ch.rarity, idHash + (slotSalt >= 0 ? slotSalt : 0));
 
-            string poseKey;
-            string portraitKey;
-            Color roleBaseAccent;
-            bool mirrorX;
+            Sprite fullSp = LoadOverhaulFullBody(athleteId);
+            Sprite portSp = LoadOverhaulPortrait(athleteId);
+            Color roleBaseAccent = string.Equals(classCode, "MB", StringComparison.OrdinalIgnoreCase)
+                ? MbRoleAccents[(roleOrdinal + idHash) % MbRoleAccents.Length]
+                : (string.Equals(classCode, "Se", StringComparison.OrdinalIgnoreCase)
+                    ? SeRoleAccents[(roleOrdinal + idHash) % SeRoleAccents.Length]
+                    : WsRoleAccents[(roleOrdinal + idHash) % WsRoleAccents.Length]);
 
-            if (string.Equals(classCode, "MB", StringComparison.OrdinalIgnoreCase))
-            {
-                poseKey = MbPosePool[roleOrdinal % MbPosePool.Length];
-                int pIdx = slotSalt >= 0 ? ((roleOrdinal + slotSalt) % MbPortraitPool.Length) : (roleOrdinal % MbPortraitPool.Length);
-                portraitKey = MbPortraitPool[pIdx];
-                roleBaseAccent = MbRoleAccents[(roleOrdinal + idHash) % MbRoleAccents.Length];
-                mirrorX = ((roleOrdinal / MbPosePool.Length) % 2) == 1;
-            }
-            else if (string.Equals(classCode, "Se", StringComparison.OrdinalIgnoreCase))
-            {
-                poseKey = SePosePool[roleOrdinal % SePosePool.Length];
-                int pIdx = slotSalt >= 0 ? ((roleOrdinal + slotSalt) % SePortraitPool.Length) : (roleOrdinal % SePortraitPool.Length);
-                portraitKey = SePortraitPool[pIdx];
-                roleBaseAccent = SeRoleAccents[(roleOrdinal + idHash) % SeRoleAccents.Length];
-                mirrorX = ((roleOrdinal / SePosePool.Length) % 2) == 1;
-            }
-            else
-            {
-                bool isSignatureAce = string.Equals(ch.id, "char_ryuji_ace", StringComparison.OrdinalIgnoreCase);
-                poseKey = isSignatureAce
-                    ? "hero_spotlight"
-                    : WsPosePool[(roleOrdinal + 1) % WsPosePool.Length];
-                int pIdx = isSignatureAce && slotSalt < 0
-                    ? 0
-                    : ((roleOrdinal + Mathf.Max(0, slotSalt)) % WsPortraitPool.Length);
-                portraitKey = WsPortraitPool[pIdx];
-                roleBaseAccent = WsRoleAccents[(roleOrdinal + idHash) % WsRoleAccents.Length];
-                mirrorX = !isSignatureAce && poseKey != "hero_spotlight" && (((roleOrdinal / 2) % 2) == 1);
-            }
-
-            // For featured banner strips (slotSalt 0..3), map slot index 1-to-1 onto distinct portrait sprites (0/6..3/6) so 4 adjacent thumbnails never collide
-            if (slotSalt >= 0)
-            {
-                portraitKey = FeaturedBannerPortraitKeys[slotSalt % FeaturedBannerPortraitKeys.Length];
-            }
-
-            Color blendedRgb = Color.Lerp(roleBaseAccent, rarCol, 0.42f);
+            Color blendedRgb = Color.Lerp(roleBaseAccent, rarCol, 0.48f);
             if (isSRank)
             {
-                blendedRgb = Color.Lerp(blendedRgb, HighRaritySolarGold, 0.35f);
+                blendedRgb = Color.Lerp(blendedRgb, HighRaritySolarGold, 0.36f);
             }
 
-            float auraAlpha = isSRank ? 0.30f : 0.23f;
+            float auraAlpha = isSRank ? 0.34f : 0.22f;
             Color spotlightAura = new Color(blendedRgb.r, blendedRgb.g, blendedRgb.b, auraAlpha);
             Color skylight = new Color(
                 Mathf.Lerp(blendedRgb.r, 1f, 0.35f),
                 Mathf.Lerp(blendedRgb.g, 0.98f, 0.35f),
                 Mathf.Lerp(blendedRgb.b, 0.95f, 0.35f),
-                isSRank ? 0.22f : 0.16f);
+                isSRank ? 0.24f : 0.16f);
 
-            float heightRatio = Mathf.InverseLerp(172f, 204f, ch.HeightCm);
-            float scale = Mathf.Lerp(0.97f, 1.03f, heightRatio);
-            bool bakedShadow = poseKey == "hero_spotlight" || poseKey == "rival_cinnabar";
+            float heightRatio = Mathf.InverseLerp(170f, 202f, ch.HeightCm);
+            float scale = Mathf.Lerp(0.98f, 1.04f, heightRatio);
 
             return new CharacterVisualProfile
             {
                 id = ch.id ?? string.Empty,
-                poseKey = poseKey,
-                portraitKey = portraitKey,
-                fullPoseSprite = ResolveFullPoseSpriteByKey(poseKey),
-                portraitSprite = ResolvePortraitSpriteByKey(portraitKey),
+                poseKey = athleteId,
+                portraitKey = athleteId,
+                fullPoseSprite = fullSp != null ? fullSp : GetCharacterPoseSprite("idle"),
+                portraitSprite = portSp != null ? portSp : GetCharacterHeadPortraitSprite("idle"),
                 rarityColor = rarCol,
                 spotlightAuraColor = spotlightAura,
                 skylightTint = skylight,
-                spriteAtmosphereTint = Color.Lerp(Color.white, new Color(blendedRgb.r, blendedRgb.g, blendedRgb.b, 1f), 0.05f),
+                spriteAtmosphereTint = Color.white,
                 classCode = classCode,
                 classFullLabel = fullRole,
                 jerseyTag = $"#{ch.jerseyNumber:00}",
-                mirrorX = mirrorX,
+                mirrorX = false,
                 poseScale = scale,
-                hasBakedFloorShadow = bakedShadow
+                hasBakedFloorShadow = false
             };
         }
 
@@ -2134,33 +2153,36 @@ namespace Spike.UI.Meta
             Spike.Meta.StageBaseData stg)
         {
             int stgNum = stg != null ? Mathf.Max(1, stg.stageNumber) : 1;
-            int idx = (stgNum - 1) % StageBossDistinctPoseKeys.Length;
-            string poseKey = StageBossDistinctPoseKeys[idx];
+            string[] bossRoster = {
+                "athlete_d_rookie", "athlete_a_se", "athlete_c_mb", "athlete_a_mb",
+                "athlete_b_ws", "athlete_a_ws", "athlete_s_shinji", "athlete_s_akira",
+                "athlete_ss_ngoc", "athlete_ss_nam", "athlete_s_ryuji"
+            };
+            string athleteId = bossRoster[(stgNum - 1) % bossRoster.Length];
             string classCode = stg != null && !string.IsNullOrWhiteSpace(stg.DisplayOpponentClassCode)
                 ? stg.DisplayOpponentClassCode
                 : "WS";
             Color rarCol = ResolveRarityColor(baseData, stg?.opponentRarity);
-            Color stageHue = StageBossAuraPalette[idx];
+            Color stageHue = StageBossAuraPalette[(stgNum - 1) % StageBossAuraPalette.Length];
             Color blended = Color.Lerp(stageHue, rarCol, 0.35f);
-            bool mirror = poseKey == "hero_spotlight" || ((stgNum % 2 == 0) && poseKey != "rival_cinnabar");
 
             return new CharacterVisualProfile
             {
                 id = stg?.id ?? $"stage_{stgNum:00}",
-                poseKey = poseKey,
-                portraitKey = "head_opponent",
-                fullPoseSprite = ResolveFullPoseSpriteByKey(poseKey),
-                portraitSprite = GetCharacterHeadPortraitSprite("opponent"),
+                poseKey = athleteId,
+                portraitKey = athleteId,
+                fullPoseSprite = LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent"),
+                portraitSprite = LoadOverhaulPortrait(athleteId) ?? GetCharacterHeadPortraitSprite("opponent"),
                 rarityColor = rarCol,
-                spotlightAuraColor = new Color(blended.r, blended.g, blended.b, 0.30f),
+                spotlightAuraColor = new Color(blended.r, blended.g, blended.b, 0.32f),
                 skylightTint = new Color(blended.r, blended.g, blended.b, 0.18f),
-                spriteAtmosphereTint = Color.Lerp(Color.white, new Color(blended.r, blended.g, blended.b, 1f), 0.06f),
+                spriteAtmosphereTint = Color.white,
                 classCode = classCode,
                 classFullLabel = FormatRoleCallout(classCode),
                 jerseyTag = stg != null ? $"#{stg.opponentJerseyNumber:00}" : $"#{stgNum:00}",
-                mirrorX = mirror,
+                mirrorX = true,
                 poseScale = 1f,
-                hasBakedFloorShadow = poseKey == "hero_spotlight" || poseKey == "rival_cinnabar"
+                hasBakedFloorShadow = false
             };
         }
 
@@ -2169,33 +2191,36 @@ namespace Spike.UI.Meta
             Spike.Meta.PvpRivalData rival,
             int rivalIndex)
         {
-            int idx = ((rivalIndex % PvpRivalDistinctPoseKeys.Length) + PvpRivalDistinctPoseKeys.Length) % PvpRivalDistinctPoseKeys.Length;
-            string poseKey = PvpRivalDistinctPoseKeys[idx];
+            string[] rivalPool = {
+                "athlete_ss_ngoc", "athlete_s_shinji", "athlete_s_akira",
+                "athlete_a_mb", "athlete_a_ws", "athlete_a_se", "athlete_b_ws", "athlete_c_mb"
+            };
+            int idx = ((rivalIndex % rivalPool.Length) + rivalPool.Length) % rivalPool.Length;
+            string athleteId = rivalPool[idx];
             string classCode = rival != null && !string.IsNullOrWhiteSpace(rival.DisplayClassCode)
                 ? rival.DisplayClassCode
                 : "WS";
             Color rarCol = ResolveRarityColor(baseData, rival?.rarity);
-            Color rivalHue = PvpRivalAuraPalette[idx];
+            Color rivalHue = PvpRivalAuraPalette[idx % PvpRivalAuraPalette.Length];
             Color blended = Color.Lerp(rivalHue, rarCol, 0.32f);
-            bool mirror = poseKey == "spike" || poseKey == "serve" || poseKey == "featured_bust";
 
             return new CharacterVisualProfile
             {
                 id = rival?.id ?? $"rival_{idx:00}",
-                poseKey = poseKey,
-                portraitKey = "head_opponent",
-                fullPoseSprite = ResolveFullPoseSpriteByKey(poseKey),
-                portraitSprite = GetCharacterHeadPortraitSprite("opponent"),
+                poseKey = athleteId,
+                portraitKey = athleteId,
+                fullPoseSprite = LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent"),
+                portraitSprite = LoadOverhaulPortrait(athleteId) ?? GetCharacterHeadPortraitSprite("opponent"),
                 rarityColor = rarCol,
-                spotlightAuraColor = new Color(blended.r, blended.g, blended.b, 0.28f),
+                spotlightAuraColor = new Color(blended.r, blended.g, blended.b, 0.30f),
                 skylightTint = new Color(blended.r, blended.g, blended.b, 0.18f),
-                spriteAtmosphereTint = Color.Lerp(Color.white, new Color(blended.r, blended.g, blended.b, 1f), 0.06f),
+                spriteAtmosphereTint = Color.white,
                 classCode = classCode,
                 classFullLabel = FormatRoleCallout(classCode),
                 jerseyTag = rival != null ? $"#{rival.jerseyNumber:00}" : $"#{idx + 1:00}",
-                mirrorX = mirror,
+                mirrorX = true,
                 poseScale = 1f,
-                hasBakedFloorShadow = poseKey == "hero_spotlight" || poseKey == "rival_cinnabar"
+                hasBakedFloorShadow = false
             };
         }
 

@@ -1115,6 +1115,13 @@ namespace Presentation.Feedback
         {
             if (cachedIronSphereSprite != null) return cachedIronSphereSprite;
 
+            Sprite proBall = Resources.Load<Sprite>("Overhaul/Props/volleyball_pro");
+            if (proBall != null)
+            {
+                cachedIronSphereSprite = proBall;
+                return cachedIronSphereSprite;
+            }
+
             const int N = 64;
             cachedIronSphereTexture = new Texture2D(N, N, TextureFormat.RGBA32, false)
             {

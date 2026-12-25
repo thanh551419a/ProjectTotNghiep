@@ -332,14 +332,36 @@ namespace Spike.UI.Meta
                 featuredRarityBadge.Bind(svc.BaseData, feat.rarity);
                 if (featuredNameText != null)
                 {
-                    featuredNameText.text = $"{feat.name.ToUpperInvariant()}  <color=#E5A93C>{featProfile.jerseyTag}</color>";
+                    featuredNameText.text = $"{feat.name.ToUpperInvariant()}  <color=#F5B335>{featProfile.jerseyTag}</color>";
+                    featuredNameText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    featuredNameText.resizeTextForBestFit = true;
+                    featuredNameText.resizeTextMinSize = 18;
+                    featuredNameText.resizeTextMaxSize = 30;
+                    // Guarantee zero collision between Name+Jersey and Class+Height+Status on the right
+                    RectTransform nRt = featuredNameText.rectTransform;
+                    nRt.anchorMin = new Vector2(0.11f, 0.50f);
+                    nRt.anchorMax = new Vector2(0.97f, 0.94f);
+                    nRt.offsetMin = new Vector2(6f, 0f);
+                    nRt.offsetMax = new Vector2(-8f, -2f);
+                    featuredNameText.alignment = TextAnchor.LowerLeft;
                 }
                 if (featuredStatusText != null)
                 {
+                    string ownedTxt = SpikeLocalization.Tr($"ĐÃ SỞ HỮU (+{featOwned?.breakthroughTier ?? 0})", $"OWNED (+{featOwned?.breakthroughTier ?? 0})");
+                    string newTxt = SpikeLocalization.Tr("MỚI", "NEW");
                     string statusPill = featOwned != null
-                        ? $"<color=#6AA688>OWNED (+{featOwned.breakthroughTier})</color>"
-                        : "<color=#E5A93C>NEW</color>";
+                        ? $"<color=#2EE59D>{ownedTxt}</color>"
+                        : $"<color=#F5B335>{newTxt}</color>";
                     featuredStatusText.text = $"{featProfile.classFullLabel}  ·  {feat.HeightCm} CM  ·  {statusPill}";
+                    featuredStatusText.resizeTextForBestFit = true;
+                    featuredStatusText.resizeTextMinSize = 14;
+                    featuredStatusText.resizeTextMaxSize = 20;
+                    RectTransform sRt = featuredStatusText.rectTransform;
+                    sRt.anchorMin = new Vector2(0.11f, 0.24f);
+                    sRt.anchorMax = new Vector2(0.97f, 0.52f);
+                    sRt.offsetMin = new Vector2(6f, 0f);
+                    sRt.offsetMax = new Vector2(-8f, 0f);
+                    featuredStatusText.alignment = TextAnchor.MiddleLeft;
                 }
                 if (featuredStatsSummaryText != null)
                 {
@@ -348,6 +370,12 @@ namespace Spike.UI.Meta
                     int spd = featOwned != null ? featOwned.speed : feat.baseSpeed;
                     int jmp = featOwned != null ? featOwned.jump : feat.baseJump;
                     featuredStatsSummaryText.text = $"ATK <color=#FCFAF5>{atk}</color>   DEF <color=#FCFAF5>{def}</color>   SPD <color=#FCFAF5>{spd}</color>   JMP <color=#FCFAF5>{jmp}</color>";
+                    RectTransform stRt = featuredStatsSummaryText.rectTransform;
+                    stRt.anchorMin = new Vector2(0.11f, 0.04f);
+                    stRt.anchorMax = new Vector2(0.97f, 0.26f);
+                    stRt.offsetMin = new Vector2(6f, 0f);
+                    stRt.offsetMax = new Vector2(-8f, 0f);
+                    featuredStatsSummaryText.alignment = TextAnchor.UpperLeft;
                 }
             }
 
@@ -355,7 +383,9 @@ namespace Spike.UI.Meta
             int totalStones = SpikeTopHudBarView.CountOwnedStones(svc);
             if (stoneVaultCountLabel != null)
             {
-                stoneVaultCountLabel.text = $"BAG  ·  <color=#FCFAF5>{totalStones} STONES</color>  (3→1) ›";
+                string bagLbl = SpikeLocalization.Tr("KHO ĐÁ", "BAG");
+                string unitLbl = SpikeLocalization.Tr("ĐÁ", "STONES");
+                stoneVaultCountLabel.text = $"{bagLbl}  ·  <color=#FCFAF5>{totalStones} {unitLbl}</color>  (3→1) ›";
             }
             int cost1 = svc.BaseData.matchRules != null ? Mathf.Max(1, svc.BaseData.matchRules.gachaCostDiamonds) : 1;
             int cost10 = svc.GetTenPullDiamondCost();

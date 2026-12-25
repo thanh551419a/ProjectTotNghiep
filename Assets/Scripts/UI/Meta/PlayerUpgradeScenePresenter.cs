@@ -625,21 +625,22 @@ namespace Spike.UI.Meta
 
             if (poolRemainingText != null)
             {
+                string poolWord = SpikeLocalization.Tr("ĐIỂM", "POOL");
                 if (pendingPts > 0)
                 {
-                    poolRemainingText.text = $"POOL  <color=#F2B84B>{spentPts} (+{pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>";
+                    poolRemainingText.text = $"{poolWord}  <color=#F2B84B>{spentPts} (+{pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>";
                 }
                 else if (pendingPts < 0)
                 {
-                    poolRemainingText.text = $"POOL  <color=#63D297>{spentPts} ({pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>";
+                    poolRemainingText.text = $"{poolWord}  <color=#63D297>{spentPts} ({pendingPts})</color> <color=#9BA3B0>/ {maxPool}</color>";
                 }
                 else if (spentPts >= maxPool && maxPool > 0)
                 {
-                    poolRemainingText.text = $"POOL  <color=#F0B64C>MAX</color> <color=#9BA3B0>/ {maxPool}</color>";
+                    poolRemainingText.text = $"{poolWord}  <color=#F0B64C>MAX</color> <color=#9BA3B0>/ {maxPool}</color>";
                 }
                 else
                 {
-                    poolRemainingText.text = $"POOL  <color=#FCFAF5>{spentPts}</color> <color=#9BA3B0>/ {maxPool}</color>";
+                    poolRemainingText.text = $"{poolWord}  <color=#FCFAF5>{spentPts}</color> <color=#9BA3B0>/ {maxPool}</color>";
                 }
             }
 
@@ -837,7 +838,9 @@ namespace Spike.UI.Meta
             {
                 breakthroughBtnLabel.text = curBt >= maxBt
                     ? "MAX +5"
-                    : (canBt ? $"BREAKTHROUGH +{curBt + 1}" : "GET STONE ›");
+                    : (canBt
+                        ? SpikeLocalization.Tr($"ĐỘT PHÁ +{curBt + 1}", $"BREAKTHROUGH +{curBt + 1}")
+                        : SpikeLocalization.Tr("TÌM ĐÁ ›", "GET STONE ›"));
                 breakthroughBtnLabel.color = canBt ? SpikeMetaVisualFactory.Gold : SpikeMetaVisualFactory.TextSecondary;
             }
         }
