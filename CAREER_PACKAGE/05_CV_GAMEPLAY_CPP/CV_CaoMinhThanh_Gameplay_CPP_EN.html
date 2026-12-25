@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CAO MINH THANH - Gameplay &amp; C++ Game Programmer</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 10.5mm 13mm 10.5mm 13mm;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Calibri, Arial, Helvetica, sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.30;
+    color: #111827;
+    background: #ffffff;
+  }
+  .page {
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 0;
+  }
+  @media screen {
+    body { background: #f3f4f6; padding: 20px 0; }
+    .page { background: #ffffff; padding: 14mm 16mm; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  }
+  header {
+    border-bottom: 1.5px solid #1f2937;
+    padding-bottom: 5px;
+    margin-bottom: 7px;
+  }
+  h1 {
+    font-size: 17.5pt;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    margin: 0 0 2px 0;
+    color: #0f172a;
+  }
+  .role-title {
+    font-size: 10.4pt;
+    font-weight: 600;
+    color: #1e3a8a;
+    margin: 0 0 3px 0;
+  }
+  .contact-line {
+    font-size: 8.9pt;
+    color: #374151;
+    margin: 0;
+  }
+  a {
+    color: #1d4ed8;
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+  section {
+    margin-bottom: 6.5px;
+  }
+  h2 {
+    font-size: 10.3pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #0f172a;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 1.5px;
+    margin: 6px 0 4px 0;
+  }
+  p {
+    margin: 0 0 4px 0;
+    text-align: left;
+  }
+  .skill-list, .bullet-list {
+    margin: 0;
+    padding-left: 16px;
+  }
+  .skill-list li {
+    margin-bottom: 1.8px;
+  }
+  .project-block, .exp-block {
+    margin-bottom: 5.5px;
+  }
+  h3 {
+    font-size: 9.9pt;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 1px 0;
+  }
+  .meta-line {
+    font-size: 8.85pt;
+    color: #374151;
+    font-style: italic;
+    margin: 0 0 2.5px 0;
+  }
+  .meta-line a {
+    font-style: normal;
+    font-weight: 600;
+  }
+  .bullet-list li {
+    margin-bottom: 1.8px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>CAO MINH THANH</h1>
+    <div class="role-title">Gameplay &amp; C++ Game Programmer</div>
+    <p class="contact-line">
+      Ha Dong, Hanoi, Vietnam &bull; [+84 XXX XXX XXX] &bull;
+      <a href="mailto:thanh551419a@gmail.com">thanh551419a@gmail.com</a> &bull;
+      <a href="https://github.com/thanh551419a">github.com/thanh551419a</a> &bull;
+      <a href="https://play.google.com/store/apps/details?id=com.volleyace.sports2d&amp;hl=vi">Google Play: Volley Ace 2D</a> &bull;
+      linkedin.com/in/cao-minh-thanh
+    </p>
+  </header>
+
+  <section>
+    <h2>PROFESSIONAL SUMMARY</h2>
+    <p>C++ Gameplay Programmer with hands-on R&amp;D experience at CDIT (PTIT) and a published Android game on Google Play Store (Volley Ace 2D). Proven ability to build engine-agnostic C++20 gameplay cores from scratch—including Sparse-Set ECS storage, 1.134 us/tick deterministic fixed-timestep loops, analytical 2D ball/platform kinematics, and custom AABB collision solvers—originally developed on Axmol (Cocos2d-x C++) and deployed natively across Windows (.dll) and Android ARM64 (.so).</p>
+  </section>
+
+  <section>
+    <h2>TECHNICAL SKILLS</h2>
+    <ul class="skill-list">
+      <li><strong>Languages:</strong> C++ (C++17/C++20), C#, Python, Java, SQL</li>
+      <li><strong>Gameplay &amp; Systems:</strong> Sparse-Set ECS, Deterministic Fixed-Timestep Simulation, Analytical 2D Physics &amp; Parabolic Kinematics, Custom AABB &amp; Swept Collision, OOP Architecture, C-ABI Native Plugins</li>
+      <li><strong>Engines, DB &amp; Tools:</strong> Axmol / Cocos2d-x (C++), Unity (Native Plugin Host), CMake, Android NDK, MongoDB, Git, CLI Test Harnesses</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>SELECTED PROJECTS</h2>
+    <div class="project-block">
+      <h3>Volley Ace 2D — Engine-Agnostic C++20 ECS Gameplay Core &amp; Released Android Game</h3>
+      <div class="meta-line">C++ Core &amp; Gameplay Architect | C++20, Axmol, CMake, Android NDK, C-ABI | <a href="https://play.google.com/store/apps/details?id=com.volleyace.sports2d&amp;hl=vi">Google Play Store</a> | <a href="https://github.com/thanh551419a">GitHub</a></div>
+      <ul class="bullet-list">
+        <li>Designed and hand-coded a zero-engine C++20 Sparse-Set ECS (ComponentPool&lt;T&gt;), decoupling persistent ComponentStorage (15 pools) from per-tick IntentStorage (3 pools) for cache-friendly O(1) iteration and zero per-tick heap allocations.</li>
+        <li>Built a deterministic 16-step fixed-timestep simulation pipeline (1/60 s) executing at 1.134 us/tick (~49,605 ticks/s, 827x real-time headless match speed) with bit-exact state reproducibility across Windows, Android ARM64, and Axmol C++ clients.</li>
+        <li>Implemented analytical parabolic ball trajectories (y = ax^2 + bx + c) for Serve, Bump, Set, 3-mode Spike, 2-phase Attack Serve, and 2-stage ground bounce, alongside a rule-based AI predicting landing coordinates and 3-touch team plays.</li>
+        <li>Eliminated a high-speed net-collision deadlock (infinite velocity sign-flip oscillation inside thin net AABB bounds) via swept segment-entry position clamping and Top/Side overlap face arbitration.</li>
+        <li>Validated flat extern &quot;C&quot; C-ABI snapshot contracts (4,772 B snapshot, 0 B/tick GC) to integrate the native C++ core (.dll/.so) into a cross-platform mobile client live on Google Play Store.</li>
+      </ul>
+    </div>
+    <div class="project-block">
+      <h3>Contrast — Custom 2D Collision &amp; Optical Physics Puzzle Game (CDIT Project)</h3>
+      <div class="meta-line">Core Gameplay Programmer | C#, Custom Zero-Physics2D AABB Engine, OOP Architecture | <a href="https://github.com/thanh551419a/Contrast">GitHub: Contrast</a></div>
+      <ul class="bullet-list">
+        <li>Bypassed built-in engine physics to write a deterministic 2D AABB movement and collision solver from scratch for chromatic phase-inversion platforming (matching-color pass-through vs contrasting-color solid geometry).</li>
+        <li>Engineered post-phase-swap overlap resolution (&lt; 50% penetration shallow-axis MTV push-out vs &gt;= 50% deterministic crush) and direction-ordered moving-platform carrier resolution (Y-first rising, X-first descending) preventing rider slip.</li>
+        <li>Architected clean OOP boundaries across analytical Line/Circle trajectories, Newton's Rings optical interference gameplay (lambda = B * b / ((k - i) * R)), and 91 standalone CLI automated tests.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>EDUCATION</h2>
+    <ul class="skill-list">
+      <li><strong>Posts and Telecommunications Institute of Technology (PTIT), Hanoi</strong> &mdash; Major: Information Technology | English: TOEIC 555</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>ADDITIONAL EXPERIENCE</h2>
+    <div class="exp-block">
+      <h3>Game Developer Collaborator — CDIT (Institute of Information &amp; Communications Technology, PTIT) <span style="font-weight:400;font-style:italic;color:#374151;">(Hanoi)</span></h3>
+      <ul class="bullet-list">
+        <li>Programmed core gameplay physics, maintained cross-version engine compatibility (Unity 6 / 2019.4 LTS), and integrated enterprise TrackingLogSDK telemetry for university physics-lab simulation games alongside a Game Designer.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+</body>
+</html>

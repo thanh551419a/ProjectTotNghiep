@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CAO MINH THANH - C++ &amp; Gameplay Programmer | Game Systems &amp; Simulation Developer</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 12mm 14mm 12mm 14mm;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Calibri, Arial, Helvetica, sans-serif;
+    font-size: 10pt;
+    line-height: 1.36;
+    color: #111827;
+    background: #ffffff;
+  }
+  .page {
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 0;
+  }
+  @media screen {
+    body { background: #f3f4f6; padding: 20px 0; }
+    .page { background: #ffffff; padding: 14mm 16mm; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  }
+  header {
+    border-bottom: 1.5px solid #1f2937;
+    padding-bottom: 5px;
+    margin-bottom: 7px;
+  }
+  h1 {
+    font-size: 19pt;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    margin: 0 0 2px 0;
+    color: #0f172a;
+  }
+  .role-title {
+    font-size: 11pt;
+    font-weight: 600;
+    color: #1e3a8a;
+    margin: 0 0 3px 0;
+  }
+  .contact-line {
+    font-size: 9.2pt;
+    color: #374151;
+    margin: 0;
+  }
+  a {
+    color: #1d4ed8;
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+  section {
+    margin-bottom: 9px;
+  }
+  h2 {
+    font-size: 10.8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #0f172a;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 1.5px;
+    margin: 8px 0 5px 0;
+  }
+  p {
+    margin: 0 0 4px 0;
+    text-align: left;
+  }
+  .skill-list, .bullet-list {
+    margin: 0;
+    padding-left: 16px;
+  }
+  .skill-list li {
+    margin-bottom: 1.8px;
+  }
+  .project-block, .exp-block {
+    margin-bottom: 8px;
+  }
+  h3 {
+    font-size: 10.3pt;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 1px 0;
+  }
+  .meta-line {
+    font-size: 9.2pt;
+    color: #374151;
+    font-style: italic;
+    margin: 0 0 2.5px 0;
+  }
+  .meta-line a {
+    font-style: normal;
+    font-weight: 600;
+  }
+  .bullet-list li {
+    margin-bottom: 2.8px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>CAO MINH THANH</h1>
+    <div class="role-title">C++ &amp; Gameplay Programmer | Game Systems &amp; Simulation Developer</div>
+    <p class="contact-line">
+      Ha Dong, Hanoi, Vietnam &bull; [+84 XXX XXX XXX] &bull;
+      <a href="mailto:thanh551419a@gmail.com">thanh551419a@gmail.com</a> &bull;
+      <a href="https://github.com/thanh551419a">github.com/thanh551419a</a> &bull;
+      <a href="https://play.google.com/store/apps/details?id=com.volleyace.sports2d&amp;hl=vi">Google Play: Volley Ace 2D</a> &bull;
+      linkedin.com/in/cao-minh-thanh
+    </p>
+  </header>
+
+  <section>
+    <h2>PROFESSIONAL SUMMARY</h2>
+    <p>C++ and Gameplay Programmer with practical R&amp;D experience as a Game Developer Collaborator at CDIT (PTIT) and a published title live on Google Play Store (Volley Ace 2D). Specialized in data-oriented gameplay architecture (custom C++20 Sparse-Set ECS), deterministic fixed-timestep simulation (1.134 us/tick), analytical 2D physics, custom AABB collision resolvers, and clean OOP module design across C++ (Axmol/Cocos2d-x, Native Plugins) and C# (Unity). Strong foundation in Data Structures, Algorithms, and multi-language software development.</p>
+  </section>
+
+  <section>
+    <h2>TECHNICAL SKILLS</h2>
+    <ul class="skill-list">
+      <li><strong>Programming Languages:</strong> C++ (C++17/C++20), C#, Python, Java, SQL</li>
+      <li><strong>Gameplay &amp; Architecture:</strong> Sparse-Set ECS, Object-Oriented Programming (OOP), Deterministic Fixed-Timestep Simulation, Analytical Kinematics, Custom 2D AABB Collision, Cross-Language C-ABI Contracts</li>
+      <li><strong>Engines &amp; Frameworks:</strong> Axmol Engine (C++20 Cocos2d-x fork), Unity (Unity 6, Unity 2019.4 LTS)</li>
+      <li><strong>Databases, Build &amp; Tools:</strong> MongoDB, SQL, CMake, Android NDK (ARM64 .so / Windows x64 .dll), Git, Automated CLI Test Harnesses</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>SELECTED PROJECTS</h2>
+    <div class="project-block">
+      <h3>Volley Ace 2D (The Spike Cross Remastered) — Engine-Agnostic C++20 Simulation Core &amp; Released Mobile Game</h3>
+      <div class="meta-line">Core C++ Gameplay Architect | Live on Google Play Store &amp; GitHub | <a href="https://play.google.com/store/apps/details?id=com.volleyace.sports2d&amp;hl=vi">Google Play Store (Live)</a> | <a href="https://github.com/thanh551419a">GitHub Repository</a></div>
+      <ul class="bullet-list">
+        <li>Architected and hand-implemented an engine-agnostic C++20 Sparse-Set ECS (ComponentPool&lt;T&gt;), strictly separating persistent ComponentStorage (15 pools) from per-tick ephemeral IntentStorage (3 pools) for O(1) component lookup and contiguous memory iteration.</li>
+        <li>Designed a deterministic 16-step fixed-timestep gameplay loop (FIXED_DT = 1/60 s) achieving 1.134 us/tick native step latency (~49,605 ticks/s, 827x real-time headless match throughput) with bit-exact state reproducibility.</li>
+        <li>Engineered an analytical parabolic ball trajectory solver (y = ax^2 + bx + c) covering Serve, Bump, Set, 3-mode Spike, 2-phase Attack Serve, stamina guard-break physics, and 2-stage ground bounce decay, originally built in Axmol C++ before decoupling into a standalone native library.</li>
+        <li>Diagnosed and resolved a high-speed net-collision deadlock (infinite velocity sign-flip reflection inside thin net AABB bounds) by engineering swept segment-entry clamping and deterministic Top/Side overlap face push-out.</li>
+        <li>Implemented a rule-based volleyball AI (parabolic landing prediction, court defense positioning, 3-touch set-to-spike coordination) and decoupled physics ticks from render frames during slow-motion to prevent duplicate telemetry records.</li>
+        <li>Supervised OOP client integration and validated flat extern &quot;C&quot; C-ABI snapshot contracts (4,772-byte snapshot, 0 B/tick managed GC allocation) across Windows (.dll) and Android NDK ARM64 (.so) to ship Volley Ace 2D on Google Play Store with 3-sink telemetry (HTTPS/MongoDB, TrackingLogSDK, Firebase Analytics).</li>
+      </ul>
+    </div>
+    <div class="project-block">
+      <h3>Contrast — 2D Chromatic Phase-Inversion &amp; Optical Physics Simulation Game (CDIT Project)</h3>
+      <div class="meta-line">Core Game Programmer (with Game Designer) | C#, Custom AABB Physics, Unity 6 &amp; Unity 2019.4 LTS | <a href="https://github.com/thanh551419a/Contrast">GitHub: thanh551419a/Contrast</a></div>
+      <ul class="bullet-list">
+        <li>Engineered a custom deterministic 2D AABB collision and movement engine in C# (disabling Unity Physics2D) to implement chromatic phase-inversion mechanics where matching-color platforms become pass-through and contrasting platforms act as solid colliders.</li>
+        <li>Built a post-phase-swap overlap resolver classifying penetration ratios (&lt; 50% shallow-axis minimum-translation-vector escape push-out vs &gt;= 50% deterministic crush state) and direction-ordered moving-platform rider carry (Y-first rising, X-first descending) to eliminate platform slip.</li>
+        <li>Designed modular OOP system architecture separating pure geometric/trajectory resolvers (Line, Circle/Arc, multi-bounce PingPong), JSON level sanitization, runtime level editing workflows, and an interactive Newton's Rings optical interference simulation (lambda = B * b / ((k - i) * R)).</li>
+        <li>Maintained primary codebase, integrated enterprise OpenUPM TrackingLogSDK telemetry, and resolved C# 7.3 / Input / UI compatibility to backport the game from Unity 6 to Unity 2019.4 LTS, verified by 91 standalone .NET CLI automated tests.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>EDUCATION</h2>
+    <ul class="skill-list">
+      <li><strong>Posts and Telecommunications Institute of Technology (PTIT), Hanoi</strong> &mdash; Major: Information Technology | English Certificate: TOEIC 555</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>ADDITIONAL EXPERIENCE</h2>
+    <div class="exp-block">
+      <h3>Game Developer Collaborator — Institute of Information and Communications Technology (CDIT, PTIT) <span style="font-weight:400;font-style:italic;color:#374151;">(Hanoi, Vietnam)</span></h3>
+      <ul class="bullet-list">
+        <li>Develop interactive physics-simulation games gamifying university laboratory experiments in collaboration with Game Designers.</li>
+        <li>Serve as primary code maintainer for gameplay logic, cross-version Unity 2019.4 LTS / Unity 6 compatibility, and enterprise TrackingLogSDK telemetry compliance.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+</body>
+</html>
