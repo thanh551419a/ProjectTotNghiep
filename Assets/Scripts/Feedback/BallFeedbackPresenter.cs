@@ -1230,6 +1230,7 @@ namespace Presentation.Feedback
             ballSquashStretchPeakScale = peakScale;
             ballSquashStretchRotationDeg = rotationDeg;
             currentBallSquashStretchScale = peakScale;
+            SyncBallEntityReaderDeformation();
         }
 
         private void UpdateBallSquashStretch(float dt)
@@ -1247,16 +1248,35 @@ namespace Presentation.Feedback
             float inv = 1f - t;
             float cubicEase = inv * inv * inv;
             currentBallSquashStretchScale = Vector2.LerpUnclamped(Vector2.one, ballSquashStretchPeakScale, cubicEase);
+            SyncBallEntityReaderDeformation();
         }
 
         private void ClearBallSquashStretch()
         {
+            bool wasActive = isBallSquashStretchActive;
             isBallSquashStretchActive = false;
             ballSquashStretchElapsed = 0f;
             ballSquashStretchDuration = 0f;
             ballSquashStretchPeakScale = Vector2.one;
             ballSquashStretchRotationDeg = 0f;
             currentBallSquashStretchScale = Vector2.one;
+            if (wasActive)
+            {
+                SyncBallEntityReaderDeformation();
+            }
+        }
+
+        private void SyncBallEntityReaderDeformation()
+        {
+            if (entityReader == null)
+            {
+                entityReader = GetComponent<SimulationEntityReader>();
+            }
+            SimulationDataTable table = boundTable != null ? boundTable : SimulationDataTable.Instance;
+            if (entityReader != null && table != null && table.IsInitialized)
+            {
+                entityReader.ConsumeTableState(table.CurrentTick);
+            }
         }
 
         private void Awake()
@@ -5342,17 +5362,28 @@ namespace Presentation.Feedback
 
         private bool TryGetArenaBackgroundBounds(out Bounds bgBounds)
         {
-            if (cachedArenaBackgroundRenderer == null && !attemptedLazyArenaBackgroundLookup)
+            if (cachedArenaBackgroundRenderer == null ||
+                !cachedArenaBackgroundRenderer.gameObject.activeInHierarchy)
             {
-                attemptedLazyArenaBackgroundLookup = true;
-                SpriteRenderer[] renderers = UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include);
-                for (int i = 0; i < renderers.Length; i++)
+                cachedArenaBackgroundRenderer = null;
+                if (cachedSceneCourtLineRenderer != null &&
+                    cachedSceneCourtLineRenderer.ExternalStageBackgroundRenderer != null &&
+                    cachedSceneCourtLineRenderer.ExternalStageBackgroundRenderer.gameObject.activeInHierarchy)
                 {
-                    SpriteRenderer sr = renderers[i];
-                    if (sr != null && sr.gameObject.scene.IsValid() && sr.gameObject.name == "ArenaBackground")
+                    cachedArenaBackgroundRenderer = cachedSceneCourtLineRenderer.ExternalStageBackgroundRenderer;
+                }
+                if (cachedArenaBackgroundRenderer == null)
+                {
+                    SpriteRenderer[] renderers = UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Exclude);
+                    for (int i = 0; i < renderers.Length; i++)
                     {
-                        cachedArenaBackgroundRenderer = sr;
-                        break;
+                        SpriteRenderer sr = renderers[i];
+                        if (sr != null && sr.gameObject.scene.IsValid() &&
+                            (sr.gameObject.name == "ArenaBackground" || sr.gameObject.name == "StageBackground"))
+                        {
+                            cachedArenaBackgroundRenderer = sr;
+                            break;
+                        }
                     }
                 }
             }
@@ -5364,6 +5395,15 @@ namespace Presentation.Feedback
                 {
                     return true;
                 }
+            }
+
+            Rect fallbackRect = CourtLineRenderer.ArenaBackgroundWorldBounds;
+            if (fallbackRect.width > 1.0f && fallbackRect.height > 1.0f)
+            {
+                bgBounds = new Bounds(
+                    new Vector3(fallbackRect.center.x, fallbackRect.center.y, 0f),
+                    new Vector3(fallbackRect.width, fallbackRect.height, 1f));
+                return true;
             }
 
             bgBounds = default;
@@ -5397,10 +5437,13 @@ namespace Presentation.Feedback
                 return;
             }
 
-            int bgLayerMask = 1 << cachedArenaBackgroundRenderer.gameObject.layer;
-            if ((cam.cullingMask & bgLayerMask) == 0)
+            if (cachedArenaBackgroundRenderer != null)
             {
-                return;
+                int bgLayerMask = 1 << cachedArenaBackgroundRenderer.gameObject.layer;
+                if ((cam.cullingMask & bgLayerMask) == 0)
+                {
+                    return;
+                }
             }
 
             float aspect = cam.aspect > 0.01f ? cam.aspect : (16f / 9f);

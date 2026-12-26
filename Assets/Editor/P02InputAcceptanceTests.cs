@@ -561,6 +561,7 @@ public static class P02InputAcceptanceTests
 
     private static void TestDedicatedSpikeSelector(ButtonMappingConfig map, ref int pass, ref int fail)
     {
+        SimulationDataTable.Instance?.ResetTable();
         var go = new GameObject("P02DedicatedSpikeTest");
         try
         {
@@ -574,16 +575,17 @@ public static class P02InputAcceptanceTests
                 adapter.ActiveDedicatedSpikeAction == SpikeAction.SpikeMedium &&
                 tap.buttonCount == 1 && tap.btn0 == map.SpikeMediumId, ref pass, ref fail);
 
+            float holdThresh = SpikeInputAdapter.HoldThresholdSeconds;
             adapter.BeginDedicatedSpike(20f);
-            adapter.AdvanceDedicatedSpikeHold(0.219f);
-            Check("selector remains closed before 0.22 seconds", !adapter.SelectorOpen,
+            adapter.AdvanceDedicatedSpikeHold(holdThresh - 0.001f);
+            Check("selector remains closed before HoldThresholdSeconds", !adapter.SelectorOpen,
                 ref pass, ref fail);
-            adapter.AdvanceDedicatedSpikeHold(0.22f);
+            adapter.AdvanceDedicatedSpikeHold(holdThresh);
             var held = adapter.BuildInput();
-            Check("0.22 second hold opens selector without submitting a Spike",
+            Check("HoldThresholdSeconds hold opens selector without submitting a Spike",
                 adapter.SelectorOpen && held.buttonCount == 0, ref pass, ref fail);
             bool lightSelected = adapter.SelectSpikeStrength(SpikeAction.SpikeLight);
-            adapter.EndDedicatedSpike(20.23f);
+            adapter.EndDedicatedSpike(20f + holdThresh + 0.01f);
             var lightSwitchRelease = adapter.BuildInput();
             adapter.BeginDedicatedSpike(21f);
             adapter.EndDedicatedSpike(21.05f);
@@ -597,9 +599,9 @@ public static class P02InputAcceptanceTests
                 ref pass, ref fail);
 
             adapter.BeginDedicatedSpike(30f);
-            adapter.AdvanceDedicatedSpikeHold(0.22f);
+            adapter.AdvanceDedicatedSpikeHold(holdThresh);
             adapter.SetHoveredSpikeOption(SpikeAction.SpikeStrong);
-            adapter.EndDedicatedSpike(30.23f);
+            adapter.EndDedicatedSpike(30f + holdThresh + 0.01f);
             var strongSwitchRelease = adapter.BuildInput();
             adapter.BeginDedicatedSpike(31f);
             adapter.EndDedicatedSpike(31.05f);
@@ -612,8 +614,8 @@ public static class P02InputAcceptanceTests
                 ref pass, ref fail);
 
             adapter.BeginDedicatedSpike(40f);
-            adapter.AdvanceDedicatedSpikeHold(0.22f);
-            adapter.EndDedicatedSpike(40.25f);
+            adapter.AdvanceDedicatedSpikeHold(holdThresh);
+            adapter.EndDedicatedSpike(40f + holdThresh + 0.03f);
             Check("selector closes immediately when hold is released without selecting",
                 !adapter.SelectorOpen, ref pass, ref fail);
         }

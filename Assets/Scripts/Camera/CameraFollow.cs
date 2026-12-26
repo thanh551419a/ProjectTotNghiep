@@ -3207,7 +3207,7 @@ namespace Presentation.CameraSystem
             bool wasInitialized = rallyTrackingInitialized;
             ulong prevObservedTick = lastObservedTick;
             lastObservedTick = currentTick;
-            bool isResetOrRewind = currentTick <= 1 || (wasInitialized && currentTick < prevObservedTick);
+            bool isResetOrRewind = (!wasInitialized && currentTick <= 1) || (wasInitialized && currentTick < prevObservedTick);
             if (!wasInitialized || isResetOrRewind)
             {
                 rallyTrackingInitialized = true;

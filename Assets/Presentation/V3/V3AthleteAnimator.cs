@@ -368,6 +368,7 @@ namespace Presentation.V3
         private int prevActionStatus;
         private float prevCooldownRemainMs;
         private bool prevPreparingAttackServe;
+        private bool prevBallInReset;
         private ulong lastSnapshotTick = ulong.MaxValue;
         private int sameSideTouchCount;
         private bool prevBallOnOpponentSide;
@@ -443,7 +444,15 @@ namespace Presentation.V3
         public bool IsFloorSlideActive => activeOneShot == OneShotAction.FloorSkimmingSlide;
         public float CurrentActionProgress01 => oneShotDurationSec > 0.001f ? Mathf.Clamp01(oneShotElapsedSec / oneShotDurationSec) : 0f;
         public float LandingProgress01 => landingTimerSec > 0f ? 1f - Mathf.Clamp01(landingTimerSec / 0.24f) : 0f;
+        public int OneShotTriggerCount { get; private set; }
+        public bool IsSlowMotionActive => boundTable != null && boundTable.IsInitialized && boundTable.SlowMoFramesRemaining > 0;
+        public bool IsPausedWithSimulation => IsSimulationLayerPaused();
+        public bool IsLandingRecoveryActive => isGroundedNow && landingTimerSec > 0f && activeOneShot == OneShotAction.None;
         public V3SkeletalPose CurrentEvaluatedPose => currentPose;
+
+        private static bool IsSimulationLayerPaused() =>
+            Time.timeScale <= 0.0001f ||
+            (SpikeSimulationManager.Instance != null && SpikeSimulationManager.Instance.IsPaused);
 
         private void Awake()
         {
@@ -568,6 +577,8 @@ namespace Presentation.V3
             prevActionStatus = 0;
             prevCooldownRemainMs = 0f;
             prevPreparingAttackServe = false;
+            prevBallInReset = false;
+            OneShotTriggerCount = 0;
             lastSnapshotTick = ulong.MaxValue;
             sameSideTouchCount = 0;
             prevBallOnOpponentSide = !isOpponent;
@@ -953,9 +964,19 @@ namespace Presentation.V3
             bool isPrepServe = rec.IsPreparingAttackServe || anim == SimAnimId.Toss;
 
             // Detect 2-phase Attack Serve Toss Release handshake
-            if (prevPreparingAttackServe && !isPrepServe && !ballInReset)
+            if (prevPreparingAttackServe && !isPrepServe && !ballInReset && nowGrounded && anim != SimAnimId.Move)
             {
-                StartOneShot(OneShotAction.AttackServeTossRelease, 0.40f, false, !nowGrounded);
+                StartOneShot(OneShotAction.AttackServeTossRelease, 0.40f, false, false);
+            }
+            else if (activeOneShot == OneShotAction.AttackServeTossRelease && (!nowGrounded || anim == SimAnimId.Move))
+            {
+                activeOneShot = OneShotAction.None;
+            }
+
+            bool enteredBallReset = ballInReset && !prevBallInReset;
+            if (enteredBallReset && IsSpikeOneShot(activeOneShot))
+            {
+                activeOneShot = OneShotAction.None;
             }
 
             bool newCooldownTriggered = cdRemain > prevCooldownRemainMs + 8f;
@@ -963,7 +984,7 @@ namespace Presentation.V3
 
             if (newAnimEntered || newCooldownTriggered)
             {
-                if (anim == SimAnimId.Serve && !ballInReset)
+                if (anim == SimAnimId.Serve)
                 {
                     StartOneShot(OneShotAction.OverhandServe, 0.48f, false, !nowGrounded);
                 }
@@ -991,7 +1012,7 @@ namespace Presentation.V3
                         !nowGrounded);
                 }
                 else if ((anim == SimAnimId.SpikeStrong || anim == SimAnimId.SpikeMedium ||
-                          anim == SimAnimId.SpikeLight || anim == SimAnimId.Spike) && !ballInReset)
+                          anim == SimAnimId.SpikeLight || anim == SimAnimId.Spike) && (!ballInReset || nowGrounded))
                 {
                     OneShotAction spikeKind = anim == SimAnimId.SpikeStrong ? OneShotAction.SpikeStrong
                                             : (anim == SimAnimId.SpikeLight ? OneShotAction.SpikeLight : OneShotAction.SpikeMedium);
@@ -1003,15 +1024,11 @@ namespace Presentation.V3
                 }
             }
 
-            if (ballInReset && IsSpikeOneShot(activeOneShot))
-            {
-                activeOneShot = OneShotAction.None;
-            }
-
             prevSimAnim = anim;
             prevActionStatus = actStatus;
             prevCooldownRemainMs = cdRemain;
             prevPreparingAttackServe = isPrepServe;
+            prevBallInReset = ballInReset;
 
             // 4. Dead-ball rally score reactions
             SimulationMatchRecord mr = boundTable.MatchRecord;
@@ -1044,6 +1061,7 @@ namespace Presentation.V3
             oneShotDurationSec = Mathf.Max(0.15f, durationSec);
             activeSpikeIsAerial = spikeIsAerial;
             activeActionIsAirborne = isAirborne;
+            OneShotTriggerCount++;
         }
 
         private static bool IsSpikeOneShot(OneShotAction a)
@@ -1063,6 +1081,11 @@ namespace Presentation.V3
 
         private void LateUpdate()
         {
+            SimulateStep(Time.deltaTime);
+        }
+
+        public void SimulateStep(float rawDt)
+        {
             if (rigRoot == null || pelvisTr == null) return;
             SuppressLegacyPresentationSystems();
             BindDataTable();
@@ -1076,8 +1099,7 @@ namespace Presentation.V3
                 entityReader.ShowDebugHitboxRect = sShowDevHitboxes;
             }
 
-            float rawDt = Time.deltaTime;
-            bool paused = Time.timeScale <= 0.0001f;
+            bool paused = IsSimulationLayerPaused();
             bool slowMo = boundTable != null && boundTable.IsInitialized && boundTable.SlowMoFramesRemaining > 0;
             float simDt = paused ? 0f : (rawDt * (slowMo ? 0.14f : 1.0f));
 

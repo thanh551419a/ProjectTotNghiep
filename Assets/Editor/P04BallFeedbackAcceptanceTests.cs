@@ -1906,8 +1906,8 @@ public static class P04BallFeedbackAcceptanceTests
                 IsVfxObjectActive(overlayRoot, "P04_GroundSonicWave_0") &&
                 !IsVfxObjectActive(overlayRoot, "P04_GroundSonicWave_1") &&
                 !IsVfxObjectActive(overlayRoot, "P04_GroundSonicWave_2") &&
-                Mathf.Abs(presenter.GroundSonicWaveMaxRadius - 3.45f) < 0.01f &&
-                Mathf.Abs(presenter.JumpSpikeGroundSonicWaveMaxRadius - 3.45f) < 0.01f &&
+                Mathf.Abs(presenter.GroundSonicWaveMaxRadius - 3.60f) < 0.01f &&
+                Mathf.Abs(presenter.JumpSpikeGroundSonicWaveMaxRadius - 3.60f) < 0.01f &&
                 Mathf.Abs(presenter.LastGroundSonicWaveTargetMaxRadius - presenter.JumpSpikeGroundSonicWaveMaxRadius) < 0.001f &&
                 presenter.JumpSpikeGroundTiltCount == tiltsBeforeImpact + 1 &&
                 expectedSpikeLandingTiltDeg > 0.1f &&
@@ -1919,7 +1919,7 @@ public static class P04BallFeedbackAcceptanceTests
                 Mathf.Abs(rawSpikeLandingTiltDeg - (presenter.GroundTiltBaseAngleDegrees * (presenter.LastGroundTiltImpactSpeedKmh / presenter.GroundTiltBaseSpeedInKmh))) < 0.01f &&
                 leftLandingFrustumInside &&
                 cameraViewTiltedCoherently;
-            Check($"Left-court floor impact (posX=1140 < 1370) activates 1 Boom Ring (targetMaxRadius={presenter.LastGroundSonicWaveTargetMaxRadius:F2}m == 3.45m), tilts camera < 0 deg ({presenter.LastJumpSpikeGroundTiltAngleDeg:F2} deg), and keeps rotated frustum inside ArenaBackground",
+            Check($"Left-court floor impact (posX=1140 < 1370) activates 1 Boom Ring (targetMaxRadius={presenter.LastGroundSonicWaveTargetMaxRadius:F2}m == 3.60m), tilts camera < 0 deg ({presenter.LastJumpSpikeGroundTiltAngleDeg:F2} deg), and keeps rotated frustum inside ArenaBackground",
                 singleBoomRingAndTiltActive, ref pass, ref fail);
 
             int expectedImpactPythagoreanKmh = Mathf.RoundToInt(expectedPythagorean192Kmh);

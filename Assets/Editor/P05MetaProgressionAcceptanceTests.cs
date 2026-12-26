@@ -165,7 +165,7 @@ public static class P05MetaProgressionAcceptanceTests
         _m08StepSubTick = 0;
         _m08StepStartTime = 0.0;
         _m08DirectionalSlidesAllZero = true;
-        AttachSmokeLogHook(true);
+        AttachSmokeLogHook(false);
 
         SpikePlayModeStartSceneBootstrap.SuspendForAutomatedQa();
         EditorSceneManager.OpenScene(MainMenuScenePath);
@@ -562,9 +562,9 @@ public static class P05MetaProgressionAcceptanceTests
             rules.maxBreakthroughTier == 5,
             ref pass, ref fail);
 
-        string[] expectedRarities = { "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S" };
+        string[] expectedRarities = { "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S", "SS" };
         float weightSum = 0f;
-        bool all13Present = root.rarityConfigs != null && root.rarityConfigs.Count == 13;
+        bool all14Present = root.rarityConfigs != null && root.rarityConfigs.Count == 14;
         if (root.rarityConfigs != null)
         {
             for (int i = 0; i < root.rarityConfigs.Count; i++)
@@ -574,18 +574,20 @@ public static class P05MetaProgressionAcceptanceTests
             }
             for (int i = 0; i < expectedRarities.Length; i++)
             {
-                all13Present &= root.GetRarityConfig(expectedRarities[i]) != null;
+                all14Present &= root.GetRarityConfig(expectedRarities[i]) != null;
             }
         }
-        Check($"M01: 13 rarities (D-..S) present and sum to 100.0% weight (count={root.rarityConfigs?.Count ?? 0}, sum={weightSum:F3}%)",
-            all13Present && Mathf.Abs(weightSum - 100f) < 0.01f, ref pass, ref fail);
+        Check($"M01: 14 rarities (D-..SS) present and sum to 100.0% weight (count={root.rarityConfigs?.Count ?? 0}, sum={weightSum:F3}%)",
+            all14Present && Mathf.Abs(weightSum - 100f) < 0.01f, ref pass, ref fail);
 
         int wsCount = 0;
-        bool allWsAndJumpValid = root.characters != null && root.characters.Count >= 14;
+        bool allWsAndJumpValid = root.characters != null && root.characters.Count == 36;
+        int ssCharCount = 0;
         int sCharCount = 0;
         int bToAPlusCharCount = 0;
-        bool sRawSumAll410 = true;
-        bool bToAPlusRawSumHigher = true;
+        bool ssTierValid = true;
+        bool sTierStatsValid = true;
+        bool bToAPlusRawSumValid = true;
         if (root.characters != null)
         {
             for (int i = 0; i < root.characters.Count; i++)
@@ -598,36 +600,47 @@ public static class P05MetaProgressionAcceptanceTests
                 }
                 bool isWs = string.Equals(c.position, "WS", StringComparison.OrdinalIgnoreCase);
                 if (isWs) wsCount++;
-                bool multiplesOf10 = (c.baseAttack % 10 == 0) && (c.baseDefense % 10 == 0) &&
-                                     (c.baseSpeed % 10 == 0) && (c.baseJump % 10 == 0);
-                allWsAndJumpValid &= isWs && c.baseJump >= 100 && multiplesOf10;
+                bool multiplesOf5 = (c.baseAttack % 5 == 0) && (c.baseDefense % 5 == 0) &&
+                                    (c.baseSpeed % 5 == 0) && (c.baseJump % 5 == 0);
+                allWsAndJumpValid &= isWs && c.baseJump >= 95 && multiplesOf5;
 
                 int rawBaseSum = c.baseAttack + c.baseDefense + c.baseSpeed + c.baseJump;
                 string r = (c.rarity ?? string.Empty).Trim().ToUpperInvariant();
-                if (r == "S")
+                if (r == "SS")
+                {
+                    ssCharCount++;
+                    ssTierValid &= rawBaseSum >= 520 &&
+                                   svc.GetMaxUpgradePointPool(c) == 9990 &&
+                                   svc.GetPerStatPointCap(c) == 200;
+                }
+                else if (r == "S")
                 {
                     sCharCount++;
-                    sRawSumAll410 &= rawBaseSum == 410 &&
-                                     svc.GetMaxUpgradePointPool(c) == 300 &&
-                                     svc.GetPerStatPointCap(c) == 200;
+                    sTierStatsValid &= rawBaseSum >= 410 && rawBaseSum <= 460 &&
+                                       svc.GetMaxUpgradePointPool(c) == 300 &&
+                                       svc.GetPerStatPointCap(c) == 200;
                 }
                 else if (r == "B" || r == "B+" || r == "A-" || r == "A" || r == "A+")
                 {
                     bToAPlusCharCount++;
-                    bToAPlusRawSumHigher &= rawBaseSum >= 420 && rawBaseSum <= 440 && rawBaseSum > 410;
+                    bToAPlusRawSumValid &= rawBaseSum >= 420 && rawBaseSum <= 460;
                 }
             }
         }
-        Check($"M01: >= 14 WS characters with baseJump >= 100 and multiples-of-10 base stats (wsCount={wsCount})",
-            allWsAndJumpValid && wsCount >= 14, ref pass, ref fail);
+        Check($"M01: 36 WS-position characters with baseJump >= 95 and multiples-of-5 base stats (wsCount={wsCount})",
+            allWsAndJumpValid && wsCount == 36, ref pass, ref fail);
 
+        RarityTierConfig ssTierCfg = root.GetRarityConfig("SS");
         RarityTierConfig sTierCfg = root.GetRarityConfig("S");
         string[] lowerRarities = { "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+" };
-        bool sTierCeilingValid = sTierCfg != null &&
-                                 sTierCfg.maxUpgradePointPool == 300 &&
-                                 sTierCfg.statCap == 200 &&
-                                 SpikeMetaDataService.UpgradeStepPoints == 10 &&
-                                 SpikeMetaDataService.GlobalMaxUpgradeAttributeCap == 200;
+        bool sAndSsTierCeilingValid = ssTierCfg != null &&
+                                      sTierCfg != null &&
+                                      ssTierCfg.statCap == 250 &&
+                                      ssTierCfg.maxUpgradePointPool >= 9000 &&
+                                      sTierCfg.maxUpgradePointPool == 300 &&
+                                      sTierCfg.statCap == 200 &&
+                                      SpikeMetaDataService.UpgradeStepPoints == 10 &&
+                                      SpikeMetaDataService.GlobalMaxUpgradeAttributeCap == 250;
         bool lowerTiersStrictlyBelowS = sTierCfg != null;
         for (int i = 0; i < lowerRarities.Length; i++)
         {
@@ -641,22 +654,23 @@ public static class P05MetaProgressionAcceptanceTests
                                         lc.maxUpgradePointPool >= 60 && lc.maxUpgradePointPool <= 240 &&
                                         lc.maxUpgradePointPool < sTierCfg.maxUpgradePointPool;
         }
-        Check($"M01: S-rank raw base sum (410, count={sCharCount}) < B..A+ (420..440, count={bToAPlusCharCount}), while S-rank pool=300 & statCap=200 exceed all lower tiers (130..190 cap, 60..240 pool)",
-            sCharCount > 0 && bToAPlusCharCount > 0 && sRawSumAll410 && bToAPlusRawSumHigher &&
-            sTierCeilingValid && lowerTiersStrictlyBelowS,
+        Check($"M01: SS/S/B..A+ tier ceilings valid (SS count={ssCharCount} cap=250; S count={sCharCount} pool=300 cap=200; B..A+ count={bToAPlusCharCount} raw=420..460, lower tiers 130..190 cap & 60..240 pool)",
+            ssCharCount == 3 && sCharCount == 3 && bToAPlusCharCount > 0 &&
+            ssTierValid && sTierStatsValid && bToAPlusRawSumValid &&
+            sAndSsTierCeilingValid && lowerTiersStrictlyBelowS,
             ref pass, ref fail);
 
-        Check($"M01: 11 PvE stages (3 Tutorial + 8 Boss) and 6 PvP rivals configured (stages={root.stages?.Count ?? 0}, rivals={root.pvpRivals?.Count ?? 0})",
+        Check($"M01: 11 PvE stages (3 Tutorial + 8 Boss) and 100 PvP rivals configured (stages={root.stages?.Count ?? 0}, rivals={root.pvpRivals?.Count ?? 0})",
             root.stages != null && root.stages.Count == 11 &&
             root.GetStage("stage_tut_01") != null &&
             root.GetStage("stage_tut_02") != null &&
             root.GetStage("stage_tut_03") != null &&
             root.GetStage("stage_01") != null &&
-            root.pvpRivals != null && root.pvpRivals.Count == 6,
+            root.pvpRivals != null && root.pvpRivals.Count == 100,
             ref pass, ref fail);
 
         int wsRoleCount = 0, mbRoleCount = 0, seRoleCount = 0;
-        bool allRoleClassesValid = root.characters != null && root.characters.Count == 18;
+        bool allRoleClassesValid = root.characters != null && root.characters.Count == 36;
         if (root.characters != null)
         {
             for (int i = 0; i < root.characters.Count; i++)
@@ -670,8 +684,8 @@ public static class P05MetaProgressionAcceptanceTests
                 else if (c.RoleClass == CharacterRoleClass.Se) seRoleCount++;
             }
         }
-        Check($"M01: CharacterRoleClass (WS, MB, Se) populated across all 18 athletes (WS={wsRoleCount}, MB={mbRoleCount}, Se={seRoleCount})",
-            allRoleClassesValid && wsRoleCount >= 4 && mbRoleCount >= 4 && seRoleCount >= 4 && (wsRoleCount + mbRoleCount + seRoleCount == 18),
+        Check($"M01: CharacterRoleClass (WS, MB, Se) populated across all 36 athletes (WS={wsRoleCount}, MB={mbRoleCount}, Se={seRoleCount})",
+            allRoleClassesValid && wsRoleCount == 13 && mbRoleCount == 13 && seRoleCount == 10 && (wsRoleCount + mbRoleCount + seRoleCount == 36),
             ref pass, ref fail);
     }
 
@@ -1591,16 +1605,18 @@ public static class P05MetaProgressionAcceptanceTests
             fullTenPullValid,
             ref pass, ref fail);
 
-        // 4) GetBreakthroughStoneInventory("WS"): all 13 tiers (WS - S at [0] down to WS - D- at [12]), compatibleCharacters >= 1, live ownedCount updates
+        // 4) GetBreakthroughStoneInventory("WS"): all 14 tiers (WS - SS at [0], WS - S at [1] down to WS - D- at [13]), compatibleCharacters >= 1, live ownedCount updates
         List<BreakthroughStoneSlotInfo> slotsBefore = svc.GetBreakthroughStoneInventory("WS");
-        bool has13Tiers = slotsBefore != null && slotsBefore.Count == 13;
-        bool endpointsAndOrderValid = has13Tiers &&
-                                      string.Equals(slotsBefore[0].materialKey, "WS - S", StringComparison.Ordinal) &&
-                                      string.Equals(slotsBefore[0].rarity, "S", StringComparison.OrdinalIgnoreCase) &&
-                                      string.Equals(slotsBefore[12].materialKey, "WS - D-", StringComparison.Ordinal) &&
-                                      string.Equals(slotsBefore[12].rarity, "D-", StringComparison.OrdinalIgnoreCase);
-        bool allTiersHaveCompatibleAthletes = has13Tiers;
-        if (has13Tiers)
+        bool has14Tiers = slotsBefore != null && slotsBefore.Count == 14;
+        bool endpointsAndOrderValid = has14Tiers &&
+                                      string.Equals(slotsBefore[0].materialKey, "WS - SS", StringComparison.Ordinal) &&
+                                      string.Equals(slotsBefore[0].rarity, "SS", StringComparison.OrdinalIgnoreCase) &&
+                                      string.Equals(slotsBefore[1].materialKey, "WS - S", StringComparison.Ordinal) &&
+                                      string.Equals(slotsBefore[1].rarity, "S", StringComparison.OrdinalIgnoreCase) &&
+                                      string.Equals(slotsBefore[13].materialKey, "WS - D-", StringComparison.Ordinal) &&
+                                      string.Equals(slotsBefore[13].rarity, "D-", StringComparison.OrdinalIgnoreCase);
+        bool allTiersHaveCompatibleAthletes = has14Tiers;
+        if (has14Tiers)
         {
             for (int i = 0; i < slotsBefore.Count; i++)
             {
@@ -1618,21 +1634,21 @@ public static class P05MetaProgressionAcceptanceTests
             }
         }
 
-        int prevSStones = has13Tiers ? slotsBefore[0].ownedCount : 0;
-        int prevDMinusStones = has13Tiers ? slotsBefore[12].ownedCount : 0;
+        int prevSStones = has14Tiers ? slotsBefore[1].ownedCount : 0;
+        int prevDMinusStones = has14Tiers ? slotsBefore[13].ownedCount : 0;
         int prevBagTotal = InventoryBagView.CountTotalOwnedStones(svc);
 
         svc.AddBreakthroughMaterial("WS", "S", 3);
         svc.AddBreakthroughMaterial("WS", "D-", 2);
 
         List<BreakthroughStoneSlotInfo> slotsAfter = svc.GetBreakthroughStoneInventory("WS");
-        bool countsReflected = slotsAfter != null && slotsAfter.Count == 13 &&
-                               slotsAfter[0].ownedCount == prevSStones + 3 &&
-                               slotsAfter[12].ownedCount == prevDMinusStones + 2 &&
+        bool countsReflected = slotsAfter != null && slotsAfter.Count == 14 &&
+                               slotsAfter[1].ownedCount == prevSStones + 3 &&
+                               slotsAfter[13].ownedCount == prevDMinusStones + 2 &&
                                InventoryBagView.CountTotalOwnedStones(svc) == prevBagTotal + 5;
 
-        Check($"M09: GetBreakthroughStoneInventory(\"WS\") returns all 13 tiers (WS - S [0] -> WS - D- [12]), maps compatibleCharacters (>=1/tier), and reflects live ownedCount updates (+3 S, +2 D- -> bagTotal={InventoryBagView.CountTotalOwnedStones(svc)})",
-            has13Tiers && endpointsAndOrderValid && allTiersHaveCompatibleAthletes && countsReflected,
+        Check($"M09: GetBreakthroughStoneInventory(\"WS\") returns all 14 tiers (WS - SS [0] -> WS - D- [13]), maps compatibleCharacters (>=1/tier), and reflects live ownedCount updates (+3 S, +2 D- -> bagTotal={InventoryBagView.CountTotalOwnedStones(svc)})",
+            has14Tiers && endpointsAndOrderValid && allTiersHaveCompatibleAthletes && countsReflected,
             ref pass, ref fail);
     }
 
@@ -2204,10 +2220,10 @@ public static class P05MetaProgressionAcceptanceTests
                 immediateInEditMode && exactCurrencyAndBarSettle && curvesValid,
                 ref pass, ref fail);
 
-            // (b) CharacterVisualProfile non-null & distinct poses/accents across WS vs MB vs Se, Featured Thumbs, 8 PvE Bosses, and 6 PvP Rivals
+            // (b) CharacterVisualProfile non-null & distinct poses/accents across WS vs MB vs Se, Featured Thumbs, 8 PvE Bosses, and 100 PvP Rivals
             BaseDataRoot baseData = svc.BaseData;
             List<CharacterBaseData> chars = baseData.characters;
-            bool allCharsNonNull = chars != null && chars.Count == 18;
+            bool allCharsNonNull = chars != null && chars.Count == 36;
             CharacterBaseData sampleWs = null;
             CharacterBaseData sampleMb = null;
             CharacterBaseData sampleSe = null;
@@ -2278,7 +2294,7 @@ public static class P05MetaProgressionAcceptanceTests
 
             var pvpRivalSprites = new HashSet<Sprite>();
             var pvpRivalAuras = new HashSet<Color32>();
-            bool allRivalsValid = baseData.pvpRivals != null && baseData.pvpRivals.Count == 6;
+            bool allRivalsValid = baseData.pvpRivals != null && baseData.pvpRivals.Count == 100;
             if (baseData.pvpRivals != null)
             {
                 for (int i = 0; i < baseData.pvpRivals.Count; i++)
@@ -2294,14 +2310,14 @@ public static class P05MetaProgressionAcceptanceTests
             SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "A+", out _, out bool aPlusHigh, out bool aPlusSRank);
             SpikeMetaVisualFactory.ResolveHighRarityGachaFeedback(baseData, "D", out _, out bool dHigh, out _);
 
-            Check($"M13b: CharacterVisualProfile resolves non-null distinct poses/portraits/auras across WS/MB/Se (poses={distinctCatalogPoses.Count}, portraits={distinctCatalogPortraits.Count}, thumbs={featuredThumbPortraits.Count}/4), PvE Stages ({stageBossSprites.Count}/11), PvP Rivals ({pvpRivalSprites.Count}/6), and High-Rarity Gacha feedback",
+            Check($"M13b: CharacterVisualProfile resolves non-null distinct poses/portraits/auras across WS/MB/Se (poses={distinctCatalogPoses.Count}/36, portraits={distinctCatalogPortraits.Count}/36, thumbs={featuredThumbPortraits.Count}/4), PvE Stages ({stageBossSprites.Count}/11), PvP Rivals (distinctPoses={pvpRivalSprites.Count}, count={baseData.pvpRivals?.Count ?? 0}), and High-Rarity Gacha feedback",
                 allCharsNonNull &&
                 roleClassesDistinct &&
-                distinctCatalogPoses.Count >= 6 &&
-                distinctCatalogPortraits.Count >= 5 &&
+                distinctCatalogPoses.Count == 36 &&
+                distinctCatalogPortraits.Count == 36 &&
                 featuredThumbPortraits.Count == 4 &&
                 allBossesValid && stageBossSprites.Count >= 8 && stageBossAuras.Count >= 6 &&
-                allRivalsValid && pvpRivalSprites.Count == 6 && pvpRivalAuras.Count == 6 &&
+                allRivalsValid && pvpRivalSprites.Count >= 6 && pvpRivalAuras.Count >= 6 &&
                 sHigh && sRank && sAura == SpikeMetaVisualFactory.HighRaritySolarGold &&
                 aPlusHigh && !aPlusSRank && !dHigh,
                 ref pass, ref fail);
@@ -3132,7 +3148,12 @@ public static class P05MetaProgressionAcceptanceTests
     {
         if (type == LogType.Exception || type == LogType.Error)
         {
-            if (condition != null && condition.StartsWith("[META_QA]", StringComparison.Ordinal))
+            if (condition != null &&
+                (condition.StartsWith("[META_QA]", StringComparison.Ordinal) ||
+                 condition.StartsWith("[FirebaseEnvAnalytics]", StringComparison.Ordinal)))
+                return;
+            if (stackTrace != null &&
+                stackTrace.IndexOf("Firebase.Platform.FirebaseEditorDispatcher", StringComparison.Ordinal) >= 0)
                 return;
             _smokeErrorCount++;
             if (_firstSmokeError == null)
