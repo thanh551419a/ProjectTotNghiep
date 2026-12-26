@@ -450,7 +450,10 @@ namespace Spike.UI.Meta
 
         private void RefreshActiveDockHighlight()
         {
-            string activeScene = SceneManager.GetActiveScene().name ?? string.Empty;
+            Scene ownScene = gameObject.scene;
+            string activeScene = (ownScene.IsValid() && !string.IsNullOrEmpty(ownScene.name))
+                ? ownScene.name
+                : (SceneManager.GetActiveScene().name ?? string.Empty);
             bool onHome = isHomeHeader || string.Equals(activeScene, SpikeMetaSession.MainMenuSceneName, StringComparison.OrdinalIgnoreCase);
             bool onScout = string.Equals(activeScene, SpikeMetaSession.ShopScoutingSceneName, StringComparison.OrdinalIgnoreCase);
             bool onPlayers = string.Equals(activeScene, SpikeMetaSession.PlayerManagementSceneName, StringComparison.OrdinalIgnoreCase) ||

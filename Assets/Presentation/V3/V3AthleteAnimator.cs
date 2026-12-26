@@ -110,10 +110,12 @@ namespace Presentation.V3
         public static void AttachToSceneCharacters()
         {
             if (!Application.isPlaying) return;
+            CharacterView[] views = FindObjectsByType<CharacterView>(FindObjectsInactive.Exclude);
+            if (views == null || views.Length == 0) return;
+
             EnsureAssetsLoaded();
             if (sPlayer99 == null || sPlayer99.torso == null) return;
 
-            CharacterView[] views = FindObjectsByType<CharacterView>(FindObjectsInactive.Exclude);
             for (int i = 0; i < views.Length; i++)
             {
                 CharacterView cv = views[i];

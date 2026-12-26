@@ -1149,7 +1149,7 @@ namespace Spike.UI.Meta
                         {
                             PvpRivalData r = baseData.pvpRivals[i];
                             if (r == null || r.stakeTier != targetWagerTier) continue;
-                            CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i);
+                            CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i, includeFullBody: false);
                             Sprite face = ResolveDistinctRivalAvatarSprite(baseData, r.characterClass, i, vp.portraitSprite);
                             seeds.Add(new ReelAvatarSeed
                             {
@@ -1168,7 +1168,7 @@ namespace Spike.UI.Meta
                         {
                             PvpRivalData r = baseData.pvpRivals[i];
                             if (r == null) continue;
-                            CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i);
+                            CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, r, i, includeFullBody: false);
                             Sprite face = ResolveDistinctRivalAvatarSprite(baseData, r.characterClass, i, vp.portraitSprite);
                             seeds.Add(new ReelAvatarSeed
                             {
@@ -1187,7 +1187,7 @@ namespace Spike.UI.Meta
                     {
                         CharacterBaseData c = baseData.characters[i];
                         if (c == null) continue;
-                        CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, c);
+                        CharacterVisualProfile vp = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, c, includeFullBody: false);
                         seeds.Add(new ReelAvatarSeed
                         {
                             id = c.id,
@@ -1231,7 +1231,7 @@ namespace Spike.UI.Meta
                 "athlete_b_ws", "athlete_c_mb", "athlete_d_rookie", "athlete_ss_thanh"
             };
             int idx = ((indexSalt % animePool.Length) + animePool.Length) % animePool.Length;
-            Sprite loaded = Resources.Load<Sprite>("Overhaul/Portraits/" + animePool[idx]);
+            Sprite loaded = SpikeMetaVisualFactory.LoadCachedResourceSprite("Overhaul/Portraits/" + animePool[idx]);
             return loaded != null ? loaded : SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite("opponent");
         }
 
@@ -1594,11 +1594,9 @@ namespace Spike.UI.Meta
             revealViewRoot.gameObject.SetActive(false);
             versusViewRoot.gameObject.SetActive(false);
 
-            activeSceneLoadOp = SceneManager.LoadSceneAsync(resolvedCourtScene, LoadSceneMode.Single);
-            if (activeSceneLoadOp != null)
-            {
-                activeSceneLoadOp.allowSceneActivation = false;
-            }
+            SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: false, isInPlaceCourtSwitch: false);
+            yield return StartCoroutine(SpikeSceneSlideTransition.EnsureInstance().UnloadActiveContentScenesIntoSwapHostRoutine());
+            activeSceneLoadOp = SpikeSceneSlideTransition.BeginPreloadAdditiveScene(resolvedCourtScene);
 
             float holdCap = Mathf.Clamp(timing.loadingReadyHoldCap, 0.72f, 0.85f);
             float slowCreepCap = Mathf.Clamp(timing.loadingSlowMaxCreepCap, holdCap, 0.88f);
@@ -1695,21 +1693,12 @@ namespace Spike.UI.Meta
             {
                 sceneActivationCount++;
                 Time.timeScale = 1f;
-                if (activeSceneLoadOp != null)
-                {
-                    activeSceneLoadOp.allowSceneActivation = true;
-                }
-                else
-                {
-                    SceneManager.LoadScene(expectedCourtScene, LoadSceneMode.Single);
-                }
-            }
-
-            float waitLoadElapsed = 0f;
-            while (activeSceneLoadOp != null && !activeSceneLoadOp.isDone && waitLoadElapsed < 6.0f)
-            {
-                waitLoadElapsed += Time.unscaledDeltaTime;
-                yield return null;
+                AsyncOperation preloadOp = activeSceneLoadOp;
+                activeSceneLoadOp = null;
+                yield return StartCoroutine(
+                    SpikeSceneSlideTransition.EnsureInstance().CompletePreloadedAdditiveSwapRoutine(
+                        expectedCourtScene,
+                        preloadOp));
             }
 
             float waitReadyElapsed = 0f;

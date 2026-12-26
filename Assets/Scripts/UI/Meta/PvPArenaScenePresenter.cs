@@ -706,7 +706,7 @@ namespace Spike.UI.Meta
             // Dramatic backlit studio-anime Mystery Challenger sprite: zero candidate identity/number leak, high-craft rim-lit silhouette
             if (rightRivalRig.characterImage != null)
             {
-                Sprite mysterySp = Resources.Load<Sprite>("V3/Portraits/v3_pvp_mystery_challenger");
+                Sprite mysterySp = SpikeMetaVisualFactory.LoadCachedResourceSprite("V3/Portraits/v3_pvp_mystery_challenger");
                 if (mysterySp != null)
                 {
                     rightRivalRig.characterImage.sprite = mysterySp;

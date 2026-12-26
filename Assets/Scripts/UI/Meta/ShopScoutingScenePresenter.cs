@@ -303,7 +303,7 @@ namespace Spike.UI.Meta
                     if (featuredThumbs[t].button == null) continue;
                     CharacterBaseData tb = chars[catIdx];
                     bool isSel = catIdx == featuredCharacterIndex;
-                    CharacterVisualProfile thumbProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, tb, slotSalt: t);
+                    CharacterVisualProfile thumbProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, tb, slotSalt: t, includeFullBody: false);
 
                     if (featuredThumbs[t].poseThumb != null)
                     {
@@ -485,7 +485,7 @@ namespace Spike.UI.Meta
                 }
             }
 
-            // 4. Bind Rates & Pool Info Modal Tabs
+            // 4. Bind Rates & Pool Info Modal Tabs (lazy-build & bind 36 pool cards only when modal is open)
             if (oddsPaneRoot != null) oddsPaneRoot.SetActive(!showingPoolTab);
             if (poolPaneRoot != null) poolPaneRoot.SetActive(showingPoolTab);
             ApplyModalTabVisual(tabOddsBg, !showingPoolTab);
@@ -503,6 +503,12 @@ namespace Spike.UI.Meta
                 Text poolTabLbl = tabPoolBtn.GetComponentInChildren<Text>(true);
                 if (poolTabLbl != null) poolTabLbl.text = SpikeLocalization.Tr($"DANH SÁCH ({charCount})", $"POOL ({charCount})");
             }
+
+            if (!IsInfoModalOpen && (infoModalRoot == null || !infoModalRoot.gameObject.activeSelf))
+            {
+                return;
+            }
+
             EnsureDynamicOddsAndPoolCapacity(rarCount, charCount);
             if (rarities != null)
             {
@@ -763,9 +769,9 @@ namespace Spike.UI.Meta
         {
             if (infoModalRoot == null) return;
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Tap);
-            Refresh();
             infoModalRoot.SetAsLastSibling();
             infoModalRoot.gameObject.SetActive(true);
+            Refresh();
             infoModalAnimator?.PlayEntrance();
         }
 

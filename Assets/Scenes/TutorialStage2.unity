@@ -5837,7 +5837,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Simulation.CourtLineRenderer
   lineMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  arenaBackgroundSprite: {fileID: 21300000, guid: d82f4a7190c24e18b35291a87e4106bc, type: 3}
+  arenaBackgroundSprite: {fileID: 21300000, guid: 52819701631be7f40a5b3cc76c55f328, type: 3}
   externalStageBackgroundRenderer: {fileID: 2126551352}
   autoFitExternalBackgroundToArena: 1
   preserveSceneTransforms: 1
@@ -9227,10 +9227,10 @@ MonoBehaviour:
   attackServeBaseA: -42
   attackServeMaxA: -23
   attackServeBaseC: 590
-  attackServeMaxC: 1157.5
+  attackServeMaxC: 860
   attackServeTotalStep: 54
   attackServeTossV0: 46.5
-  cppRamPointerAddress: 0x7FF944C64030
+  cppRamPointerAddress: 0x7FF94BE34030
   attackServeDotSpacingSimPx: 28
   attackServeDotSizeSimPx: 16
   attackServeDotOutlineRatio: 0.28
@@ -9817,7 +9817,7 @@ MonoBehaviour:
     CustomLookAtTarget: 0
   Lens:
     FieldOfView: 40
-    OrthographicSize: 8.335016
+    OrthographicSize: 10.041398
     NearClipPlane: 0.1
     FarClipPlane: 5000
     Dutch: 0
@@ -17947,7 +17947,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 8.335016
+  orthographic size: 10.041398
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -17972,7 +17972,7 @@ Transform:
   m_GameObject: {fileID: 1117203747}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3.0675588, z: -10}
+  m_LocalPosition: {x: 0, y: 1.3611773, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17997,8 +17997,8 @@ MonoBehaviour:
   horizontalMargin: 0.6
   verticalMargin: 0.4
   topHudReserve: 0.1
-  bottomControlsReserve: 0.22
-  courtNearLineViewportY: 0.265
+  bottomControlsReserve: 0.32
+  courtNearLineViewportY: 0.365
   followBall: 1
   followSmoothTime: 0.14
   horizontalLookAheadSeconds: 0.09
@@ -18031,10 +18031,11 @@ MonoBehaviour:
   autoFitCourt: 1
   autoFitViewScale: 0.585659
   courtFramingScale: 1.174
-  targetOrthographicSize: 8.335016
+  targetOrthographicSize: 10.041398
   enableSlowMoCameraZoom: 0
   slowMoCameraZoomDisabledMigrated: 1
   v3CourtLiftViewportMigrated: 1
+  v3CourtApron365Migrated: 1
   slowMoZoomDuration: 0.4
   slowMoZoomOrthoSize: 3.1
   slowMoZoomInSpeed: 14
@@ -29783,7 +29784,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: -210
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: e93f5b8201d34f29c46302b98f5217cd, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 52819701631be7f40a5b3cc76c55f328, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -29809,7 +29810,7 @@ MonoBehaviour:
   targetBackgroundRenderer: {fileID: 2126551352}
   courtLineRenderer: {fileID: 415647772}
   autoFitToArena48x24: 1
-  defaultBackgroundSprite: {fileID: 21300000, guid: e93f5b8201d34f29c46302b98f5217cd, type: 3}
+  defaultBackgroundSprite: {fileID: 21300000, guid: 52819701631be7f40a5b3cc76c55f328, type: 3}
   pvpArenaBackgroundSprite: {fileID: 0}
   stageBackgrounds:
   - stageOrEnvironmentKey: stage_1
@@ -29845,8 +29846,8 @@ Transform:
   m_GameObject: {fileID: 2126551351}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 4.7, z: 0}
-  m_LocalScale: {x: 1.4117647, y: 1.4117647, z: 1}
+  m_LocalPosition: {x: 0, y: 4.2, z: 0}
+  m_LocalScale: {x: 2.5, y: 2.4074073, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}

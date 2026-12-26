@@ -30,6 +30,16 @@ namespace Simulation
         private Sprite initialSceneBackgroundSprite;
         private bool capturedInitialSceneSprite;
         private Sprite loadedBuiltInResourceSprite;
+        private static Sprite cachedOverhaulChampionshipSprite;
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> BuiltInStageSpriteCache =
+            new System.Collections.Generic.Dictionary<string, Sprite>(12, StringComparer.Ordinal);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCaches()
+        {
+            cachedOverhaulChampionshipSprite = null;
+            BuiltInStageSpriteCache.Clear();
+        }
 
         public SpriteRenderer TargetBackgroundRenderer
         {
@@ -182,7 +192,11 @@ namespace Simulation
             // Release any previously loaded PvE built-in stage sprite so it never stays stuck in PvP or default matches!
             ReleaseLoadedBuiltInSpriteIfUnused(null);
 
-            Sprite overhaulMain = Resources.Load<Sprite>("Overhaul/Arenas/arena_championship_main");
+            if (cachedOverhaulChampionshipSprite == null)
+            {
+                cachedOverhaulChampionshipSprite = Resources.Load<Sprite>("Overhaul/Arenas/arena_championship_main");
+            }
+            Sprite overhaulMain = cachedOverhaulChampionshipSprite;
             Sprite fallbackBaseline = overhaulMain != null
                 ? overhaulMain
                 : (defaultBackgroundSprite != null
@@ -328,7 +342,14 @@ namespace Simulation
 
             canonicalStageKey = $"stage_{stageIndex1Based:00}";
             string resPath = BuiltInStageResourcePaths[stageIndex1Based - 1];
-            sprite = Resources.Load<Sprite>(resPath);
+            if (!BuiltInStageSpriteCache.TryGetValue(resPath, out sprite) || sprite == null)
+            {
+                sprite = Resources.Load<Sprite>(resPath);
+                if (sprite != null)
+                {
+                    BuiltInStageSpriteCache[resPath] = sprite;
+                }
+            }
             return sprite != null;
         }
 

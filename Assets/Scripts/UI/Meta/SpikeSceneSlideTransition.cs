@@ -17,12 +17,14 @@ namespace Spike.UI.Meta
         private const float CenterSeamOverlapPx = 24f;
         private const float LobbyBgmFadeOutDuration = 0.25f;
 
-        private const float MenuInDuration = 0.28f;
-        private const float MenuOutDuration = 0.30f;
+        private const float MenuInDuration = 0.11f;
+        private const float MenuOutDuration = 0.13f;
 
-        private const float CutInSlamDuration = 0.30f;
-        private const float CutInHoldDuration = 0.16f;
-        private const float CutInSplitDuration = 0.32f;
+        private const float CutInSlamDuration = 0.16f;
+        private const float CutInHoldDuration = 0.06f;
+        private const float CutInSplitDuration = 0.16f;
+        private const float MaxTransitionFrameStepSeconds = 0.033f;
+        private const string TempTransitionSwapSceneName = "SpikeTransitionSwap";
 
         private static readonly Color ObsidianTopColor = new Color32(19, 23, 32, 255);      // #131720
         private static readonly Color ObsidianBottomColor = new Color32(11, 13, 18, 255);   // #0B0D12
@@ -35,10 +37,13 @@ namespace Spike.UI.Meta
         private static readonly Color IvoryPinColor = new Color(226f / 255f, 223f / 255f, 216f / 255f, 0.28f);
 
         private static SpikeSceneSlideTransition instance;
+        private static string pendingAdditiveActivationSceneName;
 
         public static bool ForceImmediateLoadForTests { get; set; }
 
         private Canvas shutterCanvas;
+        private Camera fallbackSwapCamera;
+        private AudioListener fallbackSwapAudioListener;
         private RectTransform shutterRoot;
         private Image clickBlocker;
 
@@ -84,12 +89,17 @@ namespace Spike.UI.Meta
         private static void ResetStaticState()
         {
             instance = null;
+            pendingAdditiveActivationSceneName = null;
             ForceImmediateLoadForTests = false;
+            SceneManager.sceneLoaded -= OnPrioritySceneLoaded;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void EnsureHookRegistered()
         {
+            SceneManager.sceneLoaded -= OnPrioritySceneLoaded;
+            SceneManager.sceneLoaded += OnPrioritySceneLoaded;
+
             SpikeMetaSession.CustomSceneLoader = (sceneName, slideRightToLeft) =>
             {
                 if (ShouldUseImmediateFastPath())
@@ -100,6 +110,35 @@ namespace Spike.UI.Meta
                 LoadSceneWithSlide(sceneName, slideRightToLeft);
                 return true;
             };
+        }
+
+        private static void OnPrioritySceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Additive &&
+                !string.IsNullOrEmpty(pendingAdditiveActivationSceneName) &&
+                scene.IsValid() &&
+                string.Equals(scene.name, pendingAdditiveActivationSceneName, StringComparison.OrdinalIgnoreCase))
+            {
+                pendingAdditiveActivationSceneName = null;
+                SceneManager.SetActiveScene(scene);
+            }
+        }
+
+        public static AsyncOperation BeginPreloadAdditiveScene(string resolvedSceneName)
+        {
+            if (string.IsNullOrWhiteSpace(resolvedSceneName))
+            {
+                return null;
+            }
+
+            EnsureHookRegistered();
+            pendingAdditiveActivationSceneName = resolvedSceneName;
+            AsyncOperation preloadOp = SceneManager.LoadSceneAsync(resolvedSceneName, LoadSceneMode.Additive);
+            if (preloadOp != null)
+            {
+                preloadOp.allowSceneActivation = false;
+            }
+            return preloadOp;
         }
 
         public static bool ShouldUseImmediateFastPath()
@@ -161,30 +200,34 @@ namespace Spike.UI.Meta
             {
                 bool isPvp = SpikeMetaSession.Mode == MetaMatchMode.PvP;
                 string cutInLabel = ResolveMatchCutInLabel(targetSceneName, null);
-                transition.StartTransitionCoroutine(transition.RunMatchCutInRoutine(
+                transition.StartTransitionCoroutine(transition.RunMatchCutInAsyncRoutine(
                     slideRightToLeft,
                     cutInLabel,
                     isPvp,
                     stopLobbyBgm: true,
-                    onCovered: () =>
-                    {
-                        Time.timeScale = 1f;
-                        SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: false);
-                        beforeLoad?.Invoke();
-                        SceneManager.LoadScene(targetSceneName);
-                    }));
+                    onCoveredAsync: () => transition.ExecuteSeamlessAdditiveSceneSwapRoutine(
+                        targetSceneName,
+                        preloadedAdditiveOp: null,
+                        beforeActivate: () =>
+                        {
+                            Time.timeScale = 1f;
+                            SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: false, isInPlaceCourtSwitch: false);
+                            beforeLoad?.Invoke();
+                        })));
             }
             else
             {
-                transition.StartTransitionCoroutine(transition.RunMenuSwipeRoutine(
+                transition.StartTransitionCoroutine(transition.RunMenuSwipeAsyncRoutine(
                     slideRightToLeft,
-                    onCovered: () =>
-                    {
-                        Time.timeScale = 1f;
-                        SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: false);
-                        beforeLoad?.Invoke();
-                        SceneManager.LoadScene(targetSceneName);
-                    }));
+                    onCoveredAsync: () => transition.ExecuteSeamlessAdditiveSceneSwapRoutine(
+                        targetSceneName,
+                        preloadedAdditiveOp: null,
+                        beforeActivate: () =>
+                        {
+                            Time.timeScale = 1f;
+                            SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: false, isInPlaceCourtSwitch: false);
+                            beforeLoad?.Invoke();
+                        })));
             }
         }
 
@@ -212,7 +255,7 @@ namespace Spike.UI.Meta
                 stopLobbyBgm: false,
                 onCovered: () =>
                 {
-                    SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: true);
+                    SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: false, isInPlaceCourtSwitch: true);
                     onCovered?.Invoke();
                 }));
         }
@@ -241,7 +284,7 @@ namespace Spike.UI.Meta
                 stopLobbyBgm: false,
                 onCovered: () =>
                 {
-                    SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: true, isInPlaceCourtSwitch: true);
+                    SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: false, isInPlaceCourtSwitch: true);
                     onCovered?.Invoke();
                 }));
         }
@@ -313,9 +356,172 @@ namespace Spike.UI.Meta
 
             BuildMenuSwipeRig();
             BuildMatchCutInRig();
+            EnsureFallbackSwapCamera();
             ConfigureRigDimensions();
 
             shutterCanvas.gameObject.SetActive(false);
+        }
+
+        private void EnsureFallbackSwapCamera()
+        {
+            if (fallbackSwapCamera != null)
+            {
+                return;
+            }
+
+            GameObject camGo = new GameObject("TransitionFallbackCamera", typeof(Camera), typeof(AudioListener));
+            camGo.transform.SetParent(transform, false);
+            fallbackSwapCamera = camGo.GetComponent<Camera>();
+            fallbackSwapCamera.clearFlags = CameraClearFlags.SolidColor;
+            fallbackSwapCamera.backgroundColor = ObsidianBottomColor;
+            fallbackSwapCamera.cullingMask = 0;
+            fallbackSwapCamera.orthographic = true;
+            fallbackSwapCamera.orthographicSize = 5f;
+            fallbackSwapCamera.depth = -100f;
+            fallbackSwapCamera.enabled = false;
+            fallbackSwapAudioListener = camGo.GetComponent<AudioListener>();
+            fallbackSwapAudioListener.enabled = false;
+        }
+
+        public IEnumerator UnloadActiveContentScenesIntoSwapHostRoutine()
+        {
+            EnsureBuilt();
+            EnsureHookRegistered();
+            EnsureFallbackSwapCamera();
+
+            if (fallbackSwapCamera != null) fallbackSwapCamera.enabled = true;
+            if (fallbackSwapAudioListener != null) fallbackSwapAudioListener.enabled = true;
+
+            Scene tempSwapScene = SceneManager.GetSceneByName(TempTransitionSwapSceneName);
+            if (!tempSwapScene.IsValid() || !tempSwapScene.isLoaded)
+            {
+                tempSwapScene = SceneManager.CreateScene(TempTransitionSwapSceneName);
+            }
+
+            var outgoingScenes = new List<Scene>(4);
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene sc = SceneManager.GetSceneAt(i);
+                if (sc.IsValid() && sc.isLoaded && sc != tempSwapScene)
+                {
+                    outgoingScenes.Add(sc);
+                }
+            }
+
+            for (int i = 0; i < outgoingScenes.Count; i++)
+            {
+                Scene oldSc = outgoingScenes[i];
+                if (!oldSc.IsValid() || !oldSc.isLoaded) continue;
+                GameObject[] roots = oldSc.GetRootGameObjects();
+                for (int r = 0; r < roots.Length; r++)
+                {
+                    if (roots[r] != null) roots[r].SetActive(false);
+                }
+            }
+
+            var unloadOps = new List<AsyncOperation>(outgoingScenes.Count);
+            for (int i = 0; i < outgoingScenes.Count; i++)
+            {
+                Scene oldSc = outgoingScenes[i];
+                if (!oldSc.IsValid() || !oldSc.isLoaded) continue;
+                AsyncOperation uOp = SceneManager.UnloadSceneAsync(oldSc, UnloadSceneOptions.None);
+                if (uOp != null)
+                {
+                    unloadOps.Add(uOp);
+                }
+            }
+
+            for (int i = 0; i < unloadOps.Count; i++)
+            {
+                AsyncOperation uOp = unloadOps[i];
+                while (uOp != null && !uOp.isDone)
+                {
+                    yield return null;
+                }
+            }
+        }
+
+        public IEnumerator CompletePreloadedAdditiveSwapRoutine(
+            string targetSceneName,
+            AsyncOperation preloadedAdditiveOp,
+            Action beforeActivate = null)
+        {
+            EnsureBuilt();
+            EnsureHookRegistered();
+            EnsureFallbackSwapCamera();
+
+            try
+            {
+                beforeActivate?.Invoke();
+                if (fallbackSwapAudioListener != null)
+                {
+                    fallbackSwapAudioListener.enabled = false;
+                }
+
+                pendingAdditiveActivationSceneName = targetSceneName;
+                if (preloadedAdditiveOp != null)
+                {
+                    preloadedAdditiveOp.allowSceneActivation = true;
+                    while (!preloadedAdditiveOp.isDone)
+                    {
+                        yield return null;
+                    }
+                }
+                else
+                {
+                    AsyncOperation freshOp = SceneManager.LoadSceneAsync(targetSceneName, LoadSceneMode.Additive);
+                    while (freshOp != null && !freshOp.isDone)
+                    {
+                        yield return null;
+                    }
+                }
+
+                Scene resolvedLoaded = default;
+                for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+                {
+                    Scene sc = SceneManager.GetSceneAt(i);
+                    if (sc.IsValid() && sc.isLoaded &&
+                        string.Equals(sc.name, targetSceneName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        resolvedLoaded = sc;
+                        break;
+                    }
+                }
+
+                if (resolvedLoaded.IsValid() && resolvedLoaded.isLoaded && SceneManager.GetActiveScene() != resolvedLoaded)
+                {
+                    SceneManager.SetActiveScene(resolvedLoaded);
+                }
+            }
+            finally
+            {
+                pendingAdditiveActivationSceneName = null;
+                if (fallbackSwapAudioListener != null)
+                {
+                    fallbackSwapAudioListener.enabled = false;
+                }
+                if (fallbackSwapCamera != null)
+                {
+                    fallbackSwapCamera.enabled = false;
+                }
+                Scene tempSwapScene = SceneManager.GetSceneByName(TempTransitionSwapSceneName);
+                if (tempSwapScene.IsValid() && tempSwapScene.isLoaded && SceneManager.sceneCount > 1)
+                {
+                    SceneManager.UnloadSceneAsync(tempSwapScene, UnloadSceneOptions.None);
+                }
+            }
+        }
+
+        public IEnumerator ExecuteSeamlessAdditiveSceneSwapRoutine(
+            string targetSceneName,
+            AsyncOperation preloadedAdditiveOp,
+            Action beforeActivate = null)
+        {
+            if (preloadedAdditiveOp == null)
+            {
+                yield return StartCoroutine(UnloadActiveContentScenesIntoSwapHostRoutine());
+            }
+            yield return StartCoroutine(CompletePreloadedAdditiveSwapRoutine(targetSceneName, preloadedAdditiveOp, beforeActivate));
         }
 
         private void BuildMenuSwipeRig()
@@ -522,6 +728,15 @@ namespace Spike.UI.Meta
 
         private IEnumerator RunMenuSwipeRoutine(bool slideRightToLeft, Action onCovered)
         {
+            return RunMenuSwipeAsyncRoutine(slideRightToLeft, () =>
+            {
+                onCovered?.Invoke();
+                return null;
+            });
+        }
+
+        private IEnumerator RunMenuSwipeAsyncRoutine(bool slideRightToLeft, Func<IEnumerator> onCoveredAsync)
+        {
             isSlidingIn = true;
             try
             {
@@ -541,20 +756,27 @@ namespace Spike.UI.Meta
                 PositionMenuSwipeBlades(enterStartX, dir, halfVeil, progressInOut: 0f);
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.SlideWhoosh);
 
-                // Phase 1: Smooth low-glare sweep in (0.28s)
+                // Phase 1: Immediate responsive sweep in (EaseOutQuart so blade enters Game View on Frame 1)
                 float elapsed = 0f;
                 while (elapsed < MenuInDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float t = Mathf.Clamp01(elapsed / MenuInDuration);
-                    float eased = EaseInOutCubic(t);
+                    float eased = EaseOutQuart(t);
                     float veilX = Mathf.LerpUnclamped(enterStartX, 0f, eased);
                     PositionMenuSwipeBlades(veilX, dir, halfVeil, eased);
                     yield return null;
                 }
 
                 PositionMenuSwipeBlades(0f, dir, halfVeil, 1f);
-                onCovered?.Invoke();
+                if (onCoveredAsync != null)
+                {
+                    IEnumerator sub = onCoveredAsync();
+                    if (sub != null)
+                    {
+                        yield return StartCoroutine(sub);
+                    }
+                }
                 yield return null;
 
                 // Refresh dimensions in case loaded scene toggled resolution/canvas scaling
@@ -563,11 +785,11 @@ namespace Spike.UI.Meta
                 exitEndX = dir * offScreenDist;
                 halfVeil = cachedMenuBladeWidth * 0.5f;
 
-                // Phase 2: Sweep off opposite edge (0.18s)
+                // Phase 2: Crisp clamped sweep off opposite edge (never snaps in 1 frame after load)
                 elapsed = 0f;
                 while (elapsed < MenuOutDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float t = Mathf.Clamp01(elapsed / MenuOutDuration);
                     float eased = EaseInOutCubic(t);
                     float veilX = Mathf.LerpUnclamped(0f, exitEndX, eased);
@@ -608,6 +830,15 @@ namespace Spike.UI.Meta
 
         private IEnumerator RunMatchCutInRoutine(bool slideRightToLeft, string titleLabel, bool isPvp, bool stopLobbyBgm, Action onCovered)
         {
+            return RunMatchCutInAsyncRoutine(slideRightToLeft, titleLabel, isPvp, stopLobbyBgm, () =>
+            {
+                onCovered?.Invoke();
+                return null;
+            });
+        }
+
+        private IEnumerator RunMatchCutInAsyncRoutine(bool slideRightToLeft, string titleLabel, bool isPvp, bool stopLobbyBgm, Func<IEnumerator> onCoveredAsync)
+        {
             isSlidingIn = true;
             try
             {
@@ -627,7 +858,6 @@ namespace Spike.UI.Meta
                 float leftClosedX = -cachedCutBladeWidth * 0.5f + halfSeamOverlap;
                 float rightClosedX = cachedCutBladeWidth * 0.5f - halfSeamOverlap;
 
-                // Subtle directional lead so slideRightToLeft hint still feels organic
                 float leftLeadBias = slideRightToLeft ? 0.015f : 0f;
                 float rightLeadBias = slideRightToLeft ? 0f : 0.015f;
 
@@ -637,18 +867,18 @@ namespace Spike.UI.Meta
                 }
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.SlideWhoosh);
 
-                // Phase 1: Opposing diagonal blades slam together (0.18s)
+                // Phase 1: Opposing diagonal blades slam together
                 float elapsed = 0f;
                 while (elapsed < CutInSlamDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float rawT = Mathf.Clamp01(elapsed / CutInSlamDuration);
 
                     float lt = Mathf.Clamp01((rawT - leftLeadBias) / (1f - leftLeadBias));
                     float rt = Mathf.Clamp01((rawT - rightLeadBias) / (1f - rightLeadBias));
 
-                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseInOutCubic(lt)), 0f);
-                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseInOutCubic(rt)), 0f);
+                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseOutQuart(lt)), 0f);
+                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseOutQuart(rt)), 0f);
 
                     float emblemT = Mathf.Clamp01((rawT - 0.18f) / 0.82f);
                     float emblemEase = EaseInOutCubic(emblemT);
@@ -657,7 +887,6 @@ namespace Spike.UI.Meta
                     matchEmblemRect.localScale = new Vector3(scale, scale, 1f);
                     amberRuleRect.localScale = new Vector3(emblemEase, 1f, 1f);
 
-                    // Subtle low-glare radial ring at seam lock
                     float ringScale = Mathf.Lerp(0.75f, 1.40f, emblemEase);
                     impactRingRect.localScale = new Vector3(ringScale, ringScale, 1f);
                     Color ringCol = isPvp ? CinnabarColor : AmberGoldColor;
@@ -676,8 +905,15 @@ namespace Spike.UI.Meta
                 amberRuleRect.localScale = Vector3.one;
                 impactRingImage.color = new Color(AmberGoldColor.r, AmberGoldColor.g, AmberGoldColor.b, 0f);
 
-                // Midpoint hook (load scene / reset court) + 1 frame settle
-                onCovered?.Invoke();
+                // Midpoint hook (swap scene / reset court) + 1 frame settle
+                if (onCoveredAsync != null)
+                {
+                    IEnumerator sub = onCoveredAsync();
+                    if (sub != null)
+                    {
+                        yield return StartCoroutine(sub);
+                    }
+                }
                 yield return null;
 
                 ConfigureRigDimensions();
@@ -687,21 +923,21 @@ namespace Spike.UI.Meta
                 leftClosedX = -cachedCutBladeWidth * 0.5f + halfSeamOverlap;
                 rightClosedX = cachedCutBladeWidth * 0.5f - halfSeamOverlap;
 
-                // Phase 2: Impact hold (0.11s)
+                // Phase 2: Impact hold
                 elapsed = 0f;
                 while (elapsed < CutInHoldDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float holdT = Mathf.Clamp01(elapsed / CutInHoldDuration);
                     volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -150f - 40f * holdT);
                     yield return null;
                 }
 
-                // Phase 3: Split apart to reveal court (0.22s)
+                // Phase 3: Split apart to reveal court
                 elapsed = 0f;
                 while (elapsed < CutInSplitDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float t = Mathf.Clamp01(elapsed / CutInSplitDuration);
                     float splitEase = EaseInOutCubic(t);
 
@@ -765,18 +1001,18 @@ namespace Spike.UI.Meta
                 SpikeMetaAudioController.StopLobbyBgm(LobbyBgmFadeOutDuration);
                 SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.SlideWhoosh);
 
-                // Phase 1: Opposing diagonal blades slam together over the loading overlay (0.18s)
+                // Phase 1: Opposing diagonal blades slam together over the loading overlay
                 float elapsed = 0f;
                 while (elapsed < CutInSlamDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float rawT = Mathf.Clamp01(elapsed / CutInSlamDuration);
 
                     float lt = Mathf.Clamp01((rawT - leftLeadBias) / (1f - leftLeadBias));
                     float rt = Mathf.Clamp01((rawT - rightLeadBias) / (1f - rightLeadBias));
 
-                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseInOutCubic(lt)), 0f);
-                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseInOutCubic(rt)), 0f);
+                    leftShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(leftOpenX, leftClosedX, EaseOutQuart(lt)), 0f);
+                    rightShutterBladeRect.anchoredPosition = new Vector2(Mathf.LerpUnclamped(rightOpenX, rightClosedX, EaseOutQuart(rt)), 0f);
 
                     float emblemT = Mathf.Clamp01((rawT - 0.18f) / 0.82f);
                     float emblemEase = EaseInOutCubic(emblemT);
@@ -820,21 +1056,21 @@ namespace Spike.UI.Meta
                 leftShutterBladeRect.anchoredPosition = new Vector2(leftClosedX, 0f);
                 rightShutterBladeRect.anchoredPosition = new Vector2(rightClosedX, 0f);
 
-                // Phase 2: Brief impact hold (0.11s)
+                // Phase 2: Brief impact hold
                 elapsed = 0f;
                 while (elapsed < CutInHoldDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float holdT = Mathf.Clamp01(elapsed / CutInHoldDuration);
                     volleyballIconRect.localEulerAngles = new Vector3(0f, 0f, -150f - 40f * holdT);
                     yield return null;
                 }
 
-                // Phase 3: Split apart to reveal ready gameplay court (0.22s)
+                // Phase 3: Split apart to reveal ready gameplay court
                 elapsed = 0f;
                 while (elapsed < CutInSplitDuration)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Mathf.Min(MaxTransitionFrameStepSeconds, Time.unscaledDeltaTime);
                     float t = Mathf.Clamp01(elapsed / CutInSplitDuration);
                     float splitEase = EaseInOutCubic(t);
 

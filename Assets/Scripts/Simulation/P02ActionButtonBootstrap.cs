@@ -22,9 +22,9 @@ namespace Simulation
         private const float GapPixels = 18f;
         private const float RightSideMarginPixels = 28f;
         private const float RightBottomMarginPixels = 20f;
-        private const int DiscResolution = 256;
-        private const float DiscEdgeInsetPixels = 5f;
-        private const float DiscRingWidthPixels = 10f;
+        private const int DiscResolution = 128;
+        private const float DiscEdgeInsetPixels = 2.5f;
+        private const float DiscRingWidthPixels = 5f;
         private const float LabelInsetPixels = 10f;
         private const float OutlineOffsetPixels = 2f;
         private const int PrimaryFontSize = 30;
@@ -608,10 +608,12 @@ namespace Simulation
                 }
             }
 
+            tex.hideFlags = HideFlags.HideAndDontSave;
             tex.SetPixels32(pixels);
             tex.Apply(false, true);
             cachedVolleyJumpSprite = Sprite.Create(tex, new Rect(0f, 0f, resolution, resolution), new Vector2(0.5f, 0.5f), resolution);
             cachedVolleyJumpSprite.name = tex.name;
+            cachedVolleyJumpSprite.hideFlags = HideFlags.HideAndDontSave;
             return cachedVolleyJumpSprite;
         }
 
@@ -704,6 +706,7 @@ namespace Simulation
                 }
             }
 
+            tex.hideFlags = HideFlags.HideAndDontSave;
             tex.SetPixels32(pixels);
             tex.Apply(false, true);
             cachedVolleySlideSprite = Sprite.Create(
@@ -712,6 +715,7 @@ namespace Simulation
                 new Vector2(0.5f, 0.5f),
                 resolution);
             cachedVolleySlideSprite.name = tex.name;
+            cachedVolleySlideSprite.hideFlags = HideFlags.HideAndDontSave;
             return cachedVolleySlideSprite;
         }
 
@@ -854,6 +858,7 @@ namespace Simulation
                 }
             }
 
+            tex.hideFlags = HideFlags.HideAndDontSave;
             tex.SetPixels32(pixels);
             tex.Apply(false, true);
             Sprite created = Sprite.Create(
@@ -862,6 +867,7 @@ namespace Simulation
                 new Vector2(0.5f, 0.5f),
                 resolution);
             created.name = tex.name;
+            created.hideFlags = HideFlags.HideAndDontSave;
             cachedVolleySpikeTierSprites[idx] = created;
             return created;
         }
@@ -1047,14 +1053,15 @@ namespace Simulation
             if (DiscSprites[style] != null) return DiscSprites[style];
             var texture = new Texture2D(DiscResolution, DiscResolution, TextureFormat.RGBA32, false);
             texture.name = "Action Disc " + style;
+            texture.hideFlags = HideFlags.HideAndDontSave;
             texture.filterMode = FilterMode.Bilinear;
             texture.wrapMode = TextureWrapMode.Clamp;
             var pixels = new Color32[DiscResolution * DiscResolution];
             float half = DiscResolution * 0.5f;
             float radius = half - DiscEdgeInsetPixels;
             float ringInner = radius - DiscRingWidthPixels;
-            float subRingOuter = ringInner - 5f;
-            float subRingInner = subRingOuter - 2.5f;
+            float subRingOuter = ringInner - 2.5f;
+            float subRingInner = subRingOuter - 1.25f;
             Color32 ringCol = RingColors[style];
 
             for (int y = 0; y < DiscResolution; y++)
@@ -1103,6 +1110,7 @@ namespace Simulation
             var sprite = Sprite.Create(texture, new Rect(0f, 0f, DiscResolution, DiscResolution),
                 Vector2.one * 0.5f, DiscResolution);
             sprite.name = texture.name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
             DiscSprites[style] = sprite;
             return sprite;
         }

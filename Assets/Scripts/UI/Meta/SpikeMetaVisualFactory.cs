@@ -162,6 +162,18 @@ namespace Spike.UI.Meta
         private static Sprite finiAmberBtnSprite;
         private static Sprite finiCharcoalBtnSprite;
         private static Sprite finiHudHousingSprite;
+        private static readonly Dictionary<string, Sprite> CachedResourceSpriteMap =
+            new Dictionary<string, Sprite>(128, StringComparer.Ordinal);
+        private static readonly Dictionary<string, Presentation.Character.AthleteAppearanceProfile> CachedCharacterAppearanceMap =
+            new Dictionary<string, Presentation.Character.AthleteAppearanceProfile>(64, StringComparer.Ordinal);
+        private static readonly Dictionary<string, CharacterVisualProfile> CachedCharacterProfileFullMap =
+            new Dictionary<string, CharacterVisualProfile>(64, StringComparer.Ordinal);
+        private static readonly Dictionary<string, CharacterVisualProfile> CachedCharacterProfilePortraitMap =
+            new Dictionary<string, CharacterVisualProfile>(64, StringComparer.Ordinal);
+        private static readonly Dictionary<string, CharacterVisualProfile> CachedStageBossProfileFullMap =
+            new Dictionary<string, CharacterVisualProfile>(16, StringComparer.Ordinal);
+        private static readonly Dictionary<string, CharacterVisualProfile> CachedStageBossProfilePortraitMap =
+            new Dictionary<string, CharacterVisualProfile>(16, StringComparer.Ordinal);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticCaches()
@@ -172,6 +184,12 @@ namespace Spike.UI.Meta
             ArenaSpriteCache.Clear();
             IconSpriteCache.Clear();
             FiniTactileIconCache.Clear();
+            CachedResourceSpriteMap.Clear();
+            CachedCharacterAppearanceMap.Clear();
+            CachedCharacterProfileFullMap.Clear();
+            CachedCharacterProfilePortraitMap.Clear();
+            CachedStageBossProfileFullMap.Clear();
+            CachedStageBossProfilePortraitMap.Clear();
             cachedUiFont = null;
             cachedBoldUiFont = null;
             whiteQuadSprite = null;
@@ -2052,24 +2070,42 @@ namespace Spike.UI.Meta
             return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_ws" : "athlete_b_ws";
         }
 
+        public static Sprite LoadCachedResourceSprite(string resourcePath)
+        {
+            if (string.IsNullOrEmpty(resourcePath))
+            {
+                return null;
+            }
+
+            if (CachedResourceSpriteMap.TryGetValue(resourcePath, out Sprite cached))
+            {
+                return cached;
+            }
+
+            Sprite loaded = Resources.Load<Sprite>(resourcePath);
+            CachedResourceSpriteMap[resourcePath] = loaded;
+            return loaded;
+        }
+
         private static Sprite LoadOverhaulFullBody(string athleteId)
         {
-            return Resources.Load<Sprite>("Overhaul/FullBody/" + athleteId);
+            return string.IsNullOrEmpty(athleteId) ? null : LoadCachedResourceSprite("Overhaul/FullBody/" + athleteId);
         }
 
         private static Sprite LoadOverhaulPortrait(string athleteId)
         {
-            return Resources.Load<Sprite>("Overhaul/Portraits/" + athleteId);
+            return string.IsNullOrEmpty(athleteId) ? null : LoadCachedResourceSprite("Overhaul/Portraits/" + athleteId);
         }
 
         public static CharacterVisualProfile ResolveCharacterVisualProfile(
             Spike.Meta.BaseDataRoot baseData,
             Spike.Meta.CharacterBaseData ch,
-            int slotSalt = -1)
+            int slotSalt = -1,
+            bool includeFullBody = true)
         {
             if (ch == null)
             {
-                Sprite fbFull = LoadOverhaulFullBody("athlete_ss_thanh") ?? GetCharacterPoseSprite("idle");
+                Sprite fbFull = includeFullBody ? (LoadOverhaulFullBody("athlete_ss_thanh") ?? GetCharacterPoseSprite("idle")) : null;
                 Sprite fbPort = LoadOverhaulPortrait("athlete_ss_thanh") ?? GetCharacterHeadPortraitSprite("idle");
                 return new CharacterVisualProfile
                 {
@@ -2091,6 +2127,15 @@ namespace Spike.UI.Meta
                 };
             }
 
+            if (!string.IsNullOrEmpty(ch.id))
+            {
+                var targetCache = includeFullBody ? CachedCharacterProfileFullMap : CachedCharacterProfilePortraitMap;
+                if (targetCache.TryGetValue(ch.id, out CharacterVisualProfile cachedProfile))
+                {
+                    return cachedProfile;
+                }
+            }
+
             string classCode = string.IsNullOrWhiteSpace(ch.DisplayClassCode) ? "WS" : ch.DisplayClassCode;
             string fullRole = FormatRoleCallout(classCode);
             Color rarCol = ResolveRarityColor(baseData, ch.rarity);
@@ -2099,15 +2144,26 @@ namespace Spike.UI.Meta
 
             int roleOrdinal = ResolveCatalogRoleOrdinal(baseData, ch);
             int idHash = StablePositiveHash(ch.id) + Mathf.Max(0, ch.jerseyNumber);
-            Presentation.Character.AthleteAppearanceProfile app =
-                Presentation.Character.AthleteAppearanceDatabase.BuildFromCharacterData(ch);
+            Presentation.Character.AthleteAppearanceProfile app;
+            if (string.IsNullOrEmpty(ch.id) || !CachedCharacterAppearanceMap.TryGetValue(ch.id, out app))
+            {
+                app = Presentation.Character.AthleteAppearanceDatabase.BuildFromCharacterData(ch);
+                if (!string.IsNullOrEmpty(ch.id))
+                {
+                    CachedCharacterAppearanceMap[ch.id] = app;
+                }
+            }
             string athleteId = !string.IsNullOrEmpty(app.archetypeKey)
                 ? app.archetypeKey
                 : ResolveOverhaulAthleteId(ch.id, classCode, ch.rarity, idHash);
 
-            Sprite fullSp = (!string.IsNullOrEmpty(ch.id) ? Resources.Load<Sprite>("V3/RosterArt/FullBody/" + ch.id) : null)
-                            ?? LoadOverhaulFullBody(athleteId);
-            Sprite portSp = (!string.IsNullOrEmpty(ch.id) ? Resources.Load<Sprite>("V3/RosterArt/Portraits/" + ch.id) : null)
+            Sprite fullSp = null;
+            if (includeFullBody)
+            {
+                fullSp = (!string.IsNullOrEmpty(ch.id) ? LoadCachedResourceSprite("V3/RosterArt/FullBody/" + ch.id) : null)
+                         ?? LoadOverhaulFullBody(athleteId);
+            }
+            Sprite portSp = (!string.IsNullOrEmpty(ch.id) ? LoadCachedResourceSprite("V3/RosterArt/Portraits/" + ch.id) : null)
                             ?? LoadOverhaulPortrait(athleteId);
             _ = slotSalt;
             Color roleBaseAccent = string.Equals(classCode, "MB", StringComparison.OrdinalIgnoreCase)
@@ -2133,12 +2189,12 @@ namespace Spike.UI.Meta
             float heightRatio = Mathf.InverseLerp(170f, 202f, ch.HeightCm);
             float scale = Mathf.Lerp(0.98f, 1.04f, heightRatio);
 
-            return new CharacterVisualProfile
+            var builtProfile = new CharacterVisualProfile
             {
                 id = ch.id ?? string.Empty,
                 poseKey = athleteId,
                 portraitKey = athleteId,
-                fullPoseSprite = fullSp != null ? fullSp : GetCharacterPoseSprite("idle"),
+                fullPoseSprite = includeFullBody ? (fullSp != null ? fullSp : GetCharacterPoseSprite("idle")) : null,
                 portraitSprite = portSp != null ? portSp : GetCharacterHeadPortraitSprite("idle"),
                 rarityColor = rarCol,
                 spotlightAuraColor = spotlightAura,
@@ -2151,12 +2207,36 @@ namespace Spike.UI.Meta
                 poseScale = scale,
                 hasBakedFloorShadow = false
             };
+
+            if (!string.IsNullOrEmpty(ch.id))
+            {
+                if (includeFullBody)
+                {
+                    CachedCharacterProfileFullMap[ch.id] = builtProfile;
+                    CachedCharacterProfilePortraitMap[ch.id] = builtProfile;
+                }
+                else
+                {
+                    CachedCharacterProfilePortraitMap[ch.id] = builtProfile;
+                }
+            }
+            return builtProfile;
         }
 
         public static CharacterVisualProfile ResolveStageBossVisualProfile(
             Spike.Meta.BaseDataRoot baseData,
-            Spike.Meta.StageBaseData stg)
+            Spike.Meta.StageBaseData stg,
+            bool includeFullBody = true)
         {
+            if (stg != null && !string.IsNullOrEmpty(stg.id))
+            {
+                var stageCache = includeFullBody ? CachedStageBossProfileFullMap : CachedStageBossProfilePortraitMap;
+                if (stageCache.TryGetValue(stg.id, out CharacterVisualProfile cachedBoss))
+                {
+                    return cachedBoss;
+                }
+            }
+
             int stgNum = stg != null ? Mathf.Max(1, stg.stageNumber) : 1;
             Presentation.Character.AthleteAppearanceProfile app =
                 Presentation.Character.AthleteAppearanceDatabase.BuildFromStageBoss(stg);
@@ -2167,12 +2247,16 @@ namespace Spike.UI.Meta
             Color rarCol = ResolveRarityColor(baseData, stg?.opponentRarity);
             Color stageHue = StageBossAuraPalette[(stgNum - 1) % StageBossAuraPalette.Length];
             Color blended = Color.Lerp(stageHue, rarCol, 0.35f);
-            Sprite fullSp = (stg != null && !string.IsNullOrEmpty(stg.id) ? Resources.Load<Sprite>("V3/RosterArt/FullBody/" + stg.id) : null)
-                            ?? LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent");
-            Sprite portSp = (stg != null && !string.IsNullOrEmpty(stg.id) ? Resources.Load<Sprite>("V3/RosterArt/Portraits/" + stg.id) : null)
+            Sprite fullSp = null;
+            if (includeFullBody)
+            {
+                fullSp = (stg != null && !string.IsNullOrEmpty(stg.id) ? LoadCachedResourceSprite("V3/RosterArt/FullBody/" + stg.id) : null)
+                         ?? LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent");
+            }
+            Sprite portSp = (stg != null && !string.IsNullOrEmpty(stg.id) ? LoadCachedResourceSprite("V3/RosterArt/Portraits/" + stg.id) : null)
                             ?? LoadOverhaulPortrait(athleteId) ?? GetCharacterHeadPortraitSprite("opponent");
 
-            return new CharacterVisualProfile
+            var bossProfile = new CharacterVisualProfile
             {
                 id = stg?.id ?? $"stage_{stgNum:00}",
                 poseKey = athleteId,
@@ -2190,12 +2274,26 @@ namespace Spike.UI.Meta
                 poseScale = 1f,
                 hasBakedFloorShadow = false
             };
+            if (stg != null && !string.IsNullOrEmpty(stg.id))
+            {
+                if (includeFullBody)
+                {
+                    CachedStageBossProfileFullMap[stg.id] = bossProfile;
+                    CachedStageBossProfilePortraitMap[stg.id] = bossProfile;
+                }
+                else
+                {
+                    CachedStageBossProfilePortraitMap[stg.id] = bossProfile;
+                }
+            }
+            return bossProfile;
         }
 
         public static CharacterVisualProfile ResolvePvpRivalVisualProfile(
             Spike.Meta.BaseDataRoot baseData,
             Spike.Meta.PvpRivalData rival,
-            int rivalIndex)
+            int rivalIndex,
+            bool includeFullBody = true)
         {
             string[] rivalPool = {
                 "athlete_d_rookie", "athlete_s_shinji", "athlete_s_akira",
@@ -2217,7 +2315,7 @@ namespace Spike.UI.Meta
                 id = rival?.id ?? $"rival_{idx:00}",
                 poseKey = athleteId,
                 portraitKey = athleteId,
-                fullPoseSprite = LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent"),
+                fullPoseSprite = includeFullBody ? (LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent")) : null,
                 portraitSprite = LoadOverhaulPortrait(athleteId) ?? GetCharacterHeadPortraitSprite("opponent"),
                 rarityColor = rarCol,
                 spotlightAuraColor = new Color(blended.r, blended.g, blended.b, 0.30f),

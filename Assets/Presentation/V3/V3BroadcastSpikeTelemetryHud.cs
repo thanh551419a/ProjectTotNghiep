@@ -1,6 +1,6 @@
 using Presentation.Feedback;
 using Spike.Meta;
-using TMPro;
+using Spike.UI.Meta;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -25,10 +25,10 @@ namespace Presentation.V3
         private RectTransform cardRect;
         private Image accentBarLeft;
         private Image accentBarRight;
-        private TextMeshProUGUI speedValueTmp;
-        private TextMeshProUGUI speedLabelTmp;
-        private TextMeshProUGUI heightValueTmp;
-        private TextMeshProUGUI heightLabelTmp;
+        private Text speedValueTmp;
+        private Text speedLabelTmp;
+        private Text heightValueTmp;
+        private Text heightLabelTmp;
         private string lastSpeedStr;
         private string lastHeightStr;
         private int lastTier = -1;
@@ -125,12 +125,12 @@ namespace Presentation.V3
                 .color = new Color(1f, 1f, 1f, 0.22f);
 
             // Left column: Spike Speed (KM/H)
-            speedValueTmp = CreateLabel("SpeedValue", cardRect, new Vector2(0.03f, 0.38f), new Vector2(0.48f, 0.95f), 31f, FontStyles.Bold, Color.white);
-            speedLabelTmp = CreateLabel("SpeedTag", cardRect, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.38f), 16f, FontStyles.Bold, SubLabelIvoryGold);
+            speedValueTmp = CreateLabel("SpeedValue", cardRect, new Vector2(0.03f, 0.38f), new Vector2(0.48f, 0.95f), 31, FontStyle.Bold, Color.white);
+            speedLabelTmp = CreateLabel("SpeedTag", cardRect, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.38f), 16, FontStyle.Bold, SubLabelIvoryGold);
 
             // Right column: Contact Height (M)
-            heightValueTmp = CreateLabel("HeightValue", cardRect, new Vector2(0.52f, 0.38f), new Vector2(0.97f, 0.95f), 31f, FontStyles.Bold, Color.white);
-            heightLabelTmp = CreateLabel("HeightTag", cardRect, new Vector2(0.52f, 0.06f), new Vector2(0.97f, 0.38f), 16f, FontStyles.Bold, SubLabelIvoryGold);
+            heightValueTmp = CreateLabel("HeightValue", cardRect, new Vector2(0.52f, 0.38f), new Vector2(0.97f, 0.95f), 31, FontStyle.Bold, Color.white);
+            heightLabelTmp = CreateLabel("HeightTag", cardRect, new Vector2(0.52f, 0.06f), new Vector2(0.97f, 0.38f), 16, FontStyle.Bold, SubLabelIvoryGold);
 
             cardGo.SetActive(false);
         }
@@ -151,23 +151,25 @@ namespace Presentation.V3
             return img;
         }
 
-        private static TextMeshProUGUI CreateLabel(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, float fontSize, FontStyles style, Color col)
+        private static Text CreateLabel(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, int fontSize, FontStyle style, Color col)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = aMin;
             rt.anchorMax = aMax;
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
-            var tmp = go.GetComponent<TextMeshProUGUI>();
-            tmp.fontSize = fontSize;
-            tmp.fontStyle = style;
-            tmp.color = col;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.raycastTarget = false;
-            tmp.textWrappingMode = TextWrappingModes.NoWrap;
-            return tmp;
+            var txt = go.GetComponent<Text>();
+            txt.font = SpikeMetaVisualFactory.GetBoldFont();
+            txt.fontSize = fontSize;
+            txt.fontStyle = style;
+            txt.color = col;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.raycastTarget = false;
+            txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            return txt;
         }
 
         private void LateUpdate()

@@ -169,7 +169,7 @@ namespace Spike.UI.Meta
                 OwnedCharacterData owned = svc.GetOwnedCharacter(cb.id);
                 bool isEq = string.Equals(cb.id, equippedId, StringComparison.Ordinal);
                 Color poolRarityColor = SpikeMetaVisualFactory.ResolveAthletePoolRarityColor(cb.rarity);
-                CharacterVisualProfile cardProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, cb);
+                CharacterVisualProfile cardProfile = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(svc.BaseData, cb, includeFullBody: false);
 
                 if (card.background != null)
                 {

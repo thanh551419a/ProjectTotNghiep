@@ -47,8 +47,10 @@ namespace Spike.UI.Meta
 
         /// <summary>
         /// Call immediately when leaving a scene, closing the transition shutter, or restarting/advancing a stage.
+        /// Default unloadUnusedAssets is false during live transitions to avoid synchronous PreloadManager
+        /// MarkDependencies + GC stalls and texture cache eviction across scene switches.
         /// </summary>
-        public static void PurgeBeforeSceneOrMatchSwitch(bool unloadUnusedAssets = true, bool isInPlaceCourtSwitch = false)
+        public static void PurgeBeforeSceneOrMatchSwitch(bool unloadUnusedAssets = false, bool isInPlaceCourtSwitch = false)
         {
             // 1. Settle/cancel any active UI tweens from the outgoing view
             NightTicketUiMotion.SettleAllImmediately();
@@ -104,7 +106,6 @@ namespace Spike.UI.Meta
             if (!Application.isPlaying) return;
 
             SpikeDailyGiftModal.ForceCloseAndCleanupOnSceneExit();
-            RequestUnloadUnusedAssetsSafe();
         }
 
         private static void OnSceneLoaded(Scene loadedScene, LoadSceneMode mode)
