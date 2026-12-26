@@ -478,7 +478,45 @@ namespace Simulation
             UpdateCachedArenaBackgroundBounds(xRectL, xRectR);
             bool hasBg = BuildArenaBackgroundSprite(mat, xRectL, xRectR, forceCreateNew: false);
             SyncBackdropEnabledForCustomBackground(hasBg);
+            EnsureV3CourtEdgeBevelApron(gen, mat);
             isBuilt = true;
+        }
+
+        private void EnsureV3CourtEdgeBevelApron(Transform gen, Material mat)
+        {
+            if (gen == null) return;
+
+            // Hide legacy hard-edged rectangular quads now superseded by V3 smooth hardwood spotlight sheen & AO
+            string[] legacyFlatQuads = { "FloorCenterSheen", "NetPostShadowFar", "FloorNetShadow" };
+            for (int i = 0; i < legacyFlatQuads.Length; i++)
+            {
+                Transform legacyTr = gen.Find(legacyFlatQuads[i]);
+                if (legacyTr != null && legacyTr.gameObject.activeSelf)
+                {
+                    legacyTr.gameObject.SetActive(false);
+                }
+            }
+
+            float d = CourtGeometry.CourtBandHalfDepth;
+            float xEndL = (CourtGeometry.Left9mX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float xEndR = (CourtGeometry.Right9mX - CourtGeometry.NetX) / CourtGeometry.PixelsPerMeter;
+            float taper = Mathf.Clamp(perspectiveTaper, 0.02f, 0.14f);
+            float xEndNearL = NearX(xEndL, 0f, taper);
+            float xEndNearR = NearX(xEndR, 0f, taper);
+
+            // Subtle 3D raised hardwood court front bevel + soft contact shadow onto the championship free-zone floor
+            Transform existingBevel = gen.Find("V3_CourtFrontApronBevel");
+            if (existingBevel == null)
+            {
+                LineGeometry.Quad(gen, "V3_CourtFrontApronBevel", mat, new Color(0.46f, 0.28f, 0.14f, 0.92f),
+                    Rect.MinMaxRect(xEndNearL - 0.08f, -d - 0.09f, xEndNearR + 0.08f, -d), SortCourt - 1);
+            }
+            Transform existingShadow = gen.Find("V3_CourtFrontApronShadow");
+            if (existingShadow == null)
+            {
+                LineGeometry.Quad(gen, "V3_CourtFrontApronShadow", mat, new Color(0.03f, 0.05f, 0.09f, 0.42f),
+                    Rect.MinMaxRect(xEndNearL - 0.22f, -d - 0.22f, xEndNearR + 0.22f, -d - 0.09f), SortCourt - 2);
+            }
         }
 
         private void ConfigurePreservedTrapezoids()
@@ -801,6 +839,7 @@ namespace Simulation
             BuildTrapezoidFloorQuad(root, "CourtFloor", mat, activeCourtColor, xEndNearL, xEndNearR, xEndFarL, xEndFarR, -d, d, SortCourt);
             BuildTrapezoidFloorQuad(root, "FrontZoneFloor", mat, activeFrontColor, x3NearL, x3NearR, x3FarL, x3FarR, -d, d, SortFrontZone);
             BuildHardwoodFloorDetailing(mat, xEndL, xEndR, x3L, x3R, xNet, d, hasCustomBackground);
+            EnsureV3CourtEdgeBevelApron(root, mat);
 
             float sideW = Mathf.Max(lineWidth, DefaultSidelineWidth);
             float farSideW = Mathf.Max(lineWidth * 0.9f, DefaultFarSidelineWidth);

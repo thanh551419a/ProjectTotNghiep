@@ -1,0 +1,233 @@
+using Presentation.Feedback;
+using Spike.Meta;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace Presentation.V3
+{
+    /// <summary>
+    /// V3 Crisp uGUI Anime Broadcast Spike Telemetry Pill (replaces BallFeedbackPresenter.OnGUI Arial text!).
+    /// Displays live spike velocity (KM/H) and contact elevation (M) below the top broadcast scoreboard
+    /// with tier-accented gold/cyan/crimson sports styling and zero per-frame GC allocations.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(260)]
+    public sealed class V3BroadcastSpikeTelemetryHud : MonoBehaviour
+    {
+        private static V3BroadcastSpikeTelemetryHud sActiveInstance;
+        public static bool HasActiveOverlay => sActiveInstance != null && sActiveInstance.isActiveAndEnabled;
+
+        private BallFeedbackPresenter cachedFeedback;
+        private Canvas overlayCanvas;
+        private CanvasGroup cardGroup;
+        private RectTransform cardRect;
+        private Image accentBarLeft;
+        private Image accentBarRight;
+        private TextMeshProUGUI speedValueTmp;
+        private TextMeshProUGUI speedLabelTmp;
+        private TextMeshProUGUI heightValueTmp;
+        private TextMeshProUGUI heightLabelTmp;
+        private string lastSpeedStr;
+        private string lastHeightStr;
+        private int lastTier = -1;
+        private string lastLang;
+
+        private static readonly Color CardBgColor = new Color(0.05f, 0.08f, 0.16f, 0.88f);
+        private static readonly Color Tier1Cyan = new Color(0.28f, 0.88f, 1.00f, 1f);
+        private static readonly Color Tier2Gold = new Color(1.00f, 0.78f, 0.22f, 1f);
+        private static readonly Color Tier3Crimson = new Color(1.00f, 0.32f, 0.30f, 1f);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            sActiveInstance = null;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void InstallHook()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            TryAttachToActiveGameplayScene();
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            _ = scene;
+            _ = mode;
+            TryAttachToActiveGameplayScene();
+        }
+
+        public static void TryAttachToActiveGameplayScene()
+        {
+            if (!Application.isPlaying) return;
+            BallFeedbackPresenter bfp = FindAnyObjectByType<BallFeedbackPresenter>(FindObjectsInactive.Exclude);
+            if (bfp == null) return;
+            if (sActiveInstance != null && sActiveInstance.gameObject.scene == bfp.gameObject.scene) return;
+
+            var go = new GameObject("V3BroadcastSpikeTelemetryHud");
+            SceneManager.MoveGameObjectToScene(go, bfp.gameObject.scene);
+            sActiveInstance = go.AddComponent<V3BroadcastSpikeTelemetryHud>();
+            sActiveInstance.cachedFeedback = bfp;
+        }
+
+        private void Awake()
+        {
+            sActiveInstance = this;
+            BuildUi();
+        }
+
+        private void OnDestroy()
+        {
+            if (sActiveInstance == this) sActiveInstance = null;
+        }
+
+        private void BuildUi()
+        {
+            overlayCanvas = gameObject.AddComponent<Canvas>();
+            overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            overlayCanvas.sortingOrder = 62;
+
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var cardGo = new GameObject("TelemetryCard", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Outline));
+            cardGo.transform.SetParent(transform, false);
+            cardRect = cardGo.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.5f, 1f);
+            cardRect.anchorMax = new Vector2(0.5f, 1f);
+            cardRect.pivot = new Vector2(0.5f, 1f);
+            cardRect.anchoredPosition = new Vector2(0f, -124f);
+            cardRect.sizeDelta = new Vector2(436f, 76f);
+
+            cardGroup = cardGo.GetComponent<CanvasGroup>();
+            cardGroup.alpha = 0f;
+            cardGroup.blocksRaycasts = false;
+            cardGroup.interactable = false;
+
+            var bgImg = cardGo.GetComponent<Image>();
+            bgImg.color = CardBgColor;
+            bgImg.raycastTarget = false;
+
+            var outline = cardGo.GetComponent<Outline>();
+            outline.effectColor = new Color(1f, 0.78f, 0.24f, 0.48f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            accentBarLeft = CreateBar("AccentLeft", cardRect, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), Vector2.zero);
+            accentBarRight = CreateBar("AccentRight", cardRect, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(6f, 0f), Vector2.zero);
+            CreateBar("CenterDivider", cardRect, new Vector2(0.5f, 0.18f), new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.5f), new Vector2(2f, 0f), Vector2.zero)
+                .color = new Color(1f, 1f, 1f, 0.16f);
+
+            // Left column: Spike Speed (KM/H)
+            speedValueTmp = CreateLabel("SpeedValue", cardRect, new Vector2(0.03f, 0.36f), new Vector2(0.48f, 0.94f), 30f, FontStyles.Bold, Color.white);
+            speedLabelTmp = CreateLabel("SpeedTag", cardRect, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.38f), 13f, FontStyles.Bold, Tier2Gold);
+
+            // Right column: Contact Height (M)
+            heightValueTmp = CreateLabel("HeightValue", cardRect, new Vector2(0.52f, 0.36f), new Vector2(0.97f, 0.94f), 30f, FontStyles.Bold, Color.white);
+            heightLabelTmp = CreateLabel("HeightTag", cardRect, new Vector2(0.52f, 0.06f), new Vector2(0.97f, 0.38f), 13f, FontStyles.Bold, Tier2Gold);
+
+            cardGo.SetActive(false);
+        }
+
+        private static Image CreateBar(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 size, Vector2 pos)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.pivot = pivot;
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+            var img = go.GetComponent<Image>();
+            img.raycastTarget = false;
+            img.color = Tier2Gold;
+            return img;
+        }
+
+        private static TextMeshProUGUI CreateLabel(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, float fontSize, FontStyles style, Color col)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.color = col;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.raycastTarget = false;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            return tmp;
+        }
+
+        private void LateUpdate()
+        {
+            if (cachedFeedback == null)
+            {
+                cachedFeedback = FindAnyObjectByType<BallFeedbackPresenter>(FindObjectsInactive.Exclude);
+                if (cachedFeedback == null) return;
+            }
+
+            if (!cachedFeedback.TryGetActiveSpikeTelemetry(
+                    out string speedStr,
+                    out string heightStr,
+                    out int tier,
+                    out float alpha,
+                    out float scale))
+            {
+                if (cardRect != null && cardRect.gameObject.activeSelf)
+                {
+                    cardRect.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            if (!cardRect.gameObject.activeSelf)
+            {
+                cardRect.gameObject.SetActive(true);
+            }
+
+            string lang = SpikeLocalization.CurrentLanguageCode;
+            if (!string.Equals(lang, lastLang, System.StringComparison.Ordinal))
+            {
+                lastLang = lang;
+                speedLabelTmp.text = SpikeLocalization.Tr("TỐC ĐỘ ĐẬP", "SPIKE SPEED");
+                heightLabelTmp.text = SpikeLocalization.Tr("ĐỘ CAO CHẠM", "CONTACT HEIGHT");
+            }
+
+            if (!string.Equals(speedStr, lastSpeedStr, System.StringComparison.Ordinal))
+            {
+                lastSpeedStr = speedStr;
+                speedValueTmp.text = speedStr.ToUpperInvariant();
+            }
+            if (!string.Equals(heightStr, lastHeightStr, System.StringComparison.Ordinal))
+            {
+                lastHeightStr = heightStr;
+                heightValueTmp.text = heightStr.ToUpperInvariant();
+            }
+
+            if (tier != lastTier)
+            {
+                lastTier = tier;
+                Color accent = tier == 1 ? Tier1Cyan : (tier == 3 ? Tier3Crimson : Tier2Gold);
+                accentBarLeft.color = accent;
+                accentBarRight.color = accent;
+                speedLabelTmp.color = accent;
+                heightLabelTmp.color = accent;
+            }
+
+            cardGroup.alpha = Mathf.Clamp01(alpha);
+            float clampedScale = Mathf.Clamp(0.86f + (scale - 1f) * 0.14f, 0.82f, 1.16f);
+            cardRect.localScale = new Vector3(clampedScale, clampedScale, 1f);
+        }
+    }
+}

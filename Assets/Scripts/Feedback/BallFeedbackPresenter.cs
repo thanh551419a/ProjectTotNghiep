@@ -6322,6 +6322,8 @@ namespace Presentation.Feedback
         {
             if (!Application.isPlaying || !showSimSpeedPopup || simSpeedPopupTimer <= 0f)
                 return;
+            if (Presentation.V3.V3BroadcastSpikeTelemetryHud.HasActiveOverlay)
+                return;
 
             float elapsed = Mathf.Max(0f, SimSpeedPopupDurationSeconds - simSpeedPopupTimer);
             ComputeSimSpeedPopupAnimation(elapsed, out float scale, out float yRiseOffsetPx, out float alpha);
@@ -7363,6 +7365,27 @@ namespace Presentation.Feedback
             return sp;
         }
 
+        public bool TryGetActiveSpikeTelemetry(
+            out string speedPlain,
+            out string heightPlain,
+            out int spikeTier,
+            out float alpha,
+            out float scale)
+        {
+            speedPlain = cachedSimSpeedPlainText ?? string.Empty;
+            heightPlain = cachedSimHeightPlainText ?? string.Empty;
+            spikeTier = activeSpikeTier;
+            alpha = 0f;
+            scale = 1f;
+            if (!Application.isPlaying || !showSimSpeedPopup || simSpeedPopupTimer <= 0f || string.IsNullOrEmpty(speedPlain))
+            {
+                return false;
+            }
+            float elapsed = Mathf.Max(0f, SimSpeedPopupDurationSeconds - simSpeedPopupTimer);
+            ComputeSimSpeedPopupAnimation(elapsed, out scale, out _, out alpha);
+            return scale > 0.01f && alpha > 0.01f;
+        }
+
         private Sprite CreateHandCartoonSmokeRingSprite()
         {
             const int N = StrikeExplosionTextureSize;
@@ -7373,17 +7396,8 @@ namespace Presentation.Feedback
                 wrapMode = TextureWrapMode.Clamp
             };
 
-            // Ring of 8 overlapping rounded cartoon smoke-puff lobes at r ~ 0.58 with hollow interior
-            const int PuffCount = 8;
-            const float RingRadius = 0.58f;
-            float[] puffRadii = { 0.31f, 0.27f, 0.32f, 0.28f, 0.31f, 0.27f, 0.30f, 0.28f };
-            Vector2[] puffCenters = new Vector2[PuffCount];
-            for (int k = 0; k < PuffCount; k++)
-            {
-                float theta = (k / (float)PuffCount) * Mathf.PI * 2f + 0.18f;
-                puffCenters[k] = new Vector2(Mathf.Cos(theta) * RingRadius, Mathf.Sin(theta) * RingRadius);
-            }
-
+            // V3 Non-Occluding Anime Supersonic Double-Shockwave Ring + 12 Radial Speed Ticks!
+            // 100% transparent interior (r < 0.58) so the athlete's face, eyes, and striking hand remain razor-clear at contact!
             for (int y = 0; y < N; y++)
             {
                 for (int x = 0; x < N; x++)
@@ -7391,23 +7405,21 @@ namespace Presentation.Feedback
                     float nx = (x - (N - 1) * 0.5f) / (N * 0.5f);
                     float ny = (y - (N - 1) * 0.5f) / (N * 0.5f);
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
-                    if (r > 1.0f)
+                    if (r > 1.0f || r < 0.52f)
                     {
                         handCartoonSmokeRingTexture.SetPixel(x, y, Color.clear);
                         continue;
                     }
 
-                    Vector2 p = new Vector2(nx, ny);
-                    float puffUnion = 0f;
-                    for (int k = 0; k < PuffCount; k++)
-                    {
-                        float d = Vector2.Distance(p, puffCenters[k]);
-                        float lobe = Mathf.Clamp01((puffRadii[k] - d) / 0.052f);
-                        if (lobe > puffUnion) puffUnion = lobe;
-                    }
+                    float outerRim = Mathf.Clamp01(1f - Mathf.Abs(r - 0.86f) / 0.042f) * 0.84f;
+                    float innerRim = Mathf.Clamp01(1f - Mathf.Abs(r - 0.68f) / 0.028f) * 0.56f;
+                    float angle = Mathf.Atan2(ny, nx);
+                    float spokeWave = Mathf.Abs(Mathf.Cos(angle * 6f));
+                    float radialTick = (r >= 0.60f && r <= 0.96f)
+                        ? Mathf.Pow(spokeWave, 18f) * Mathf.Clamp01(1f - Mathf.Abs(r - 0.78f) / 0.18f) * 0.65f
+                        : 0f;
 
-                    float hollowInterior = Mathf.Clamp01((r - 0.31f) / 0.14f);
-                    float alpha = puffUnion * hollowInterior;
+                    float alpha = Mathf.Clamp01(Mathf.Max(outerRim, Mathf.Max(innerRim, radialTick)));
                     handCartoonSmokeRingTexture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
                 }
             }
@@ -8003,12 +8015,13 @@ namespace Presentation.Feedback
             }
             float baseForwardDeg = Mathf.Atan2(forwardDir.y, forwardDir.x) * Mathf.Rad2Deg;
 
-            // Warm anime vapor ivory tint with subtle tier accent, alpha 0.88 -> 0.0
+            // Subtle translucent anime air-shear wisp tint (alpha 0.34 -> 0.0, never obscures athlete face!)
             Color smokeColor = tier == 1
-                ? new Color(0.945f, 0.988f, 1.000f, 0.88f)
+                ? new Color(0.75f, 0.96f, 1.00f, 0.34f)
                 : (tier == 2
-                    ? new Color(0.996f, 0.988f, 0.961f, 0.88f)
-                    : new Color(1.000f, 0.976f, 0.929f, 0.88f));
+                    ? new Color(1.00f, 0.92f, 0.68f, 0.34f)
+                    : new Color(1.00f, 0.78f, 0.62f, 0.36f));
+            tierScale *= 0.54f;
 
             Vector2 origin2D = new Vector2(burstPos.x, burstPos.y);
 
