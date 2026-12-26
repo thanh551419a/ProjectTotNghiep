@@ -638,6 +638,7 @@ namespace Simulation
                 StepOnce();
                 AutoStartTutorialOrScheduleIfEligible();
             }
+            EnsureAiControllerSwitcherAttachedIfEligible();
             // Debug.Log($"[SpikeSimulationManager] Native simulation running (fixedDeltaTime={Time.fixedDeltaTime:F5}, {nativeApiStatus}, matchStarted={matchStarted}).");
         }
 
@@ -1588,9 +1589,26 @@ namespace Simulation
                 " stage=" + (SpikeMetaSession.StageId ?? "none") + ": " + reason, this);
         }
 
+        private void EnsureAiControllerSwitcherAttachedIfEligible()
+        {
+            if (!Application.isPlaying || Application.isBatchMode || ManualTickMode || hasActiveSelfTestComponent)
+            {
+                return;
+            }
+            if (inputAdapter != null && inputAdapter.InjectionExclusive)
+            {
+                return;
+            }
+            if (Spike.UI.Meta.SpikeAiControllerSwitcherPanel.Instance == null)
+            {
+                Spike.UI.Meta.SpikeAiControllerSwitcherPanel.EnsureAttached(this);
+            }
+        }
+
         private void Update()
         {
             if (Instance != this) return;
+            EnsureAiControllerSwitcherAttachedIfEligible();
             SyncAudioPresenterIfReady();
 #if UNITY_EDITOR
             PushInspectorAttackServeConfigToCppRamIfChanged();
@@ -1949,6 +1967,7 @@ namespace Simulation
 
         private void OnEnable()
         {
+            if (Instance == null && Application.isPlaying) Instance = this;
             EnforceGlobal60FpsPolicy();
             RefreshInputTraceEnvironmentFlag();
             SpikeNativeBridge.OnAttackServeConfigRamChanged -= HandleExternalAttackServeConfigRamChanged;
@@ -2270,7 +2289,8 @@ namespace Simulation
 
             if (Spike.UI.Meta.SpikeGameplayHudPresenter.HasActiveHudInScene)
             {
-                if (matchStarted && !isPaused && !isTutorialActive && !isExhibitionResultActive && !UIButtonInputTest.IsLayoutEditMode)
+                if (matchStarted && !isPaused && !isTutorialActive && !isExhibitionResultActive && !UIButtonInputTest.IsLayoutEditMode &&
+                    !Presentation.V3.V3AthleteAnimator.HasActiveWorldIndicators)
                 {
                     DrawWorldTrackingIndicators(k);
                 }
@@ -2307,7 +2327,8 @@ namespace Simulation
             DrawTopRightUtilityBar(safe, safeTop, margin, panel.xMax);
 
             // World-space HUD overlays: "▼ YOU" controlled-player indicator & floor landing target reticle
-            if (matchStarted && !isPaused && !isTutorialActive && !UIButtonInputTest.IsLayoutEditMode)
+            if (matchStarted && !isPaused && !isTutorialActive && !UIButtonInputTest.IsLayoutEditMode &&
+                !Presentation.V3.V3AthleteAnimator.HasActiveWorldIndicators)
             {
                 DrawWorldTrackingIndicators(k);
             }
@@ -2563,8 +2584,10 @@ namespace Simulation
             if (mainCamCached == null) mainCamCached = Camera.main;
             if (mainCamCached == null) return;
 
-            // 1. Controlled Player Overhead Indicator ("▼ YOU")
-            if (dataTable.TryGetEntity(SimulationDataTable.ENTITY_PLAYER, out var player) &&
+            // 1. Controlled Player Overhead Indicator ("▼ YOU") — tracks Left (0) or Right (3), hidden in Bot vs Bot
+            int humanEntityId = Presentation.V3.V3NativeSideControllerCompat.ActiveHumanEntityId;
+            if (humanEntityId >= 0 &&
+                dataTable.TryGetEntity((uint)humanEntityId, out var player) &&
                 player.hasPosition && player.hasSize)
             {
                 Vector3 anchor = SimulationEntityReader.AnchorWorld(player);

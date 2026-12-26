@@ -27,11 +27,11 @@ namespace Presentation.CameraSystem
         [Range(0f, 0.3f)]
         [SerializeField] private float topHudReserve = 0.10f;
         [Tooltip("Fraction of viewport height reserved for touch controls.")]
-        [Range(0f, 0.3f)]
-        [SerializeField] private float bottomControlsReserve = 0.16f;
-        [Tooltip("Viewport Y fraction (from bottom of screen) where the near sideline (court.yMin) is anchored in ground-locked framing, matching The Spike Cross (~11.5%).")]
-        [Range(0.05f, 0.25f)]
-        [SerializeField] private float courtNearLineViewportY = 0.115f;
+        [Range(0f, 0.42f)]
+        [SerializeField] private float bottomControlsReserve = 0.32f;
+        [Tooltip("Viewport Y fraction (from bottom of screen) where the near sideline (court.yMin) is anchored in ground-locked framing (~36.5% lifts the court into the middle band and opens a dedicated 394px free-zone control apron below NearSideLine!).")]
+        [Range(0.05f, 0.42f)]
+        [SerializeField] private float courtNearLineViewportY = 0.365f;
         [Tooltip("Follow the ball using its latest committed SimulationDataTable position.")]
         [SerializeField] private bool followBall = true;
         [Tooltip("Smooth time for camera movement toward the bounded ball position.")]
@@ -93,10 +93,10 @@ namespace Presentation.CameraSystem
         [SerializeField] private float arrowHorizontalEdgeInsetRatio = 0.06f;
         [Tooltip("Minimum arrow world height scale when the ball is just barely above the camera top boundary (ballY -> camTopY).")]
         [Min(0.05f)]
-        [SerializeField] private float minOffScreenArrowScale = 0.28f;
+        [SerializeField] private float minOffScreenArrowScale = 0.22f;
         [Tooltip("Maximum arrow world height scale when the ball is high above the camera top boundary.")]
         [Min(0.10f)]
-        [SerializeField] private float maxOffScreenArrowScale = 1.15f;
+        [SerializeField] private float maxOffScreenArrowScale = 0.56f;
         [Tooltip("Multiple of camera half-height above camTopY at which the off-screen ball arrow reaches maxOffScreenArrowScale.")]
         [Min(0.10f)]
         [SerializeField] private float arrowMaxScaleHeightSpanRatio = 1.00f;
@@ -126,6 +126,8 @@ namespace Presentation.CameraSystem
         [Tooltip("Enable upper-layer camera zoom-in on the ball when the lower layer signals a 0.5s slow-motion event (disabled so Spike slow-mo keeps maxScale).")]
         [SerializeField] private bool enableSlowMoCameraZoom = false;
         [SerializeField, HideInInspector] private bool slowMoCameraZoomDisabledMigrated = true;
+        [SerializeField, HideInInspector] private bool v3CourtLiftViewportMigrated = false;
+        [SerializeField, HideInInspector] private bool v3CourtApron365Migrated = false;
         [Tooltip("Duration in seconds to keep the camera zoomed in on the ball when a 0.5s slow-motion event triggers (default 0.40s).")]
         [Min(0.05f)]
         [SerializeField] private float slowMoZoomDuration = 0.40f;
@@ -506,6 +508,19 @@ namespace Presentation.CameraSystem
                 enableSlowMoCameraZoom = false;
                 slowMoCameraZoomDisabledMigrated = true;
             }
+            if (!v3CourtLiftViewportMigrated || !v3CourtApron365Migrated)
+            {
+                if (courtNearLineViewportY < 0.34f)
+                {
+                    courtNearLineViewportY = 0.365f;
+                }
+                if (bottomControlsReserve < 0.30f)
+                {
+                    bottomControlsReserve = 0.32f;
+                }
+                v3CourtLiftViewportMigrated = true;
+                v3CourtApron365Migrated = true;
+            }
             if (Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleHalf) < 0.001f ||
                 Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleMid) < 0.001f ||
                 Mathf.Abs(autoFitViewScale - LegacyAutoFitViewScaleThreeQuarter) < 0.001f)
@@ -526,7 +541,7 @@ namespace Presentation.CameraSystem
 
         private float ComputeCeilingLockedMaxHalfHeight(float courtYMin)
         {
-            float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f);
+            float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.42f);
             float nearFactor = Mathf.Max(0.2f, 2f * (1f - nearY));
             float targetMaxCamTopWorldY = Mathf.Max(1f, maxTossApexMeters) +
                                           (Mathf.Max(0f, maxCameraTopMarginSimPx) / CourtGeometry.PixelsPerMeter);
@@ -1119,7 +1134,7 @@ namespace Presentation.CameraSystem
             float usableWorldHeight = baseVisibleHeight * usableHeight;
 
             float fullCourtFramedY = required.center.y - baseVisibleHeight * (bottomControlsReserve - topHudReserve) * 0.5f;
-            float nearLineOffsetBelowCenter = halfHeight * (1f - 2f * Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f));
+            float nearLineOffsetBelowCenter = halfHeight * (1f - 2f * Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.42f));
             float groundedFramedY = court.yMin + nearLineOffsetBelowCenter;
             bool useGroundedFraming = !autoFitCourt || autoFitViewScale < FullCourtFramingMinViewScale || usableWorldHeight < required.height;
             float baseFramedY = useGroundedFraming ? groundedFramedY : fullCourtFramedY;
@@ -1648,7 +1663,7 @@ namespace Presentation.CameraSystem
                     : DefaultAttackServeBallHeightSimPx;
                 float tossPeakSimY = Mathf.Max(ballEntity.posY, ballEntity.trajC) + ballH;
                 float neededCamTopWorldY = CourtGeometry.ToWorldY(tossPeakSimY + Mathf.Max(0f, maxCameraTopMarginSimPx));
-                float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f);
+                float nearY = Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.42f);
                 float neededHalfH = (neededCamTopWorldY - courtYMin) / Mathf.Max(0.2f, 2f * (1f - nearY));
                 float minAllowedRatio = Mathf.Min(clampedPrepRatio, clampedAttackRatio);
                 float neededRatio = Mathf.Clamp(neededHalfH / Mathf.Max(0.01f, baseHalfHeight), minAllowedRatio, maxScaleRatio);
@@ -2093,7 +2108,7 @@ namespace Presentation.CameraSystem
             float camTopY = camCenterY + camHalfHeight;
             CameraTopBoundaryY = camTopY;
 
-            if (!enableOffScreenBallArrow || !BallTargetAvailable || camHalfHeight <= 0.001f)
+            if (!enableOffScreenBallArrow || isFixedCameraOverrideActive || !BallTargetAvailable || camHalfHeight <= 0.001f)
             {
                 IsOffScreenBallArrowVisible = false;
                 CurrentOffScreenArrowScale = 0f;
@@ -3647,7 +3662,7 @@ namespace Presentation.CameraSystem
             if (!autoFitCourt || autoFitViewScale < FullCourtFramingMinViewScale || usableWorldHeight < required.height)
             {
                 Rect court = CourtGeometry.RequiredVisibleWorld;
-                float nearLineOffsetBelowCenter = halfHeight * (1f - 2f * Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.25f));
+                float nearLineOffsetBelowCenter = halfHeight * (1f - 2f * Mathf.Clamp(courtNearLineViewportY, 0.05f, 0.42f));
                 minY = court.yMin + nearLineOffsetBelowCenter;
                 float ceilingGoalY = required.yMax + ballTopPadding - playableHalfAboveCenter;
                 float dynamicBallGoalY = BallTargetAvailable

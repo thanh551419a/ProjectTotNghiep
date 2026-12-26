@@ -40,7 +40,7 @@ namespace Simulation
         public const string RamStatsPanelName = "RamStatsEditorPanel";
         public const string ToolbarPanelName = "LayoutEditorToolbar";
         public const string ScaleSliderName = "SizeSlider";
-        public const string HasSavedLayoutPrefKey = "SpikeHud_HasSavedCustomLayout";
+        public const string HasSavedLayoutPrefKey = "SpikeHud_HasSavedCustomLayout_v3";
         private const string LegacyMoveModeToggleName = "MoveModeToggleButton";
         private const string PosXPrefPrefix = "SpikeHud_BtnPosX_";
         private const string PosYPrefPrefix = "SpikeHud_BtnPosY_";
@@ -155,6 +155,9 @@ namespace Simulation
         private bool subscribedEditMode;
         private Spike.Meta.SpikeSettingsService subscribedSettingsService;
         private bool areTouchControlsVisible = true;
+        private bool lastModalBlockingGameplay;
+        private Vector2 lastObservedCanvasSize;
+        private bool isReapplyingResponsiveLayout;
 
         public static ActionButtonLayoutController Instance { get; private set; }
 
@@ -391,6 +394,10 @@ namespace Simulation
 
             EnsureEditorHud();
             LoadSavedLayoutIfPresent();
+            if (canvasRect != null)
+            {
+                lastObservedCanvasSize = canvasRect.rect.size;
+            }
             SubscribeEditMode();
             SubscribeSettings();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -415,6 +422,37 @@ namespace Simulation
             RefreshTouchControlsVisibility();
         }
 
+        private void LateUpdate()
+        {
+            bool modalBlockingNow = IsModalBlockingGameplayTouchControls();
+            if (modalBlockingNow != lastModalBlockingGameplay)
+            {
+                lastModalBlockingGameplay = modalBlockingNow;
+                RefreshTouchControlsVisibility();
+            }
+
+            if (isReapplyingResponsiveLayout || canvas == null || canvasRect == null || UIButtonInputTest.IsLayoutEditMode || HasSavedCustomLayout)
+            {
+                return;
+            }
+            Vector2 curSize = canvasRect.rect.size;
+            if (curSize.x > 64f && curSize.y > 64f &&
+                (Mathf.Abs(curSize.x - lastObservedCanvasSize.x) > 1.5f ||
+                 Mathf.Abs(curSize.y - lastObservedCanvasSize.y) > 1.5f))
+            {
+                lastObservedCanvasSize = curSize;
+                isReapplyingResponsiveLayout = true;
+                try
+                {
+                    P02ActionButtonBootstrap.EnsureButtons(gameObject.scene, out _);
+                }
+                finally
+                {
+                    isReapplyingResponsiveLayout = false;
+                }
+            }
+        }
+
         private void OnEnable()
         {
             Instance = this;
@@ -430,17 +468,20 @@ namespace Simulation
             DisableExistingRamStatsObjectsForRelease();
 #endif
             RefreshEditModeVisuals(UIButtonInputTest.IsLayoutEditMode);
+            Presentation.V3.V3NativeSideControllerCompat.SubscribeSideControllersChanged(HandleSideControllersChanged);
             RefreshTouchControlsVisibility();
         }
 
         private void OnDisable()
         {
+            Presentation.V3.V3NativeSideControllerCompat.UnsubscribeSideControllersChanged(HandleSideControllersChanged);
             UnsubscribeEditMode();
             UnsubscribeSettings();
         }
 
         private void OnDestroy()
         {
+            Presentation.V3.V3NativeSideControllerCompat.UnsubscribeSideControllersChanged(HandleSideControllersChanged);
             UnsubscribeEditMode();
             UnsubscribeSettings();
             if (Instance == this)
@@ -478,10 +519,25 @@ namespace Simulation
             RefreshTouchControlsVisibility();
         }
 
+        private void HandleSideControllersChanged(int leftCtrl, int rightCtrl)
+        {
+            _ = leftCtrl;
+            _ = rightCtrl;
+            RefreshTouchControlsVisibility();
+        }
+
         /// <summary>
         /// Applies SpikeSettingsService.Instance.Current.useTouchControls to touch action buttons (2..9)
         /// and MovementHorizontalSlider via CanvasGroup without deactivating or destroying UIButtonInputTest objects.
         /// </summary>
+        private static bool IsModalBlockingGameplayTouchControls()
+        {
+            if (UIButtonInputTest.IsLayoutEditMode) return false;
+            SpikeSimulationManager mgr = SpikeSimulationManager.Instance;
+            if (mgr == null) return false;
+            return mgr.IsPaused || mgr.IsMetaResultActive || mgr.IsExhibitionResultActive;
+        }
+
         public void RefreshTouchControlsVisibility()
         {
             SubscribeSettings();
@@ -492,9 +548,13 @@ namespace Simulation
                 useTouch = svc.Current.useTouchControls;
             }
 
-            bool shouldShow = useTouch ||
-                              UIButtonInputTest.IsLayoutEditMode ||
-                              SpikeInputAdapter.IsAnyInjectionExclusiveActive;
+            bool hasHumanSide = Presentation.V3.V3NativeSideControllerCompat.HasActiveHumanController();
+            bool modalBlocking = IsModalBlockingGameplayTouchControls();
+            lastModalBlockingGameplay = modalBlocking;
+            bool shouldShow = !modalBlocking &&
+                              ((useTouch && hasHumanSide) ||
+                               UIButtonInputTest.IsLayoutEditMode ||
+                               SpikeInputAdapter.IsAnyInjectionExclusiveActive);
 
             bool visibilityChanged = areTouchControlsVisible != shouldShow;
             areTouchControlsVisible = shouldShow;
@@ -1185,6 +1245,7 @@ namespace Simulation
 
             if (toggleButtonRect != null)
             {
+                toggleButtonRect.gameObject.SetActive(editMode);
                 toggleButtonRect.SetAsLastSibling();
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1386,7 +1447,8 @@ namespace Simulation
                 toggleButtonLabel = toggleButtonRect.GetComponentInChildren<Text>(true);
             }
 
-            // Dock Toggle Button in Top-Left utility slot #1 (inside >= 39dp notch-safe area)
+            // Dock Toggle Button in Top-Left utility slot #1 (hidden during normal play; opened via Pause Menu -> Custom HUD)
+            toggleButtonRect.gameObject.SetActive(UIButtonInputTest.IsLayoutEditMode);
             Rect effectiveSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
             PositionScreenPoint(
                 toggleButtonRect,
@@ -1680,7 +1742,7 @@ namespace Simulation
 
             // Bottom-Left movement zone (220f, 108f) inside >= 39dp notch-safe area + subtle ◀ / ▶ visual chevrons
             EnsureMovementChevronHints(movementSliderRect, layer, invScale);
-            Rect sliderSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
+            Rect sliderSafe = ResolveCanvasEffectiveSafeArea();
             PositionScreenPoint(
                 movementSliderRect,
                 sliderSafe.xMin + 220f * uiScale,
@@ -2049,6 +2111,16 @@ namespace Simulation
             return null;
         }
 
+        private Rect ResolveCanvasEffectiveSafeArea()
+        {
+            int pxW = canvas != null ? Mathf.RoundToInt(canvas.pixelRect.width) : Screen.width;
+            int pxH = canvas != null ? Mathf.RoundToInt(canvas.pixelRect.height) : Screen.height;
+            if (pxW <= 64) pxW = Screen.width;
+            if (pxH <= 64) pxH = Screen.height;
+            Rect rawSafe = (pxW == Screen.width && pxH == Screen.height) ? Screen.safeArea : new Rect(0f, 0f, pxW, pxH);
+            return Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(pxW, pxH, rawSafe);
+        }
+
         private void PositionScreenPoint(RectTransform target, float screenX, float screenY)
         {
             if (target == null || canvasRect == null)
@@ -2056,10 +2128,25 @@ namespace Simulation
                 return;
             }
 
-            Camera cam = GetCanvasEventCamera();
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, new Vector2(screenX, screenY), cam, out Vector2 local);
             target.anchorMin = target.anchorMax = new Vector2(0.5f, 0.5f);
             target.pivot = new Vector2(0.5f, 0.5f);
+
+            Rect cRect = canvasRect.rect;
+            int pxW = canvas != null ? Mathf.RoundToInt(canvas.pixelRect.width) : Screen.width;
+            if (pxW <= 64) pxW = Screen.width;
+            if (cRect.width > 16f && cRect.height > 16f && pxW > 16)
+            {
+                float effScale = pxW / cRect.width;
+                Vector2 localInCanvas = new Vector2(
+                    cRect.xMin + (screenX / effScale),
+                    cRect.yMin + (screenY / effScale));
+                target.anchoredPosition = localInCanvas;
+                target.localPosition = new Vector3(localInCanvas.x, localInCanvas.y, 0f);
+                return;
+            }
+
+            Camera cam = GetCanvasEventCamera();
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, new Vector2(screenX, screenY), cam, out Vector2 local);
             target.position = canvasRect.TransformPoint(local);
         }
 

@@ -781,14 +781,23 @@ namespace Spike.UI.Meta
                 : SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite("spike");
             leftPlayerAvatarImage.sprite = pSprite;
             leftPlayerAvatarImage.color = Color.white;
-            if (leftPlayerUpperGhostAvatar != null) leftPlayerUpperGhostAvatar.sprite = pSprite;
-            if (leftPlayerLowerGhostAvatar != null) leftPlayerLowerGhostAvatar.sprite = pSprite;
+            if (leftPlayerUpperGhostAvatar != null)
+            {
+                leftPlayerUpperGhostAvatar.sprite = pSprite;
+                leftPlayerUpperGhostAvatar.gameObject.SetActive(isPvp);
+            }
+            if (leftPlayerLowerGhostAvatar != null)
+            {
+                leftPlayerLowerGhostAvatar.sprite = pSprite;
+                leftPlayerLowerGhostAvatar.gameObject.SetActive(isPvp);
+            }
 
+            string locPlayerName = SpikeLocalization.LocalizeAthleteDisplayName(lockedContext.PlayerName).ToUpperInvariant();
             leftPlayerRarityBadge.Bind(baseData, lockedContext.PlayerRarity);
-            leftPlayerNameText.text = $"{lockedContext.PlayerName.ToUpperInvariant()} {lockedContext.PlayerJerseyTag}";
+            leftPlayerNameText.text = $"{locPlayerName} {lockedContext.PlayerJerseyTag}";
             string pRole = SpikeLocalization.LocalizeClassFullLabel(lockedContext.PlayerClassCode, lockedContext.PlayerClassFullLabel);
-            leftPlayerMetaText.text = $"{pRole}  ·  LV.{lockedContext.PlayerLevel:00}";
-            leftPlayerOvrText.text = $"OVR {lockedContext.PlayerStats.Overall}";
+            leftPlayerMetaText.text = $"{pRole}  ·  {SpikeLocalization.FormatLevelTag(lockedContext.PlayerLevel)}";
+            leftPlayerOvrText.text = SpikeLocalization.FormatOverallBadge(lockedContext.PlayerStats.Overall);
             leftPlayerOvrText.color = Color.Lerp(pCol, SpikeMetaVisualFactory.GoldBright, 0.45f);
 
             int[] pStats =
@@ -798,10 +807,9 @@ namespace Spike.UI.Meta
                 Mathf.RoundToInt(lockedContext.PlayerStats.speed),
                 Mathf.RoundToInt(lockedContext.PlayerStats.jump)
             };
-            string[] statNames = { "ATK", "DEF", "SPD", "JMP" };
             for (int i = 0; i < 4; i++)
             {
-                leftPlayerStatRows[i].labelText.text = statNames[i];
+                leftPlayerStatRows[i].labelText.text = SpikeLocalization.LocalizeStatShortLabel(i);
                 leftPlayerStatRows[i].valueText.text = pStats[i].ToString();
                 leftPlayerStatRows[i].barFill.color = Color.Lerp(SpikeMetaVisualFactory.Gold, pCol, 0.35f);
                 leftPlayerStatRows[i].barFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(pStats[i] / 200f), 1f);
@@ -833,7 +841,7 @@ namespace Spike.UI.Meta
             // 3. Bind Right Rival Frame Header & Mystery Searching State ("PLEASE WAIT...")
             if (showMysteryWhileSearching)
             {
-                slotHeaderTitleText.text = SpikeLocalization.Tr("ĐANG TÌM ĐỐI THỦ  ·  PLEASE WAIT...", "SEARCHING RIVAL  ·  PLEASE WAIT...");
+                slotHeaderTitleText.text = SpikeLocalization.Tr("ĐANG TÌM ĐỐI THỦ  ·  VUI LÒNG ĐỢI...", "SEARCHING RIVAL  ·  PLEASE WAIT...");
                 slotHeaderTitleText.color = SpikeMetaVisualFactory.GoldBright;
                 SpikeMetaVisualFactory.ApplyHollowCardBorder(rightHousingBorder, SpikeMetaVisualFactory.HairlineGoldSubtle);
 
@@ -841,8 +849,8 @@ namespace Spike.UI.Meta
                 {
                     rivalSearchingPlaceholderRoot.gameObject.SetActive(true);
                     rivalMysteryBadge.Bind(baseData, "?");
-                    rivalMysteryNameText.text = SpikeLocalization.Tr("PLEASE WAIT...", "PLEASE WAIT...");
-                    rivalMysteryOvrText.text = "OVR ???";
+                    rivalMysteryNameText.text = SpikeLocalization.Tr("VUI LÒNG ĐỢI...", "PLEASE WAIT...");
+                    rivalMysteryOvrText.text = SpikeLocalization.Tr("TỔNG ???", "OVR ???");
                     rivalMysteryMetaText.text = SpikeLocalization.Tr("VUI LÒNG ĐỢI · ĐANG QUAY TÌM ĐỐI THỦ...", "PLEASE WAIT · MATCHING WAGER POOL...");
                     for (int i = 0; i < 4; i++)
                     {
@@ -928,12 +936,12 @@ namespace Spike.UI.Meta
                     if (slotHeaderTitleText != null)
                     {
                         slotHeaderTitleText.text = SpikeLocalization.Tr(
-                            $"ĐANG TÌM ĐỐI THỦ  ·  PLEASE WAIT{dots}",
+                            $"ĐANG TÌM ĐỐI THỦ  ·  VUI LÒNG ĐỢI{dots}",
                             $"SEARCHING RIVAL  ·  PLEASE WAIT{dots}");
                     }
                     if (rivalMysteryNameText != null)
                     {
-                        rivalMysteryNameText.text = $"PLEASE WAIT{dots}";
+                        rivalMysteryNameText.text = SpikeLocalization.Tr($"VUI LÒNG ĐỢI{dots}", $"PLEASE WAIT{dots}");
                     }
                 }
 
@@ -1211,17 +1219,20 @@ namespace Spike.UI.Meta
             int indexSalt,
             Sprite fallbackPortrait)
         {
-            string[] keys = { "featured_bust", "head_spike", "head_jump", "head_opponent", "head_serve", "head_idle" };
-            int idx = ((indexSalt % keys.Length) + keys.Length) % keys.Length;
-            if (!string.IsNullOrWhiteSpace(classCode))
+            if (fallbackPortrait != null)
             {
-                string c = classCode.Trim().ToUpperInvariant();
-                if (c == "MB") idx = (indexSalt % 2 == 0) ? 2 : 3;
-                else if (c == "SE" || c == "S") idx = (indexSalt % 2 == 0) ? 4 : 5;
-                else idx = (indexSalt % 2 == 0) ? 0 : 1;
+                return fallbackPortrait;
             }
-            Sprite resolved = SpikeMetaVisualFactory.ResolvePortraitSpriteByKey(keys[idx]);
-            return resolved != null ? resolved : (fallbackPortrait ?? SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite("opponent"));
+
+            string[] animePool =
+            {
+                "athlete_s_ryuji", "athlete_ss_ngoc", "athlete_s_shinji", "athlete_s_akira",
+                "athlete_ss_nam", "athlete_a_ws", "athlete_a_mb", "athlete_a_se",
+                "athlete_b_ws", "athlete_c_mb", "athlete_d_rookie", "athlete_ss_thanh"
+            };
+            int idx = ((indexSalt % animePool.Length) + animePool.Length) % animePool.Length;
+            Sprite loaded = Resources.Load<Sprite>("Overhaul/Portraits/" + animePool[idx]);
+            return loaded != null ? loaded : SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite("opponent");
         }
 
         // =====================================================================
@@ -1238,12 +1249,20 @@ namespace Spike.UI.Meta
             if (!isPvp)
             {
                 // PvE has no spinning reel: snap Right Frame directly onto the static locked Stage Boss cell
+                // and hide non-target slot-reel neighbor cells so ONLY the Stage Boss stands focused!
                 BindTwinFrameStageForContext(baseData, isPvp: false, showMysteryWhileSearching: false);
                 PopulateVerticalSlotReelCells(baseData);
                 float cellStep = Mathf.Max(80f, timing.slotCellStepY);
                 int targetStepIndex = Mathf.Max(8, timing.slotTargetSteps);
                 reelStripContent.anchoredPosition = new Vector2(0f, -targetStepIndex * cellStep);
                 centralSelectionFrame.anchoredPosition = Vector2.zero;
+                for (int i = 0; i < reelCells.Count; i++)
+                {
+                    if (reelCells[i].root != null && i != targetCellIndexInList)
+                    {
+                        reelCells[i].root.gameObject.SetActive(false);
+                    }
+                }
             }
 
             if (rivalSearchingPlaceholderRoot != null)
@@ -1281,11 +1300,12 @@ namespace Spike.UI.Meta
             slotHeaderTitleText.color = Color.Lerp(rarCol, SpikeMetaVisualFactory.GoldBright, 0.45f);
             revealEyebrowText.text = headerStatus;
 
-            revealOpponentNameText.text = $"{lockedContext.OpponentName.ToUpperInvariant()} {lockedContext.OpponentJerseyTag}";
+            string locOpponentName = SpikeLocalization.LocalizeAthleteDisplayName(lockedContext.OpponentName).ToUpperInvariant();
+            revealOpponentNameText.text = $"{locOpponentName} {lockedContext.OpponentJerseyTag}";
             string localizedRole = SpikeLocalization.LocalizeClassFullLabel(lockedContext.OpponentClassCode, lockedContext.OpponentClassFullLabel);
-            string levelSegment = lockedContext.OpponentLevel > 0 ? $"  ·  LV.{lockedContext.OpponentLevel:00}" : string.Empty;
+            string levelSegment = lockedContext.OpponentLevel > 0 ? $"  ·  {SpikeLocalization.FormatLevelTag(lockedContext.OpponentLevel)}" : string.Empty;
             revealOpponentMetaText.text = $"{localizedRole}{levelSegment}  ·  {SpikeLocalization.LocalizeEnvironment(lockedContext.EnvironmentName)}";
-            revealOvrValueText.text = $"OVR {lockedContext.OpponentStats.Overall}";
+            revealOvrValueText.text = SpikeLocalization.FormatOverallBadge(lockedContext.OpponentStats.Overall);
             revealOvrValueText.color = Color.Lerp(rarCol, SpikeMetaVisualFactory.GoldBright, 0.45f);
 
             int[] targetStats =
@@ -1295,11 +1315,10 @@ namespace Spike.UI.Meta
                 Mathf.RoundToInt(lockedContext.OpponentStats.speed),
                 Mathf.RoundToInt(lockedContext.OpponentStats.jump)
             };
-            string[] statNames = { "ATK", "DEF", "SPD", "JMP" };
 
             for (int i = 0; i < 4; i++)
             {
-                revealStatRows[i].labelText.text = statNames[i];
+                revealStatRows[i].labelText.text = SpikeLocalization.LocalizeStatShortLabel(i);
                 revealStatRows[i].valueText.text = targetStats[i].ToString();
                 revealStatRows[i].barFill.color = Color.Lerp(SpikeMetaVisualFactory.StatBarGray, rarCol, 0.62f);
                 revealStatRows[i].barFill.rectTransform.anchorMax = new Vector2(0f, 1f);
@@ -1383,25 +1402,36 @@ namespace Spike.UI.Meta
                 ? lockedContext.OpponentPortraitSprite
                 : SpikeMetaVisualFactory.GetCharacterHeadPortraitSprite("opponent");
             opponentFaceImage.color = Color.white;
-            opponentFaceImage.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            opponentFaceImage.rectTransform.localScale = Vector3.one;
+
+            // Ensure speed-line streaks always render strictly BEHIND both character portrait territories (zero lines across faces!)
+            for (int i = 0; i < energyStreakRects.Length; i++)
+            {
+                if (energyStreakRects[i] != null)
+                {
+                    energyStreakRects[i].SetSiblingIndex(2 + i);
+                }
+            }
 
             // Bind Nameplates
             SpikeMetaVisualFactory.ApplyHollowCardBorder(
                 versusPlayerCardBorder,
                 new Color(lockedContext.PlayerRarityColor.r, lockedContext.PlayerRarityColor.g, lockedContext.PlayerRarityColor.b, 0.90f));
             versusPlayerRarityBadge.Bind(baseData, lockedContext.PlayerRarity);
-            versusPlayerNameText.text = $"{lockedContext.PlayerName.ToUpperInvariant()} {lockedContext.PlayerJerseyTag}";
+            string vsP1Name = SpikeLocalization.LocalizeAthleteDisplayName(lockedContext.PlayerName).ToUpperInvariant();
+            versusPlayerNameText.text = $"{vsP1Name} {lockedContext.PlayerJerseyTag}";
             string p1Role = SpikeLocalization.LocalizeClassFullLabel(lockedContext.PlayerClassCode, lockedContext.PlayerClassFullLabel);
-            versusPlayerMetaText.text = $"{p1Role}  ·  LV.{lockedContext.PlayerLevel:00}  ·  <color=#F0B64C>OVR {lockedContext.PlayerStats.Overall}</color>";
+            versusPlayerMetaText.text = $"{p1Role}  ·  {SpikeLocalization.FormatLevelTag(lockedContext.PlayerLevel)}  ·  <color=#F0B64C>{SpikeLocalization.FormatOverallBadge(lockedContext.PlayerStats.Overall)}</color>";
 
             SpikeMetaVisualFactory.ApplyHollowCardBorder(
                 versusOpponentCardBorder,
                 new Color(lockedContext.OpponentRarityColor.r, lockedContext.OpponentRarityColor.g, lockedContext.OpponentRarityColor.b, 0.90f));
             versusOpponentRarityBadge.Bind(baseData, lockedContext.OpponentRarity);
-            versusOpponentNameText.text = $"{lockedContext.OpponentName.ToUpperInvariant()} {lockedContext.OpponentJerseyTag}";
+            string vsP2Name = SpikeLocalization.LocalizeAthleteDisplayName(lockedContext.OpponentName).ToUpperInvariant();
+            versusOpponentNameText.text = $"{vsP2Name} {lockedContext.OpponentJerseyTag}";
             string p2Role = SpikeLocalization.LocalizeClassFullLabel(lockedContext.OpponentClassCode, lockedContext.OpponentClassFullLabel);
-            string p2Lv = lockedContext.OpponentLevel > 0 ? $"  ·  LV.{lockedContext.OpponentLevel:00}" : string.Empty;
-            versusOpponentMetaText.text = $"{p2Role}{p2Lv}  ·  <color=#F0B64C>OVR {lockedContext.OpponentStats.Overall}</color>";
+            string p2Lv = lockedContext.OpponentLevel > 0 ? $"  ·  {SpikeLocalization.FormatLevelTag(lockedContext.OpponentLevel)}" : string.Empty;
+            versusOpponentMetaText.text = $"{p2Role}{p2Lv}  ·  <color=#F0B64C>{SpikeLocalization.FormatOverallBadge(lockedContext.OpponentStats.Overall)}</color>";
 
             versusShakeContainer.anchoredPosition = Vector2.zero;
             versusImpactFlashImage.color = new Color(1f, 0.97f, 0.90f, 0f);
@@ -2604,6 +2634,24 @@ namespace Spike.UI.Meta
             opponentDiagonalBg.raycastTarget = false;
             SpikeMetaVisualFactory.StretchFull(opponentDiagonalBg.rectTransform);
 
+            // Render backdrop speed-line streaks BEFORE character portraits so zero lines slash across faces or jerseys!
+            for (int i = 0; i < energyStreaks.Length; i++)
+            {
+                GameObject stGo = new GameObject($"DirectionalStreak_{i:00}", typeof(RectTransform), typeof(CanvasRenderer), typeof(AngledEnergyStreakGraphic));
+                stGo.transform.SetParent(versusShakeContainer, false);
+                AngledEnergyStreakGraphic st = stGo.GetComponent<AngledEnergyStreakGraphic>();
+                st.raycastTarget = false;
+                st.color = new Color(1f, 1f, 1f, 0f);
+                st.SetSkew((i % 2 == 0) ? 44f : -44f);
+                RectTransform stRt = st.rectTransform;
+                stRt.anchorMin = new Vector2(0.5f, 0.5f);
+                stRt.anchorMax = new Vector2(0.5f, 0.5f);
+                stRt.sizeDelta = new Vector2(460f, 16f);
+                stRt.localEulerAngles = new Vector3(0f, 0f, -14f);
+                energyStreaks[i] = st;
+                energyStreakRects[i] = stRt;
+            }
+
             playerFaceMaskRect = SpikeMetaVisualFactory.CreateRect(
                 "PlayerFaceTerritory",
                 versusShakeContainer,
@@ -2641,23 +2689,6 @@ namespace Spike.UI.Meta
                 raycastTarget: false);
             opponentFaceImage.preserveAspect = true;
             SpikeMetaVisualFactory.StretchFull(opponentFaceImage.rectTransform);
-
-            for (int i = 0; i < energyStreaks.Length; i++)
-            {
-                GameObject stGo = new GameObject($"DirectionalStreak_{i:00}", typeof(RectTransform), typeof(CanvasRenderer), typeof(AngledEnergyStreakGraphic));
-                stGo.transform.SetParent(versusShakeContainer, false);
-                AngledEnergyStreakGraphic st = stGo.GetComponent<AngledEnergyStreakGraphic>();
-                st.raycastTarget = false;
-                st.color = new Color(1f, 1f, 1f, 0f);
-                st.SetSkew((i % 2 == 0) ? 44f : -44f);
-                RectTransform stRt = st.rectTransform;
-                stRt.anchorMin = new Vector2(0.5f, 0.5f);
-                stRt.anchorMax = new Vector2(0.5f, 0.5f);
-                stRt.sizeDelta = new Vector2(460f, 10f);
-                stRt.localEulerAngles = new Vector3(0f, 0f, -14f);
-                energyStreaks[i] = st;
-                energyStreakRects[i] = stRt;
-            }
 
             GameObject boltGo = new GameObject("DiagonalLightningSlash", typeof(RectTransform), typeof(CanvasRenderer), typeof(DiagonalLightningSlashGraphic));
             boltGo.transform.SetParent(versusShakeContainer, false);

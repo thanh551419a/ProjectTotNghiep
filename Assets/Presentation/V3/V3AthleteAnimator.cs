@@ -927,10 +927,13 @@ namespace Presentation.V3
             float simDt = paused ? 0f : (rawDt * (slowMo ? 0.14f : 1.0f));
 
             // 1. Anchor rigRoot directly at SimulationEntityReader.LastAnchorWorld (exact bottom-center of C++ AABB!)
+            // Preserve positive world X/Y orientation on rigRoot even when CharacterDirectionConsumer flips parent localScale.x < 0!
             Vector3 anchorWorld = GetAuthoritativeFootWorld();
             Vector3 parentScale = transform.lossyScale;
-            float invPx = 1f / Mathf.Max(0.05f, Mathf.Abs(parentScale.x));
-            float invPy = 1f / Mathf.Max(0.05f, Mathf.Abs(parentScale.y));
+            float parentSignX = parentScale.x < 0f ? -1f : 1f;
+            float parentSignY = parentScale.y < 0f ? -1f : 1f;
+            float invPx = parentSignX / Mathf.Max(0.05f, Mathf.Abs(parentScale.x));
+            float invPy = parentSignY / Mathf.Max(0.05f, Mathf.Abs(parentScale.y));
             rigRoot.localScale = new Vector3(invPx, invPy, 1f);
             rigRoot.position = anchorWorld;
 

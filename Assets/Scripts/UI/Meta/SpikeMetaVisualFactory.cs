@@ -307,11 +307,15 @@ namespace Spike.UI.Meta
                 return cached;
             }
 
-            Sprite persistent = LoadPersistentSpriteAsset("pose_" + key);
-            if (persistent != null)
+            string animeKey = key == "opponent" ? "athlete_s_ryuji"
+                            : (key == "jump" ? "athlete_s_shinji"
+                            : (key == "serve" ? "athlete_s_akira"
+                            : (key == "bump" ? "athlete_ss_nam" : "athlete_ss_thanh")));
+            Sprite animeFull = LoadOverhaulFullBody(animeKey) ?? LoadOverhaulFullBody("athlete_ss_thanh");
+            if (animeFull != null)
             {
-                PoseSpriteCache[key] = persistent;
-                return persistent;
+                PoseSpriteCache[key] = animeFull;
+                return animeFull;
             }
 
             string resourcePath = MapPoseToResourcePath(key);
@@ -784,14 +788,14 @@ namespace Spike.UI.Meta
                 return cached;
             }
 
-            Sprite head = LoadFiniResourceSprite("fini_head_" + key, new Vector2(0.5f, 0f), 200f, Vector4.zero);
+            string animeKey = key == "opponent" ? "athlete_s_ryuji"
+                            : (key == "jump" ? "athlete_s_shinji"
+                            : (key == "serve" ? "athlete_s_akira"
+                            : (key == "bump" ? "athlete_ss_nam" : "athlete_ss_thanh")));
+            Sprite head = LoadOverhaulPortrait(animeKey) ?? LoadOverhaulPortrait("athlete_ss_thanh");
             if (head == null)
             {
-                head = LoadFiniResourceSprite("fini_head_idle", new Vector2(0.5f, 0f), 200f, Vector4.zero);
-            }
-            if (head == null)
-            {
-                head = GetFiniFeaturedBustSprite();
+                head = LoadFiniResourceSprite("fini_head_" + key, new Vector2(0.5f, 0f), 200f, Vector4.zero);
             }
             HeadPortraitSpriteCache[key] = head;
             return head;
@@ -800,33 +804,27 @@ namespace Spike.UI.Meta
         public static Sprite GetFiniHeroSpotlightSprite()
         {
             if (finiHeroSpotlightSprite != null) return finiHeroSpotlightSprite;
-            finiHeroSpotlightSprite = LoadFiniResourceSprite("fini_hero_spotlight", new Vector2(0.5f, 0.02f), 100f, Vector4.zero);
-            if (finiHeroSpotlightSprite == null)
-            {
-                finiHeroSpotlightSprite = GetCharacterPoseSprite("serve");
-            }
+            finiHeroSpotlightSprite = LoadOverhaulFullBody("athlete_ss_thanh")
+                ?? LoadFiniResourceSprite("fini_hero_spotlight", new Vector2(0.5f, 0.02f), 100f, Vector4.zero)
+                ?? GetCharacterPoseSprite("serve");
             return finiHeroSpotlightSprite;
         }
 
         public static Sprite GetFiniFeaturedBustSprite()
         {
             if (finiFeaturedBustSprite != null) return finiFeaturedBustSprite;
-            finiFeaturedBustSprite = LoadFiniResourceSprite("fini_featured_bust", new Vector2(0.5f, 0f), 100f, Vector4.zero);
-            if (finiFeaturedBustSprite == null)
-            {
-                finiFeaturedBustSprite = GetCharacterPoseSprite("spike");
-            }
+            finiFeaturedBustSprite = LoadOverhaulPortrait("athlete_ss_thanh")
+                ?? LoadFiniResourceSprite("fini_featured_bust", new Vector2(0.5f, 0f), 100f, Vector4.zero)
+                ?? GetCharacterPoseSprite("spike");
             return finiFeaturedBustSprite;
         }
 
         public static Sprite GetFiniRivalCinnabarSprite()
         {
             if (finiRivalCinnabarSprite != null) return finiRivalCinnabarSprite;
-            finiRivalCinnabarSprite = LoadFiniResourceSprite("fini_rival_cinnabar", new Vector2(0.5f, 0.02f), 100f, Vector4.zero);
-            if (finiRivalCinnabarSprite == null)
-            {
-                finiRivalCinnabarSprite = GetCharacterPoseSprite("opponent");
-            }
+            finiRivalCinnabarSprite = LoadOverhaulFullBody("athlete_s_ryuji")
+                ?? LoadFiniResourceSprite("fini_rival_cinnabar", new Vector2(0.5f, 0.02f), 100f, Vector4.zero)
+                ?? GetCharacterPoseSprite("opponent");
             return finiRivalCinnabarSprite;
         }
 

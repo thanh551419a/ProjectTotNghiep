@@ -33,10 +33,10 @@ namespace Spike.UI.Meta
 
         private const int StaminaHighThreshold = 50;
         private const int StaminaMidThreshold = 25;
-        private const float StaminaWingWidth = 328f;
-        private const float StaminaWingHeight = 52f;
-        private const float StaminaBarTrackHeight = 20f;
-        private const float StaminaWingSideGap = 12f;
+        private const float StaminaWingWidth = 336f;
+        private const float StaminaWingHeight = 64f;
+        private const float StaminaBarTrackHeight = 18f;
+        private const float StaminaWingSideGap = 14f;
         private const float StaminaWingVerticalOffset = -2f;
         private const float StaminaDamageDropSpeed = 34f;
         private const float StaminaRecoverLerpSpeed = 12f;
@@ -179,6 +179,8 @@ namespace Spike.UI.Meta
         private bool lastFinished;
         private int lastScorerTeam = -1;
         private bool wasPausedLastFrame;
+        private CanvasGroup cachedTutorialOverlayCg;
+        private bool tutorialOverlayLookupDone;
         private bool lastBgmMuted;
         private bool lastSfxMuted;
         private bool isSyncingPauseSliders;
@@ -189,6 +191,8 @@ namespace Spike.UI.Meta
         private bool lastTutorialStatusActive;
         private string lastRawPlayerName;
         private string lastRawOpponentName;
+        private int lastLeftControllerMode = -1;
+        private int lastRightControllerMode = -1;
         private int lastPointBannerScorer = int.MinValue;
         private bool lastPointBannerMetaActive;
         private string lastPointBannerRawName;
@@ -262,6 +266,10 @@ namespace Spike.UI.Meta
         private bool staminaSnapshotSeeded;
         private StaminaWingState playerStaminaWing;
         private StaminaWingState opponentStaminaWing;
+        private Image v3PlayerPortraitImg;
+        private Text v3PlayerJerseyTagTxt;
+        private Image v3OpponentPortraitImg;
+        private Text v3OpponentJerseyTagTxt;
 
         public RectTransform PlayerStaminaBarRoot => playerStaminaWing.barRoot;
         public RectTransform OpponentStaminaBarRoot => opponentStaminaWing.barRoot;
@@ -412,7 +420,19 @@ namespace Spike.UI.Meta
             Instance = this;
             SpikeSceneSlideTransition.EnsureHookRegistered();
             HideAllMatchResultPanels();
-            if (pauseModalRoot != null) pauseModalRoot.gameObject.SetActive(false);
+            if (pauseModalRoot != null)
+            {
+                // Ensure Pause Modal renders cleanly above TutorialOverlayCanvas & touch controls
+                Canvas pauseCanvas = pauseModalRoot.GetComponent<Canvas>();
+                if (pauseCanvas == null) pauseCanvas = pauseModalRoot.gameObject.AddComponent<Canvas>();
+                pauseCanvas.overrideSorting = true;
+                pauseCanvas.sortingOrder = 1500;
+                if (pauseModalRoot.GetComponent<GraphicRaycaster>() == null)
+                {
+                    pauseModalRoot.gameObject.AddComponent<GraphicRaycaster>();
+                }
+                pauseModalRoot.gameObject.SetActive(false);
+            }
             EnsureStaminaBarsInitialized();
         }
 
@@ -426,6 +446,7 @@ namespace Spike.UI.Meta
                 subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
                 subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
             }
+            Presentation.V3.V3NativeSideControllerCompat.SubscribeSideControllersChanged(HandleSideControllersChanged);
             teamHeadersInitialized = false;
             lastPointBannerScorer = int.MinValue;
             staminaSnapshotSeeded = false;
@@ -439,6 +460,7 @@ namespace Spike.UI.Meta
         private void OnDisable()
         {
             SpikeSceneRouter.UnregisterEscapeHandler(this);
+            Presentation.V3.V3NativeSideControllerCompat.UnsubscribeSideControllersChanged(HandleSideControllersChanged);
             if (subscribedSettings != null)
             {
                 subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
@@ -458,6 +480,7 @@ namespace Spike.UI.Meta
             {
                 HandleSnapshotCommitted(boundTable.CurrentTick);
             }
+            SyncPauseMixerControls(ResolveManager());
             SyncPauseSpikeAssistVisual();
             SyncPauseLanguageVisual();
             SyncPauseActionButtons();
@@ -506,6 +529,37 @@ namespace Spike.UI.Meta
 
             SpikeSimulationManager mgr = ResolveManager();
             if (mgr == null) return;
+
+            // Keep Pause Modal crisp & unobstructed above TutorialOverlayCanvas
+            bool isPausedNow = mgr.IsPaused || (pauseModalRoot != null && pauseModalRoot.gameObject.activeInHierarchy);
+            if (pauseModalRoot != null && pauseModalRoot.gameObject.activeSelf)
+            {
+                Canvas pc = pauseModalRoot.GetComponent<Canvas>();
+                if (pc != null && (!pc.overrideSorting || pc.sortingOrder < 1500))
+                {
+                    pc.overrideSorting = true;
+                    pc.sortingOrder = 1500;
+                }
+            }
+            if (!tutorialOverlayLookupDone || cachedTutorialOverlayCg == null)
+            {
+                tutorialOverlayLookupDone = true;
+                var tutObj = GameObject.Find("TutorialOverlayCanvas");
+                if (tutObj != null)
+                {
+                    cachedTutorialOverlayCg = tutObj.GetComponent<CanvasGroup>();
+                    if (cachedTutorialOverlayCg == null) cachedTutorialOverlayCg = tutObj.AddComponent<CanvasGroup>();
+                }
+            }
+            if (cachedTutorialOverlayCg != null)
+            {
+                float wantAlpha = isPausedNow ? 0f : 1f;
+                if (!Mathf.Approximately(cachedTutorialOverlayCg.alpha, wantAlpha))
+                {
+                    cachedTutorialOverlayCg.alpha = wantAlpha;
+                    cachedTutorialOverlayCg.blocksRaycasts = !isPausedNow;
+                }
+            }
 
             if (Input.GetKeyDown(KeyCode.Escape) && wasPausedLastFrame)
             {
@@ -565,7 +619,7 @@ namespace Spike.UI.Meta
                 }
                 if (pauseBtnLabel != null)
                 {
-                    pauseBtnLabel.text = shouldShowPause ? ">" : "II";
+                    pauseBtnLabel.text = shouldShowPause ? "✕" : "II";
                 }
             }
 
@@ -621,17 +675,41 @@ namespace Spike.UI.Meta
                    (resolved != null && resolved.IsInteractiveTutorialActive);
         }
 
+        private void HandleSideControllersChanged(int leftCtrl, int rightCtrl)
+        {
+            _ = leftCtrl;
+            _ = rightCtrl;
+            teamHeadersInitialized = false;
+            lastPointBannerScorer = int.MinValue;
+            RefreshTeamHeaders();
+        }
+
         public void RefreshTeamHeaders()
         {
             SpikeSimulationManager mgr = ResolveManager();
             bool isTutorial = IsInteractiveTutorialMode(mgr);
             bool isMeta = SpikeMetaSession.IsMetaMatchActive;
-            string rawPlayer = isMeta ? SpikeMetaSession.PlayerName : null;
-            string rawOpponent = isTutorial ? "TUTORIAL" : (isMeta ? SpikeMetaSession.OpponentName : null);
+            var pApp = Presentation.Character.AthleteAppearanceDatabase.ResolveForActiveMatch(false);
+            var oApp = Presentation.Character.AthleteAppearanceDatabase.ResolveForActiveMatch(true);
+            string rawPlayer = (isMeta && !string.IsNullOrWhiteSpace(SpikeMetaSession.PlayerName))
+                ? SpikeMetaSession.PlayerName
+                : (!string.IsNullOrWhiteSpace(pApp.displayName) ? pApp.displayName : "CAO MINH THÀNH");
+            string rawOpponent = isTutorial
+                ? "TUTORIAL"
+                : ((isMeta && !string.IsNullOrWhiteSpace(SpikeMetaSession.OpponentName))
+                    ? SpikeMetaSession.OpponentName
+                    : (!string.IsNullOrWhiteSpace(oApp.displayName) && !string.Equals(oApp.displayName, "RIVAL", StringComparison.OrdinalIgnoreCase)
+                        ? oApp.displayName
+                        : "EMPEROR RYUJI"));
+            int leftCtrl = Presentation.V3.V3NativeSideControllerCompat.LeftSideController;
+            int rightCtrl = Presentation.V3.V3NativeSideControllerCompat.RightSideController;
+            bool customSideMode = !isTutorial && Presentation.V3.V3NativeSideControllerCompat.IsCustomSideControllerMode;
 
             if (teamHeadersInitialized &&
                 isMeta == lastMetaMatchActive &&
                 isTutorial == lastTutorialHeaderActive &&
+                leftCtrl == lastLeftControllerMode &&
+                rightCtrl == lastRightControllerMode &&
                 string.Equals(rawPlayer, lastRawPlayerName, StringComparison.Ordinal) &&
                 string.Equals(rawOpponent, lastRawOpponentName, StringComparison.Ordinal))
             {
@@ -641,14 +719,26 @@ namespace Spike.UI.Meta
             teamHeadersInitialized = true;
             lastMetaMatchActive = isMeta;
             lastTutorialHeaderActive = isTutorial;
+            lastLeftControllerMode = leftCtrl;
+            lastRightControllerMode = rightCtrl;
             lastRawPlayerName = rawPlayer;
             lastRawOpponentName = rawOpponent;
 
             string defaultYou = SpikeLocalization.Tr("BẠN", "YOU");
-            string leftDisplay = isMeta ? FormatScoreboardTeamName(rawPlayer, defaultYou) : defaultYou;
-            string rightDisplay = isTutorial
-                ? SpikeLocalization.TutorialBadgeLabel
-                : (isMeta ? FormatScoreboardTeamName(rawOpponent, SpikeLocalization.Tr("ĐỐI THỦ", "RIVAL")) : "CPU");
+            string leftDisplay;
+            string rightDisplay;
+            if (customSideMode)
+            {
+                leftDisplay = DescribeControllerHeaderLabel(leftCtrl, defaultYou);
+                rightDisplay = DescribeControllerHeaderLabel(rightCtrl, defaultYou);
+            }
+            else
+            {
+                leftDisplay = FormatScoreboardTeamName(SpikeLocalization.LocalizeAthleteDisplayName(rawPlayer), defaultYou);
+                rightDisplay = isTutorial
+                    ? SpikeLocalization.TutorialBadgeLabel
+                    : FormatScoreboardTeamName(SpikeLocalization.LocalizeAthleteDisplayName(rawOpponent), SpikeLocalization.Tr("ĐỐI THỦ", "RIVAL"));
+            }
 
             if (leftTeamLabel != null)
             {
@@ -658,6 +748,18 @@ namespace Spike.UI.Meta
             {
                 rightTeamLabel.color = ReadableRivalCrimson;
                 ApplyCleanScoreboardTeamTypography(rightTeamLabel, rightDisplay);
+            }
+            RefreshV3BroadcastPortraits(pApp, oApp, isTutorial);
+        }
+
+        private static string DescribeControllerHeaderLabel(int mode, string youLabel)
+        {
+            switch (mode)
+            {
+                case Presentation.V3.V3NativeSideControllerCompat.ModePlayer: return youLabel;
+                case Presentation.V3.V3NativeSideControllerCompat.ModeBotRule: return SpikeLocalization.Tr("MÁY LUẬT", "BOT RULE");
+                case Presentation.V3.V3NativeSideControllerCompat.ModeBotTrain: return SpikeLocalization.Tr("MÁY AI", "BOT TRAIN");
+                default: return SpikeLocalization.Tr("MÁY", "CPU");
             }
         }
 
@@ -671,7 +773,7 @@ namespace Spike.UI.Meta
             label.alignment = TextAnchor.MiddleCenter;
 
             int len = cleanText != null ? cleanText.Length : 0;
-            int targetSize = len <= 7 ? 23 : (len <= 10 ? 20 : (len <= 12 ? 18 : 16));
+            int targetSize = len <= 8 ? 23 : (len <= 11 ? 20 : (len <= 14 ? 18 : 16));
             if (label.fontSize != targetSize)
             {
                 label.fontSize = targetSize;
@@ -842,7 +944,12 @@ namespace Spike.UI.Meta
                 }
             }
 
-            bool showPointBanner = ballState > 0 && !match.finished && lastScorerTeam >= 0 && !UIButtonInputTest.IsLayoutEditMode;
+            SpikeSimulationManager simMgrForBanner = ResolveManager();
+            bool resultOverlayOpen = (simMgrForBanner != null && simMgrForBanner.IsMetaResultActive) ||
+                                     (pveVictoryRoot != null && pveVictoryRoot.gameObject.activeSelf) ||
+                                     (pveDefeatRoot != null && pveDefeatRoot.gameObject.activeSelf) ||
+                                     (pvpSettlementRoot != null && pvpSettlementRoot.gameObject.activeSelf);
+            bool showPointBanner = ballState > 0 && !match.finished && !resultOverlayOpen && lastScorerTeam >= 0 && !UIButtonInputTest.IsLayoutEditMode;
             if (pointBannerRoot != null)
             {
                 if (pointBannerRoot.activeSelf != showPointBanner)
@@ -850,6 +957,10 @@ namespace Spike.UI.Meta
                     pointBannerRoot.SetActive(showPointBanner);
                     if (showPointBanner && pointBannerRoot.transform is RectTransform bannerRt)
                     {
+                        if (bannerRt.anchoredPosition.y > -126f)
+                        {
+                            bannerRt.anchoredPosition = new Vector2(bannerRt.anchoredPosition.x, -128f);
+                        }
                         NightTicketUiMotion.PlayOvershootPop(bannerRt, 0.86f, 1.08f, 0.18f);
                     }
                 }
@@ -858,8 +969,8 @@ namespace Spike.UI.Meta
                     bool isMeta = SpikeMetaSession.IsMetaMatchActive;
                     bool isEn = SpikeLocalization.IsEnglish;
                     string rawScorerName = lastScorerTeam == 0
-                        ? (isMeta ? SpikeMetaSession.PlayerName : (isEn ? "PLAYER" : "BẠN"))
-                        : (isMeta ? SpikeMetaSession.OpponentName : (isEn ? "OPPONENT" : "ĐỐI THỦ"));
+                        ? SpikeLocalization.LocalizeAthleteDisplayName(isMeta ? SpikeMetaSession.PlayerName : (isEn ? "PLAYER" : "BẠN"))
+                        : SpikeLocalization.LocalizeAthleteDisplayName(isMeta ? SpikeMetaSession.OpponentName : (isEn ? "OPPONENT" : "ĐỐI THỦ"));
                     if (lastPointBannerScorer != lastScorerTeam ||
                         lastPointBannerMetaActive != isMeta ||
                         !string.Equals(rawScorerName, lastPointBannerRawName, StringComparison.Ordinal))
@@ -946,13 +1057,13 @@ namespace Spike.UI.Meta
             DisableLegacyDirectStaminaChild("OpponentStaminaBar");
 
             // Refine ScoreboardHUD dimensions & non-overlapping column anchors so Team Labels, Serve Pips, Scores, and Status stay crisp.
-            scoreboardRoot.sizeDelta = new Vector2(548f, 106f);
+            scoreboardRoot.sizeDelta = new Vector2(604f, 108f);
 
             if (leftTeamLabel != null)
             {
                 RectTransform lRt = leftTeamLabel.rectTransform;
-                lRt.anchorMin = new Vector2(0.03f, 0.38f);
-                lRt.anchorMax = new Vector2(0.29f, 0.92f);
+                lRt.anchorMin = new Vector2(0.02f, 0.38f);
+                lRt.anchorMax = new Vector2(0.31f, 0.92f);
                 lRt.offsetMin = Vector2.zero;
                 lRt.offsetMax = Vector2.zero;
             }
@@ -960,22 +1071,22 @@ namespace Spike.UI.Meta
             {
                 rightTeamLabel.color = ReadableRivalCrimson;
                 RectTransform rRt = rightTeamLabel.rectTransform;
-                rRt.anchorMin = new Vector2(0.71f, 0.38f);
-                rRt.anchorMax = new Vector2(0.97f, 0.92f);
+                rRt.anchorMin = new Vector2(0.69f, 0.38f);
+                rRt.anchorMax = new Vector2(0.98f, 0.92f);
                 rRt.offsetMin = Vector2.zero;
                 rRt.offsetMax = Vector2.zero;
             }
             if (leftServeBadge != null && leftServeBadge.transform is RectTransform lPipRt)
             {
-                lPipRt.anchorMin = new Vector2(0.312f, 0.65f);
-                lPipRt.anchorMax = new Vector2(0.312f, 0.65f);
+                lPipRt.anchorMin = new Vector2(0.326f, 0.65f);
+                lPipRt.anchorMax = new Vector2(0.326f, 0.65f);
                 lPipRt.anchoredPosition = Vector2.zero;
                 lPipRt.sizeDelta = new Vector2(11f, 11f);
             }
             if (rightServeBadge != null && rightServeBadge.transform is RectTransform rPipRt)
             {
-                rPipRt.anchorMin = new Vector2(0.688f, 0.65f);
-                rPipRt.anchorMax = new Vector2(0.688f, 0.65f);
+                rPipRt.anchorMin = new Vector2(0.674f, 0.65f);
+                rPipRt.anchorMax = new Vector2(0.674f, 0.65f);
                 rPipRt.anchoredPosition = Vector2.zero;
                 rPipRt.sizeDelta = new Vector2(11f, 11f);
             }
@@ -1033,6 +1144,188 @@ namespace Spike.UI.Meta
             staminaBarsInitialized = true;
             SeedInitialWingVisuals(ref playerStaminaWing);
             SeedInitialWingVisuals(ref opponentStaminaWing);
+            EnsureV3BroadcastPortraitBadges();
+        }
+
+        private void EnsureV3BroadcastPortraitBadges()
+        {
+            if (scoreboardRoot == null) return;
+            BuildOrBindSinglePortraitBadge(
+                "V3PlayerPortraitCard",
+                isLeftSide: true,
+                new Color32(240, 182, 76, 255),
+                ref v3PlayerPortraitImg,
+                ref v3PlayerJerseyTagTxt);
+            BuildOrBindSinglePortraitBadge(
+                "V3OpponentPortraitCard",
+                isLeftSide: false,
+                new Color32(240, 106, 91, 255),
+                ref v3OpponentPortraitImg,
+                ref v3OpponentJerseyTagTxt);
+        }
+
+        private void BuildOrBindSinglePortraitBadge(
+            string cardName,
+            bool isLeftSide,
+            Color32 accentCol,
+            ref Image portraitImg,
+            ref Text jerseyTxt)
+        {
+            Transform existing = scoreboardRoot.Find(cardName);
+            RectTransform cardRt;
+            if (existing != null)
+            {
+                cardRt = (RectTransform)existing;
+                Transform portTr = cardRt.Find("Mask/Portrait");
+                if (portTr != null) portraitImg = portTr.GetComponent<Image>();
+                Transform jTr = cardRt.Find("JerseyPill/Label");
+                if (jTr != null) jerseyTxt = jTr.GetComponent<Text>();
+                return;
+            }
+
+            float halfBoard = scoreboardRoot.sizeDelta.x * 0.5f;
+            float xOffset = halfBoard + StaminaWingSideGap + StaminaWingWidth + 52f;
+            var cardGo = new GameObject(cardName, typeof(RectTransform), typeof(Image), typeof(Outline));
+            cardGo.transform.SetParent(scoreboardRoot, false);
+            cardRt = cardGo.GetComponent<RectTransform>();
+            cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRt.pivot = new Vector2(0.5f, 0.5f);
+            cardRt.sizeDelta = new Vector2(82f, 82f);
+            cardRt.anchoredPosition = new Vector2(isLeftSide ? -xOffset : xOffset, 4f);
+
+            var frameImg = cardGo.GetComponent<Image>();
+            frameImg.color = new Color32(12, 17, 28, 248);
+            frameImg.raycastTarget = false;
+
+            var outline = cardGo.GetComponent<Outline>();
+            outline.effectColor = accentCol;
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            var maskGo = new GameObject("Mask", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            maskGo.transform.SetParent(cardRt, false);
+            var maskRt = maskGo.GetComponent<RectTransform>();
+            maskRt.anchorMin = Vector2.zero;
+            maskRt.anchorMax = Vector2.one;
+            maskRt.offsetMin = new Vector2(3f, 3f);
+            maskRt.offsetMax = new Vector2(-3f, -3f);
+            var maskBg = maskGo.GetComponent<Image>();
+            maskBg.color = new Color32(20, 28, 44, 255);
+            maskBg.raycastTarget = false;
+
+            var portGo = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
+            portGo.transform.SetParent(maskRt, false);
+            var portRt = portGo.GetComponent<RectTransform>();
+            portRt.anchorMin = Vector2.zero;
+            portRt.anchorMax = Vector2.one;
+            portRt.offsetMin = Vector2.zero;
+            portRt.offsetMax = Vector2.zero;
+            portraitImg = portGo.GetComponent<Image>();
+            portraitImg.preserveAspect = true;
+            portraitImg.raycastTarget = false;
+
+            // Dock jersey pill cleanly centered below the bottom frame border so zero face/collar detail is covered!
+            var pillGo = new GameObject("JerseyPill", typeof(RectTransform), typeof(Image));
+            pillGo.transform.SetParent(cardRt, false);
+            var pillRt = pillGo.GetComponent<RectTransform>();
+            pillRt.anchorMin = pillRt.anchorMax = new Vector2(0.5f, 0f);
+            pillRt.pivot = new Vector2(0.5f, 0.5f);
+            pillRt.anchoredPosition = new Vector2(0f, -3f);
+            pillRt.sizeDelta = new Vector2(46f, 20f);
+            var pillImg = pillGo.GetComponent<Image>();
+            pillImg.color = accentCol;
+            pillImg.raycastTarget = false;
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            lblGo.transform.SetParent(pillRt, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = Vector2.zero;
+            lblRt.anchorMax = Vector2.one;
+            lblRt.offsetMin = Vector2.zero;
+            lblRt.offsetMax = Vector2.zero;
+            jerseyTxt = lblGo.GetComponent<Text>();
+            jerseyTxt.font = SpikeMetaVisualFactory.GetBoldFont() ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            jerseyTxt.fontSize = 13;
+            jerseyTxt.fontStyle = FontStyle.Bold;
+            jerseyTxt.alignment = TextAnchor.MiddleCenter;
+            jerseyTxt.color = new Color32(14, 18, 24, 255);
+            jerseyTxt.raycastTarget = false;
+        }
+
+        private static Sprite ResolveV3CloseUpHeadshot(Sprite portraitFallback, string defaultKey)
+        {
+            string stem = portraitFallback != null && !string.IsNullOrEmpty(portraitFallback.name)
+                ? portraitFallback.name
+                : defaultKey;
+            if (!string.IsNullOrEmpty(stem))
+            {
+                Sprite hs = Resources.Load<Sprite>("V3/Portraits/headshot_" + stem);
+                if (hs != null) return hs;
+            }
+            if (!string.IsNullOrEmpty(defaultKey))
+            {
+                Sprite defHs = Resources.Load<Sprite>("V3/Portraits/headshot_" + defaultKey);
+                if (defHs != null) return defHs;
+            }
+            return portraitFallback;
+        }
+
+        private void RefreshV3BroadcastPortraits(
+            Presentation.Character.AthleteAppearanceProfile pApp,
+            Presentation.Character.AthleteAppearanceProfile oApp,
+            bool isTutorial)
+        {
+            EnsureV3BroadcastPortraitBadges();
+            SpikeMetaDataService svc = SpikeMetaDataService.Instance;
+            BaseDataRoot baseData = null;
+            if (svc != null)
+            {
+                try { svc.EnsureInitialized(); baseData = svc.BaseData; } catch { baseData = null; }
+            }
+
+            // Player Close-Up Headshot & Jersey Pill
+            Sprite pPort = null;
+            if (baseData != null)
+            {
+                CharacterBaseData ch = !string.IsNullOrEmpty(SpikeMetaSession.PlayerCharacterId)
+                    ? baseData.GetCharacter(SpikeMetaSession.PlayerCharacterId)
+                    : svc?.GetEquippedBaseCharacter();
+                pPort = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, ch).portraitSprite;
+            }
+            Sprite pHeadshot = ResolveV3CloseUpHeadshot(pPort, "athlete_ss_thanh");
+            if (v3PlayerPortraitImg != null && pHeadshot != null) v3PlayerPortraitImg.sprite = pHeadshot;
+            if (v3PlayerJerseyTagTxt != null)
+            {
+                string j = !string.IsNullOrEmpty(pApp.jerseyNumberText) ? pApp.jerseyNumberText : "99";
+                v3PlayerJerseyTagTxt.text = "#" + j;
+            }
+
+            // Opponent Close-Up Headshot & Jersey Pill
+            Sprite oPort = null;
+            string oJersey = !string.IsNullOrEmpty(oApp.jerseyNumberText) ? oApp.jerseyNumberText : "01";
+            if (!isTutorial && SpikeMetaSession.Mode == MetaMatchMode.PvP && SpikeMetaSession.PvpRival != null)
+            {
+                oPort = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, SpikeMetaSession.PvpRival, 0).portraitSprite;
+                oJersey = SpikeMetaSession.PvpRival.jerseyNumber.ToString("00");
+            }
+            else if (baseData != null && !string.IsNullOrEmpty(SpikeMetaSession.StageId))
+            {
+                StageBaseData stg = baseData.GetStage(SpikeMetaSession.StageId);
+                if (stg != null)
+                {
+                    oPort = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(baseData, stg).portraitSprite;
+                    oJersey = stg.opponentJerseyNumber.ToString("00");
+                }
+            }
+            if (oPort == null && oJersey == "88")
+            {
+                oJersey = "01";
+            }
+            Sprite oHeadshot = ResolveV3CloseUpHeadshot(oPort, "athlete_s_ryuji");
+            if (v3OpponentPortraitImg != null && oHeadshot != null) v3OpponentPortraitImg.sprite = oHeadshot;
+            if (v3OpponentJerseyTagTxt != null)
+            {
+                v3OpponentJerseyTagTxt.text = "#" + oJersey;
+            }
         }
 
         private void DisableLegacyDirectStaminaChild(string legacyChildName)
@@ -1126,10 +1419,10 @@ namespace Spike.UI.Meta
                 "StaminaTag",
                 uiLayer,
                 headerFont,
-                fontSize: 20,
+                fontSize: 18,
                 alignment: isLeftSide ? TextAnchor.LowerLeft : TextAnchor.LowerRight,
-                anchorMin: isLeftSide ? new Vector2(0f, 0.44f) : new Vector2(0.30f, 0.44f),
-                anchorMax: isLeftSide ? new Vector2(0.70f, 1f) : new Vector2(1f, 1f),
+                anchorMin: isLeftSide ? new Vector2(0f, 0.36f) : new Vector2(0.32f, 0.36f),
+                anchorMax: isLeftSide ? new Vector2(0.68f, 1f) : new Vector2(1f, 1f),
                 color: StaminaTagMutedColor);
 
             state.pctText = EnsureWingHeaderLabel(
@@ -1137,9 +1430,9 @@ namespace Spike.UI.Meta
                 "StaminaPct",
                 uiLayer,
                 headerFont,
-                fontSize: 23,
+                fontSize: 21,
                 alignment: isLeftSide ? TextAnchor.LowerRight : TextAnchor.LowerLeft,
-                anchorMin: isLeftSide ? new Vector2(0.68f, 0.42f) : new Vector2(0f, 0.42f),
+                anchorMin: isLeftSide ? new Vector2(0.68f, 0.34f) : new Vector2(0f, 0.34f),
                 anchorMax: isLeftSide ? new Vector2(1f, 1f) : new Vector2(0.32f, 1f),
                 color: StaminaEmeraldColor);
 
@@ -1289,8 +1582,8 @@ namespace Spike.UI.Meta
             var rt = (RectTransform)tr;
             rt.anchorMin = anchorMin;
             rt.anchorMax = anchorMax;
-            rt.offsetMin = new Vector2(2f, 2f);
-            rt.offsetMax = new Vector2(-2f, 0f);
+            rt.offsetMin = new Vector2(4f, 6f);
+            rt.offsetMax = new Vector2(-4f, 0f);
             rt.localScale = Vector3.one;
 
             if (txt != null)
@@ -1668,12 +1961,16 @@ namespace Spike.UI.Meta
 
             if (bgmQuickLabel != null)
             {
-                bgmQuickLabel.text = bgmMuted ? "BGM OFF" : "BGM ON";
+                bgmQuickLabel.text = bgmMuted
+                    ? SpikeLocalization.Tr("NHẠC TẮT", "BGM OFF")
+                    : SpikeLocalization.Tr("NHẠC BẬT", "BGM ON");
                 bgmQuickLabel.color = bgmMuted ? SpikeMetaVisualFactory.Crimson : SpikeMetaVisualFactory.TextPrimary;
             }
             if (sfxQuickLabel != null)
             {
-                sfxQuickLabel.text = sfxMuted ? "SFX OFF" : "SFX ON";
+                sfxQuickLabel.text = sfxMuted
+                    ? SpikeLocalization.Tr("ÂM TẮT", "SFX OFF")
+                    : SpikeLocalization.Tr("ÂM BẬT", "SFX ON");
                 sfxQuickLabel.color = sfxMuted ? SpikeMetaVisualFactory.Crimson : SpikeMetaVisualFactory.TextPrimary;
             }
             if (mgr != null && pauseModalRoot != null && pauseModalRoot.gameObject.activeSelf)
@@ -2031,7 +2328,7 @@ namespace Spike.UI.Meta
             if (pauseBtnLabel != null)
             {
                 pauseBtnLabel.fontSize = 26;
-                pauseBtnLabel.text = wasPausedLastFrame ? ">" : "II";
+                pauseBtnLabel.text = wasPausedLastFrame ? "✕" : "II";
             }
             SetButtonChildLabel(exhibitionReplayBtn, SpikeLocalization.Tr("CHƠI LẠI", "REMATCH"));
             SetButtonChildLabel(pauseResumeBtn, SpikeLocalization.Tr("TIẾP TỤC", "RESUME"));
@@ -2050,6 +2347,8 @@ namespace Spike.UI.Meta
             SyncModalHeaderBannerText(pveVictoryRoot, "VICTORY", "CHIẾN THẮNG", SpikeLocalization.Tr("CHIẾN THẮNG", "VICTORY"));
             SyncModalHeaderBannerText(pveDefeatRoot, "DEFEAT", "THẤT BẠI", SpikeLocalization.Tr("THẤT BẠI", "DEFEAT"));
             SyncModalHeaderBannerText(pauseModalRoot, "PAUSED", "TẠM DỪNG", SpikeLocalization.Tr("TẠM DỪNG", "PAUSED"));
+            SyncModalHeaderBannerText(pauseModalRoot, "BGM", "NHẠC NỀN", SpikeLocalization.Tr("NHẠC NỀN", "BGM"));
+            SyncModalHeaderBannerText(pauseModalRoot, "SFX", "HIỆU ỨNG ÂM", SpikeLocalization.Tr("HIỆU ỨNG ÂM", "SFX"));
         }
 
         private static void SetButtonChildLabel(Button btn, string text)
@@ -2421,19 +2720,6 @@ namespace Spike.UI.Meta
             if (isSyncingPauseSliders) return;
             SpikeSimulationManager mgr = ResolveManager();
             if (mgr == null) return;
-
-            if (Input.GetKeyDown(KeyCode.Escape) && wasPausedLastFrame)
-            {
-                if (IsPvpForfeitConfirmOpen)
-                {
-                    OnClickCancelPvpForfeit();
-                    if (!mgr.IsPaused) mgr.SetPaused(true);
-                }
-                else if (SpikeSharedModalsPresenter.Instance != null && SpikeSharedModalsPresenter.Instance.TryHandleEscapeClose())
-                {
-                    if (!mgr.IsPaused) mgr.SetPaused(true);
-                }
-            }
             mgr.SetBgmVolume(val);
             if (mgr.PublicIsBgmMuted && val > SliderUnmuteThreshold) mgr.SetBgmMuted(false);
             SyncPauseMixerControls(mgr);
@@ -2444,19 +2730,6 @@ namespace Spike.UI.Meta
             if (isSyncingPauseSliders) return;
             SpikeSimulationManager mgr = ResolveManager();
             if (mgr == null) return;
-
-            if (Input.GetKeyDown(KeyCode.Escape) && wasPausedLastFrame)
-            {
-                if (IsPvpForfeitConfirmOpen)
-                {
-                    OnClickCancelPvpForfeit();
-                    if (!mgr.IsPaused) mgr.SetPaused(true);
-                }
-                else if (SpikeSharedModalsPresenter.Instance != null && SpikeSharedModalsPresenter.Instance.TryHandleEscapeClose())
-                {
-                    if (!mgr.IsPaused) mgr.SetPaused(true);
-                }
-            }
             mgr.SetSfxVolume(val);
             if (mgr.PublicIsSfxMuted && val > SliderUnmuteThreshold) mgr.SetSfxMuted(false);
             SyncPauseMixerControls(mgr);
@@ -2780,6 +3053,7 @@ namespace Spike.UI.Meta
             activeSimManager = manager;
             HideAllMatchResultPanels();
             if (pauseModalRoot != null) pauseModalRoot.gameObject.SetActive(false);
+            if (pointBannerRoot != null) pointBannerRoot.SetActive(false);
 
             SpikeMetaDataService svc = SpikeMetaDataService.Instance;
             svc.EnsureInitialized();
@@ -2823,9 +3097,12 @@ namespace Spike.UI.Meta
             }
             if (pveVictoryScoreText != null)
             {
-                pveVictoryScoreText.text = $"{SpikeMetaSession.PlayerName}   <color=#F0B64C>{res.playerScore}  :  {res.opponentScore}</color>   {SpikeMetaSession.OpponentName}";
+                string pLoc = SpikeLocalization.LocalizeAthleteDisplayName(SpikeMetaSession.PlayerName);
+                string oLoc = SpikeLocalization.LocalizeAthleteDisplayName(SpikeMetaSession.OpponentName);
+                pveVictoryScoreText.text = $"{pLoc}   <color=#F0B64C>{res.playerScore}  :  {res.opponentScore}</color>   {oLoc}";
             }
             pveVictoryStars.SetStars(res.starsEarned);
+            EnlargeMatchResultStarRow(pveVictoryStars);
 
             if (pveReward1ValueText != null)
             {
@@ -2996,14 +3273,45 @@ namespace Spike.UI.Meta
             }
             if (pveDefeatScoreText != null)
             {
-                pveDefeatScoreText.text = $"{SpikeMetaSession.PlayerName}   <color=#E45858>{res.playerScore}  :  {res.opponentScore}</color>   {SpikeMetaSession.OpponentName}";
+                string pLoc = SpikeLocalization.LocalizeAthleteDisplayName(SpikeMetaSession.PlayerName);
+                string oLoc = SpikeLocalization.LocalizeAthleteDisplayName(SpikeMetaSession.OpponentName);
+                pveDefeatScoreText.text = $"{pLoc}   <color=#E45858>{res.playerScore}  :  {res.opponentScore}</color>   {oLoc}";
             }
             pveDefeatStars.SetStars(0);
+            EnlargeMatchResultStarRow(pveDefeatStars);
             EnsureDefeatModalVisualPolish();
             NormalizeResultButtonTriplet(pveDefeatMenuBtn, pveDefeatUpgradeBtn, pveDefeatRetryBtn);
             pveDefeatRoot.SetAsLastSibling();
             pveDefeatRoot.gameObject.SetActive(true);
             pveDefeatAnimator?.PlayEntrance();
+        }
+
+        private static void EnlargeMatchResultStarRow(SerializedStarRow row)
+        {
+            if (row.stars == null) return;
+            for (int i = 0; i < row.stars.Length; i++)
+            {
+                Image st = row.stars[i];
+                if (st == null) continue;
+                RectTransform rt = st.rectTransform;
+                rt.sizeDelta = new Vector2(42f, 42f);
+                var le = st.GetComponent<LayoutElement>();
+                if (le != null)
+                {
+                    le.minWidth = le.preferredWidth = 42f;
+                    le.minHeight = le.preferredHeight = 42f;
+                }
+            }
+            if (row.stars.Length > 0 && row.stars[0] != null)
+            {
+                var hlg = row.stars[0].transform.parent != null
+                    ? row.stars[0].transform.parent.GetComponent<HorizontalLayoutGroup>()
+                    : null;
+                if (hlg != null && hlg.spacing < 16f)
+                {
+                    hlg.spacing = 18f;
+                }
+            }
         }
 
         private void EnsureDefeatModalVisualPolish()
@@ -3065,7 +3373,7 @@ namespace Spike.UI.Meta
             if (tipTxt != null)
             {
                 tipTxt.text = SpikeLocalization.Tr(
-                    "<color=#F0B64C>GỢI Ý HLV:</color> Nâng cấp <color=#FCFAF5>ATK / JMP</color> hoặc dùng <color=#63D297>SLIDE</color> khi thể lực thấp để tránh vỡ bóng.",
+                    "<color=#F0B64C>GỢI Ý HLV:</color> Nâng cấp <color=#FCFAF5>CÔNG / NHẢY</color> hoặc dùng <color=#63D297>TRƯỢT</color> khi thể lực thấp để tránh đỡ hỏng bóng.",
                     "<color=#F0B64C>COACH TIP:</color> Upgrade <color=#FCFAF5>ATK / JMP</color> or use <color=#63D297>SLIDE</color> at low stamina to prevent shanks.");
             }
         }
@@ -3089,7 +3397,9 @@ namespace Spike.UI.Meta
             }
             if (pvpScoreText != null)
             {
-                pvpScoreText.text = $"{SpikeMetaSession.PlayerName}   <color=#F6F3EC>{pvp.playerScore}  :  {pvp.opponentScore}</color>   {SpikeMetaSession.OpponentName}";
+                string pLoc = SpikeLocalization.LocalizeAthleteDisplayName(SpikeMetaSession.PlayerName);
+                string oLoc = SpikeLocalization.LocalizeAthleteDisplayName(SpikeMetaSession.OpponentName);
+                pvpScoreText.text = $"{pLoc}   <color=#F6F3EC>{pvp.playerScore}  :  {pvp.opponentScore}</color>   {oLoc}";
             }
             if (pvpStakeValueText != null) pvpStakeValueText.text = $"{pvp.stakeDiamonds:N0} {diaUnit}";
             if (pvpPotValueText != null) pvpPotValueText.text = $"{(pvp.stakeDiamonds * 2):N0} {diaUnit}";

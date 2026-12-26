@@ -190,13 +190,77 @@ namespace Spike.Meta
             switch (c)
             {
                 case "WS":
-                    return Tr("CHỦ CÔNG (WS)", fallbackLabel ?? "WING SPIKER");
+                    return Tr("CHỦ CÔNG", fallbackLabel ?? "WING SPIKER");
                 case "MB":
-                    return Tr("CHẮN GIỮA (MB)", fallbackLabel ?? "MIDDLE BLOCKER");
+                    return Tr("CHẮN GIỮA", fallbackLabel ?? "MIDDLE BLOCKER");
                 case "SE":
-                    return Tr("CHUYỀN HAI (Se)", fallbackLabel ?? "SETTER");
+                    return Tr("CHUYỀN HAI", fallbackLabel ?? "SETTER");
                 default:
                     return fallbackLabel ?? classCode ?? string.Empty;
+            }
+        }
+
+        public static string LocalizeStatShortLabel(int statIndex)
+        {
+            switch (statIndex)
+            {
+                case 0: return Tr("CÔNG", "ATK");
+                case 1: return Tr("THỦ", "DEF");
+                case 2: return Tr("TỐC", "SPD");
+                case 3: return Tr("NHẢY", "JMP");
+                default: return string.Empty;
+            }
+        }
+
+        public static string FormatOverallBadge(int overall) =>
+            IsEnglish ? $"OVR {overall}" : $"TỔNG {overall}";
+
+        public static string FormatLevelTag(int level) =>
+            IsEnglish ? $"LV.{level:00}" : $"CẤP {level:00}";
+
+        public static string LocalizeAthleteDisplayName(string rawName)
+        {
+            if (string.IsNullOrWhiteSpace(rawName))
+            {
+                return string.Empty;
+            }
+
+            string clean = rawName.Trim();
+            if (IsEnglish)
+            {
+                return clean;
+            }
+
+            string upper = clean.ToUpperInvariant();
+            switch (upper)
+            {
+                case "EMPEROR RYUJI":
+                    return "HOÀNG ĐẾ RYUJI";
+                case "PHANTOM ACE":
+                    return "ẢO ẢNH CHỦ LỰC";
+                case "CRIMSON WALL":
+                    return "BỨC TƯỜNG ĐỎ";
+                case "SKY JUMPER":
+                    return "PHI ƯNG KHÔNG CHIẾN";
+                case "GALE WING":
+                    return "CÁNH CHIM CUỒNG PHONG";
+                case "IRON LIBERO":
+                    return "THỦ LĨNH THÉP";
+                case "STREET SETTER":
+                    return "CHUYỀN HAI ĐƯỜNG PHỐ";
+                case "ROOKIE BLOCKER":
+                    return "TÂN BINH CHẮN BÓNG";
+                case "TUTORIAL BOT":
+                case "COACH BOT":
+                case "TUTORIAL":
+                    return "HLV HƯỚNG DẪN";
+                case "OPPONENT":
+                case "RIVAL":
+                    return "ĐỐI THỦ";
+                case "PLAYER":
+                    return "BẠN";
+                default:
+                    return clean;
             }
         }
     }

@@ -12,10 +12,13 @@ namespace Simulation
     {
         [SerializeField] private Material lineMaterial;
         [SerializeField] private Color postColor = new Color(0.80f, 0.84f, 0.90f, 1f);
-        [SerializeField] private Color meshColor = new Color(0.92f, 0.95f, 1f, 0.55f);
+        [SerializeField] private Color meshColor = new Color(0.24f, 0.30f, 0.42f, 0.68f);
         [SerializeField] private Color tapeColor = Color.white;
-        [SerializeField] private float panelHalfWidth = 0.22f;
-        [SerializeField] private float panelDepth = 1.0f;
+        [SerializeField] private float panelHalfWidth = 0.088f;
+        [SerializeField] private float panelDepth = 1.02f;
+
+        private const string WovenNetSpriteResourcePath = "V3/Court/v3_woven_net_mesh";
+        private static Sprite sCachedWovenNetSprite;
 
         public const int SortNet = 500;
         /// <summary>
@@ -39,6 +42,8 @@ namespace Simulation
         private float[] meshHorizontalLocalY;
         private LineRenderer topTapeRenderer;
         private LineRenderer bottomTapeRenderer;
+        private Transform wovenMeshTransform;
+        private Vector3 wovenMeshRestLocalPos;
         private float cachedBottomLocalY;
         private float cachedTopLocalY;
         private float cachedPanelHalfWidth;
@@ -174,6 +179,14 @@ namespace Simulation
                 bottomTapeRenderer.SetPosition(0, new Vector3(-cachedPanelHalfWidth + botBowX, cachedBottomLocalY, 0f));
                 bottomTapeRenderer.SetPosition(1, new Vector3(cachedPanelHalfWidth + botBowX, cachedBottomLocalY, 0f));
             }
+
+            if (wovenMeshTransform != null)
+            {
+                wovenMeshTransform.localPosition = new Vector3(
+                    wovenMeshRestLocalPos.x + signedPeakOffset * 0.72f,
+                    wovenMeshRestLocalPos.y,
+                    wovenMeshRestLocalPos.z);
+            }
         }
 
         public void ResetNetRippleToRest()
@@ -223,6 +236,11 @@ namespace Simulation
                 bottomTapeRenderer.SetPosition(0, new Vector3(-cachedPanelHalfWidth, cachedBottomLocalY, 0f));
                 bottomTapeRenderer.SetPosition(1, new Vector3(cachedPanelHalfWidth, cachedBottomLocalY, 0f));
             }
+
+            if (wovenMeshTransform != null)
+            {
+                wovenMeshTransform.localPosition = wovenMeshRestLocalPos;
+            }
         }
 
         private void Build(float w, float h)
@@ -242,69 +260,66 @@ namespace Simulation
             Material mat = LineGeometry.ResolveMaterial(lineMaterial);
             float postW = Mathf.Max(w, 0.06f);
             float top = h;
-            float bottom = Mathf.Max(0f, h - panelDepth);
-            float hw = panelHalfWidth;
+            float bottom = Mathf.Max(0f, h - Mathf.Max(0.98f, panelDepth));
+            // Foreshortened 2.5D net depth thickness (0.176m total oblique span from far post -0.088m to near post +0.088m!)
+            float hw = Mathf.Clamp(panelHalfWidth, 0.075f, 0.105f);
             cachedBottomLocalY = bottom;
             cachedTopLocalY = top;
             cachedPanelHalfWidth = hw;
-            float nearY = -CourtGeometry.CourtBandHalfDepth - 0.12f;
-            float farY = CourtGeometry.CourtBandHalfDepth * 0.62f;
-            // Near-sideline foreground stanchion stands at y = nearY (-1.47m) and rises ~2.85m up to +1.48m (below upper net mesh),
-            // so mid-court athletes' legs pass BEHIND the foreground post while their jumping/blocking arms rise IN FRONT of the net mesh!
-            float bluePostTop = Mathf.Clamp(top - CourtGeometry.CourtBandHalfDepth + 0.10f, 1.35f, bottom - 0.18f);
-            float bluePostHalfW = Mathf.Max(0.135f, postW * 1.32f);
-            float farPostHalfW = bluePostHalfW * 0.78f;
+            float d = CourtGeometry.CourtBandHalfDepth;
+            float nearY = -d - 0.08f;
+            float farY = d - 0.02f;
 
-            // Far-sideline background stanchion + central tension spine (SortNet = 500, behind athletes!)
+            // Foreground Near-Sideline Championship Stanchion rises DIRECTLY into the bottom canvas tape (zero vertical gap!)
+            float bluePostHalfW = Mathf.Max(0.082f, postW * 0.88f);
+            float farPostHalfW = bluePostHalfW * 0.82f;
+            float farPostX = -hw * 0.62f;
+            float nearPostX = hw * 0.62f;
+            float bluePostTop = bottom + 0.045f;
+
+            // 1. Far-sideline background stanchion (SortNet - 2 = 498, behind athletes & net mesh!)
             Color farPostSlate = new Color(0.11f, 0.17f, 0.30f, 1f);
-            Color farPostHighlight = new Color(0.20f, 0.30f, 0.48f, 1f);
-            Color postGoldTrim = new Color(0.96f, 0.72f, 0.24f, 1f);
+            Color farPostHighlight = new Color(0.22f, 0.32f, 0.50f, 1f);
+            Color postGoldTrim = new Color(0.96f, 0.74f, 0.24f, 1f);
             LineGeometry.Quad(root, "FarNavyPost", mat, farPostSlate,
-                Rect.MinMaxRect(-farPostHalfW, farY, farPostHalfW, top + 0.08f), SortNet - 2);
+                Rect.MinMaxRect(farPostX - farPostHalfW, farY, farPostX + farPostHalfW, top + 0.06f), SortNet - 2);
             LineGeometry.Quad(root, "FarNavyPostHighlight", mat, farPostHighlight,
-                Rect.MinMaxRect(-farPostHalfW * 0.55f, farY, -farPostHalfW * 0.12f, top + 0.06f), SortNet - 1);
+                Rect.MinMaxRect(farPostX - farPostHalfW * 0.55f, farY, farPostX - farPostHalfW * 0.12f, top + 0.04f), SortNet - 1);
             LineGeometry.Quad(root, "FarNavyPostCap", mat, postGoldTrim,
-                Rect.MinMaxRect(-farPostHalfW - 0.012f, top + 0.02f, farPostHalfW + 0.012f, top + 0.09f), SortNet - 1);
+                Rect.MinMaxRect(farPostX - farPostHalfW - 0.010f, top + 0.01f, farPostX + farPostHalfW + 0.010f, top + 0.075f), SortNet - 1);
 
-            var postLr = LineGeometry.Line(root, "Post", mat, new Color(0.22f, 0.26f, 0.33f, 0.92f), postW * 0.95f, SortNet, false, new Vector3(0f, 0f, 0f), new Vector3(0f, top, 0f));
-            if (postLr != null) postLr.useWorldSpace = false;
+            // 2. Woven Studio-Anime Net Mesh Curtain Sprite (v3_woven_net_mesh) spanning seamlessly [bottom .. top] x [-hw .. +hw]
+            wovenMeshTransform = null;
+            if (sCachedWovenNetSprite == null)
+            {
+                sCachedWovenNetSprite = Resources.Load<Sprite>(WovenNetSpriteResourcePath);
+            }
+            if (sCachedWovenNetSprite != null)
+            {
+                var meshGo = new GameObject("V3WovenNetCurtain");
+                meshGo.transform.SetParent(root, false);
+                wovenMeshRestLocalPos = new Vector3(0f, (bottom + top) * 0.5f, 0f);
+                meshGo.transform.localPosition = wovenMeshRestLocalPos;
+                var sr = meshGo.AddComponent<SpriteRenderer>();
+                sr.sprite = sCachedWovenNetSprite;
+                sr.sharedMaterial = CourtLineRenderer.GetOrCreateUnlit2DSpriteMaterial(mat);
+                sr.sortingOrder = SortNet;
+                sr.color = new Color(1f, 1f, 1f, 0.92f);
+                Vector2 spSize = sCachedWovenNetSprite.bounds.size;
+                float sx = spSize.x > 0.001f ? (hw * 2.02f) / spSize.x : 1f;
+                float sy = spSize.y > 0.001f ? Mathf.Max(0.1f, top - bottom) / spSize.y : 1f;
+                meshGo.transform.localScale = new Vector3(sx, sy, 1f);
+                wovenMeshTransform = meshGo.transform;
+            }
 
-            // Foreground Near-Sideline Padded Championship Stanchion (SortForegroundNetPost = 1040, IN FRONT of mid-court athletes!)
-            Color frontPostShadow = new Color(0.05f, 0.09f, 0.19f, 1f);
-            Color frontPostNavy = new Color(0.09f, 0.16f, 0.32f, 1f);
-            Color frontPostHighlight = new Color(0.22f, 0.35f, 0.58f, 1f);
-            Color basePlateSteel = new Color(0.18f, 0.22f, 0.30f, 0.96f);
-
-            LineGeometry.Quad(root, "FrontPostFloorPlate", mat, basePlateSteel,
-                Rect.MinMaxRect(-bluePostHalfW * 1.45f, nearY - 0.04f, bluePostHalfW * 1.45f, nearY + 0.05f), SortForegroundNetPost - 1);
-            LineGeometry.Quad(root, "FrontBluePost", mat, frontPostNavy,
-                Rect.MinMaxRect(-bluePostHalfW, nearY, bluePostHalfW, bluePostTop), SortForegroundNetPost);
-            LineGeometry.Quad(root, "FrontBluePostRimShadow", mat, frontPostShadow,
-                Rect.MinMaxRect(bluePostHalfW * 0.42f, nearY, bluePostHalfW, bluePostTop), SortForegroundNetPost + 1);
-            LineGeometry.Quad(root, "FrontBluePostHighlight", mat, frontPostHighlight,
-                Rect.MinMaxRect(-bluePostHalfW * 0.68f, nearY + 0.04f, -bluePostHalfW * 0.18f, bluePostTop - 0.04f), SortForegroundNetPost + 1);
-            LineGeometry.Quad(root, "FrontBluePostCollarLow", mat, postGoldTrim,
-                Rect.MinMaxRect(-bluePostHalfW - 0.01f, nearY + 0.22f, bluePostHalfW + 0.01f, nearY + 0.28f), SortForegroundNetPost + 2);
-            LineGeometry.Quad(root, "FrontBluePostCap", mat, postGoldTrim,
-                Rect.MinMaxRect(-bluePostHalfW - 0.016f, bluePostTop - 0.07f, bluePostHalfW + 0.016f, bluePostTop + 0.04f), SortForegroundNetPost + 2);
-
-            // Tension guy-cable linking foreground stanchion cap up to the net bottom/top tape!
-            var cableLr = LineGeometry.Line(root, "FrontTensionCable", mat, new Color(0.78f, 0.84f, 0.92f, 0.72f), 0.020f, SortNet + 2, false,
-                new Vector3(0f, bluePostTop + 0.02f, 0f), new Vector3(0f, bottom + 0.02f, 0f));
-            if (cableLr != null) cableLr.useWorldSpace = false;
-
-            // Base plate on the center floor
-            var baseLr = LineGeometry.Line(root, "Base", mat, postColor, 0.05f, SortNet, false, new Vector3(-0.16f, 0.025f, 0f), new Vector3(0.16f, 0.025f, 0f));
-            if (baseLr != null) baseLr.useWorldSpace = false;
-
-            // Mesh panel (crisp broadcast championship grid)
-            int cols = 8;
+            // 3. Fine dark-graphite & cool-silver dynamic ripple cords (preserves 22 Hz damped harmonic TriggerNetRipple deformation!)
+            int cols = 5;
             if (meshVerticalRenderers == null || meshVerticalRenderers.Length != cols + 1)
             {
                 meshVerticalRenderers = new LineRenderer[cols + 1];
                 meshVerticalBaseX = new float[cols + 1];
             }
-            Color crispMeshColor = new Color(0.92f, 0.96f, 1.00f, 0.70f);
+            Color crispCordColor = new Color(0.20f, 0.27f, 0.40f, 0.72f);
             for (int i = 0; i <= cols; i++)
             {
                 float x = Mathf.Lerp(-hw, hw, i / (float)cols);
@@ -313,12 +328,12 @@ namespace Simulation
                     float vt = k / (float)(NetRippleVerticalPointCount - 1);
                     meshVerticalScratchPts[k] = new Vector3(x, Mathf.Lerp(bottom, top, vt), 0f);
                 }
-                var meshVLr = LineGeometry.Line(root, "MeshV" + i, mat, crispMeshColor, 0.018f, SortNet + 1, false, meshVerticalScratchPts);
+                var meshVLr = LineGeometry.Line(root, "MeshV" + i, mat, crispCordColor, 0.009f, SortNet + 1, false, meshVerticalScratchPts);
                 if (meshVLr != null) meshVLr.useWorldSpace = false;
                 meshVerticalRenderers[i] = meshVLr;
                 meshVerticalBaseX[i] = x;
             }
-            int rows = Mathf.Max(3, Mathf.RoundToInt(panelDepth / 0.080f));
+            int rows = Mathf.Max(3, Mathf.RoundToInt((top - bottom) / 0.11f));
             if (meshHorizontalRenderers == null || meshHorizontalRenderers.Length != rows + 1)
             {
                 meshHorizontalRenderers = new LineRenderer[rows + 1];
@@ -327,36 +342,75 @@ namespace Simulation
             for (int j = 0; j <= rows; j++)
             {
                 float y = Mathf.Lerp(bottom, top, j / (float)rows);
-                var meshHLr = LineGeometry.Line(root, "MeshH" + j, mat, crispMeshColor, 0.017f, SortNet + 1, false, new Vector3(-hw, y, 0f), new Vector3(hw, y, 0f));
+                var meshHLr = LineGeometry.Line(root, "MeshH" + j, mat, crispCordColor, 0.0085f, SortNet + 1, false, new Vector3(-hw, y, 0f), new Vector3(hw, y, 0f));
                 if (meshHLr != null) meshHLr.useWorldSpace = false;
                 meshHorizontalRenderers[j] = meshHLr;
                 meshHorizontalLocalY[j] = y;
             }
-            // Top & bottom canvas tapes (crisp white canvas + subtle underside trim)
-            var topTapeShadowLr = LineGeometry.Line(root, "TopTapeShadow", mat, new Color(0.14f, 0.20f, 0.32f, 0.55f), 0.024f, SortNet + 2, false,
-                new Vector3(-hw - 0.02f, top - 0.045f, 0f), new Vector3(hw + 0.02f, top - 0.045f, 0f));
+
+            // 4. Crisp White Canvas Top Headband & Bottom Rope Sleeve (zero center-court floor Base tabs!)
+            var topTapeShadowLr = LineGeometry.Line(root, "TopTapeShadow", mat, new Color(0.12f, 0.18f, 0.30f, 0.65f), 0.020f, SortNet + 2, false,
+                new Vector3(-hw - 0.014f, top - 0.042f, 0f), new Vector3(hw + 0.014f, top - 0.042f, 0f));
             if (topTapeShadowLr != null) topTapeShadowLr.useWorldSpace = false;
 
-            var topTapeLr = LineGeometry.Line(root, "TopTape", mat, tapeColor, 0.092f, SortNet + 3, false, new Vector3(-hw - 0.02f, top, 0f), new Vector3(hw + 0.02f, top, 0f));
+            var topTapeLr = LineGeometry.Line(root, "TopTape", mat, tapeColor, 0.082f, SortNet + 3, false,
+                new Vector3(-hw - 0.016f, top, 0f), new Vector3(hw + 0.016f, top, 0f));
             if (topTapeLr != null) topTapeLr.useWorldSpace = false;
             topTapeRenderer = topTapeLr;
-            var bottomTapeLr = LineGeometry.Line(root, "BottomTape", mat, tapeColor, 0.050f, SortNet + 3, false, new Vector3(-hw, bottom, 0f), new Vector3(hw, bottom, 0f));
+
+            var bottomTapeLr = LineGeometry.Line(root, "BottomTape", mat, new Color(0.95f, 0.97f, 1.00f, 0.96f), 0.040f, SortNet + 3, false,
+                new Vector3(-hw - 0.010f, bottom, 0f), new Vector3(hw + 0.010f, bottom, 0f));
             if (bottomTapeLr != null) bottomTapeLr.useWorldSpace = false;
             bottomTapeRenderer = bottomTapeLr;
 
-            // Championship red-and-white striped side antenna extending above the top tape
-            float antennaBottom = bottom;
-            float antennaTop = top + 0.55f;
+            // 5. Far Sideline Red-White Striped Antenna (anchored at farPostX, SortNet + 3)
             int stripes = 6;
             Color antennaRed = new Color(0.92f, 0.18f, 0.18f, 1f);
+            float farAntBottom = bottom + 0.02f;
+            float farAntTop = top + 0.50f;
             for (int s = 0; s < stripes; s++)
             {
-                float sy0 = Mathf.Lerp(antennaBottom, antennaTop, s / (float)stripes);
-                float sy1 = Mathf.Lerp(antennaBottom, antennaTop, (s + 1) / (float)stripes);
+                float sy0 = Mathf.Lerp(farAntBottom, farAntTop, s / (float)stripes);
+                float sy1 = Mathf.Lerp(farAntBottom, farAntTop, (s + 1) / (float)stripes);
                 Color sc = (s % 2 == 0) ? tapeColor : antennaRed;
-                var antLr = LineGeometry.Line(root, "AntennaStripe_" + s, mat, sc, 0.028f, SortNet + 3, false,
-                    new Vector3(0f, sy0, 0f), new Vector3(0f, sy1, 0f));
+                var antLr = LineGeometry.Line(root, "FarAntennaStripe_" + s, mat, sc, 0.022f, SortNet + 3, false,
+                    new Vector3(farPostX, sy0, 0f), new Vector3(farPostX, sy1, 0f));
                 if (antLr != null) antLr.useWorldSpace = false;
+            }
+
+            // 6. Foreground Near-Sideline Padded Championship Stanchion + Connected Side-Band Mast & Near Antenna
+            //    (SortForegroundNetPost = 1040: mid-court athletes' legs pass BEHIND the foreground post!)
+            Color frontPostShadow = new Color(0.05f, 0.09f, 0.19f, 1f);
+            Color frontPostNavy = new Color(0.09f, 0.16f, 0.32f, 1f);
+            Color frontPostHighlight = new Color(0.22f, 0.35f, 0.58f, 1f);
+            Color basePlateSteel = new Color(0.16f, 0.21f, 0.30f, 0.96f);
+
+            LineGeometry.Quad(root, "FrontPostFloorPlate", mat, basePlateSteel,
+                Rect.MinMaxRect(nearPostX - bluePostHalfW * 1.45f, nearY - 0.035f, nearPostX + bluePostHalfW * 1.45f, nearY + 0.045f), SortForegroundNetPost - 1);
+            LineGeometry.Quad(root, "FrontBluePost", mat, frontPostNavy,
+                Rect.MinMaxRect(nearPostX - bluePostHalfW, nearY, nearPostX + bluePostHalfW, bluePostTop), SortForegroundNetPost);
+            LineGeometry.Quad(root, "FrontBluePostRimShadow", mat, frontPostShadow,
+                Rect.MinMaxRect(nearPostX + bluePostHalfW * 0.40f, nearY, nearPostX + bluePostHalfW, bluePostTop), SortForegroundNetPost + 1);
+            LineGeometry.Quad(root, "FrontBluePostHighlight", mat, frontPostHighlight,
+                Rect.MinMaxRect(nearPostX - bluePostHalfW * 0.68f, nearY + 0.04f, nearPostX - bluePostHalfW * 0.16f, bluePostTop - 0.04f), SortForegroundNetPost + 1);
+            LineGeometry.Quad(root, "FrontBluePostCollarLow", mat, postGoldTrim,
+                Rect.MinMaxRect(nearPostX - bluePostHalfW - 0.008f, nearY + 0.20f, nearPostX + bluePostHalfW + 0.008f, nearY + 0.255f), SortForegroundNetPost + 2);
+            LineGeometry.Quad(root, "FrontBluePostCap", mat, postGoldTrim,
+                Rect.MinMaxRect(nearPostX - bluePostHalfW - 0.012f, bottom - 0.035f, nearPostX + bluePostHalfW + 0.012f, bluePostTop + 0.015f), SortForegroundNetPost + 2);
+
+            // White canvas side-band sleeve & Near Sideline Red-White Antenna clasping the net directly into the foreground stanchion!
+            LineGeometry.Quad(root, "FrontNetSideBandSleeve", mat, new Color(0.94f, 0.96f, 0.99f, 0.96f),
+                Rect.MinMaxRect(nearPostX - 0.022f, bottom, nearPostX + 0.022f, top + 0.02f), SortForegroundNetPost + 1);
+            float nearAntBottom = bottom;
+            float nearAntTop = top + 0.42f;
+            for (int s = 0; s < stripes; s++)
+            {
+                float sy0 = Mathf.Lerp(nearAntBottom, nearAntTop, s / (float)stripes);
+                float sy1 = Mathf.Lerp(nearAntBottom, nearAntTop, (s + 1) / (float)stripes);
+                Color sc = (s % 2 == 0) ? tapeColor : antennaRed;
+                var nearAntLr = LineGeometry.Line(root, "NearAntennaStripe_" + s, mat, sc, 0.024f, SortForegroundNetPost + 3, false,
+                    new Vector3(nearPostX, sy0, 0f), new Vector3(nearPostX, sy1, 0f));
+                if (nearAntLr != null) nearAntLr.useWorldSpace = false;
             }
         }
     }

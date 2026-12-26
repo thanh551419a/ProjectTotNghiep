@@ -71,8 +71,8 @@ namespace Simulation
         private const string LegacyBackgroundResourcePath = "Background/volleyball-full-court-no-lines-5440x2720";
         private const string BackgroundAssetPath = "Assets/Art/Background/volleyball-full-court-no-lines-5440x2720.png";
         public const float BackgroundTargetWidthWorld = 48.0f;
-        public const float BackgroundTargetHeightWorld = 24.0f;
-        public const float BackgroundBottomWorldY = -7.30f;
+        public const float BackgroundTargetHeightWorld = 26.0f;
+        public const float BackgroundBottomWorldY = -8.80f;
         private const float BackgroundPixelsPerUnit = 160f;
         private const float DefaultSidelineWidth = 0.15f;
         private const float DefaultFarSidelineWidth = 0.135f;
@@ -487,7 +487,7 @@ namespace Simulation
             if (gen == null) return;
 
             // Hide legacy hard-edged rectangular quads now superseded by V3 smooth hardwood spotlight sheen & AO
-            string[] legacyFlatQuads = { "FloorCenterSheen", "NetPostShadowFar", "FloorNetShadow" };
+            string[] legacyFlatQuads = { "FloorCenterSheen", "NetPostShadowFar", "NetPostShadowNear", "FloorNetShadow", "CourtsideAdBoard", "CourtsideAdBoardTrim" };
             for (int i = 0; i < legacyFlatQuads.Length; i++)
             {
                 Transform legacyTr = gen.Find(legacyFlatQuads[i]);
@@ -495,6 +495,15 @@ namespace Simulation
                 {
                     legacyTr.gameObject.SetActive(false);
                 }
+            }
+
+            // Clean foreshortened court-plane net contact shadow strictly inside [-d..+d] along x = 0 (zero back-wall artifacts!)
+            float dShadow = CourtGeometry.CourtBandHalfDepth;
+            Transform existingNetShadow = gen.Find("V3_CourtNetPlaneShadow");
+            if (existingNetShadow == null)
+            {
+                LineGeometry.Quad(gen, "V3_CourtNetPlaneShadow", mat, new Color(0.08f, 0.05f, 0.02f, 0.17f),
+                    Rect.MinMaxRect(-0.14f, -dShadow + 0.04f, 0.14f, dShadow - 0.04f), SortFrontZone + 2);
             }
 
             float d = CourtGeometry.CourtBandHalfDepth;
@@ -1386,12 +1395,9 @@ namespace Simulation
             BuildTrapezoidFloorQuad(centreTr, "Shadow", mat, lineShadow,
                 xNet - pad * 0.85f, xNet + pad * 0.85f, xNet - pad * 0.85f, xNet + pad * 0.85f, -d, d, SortLines - 2);
 
-            // Soft horizontal ground shadows at the front (blue) and back (grey) net posts, matching The Spike Cross
-            Color postFloorShadow = new Color(0.08f, 0.06f, 0.04f, 0.26f);
-            LineGeometry.Quad(root, "NetPostShadowNear", mat, postFloorShadow,
-                Rect.MinMaxRect(xNet - 1.35f, -d - 0.22f, xNet + 1.35f, -d - 0.06f), SortLines - 1);
-            LineGeometry.Quad(root, "NetPostShadowFar", mat, postFloorShadow,
-                Rect.MinMaxRect(xNet - 1.15f, d + 0.06f, xNet + 1.15f, d + 0.20f), SortLines - 1);
+            // Subtle court-plane net contact shadow strictly within [-d..+d] (never floating on the stadium wall above FarSideLine!)
+            LineGeometry.Quad(root, "V3_CourtNetPlaneShadow", mat, new Color(0.08f, 0.05f, 0.02f, 0.17f),
+                Rect.MinMaxRect(xNet - 0.14f, -d + 0.04f, xNet + 0.14f, d - 0.04f), SortFrontZone + 2);
         }
 
         private void BuildHardwoodFloorDetailing(Material mat, float xEndL, float xEndR, float x3L, float x3R, float xNet, float d, bool hasCustomBackground)

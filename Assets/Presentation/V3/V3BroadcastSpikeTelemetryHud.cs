@@ -34,10 +34,11 @@ namespace Presentation.V3
         private int lastTier = -1;
         private string lastLang;
 
-        private static readonly Color CardBgColor = new Color(0.05f, 0.08f, 0.16f, 0.88f);
+        private static readonly Color CardBgColor = new Color32(10, 15, 28, 248);
+        private static readonly Color SubLabelIvoryGold = new Color32(255, 234, 176, 255);
         private static readonly Color Tier1Cyan = new Color(0.28f, 0.88f, 1.00f, 1f);
         private static readonly Color Tier2Gold = new Color(1.00f, 0.78f, 0.22f, 1f);
-        private static readonly Color Tier3Crimson = new Color(1.00f, 0.32f, 0.30f, 1f);
+        private static readonly Color Tier3Crimson = new Color(1.00f, 0.36f, 0.34f, 1f);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -102,8 +103,8 @@ namespace Presentation.V3
             cardRect.anchorMin = new Vector2(0.5f, 1f);
             cardRect.anchorMax = new Vector2(0.5f, 1f);
             cardRect.pivot = new Vector2(0.5f, 1f);
-            cardRect.anchoredPosition = new Vector2(0f, -124f);
-            cardRect.sizeDelta = new Vector2(436f, 76f);
+            cardRect.anchoredPosition = new Vector2(0f, -126f);
+            cardRect.sizeDelta = new Vector2(464f, 84f);
 
             cardGroup = cardGo.GetComponent<CanvasGroup>();
             cardGroup.alpha = 0f;
@@ -115,21 +116,21 @@ namespace Presentation.V3
             bgImg.raycastTarget = false;
 
             var outline = cardGo.GetComponent<Outline>();
-            outline.effectColor = new Color(1f, 0.78f, 0.24f, 0.48f);
+            outline.effectColor = new Color(1f, 0.82f, 0.34f, 0.68f);
             outline.effectDistance = new Vector2(1.5f, -1.5f);
 
             accentBarLeft = CreateBar("AccentLeft", cardRect, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), Vector2.zero);
             accentBarRight = CreateBar("AccentRight", cardRect, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(6f, 0f), Vector2.zero);
-            CreateBar("CenterDivider", cardRect, new Vector2(0.5f, 0.18f), new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.5f), new Vector2(2f, 0f), Vector2.zero)
-                .color = new Color(1f, 1f, 1f, 0.16f);
+            CreateBar("CenterDivider", cardRect, new Vector2(0.5f, 0.16f), new Vector2(0.5f, 0.84f), new Vector2(0.5f, 0.5f), new Vector2(2f, 0f), Vector2.zero)
+                .color = new Color(1f, 1f, 1f, 0.22f);
 
             // Left column: Spike Speed (KM/H)
-            speedValueTmp = CreateLabel("SpeedValue", cardRect, new Vector2(0.03f, 0.36f), new Vector2(0.48f, 0.94f), 30f, FontStyles.Bold, Color.white);
-            speedLabelTmp = CreateLabel("SpeedTag", cardRect, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.38f), 13f, FontStyles.Bold, Tier2Gold);
+            speedValueTmp = CreateLabel("SpeedValue", cardRect, new Vector2(0.03f, 0.38f), new Vector2(0.48f, 0.95f), 31f, FontStyles.Bold, Color.white);
+            speedLabelTmp = CreateLabel("SpeedTag", cardRect, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.38f), 16f, FontStyles.Bold, SubLabelIvoryGold);
 
             // Right column: Contact Height (M)
-            heightValueTmp = CreateLabel("HeightValue", cardRect, new Vector2(0.52f, 0.36f), new Vector2(0.97f, 0.94f), 30f, FontStyles.Bold, Color.white);
-            heightLabelTmp = CreateLabel("HeightTag", cardRect, new Vector2(0.52f, 0.06f), new Vector2(0.97f, 0.38f), 13f, FontStyles.Bold, Tier2Gold);
+            heightValueTmp = CreateLabel("HeightValue", cardRect, new Vector2(0.52f, 0.38f), new Vector2(0.97f, 0.95f), 31f, FontStyles.Bold, Color.white);
+            heightLabelTmp = CreateLabel("HeightTag", cardRect, new Vector2(0.52f, 0.06f), new Vector2(0.97f, 0.38f), 16f, FontStyles.Bold, SubLabelIvoryGold);
 
             cardGo.SetActive(false);
         }
@@ -177,7 +178,13 @@ namespace Presentation.V3
                 if (cachedFeedback == null) return;
             }
 
-            if (!cachedFeedback.TryGetActiveSpikeTelemetry(
+            var simMgr = Simulation.SpikeSimulationManager.Instance;
+            var simTbl = Assets.Table.SimulationDataTable.Instance;
+            bool deadBallPointBannerActive = simTbl != null && simTbl.IsInitialized &&
+                                             simTbl.TryGetEntity(Assets.Table.SimulationDataTable.ENTITY_BALL, out var bRec) &&
+                                             bRec.hasBallGameplayState && bRec.stateFrame > 0;
+            bool modalBlocking = simMgr != null && (simMgr.IsPaused || simMgr.IsMetaResultActive);
+            if (modalBlocking || !cachedFeedback.TryGetActiveSpikeTelemetry(
                     out string speedStr,
                     out string heightStr,
                     out int tier,
@@ -194,6 +201,13 @@ namespace Presentation.V3
             if (!cardRect.gameObject.activeSelf)
             {
                 cardRect.gameObject.SetActive(true);
+            }
+
+            // Stack cleanly below pointBannerRoot (-182px) when a spike scores a point, or (-124px) during live flight!
+            float wantY = deadBallPointBannerActive ? -182f : -124f;
+            if (Mathf.Abs(cardRect.anchoredPosition.y - wantY) > 0.5f)
+            {
+                cardRect.anchoredPosition = new Vector2(0f, wantY);
             }
 
             string lang = SpikeLocalization.CurrentLanguageCode;
@@ -221,8 +235,9 @@ namespace Presentation.V3
                 Color accent = tier == 1 ? Tier1Cyan : (tier == 3 ? Tier3Crimson : Tier2Gold);
                 accentBarLeft.color = accent;
                 accentBarRight.color = accent;
-                speedLabelTmp.color = accent;
-                heightLabelTmp.color = accent;
+                // Keep sub-labels in high-contrast SubLabelIvoryGold (>= 12:1 on deep obsidian card) across all spike tiers!
+                speedLabelTmp.color = SubLabelIvoryGold;
+                heightLabelTmp.color = SubLabelIvoryGold;
             }
 
             cardGroup.alpha = Mathf.Clamp01(alpha);

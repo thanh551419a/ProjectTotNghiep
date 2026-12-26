@@ -14,25 +14,25 @@ namespace Simulation
         public const string ActionIconName = "ActionIcon";
         public const string CooldownOverlayName = "CooldownOverlay";
         public const string CooldownTimerName = "CooldownTimer";
-        public const float PrimaryDiameterPixels = 236f;
+        public const float PrimaryDiameterPixels = 156f;
         public const float SecondaryRatio = 0.70f;
         public const float SecondaryDiameterPixels = PrimaryDiameterPixels * SecondaryRatio;
         private const float ReferenceScreenWidth = 1920f;
         private const float ReferenceScreenHeight = 1080f;
-        private const float GapPixels = 14f;
+        private const float GapPixels = 18f;
         private const float RightSideMarginPixels = 28f;
-        private const float RightBottomMarginPixels = 28f;
+        private const float RightBottomMarginPixels = 20f;
         private const int DiscResolution = 256;
         private const float DiscEdgeInsetPixels = 5f;
         private const float DiscRingWidthPixels = 10f;
         private const float LabelInsetPixels = 10f;
         private const float OutlineOffsetPixels = 2f;
-        private const int PrimaryFontSize = 36;
-        private const int SecondaryFontSize = 26;
-        private const int NewButtonFontSize = 26;
-        private const int PrimaryCooldownFontSize = 26;
-        private const int SecondaryCooldownFontSize = 20;
-        private const int MinimumFontSize = 16;
+        private const int PrimaryFontSize = 30;
+        private const int SecondaryFontSize = 22;
+        private const int NewButtonFontSize = 22;
+        private const int PrimaryCooldownFontSize = 24;
+        private const int SecondaryCooldownFontSize = 18;
+        private const int MinimumFontSize = 14;
         private const float LegacyRowWidthPixels = 408f;
         private const float LegacyRowHeightPixels = 72f;
         private const float LegacyBottomBandFraction = 0.16f;
@@ -42,16 +42,17 @@ namespace Simulation
         private const int SpikeStyle = 3;
         private const int SelectorStyle = 4;
         private const int SlideStyle = 5;
-        public const float SlideOrbitMultiplier = 2.64f;
+        public const float SlideOrbitMultiplier = 2.05f;
         public const string ServeButtonLabel = "SERVE";
         public const float ServeUnavailableAlpha = 0.42f;
         private static readonly Sprite[] DiscSprites = new Sprite[6];
         private static Sprite cachedVolleySlideSprite;
+        private static Sprite cachedVolleyJumpSprite;
         private static readonly Sprite[] cachedVolleySpikeTierSprites = new Sprite[3];
-        private static readonly Color32 DiscInnerFill = new Color32(24, 28, 35, 236);
-        private static readonly Color32 DiscOuterFill = new Color32(12, 14, 18, 244);
-        private static readonly Color32 SpikeInnerFill = new Color32(46, 34, 14, 244);
-        private static readonly Color32 SpikeOuterFill = new Color32(22, 17, 8, 248);
+        private static readonly Color32 DiscInnerFill = new Color32(18, 25, 42, 242);
+        private static readonly Color32 DiscOuterFill = new Color32(8, 12, 22, 250);
+        private static readonly Color32 SpikeInnerFill = new Color32(52, 36, 14, 246);
+        private static readonly Color32 SpikeOuterFill = new Color32(20, 14, 6, 252);
         private static readonly Color32 LabelColor = new Color32(246, 243, 236, 255);          // #F6F3EC Ivory
         internal static readonly Color32 CooldownOverlayColor = new Color32(10, 12, 15, 198);
         internal static readonly Color32 CooldownTimerColor = new Color32(240, 182, 76, 255);  // #F0B64C Gold
@@ -277,9 +278,13 @@ namespace Simulation
                 obj.layer = canvas.gameObject.layer;
                 root = (RectTransform)obj.transform;
                 root.SetParent(canvas.transform, false);
-                root.anchorMin = root.anchorMax = Vector2.zero;
-                root.pivot = Vector2.zero;
             }
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.offsetMin = Vector2.zero;
+            root.offsetMax = Vector2.zero;
+            root.localScale = Vector3.one;
             var existingButtons = canvas.GetComponentsInChildren<UIButtonInputTest>(true);
             EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiJump, "Jump", PrimaryDiameterPixels, scale, allowHold: true);
             EnsureButtonIfMissing(existingButtons, root, canvas.gameObject.layer, SpikeInputAdapter.UiSpikeLight, "Spike Light", SecondaryDiameterPixels, scale, allowHold: true);
@@ -292,9 +297,16 @@ namespace Simulation
             for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiSlide; id++)
                 if (Count(buttons, id) != 1) return Fail("Expected exactly one touch control ID " + id, out error);
 
-            Rect effectiveSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(Screen.width, Screen.height, Screen.safeArea);
+            Canvas.ForceUpdateCanvases();
+            int pxW = Mathf.RoundToInt(canvas.pixelRect.width);
+            int pxH = Mathf.RoundToInt(canvas.pixelRect.height);
+            if (pxW <= 64) pxW = Screen.width;
+            if (pxH <= 64) pxH = Screen.height;
+            Rect fullPxRect = new Rect(0f, 0f, pxW, pxH);
+            Rect rawSafe = (pxW == Screen.width && pxH == Screen.height) ? Screen.safeArea : fullPxRect;
+            Rect effectiveSafe = Spike.UI.Meta.MetaSafeAreaFitter.ComputeEffectiveSafeArea(pxW, pxH, rawSafe);
             float widthScale = Mathf.Max(1f, effectiveSafe.width) / ReferenceScreenWidth;
-            float heightScale = Mathf.Max(1f, Screen.height) / ReferenceScreenHeight;
+            float heightScale = Mathf.Max(1f, pxH) / ReferenceScreenHeight;
             float uiScale = Mathf.Clamp(Mathf.Min(widthScale, heightScale), 0.35f, 2.5f);
             float primaryDiameter = PrimaryDiameterPixels * uiScale;
             float secondaryDiameter = SecondaryDiameterPixels * uiScale;
@@ -302,25 +314,31 @@ namespace Simulation
             float rightMargin = RightSideMarginPixels * uiScale;
             float rightBottom = RightBottomMarginPixels * uiScale;
 
-            // All secondary controls share one exact diameter in screen pixels (70% of Jump) inside notch-safe area.
+            // Compact V3 Free-Zone Apron Right-Thumb Arc:
+            // All 8 action buttons (including SERVE, DedicatedSpike, AND all 3 Open Spike Fan discs!) sit strictly
+            // inside the bottom 0..385px free-zone apron BELOW NearSideLine (394px at courtNearLineViewportY=0.365f),
+            // while preserving exact 0.70 secondary diameter ratio and P02 ordering (Slide.x < Bump.x, Bump.y < Spike.y < Serve.y)!
             float right = effectiveSafe.xMax;
             float bottom = effectiveSafe.yMin;
             float primaryX = right - rightMargin - 0.5f * primaryDiameter;
             float primaryY = bottom + rightBottom + 0.5f * primaryDiameter;
-            float orbit = 0.5f * (primaryDiameter + secondaryDiameter) + 1.35f * gap;
-            float diag = 0.72f * orbit;
-            Position(buttons, SpikeInputAdapter.UiJump, canvas, primaryX, primaryY, primaryDiameter, allowHold: true);
-            // Arena of Valor satellite cluster + outer ground-defense Slide at (primaryX - 2.64*orbit, primaryY)
-            // On 1920x1080: SLIDE=(1194.52,146.00) -> +28.75px clear of LIGHT(1375.30,216.24), +194.78px clear of BUMP(1554.50,146.00), +723.92px clear of MovementSlider.
-            Position(buttons, SpikeInputAdapter.UiBump, canvas, primaryX - orbit, primaryY, secondaryDiameter, allowHold: true);
-            Position(buttons, SpikeInputAdapter.UiSlide, canvas, primaryX - SlideOrbitMultiplier * orbit, primaryY, secondaryDiameter, allowHold: false);
-            Position(buttons, SpikeInputAdapter.UiDedicatedSpike, canvas,
-                primaryX - diag, primaryY + diag, secondaryDiameter, allowHold: true);
-            Position(buttons, SpikeInputAdapter.UiServe, canvas, primaryX, primaryY + orbit, secondaryDiameter, allowHold: true);
-            // Hold-to-select 3 Spike strengths fan around DedicatedSpike
-            Position(buttons, SpikeInputAdapter.UiSpikeLight, canvas, primaryX - orbit - secondaryDiameter - gap, primaryY + 0.32f * orbit, secondaryDiameter, allowHold: true);
-            Position(buttons, SpikeInputAdapter.UiSpikeMedium, canvas, primaryX - orbit - secondaryDiameter - gap, primaryY + 1.15f * orbit, secondaryDiameter, allowHold: true);
-            Position(buttons, SpikeInputAdapter.UiSpikeStrong, canvas, primaryX - 0.85f * orbit, primaryY + 1.80f * orbit, secondaryDiameter, allowHold: true);
+            float lowSecY = bottom + rightBottom + 0.5f * secondaryDiameter;
+            float stepX = 148f * uiScale;
+            float slideStepX = 278f * uiScale;
+            float spikeX = primaryX - 134f * uiScale;
+            float spikeY = bottom + 206f * uiScale;
+            float serveX = primaryX - 4f * uiScale;
+            float serveY = bottom + 244f * uiScale;
+
+            Position(buttons, SpikeInputAdapter.UiJump, canvas, pxW, pxH, primaryX, primaryY, primaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiBump, canvas, pxW, pxH, primaryX - stepX, lowSecY, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiSlide, canvas, pxW, pxH, primaryX - slideStepX, lowSecY, secondaryDiameter, allowHold: false);
+            Position(buttons, SpikeInputAdapter.UiDedicatedSpike, canvas, pxW, pxH, spikeX, spikeY, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiServe, canvas, pxW, pxH, serveX, serveY, secondaryDiameter, allowHold: true);
+            // Hold-to-select 3 Spike strengths fan cleanly inside the bottom free-zone apron (top rim <= 385px < 394px NearSideLine!)
+            Position(buttons, SpikeInputAdapter.UiSpikeLight, canvas, pxW, pxH, spikeX - 132f * uiScale, spikeY - 4f * uiScale, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiSpikeMedium, canvas, pxW, pxH, spikeX - 102f * uiScale, spikeY + 106f * uiScale, secondaryDiameter, allowHold: true);
+            Position(buttons, SpikeInputAdapter.UiSpikeStrong, canvas, pxW, pxH, spikeX + 14f * uiScale, spikeY + 124f * uiScale, secondaryDiameter, allowHold: true);
 
             for (int id = SpikeInputAdapter.UiBump; id <= SpikeInputAdapter.UiSlide; id++)
                 StyleButton(Find(buttons, id), id);
@@ -351,19 +369,36 @@ namespace Simulation
                    row.yMax <= safeArea.yMax && row.yMax <= height * LegacyBottomBandFraction;
         }
 
-        private static void Position(UIButtonInputTest[] buttons, int id, Canvas canvas, float x, float y, float diameter, bool allowHold = true)
+        private static void Position(UIButtonInputTest[] buttons, int id, Canvas canvas, int pxW, int pxH, float x, float y, float diameter, bool allowHold = true)
         {
-            var rect = (RectTransform)Find(buttons, id).transform;
+            var btn = Find(buttons, id);
+            var rect = (RectTransform)btn.transform;
             var canvasRect = (RectTransform)canvas.transform;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, new Vector2(x, y), camera, out var local);
+            Rect cRect = canvasRect.rect;
+            float effectiveScale = (cRect.width > 16f && pxW > 16)
+                ? (pxW / cRect.width)
+                : Mathf.Max(0.01f, canvas.scaleFactor);
+            Vector2 local = (cRect.width > 16f && cRect.height > 16f)
+                ? new Vector2(cRect.xMin + (x / effectiveScale), cRect.yMin + (y / effectiveScale))
+                : Vector2.zero;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.position = canvasRect.TransformPoint(local);
-            rect.sizeDelta = Vector2.one * (diameter / Mathf.Max(0.01f, canvas.scaleFactor));
+            if (cRect.width > 16f && cRect.height > 16f)
+            {
+                rect.anchoredPosition = local;
+                rect.localPosition = new Vector3(local.x, local.y, 0f);
+            }
+            else
+            {
+                var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, new Vector2(x, y), camera, out local);
+                rect.position = canvasRect.TransformPoint(local);
+            }
+            float localDiam = diameter / Mathf.Max(0.01f, effectiveScale);
+            rect.sizeDelta = Vector2.one * localDiam;
             var element = rect.GetComponent<LayoutElement>();
-            if (element != null) element.minWidth = element.preferredWidth = element.minHeight = element.preferredHeight = diameter / Mathf.Max(0.01f, canvas.scaleFactor);
-            Find(buttons, id).Configure(id, allowHold);
+            if (element != null) element.minWidth = element.preferredWidth = element.minHeight = element.preferredHeight = localDiam;
+            btn.Configure(id, allowHold);
         }
 
         private static void EnsureButtonIfMissing(
@@ -424,10 +459,26 @@ namespace Simulation
         {
             switch (action)
             {
-                case SpikeAction.SpikeLight: return "Light";
-                case SpikeAction.SpikeStrong: return "Strong";
-                default: return "Medium";
+                case SpikeAction.SpikeLight: return Spike.Meta.SpikeLocalization.Tr("NHẸ", "LIGHT");
+                case SpikeAction.SpikeStrong: return Spike.Meta.SpikeLocalization.Tr("MẠNH", "STRONG");
+                default: return Spike.Meta.SpikeLocalization.Tr("VỪA", "MEDIUM");
             }
+        }
+
+        public static string GetLocalizedButtonLabel(int id, bool primaryIsSpike = false)
+        {
+            if (id == SpikeInputAdapter.UiBump) return Spike.Meta.SpikeLocalization.Tr("ĐỠ BÓNG", "BUMP");
+            if (id == SpikeInputAdapter.UiServe) return Spike.Meta.SpikeLocalization.Tr("GIAO", ServeButtonLabel);
+            if (id == SpikeInputAdapter.UiJump)
+                return primaryIsSpike
+                    ? Spike.Meta.SpikeLocalization.Tr("ĐẬP", "SPIKE")
+                    : Spike.Meta.SpikeLocalization.Tr("NHẢY", "JUMP");
+            if (id == SpikeInputAdapter.UiSpikeLight) return GetSpikeActionDisplayName(SpikeAction.SpikeLight);
+            if (id == SpikeInputAdapter.UiSpikeMedium || id == SpikeInputAdapter.UiDedicatedSpike)
+                return GetSpikeActionDisplayName(SpikeAction.SpikeMedium);
+            if (id == SpikeInputAdapter.UiSpikeStrong) return GetSpikeActionDisplayName(SpikeAction.SpikeStrong);
+            if (id == SpikeInputAdapter.UiSlide) return Spike.Meta.SpikeLocalization.Tr("TRƯỢT", "SLIDE");
+            return string.Empty;
         }
 
         internal static Sprite GetSpikeActionIconSprite(SpikeAction action)
@@ -465,9 +516,9 @@ namespace Simulation
             if (id == SpikeInputAdapter.UiSpikeStrong)
                 return CreateVolleySpikeTierSprite(3);
             if (id == SpikeInputAdapter.UiJump)
-                return Spike.UI.Meta.SpikeMetaVisualFactory.GetIconSprite(primaryIsSpike
-                    ? Spike.UI.Meta.MetaIconKind.VolleySpike
-                    : Spike.UI.Meta.MetaIconKind.VolleyJump);
+                return primaryIsSpike
+                    ? CreateVolleySpikeTierSprite(3)
+                    : CreateVolleyJumpSprite();
             return CreateVolleySpikeTierSprite(2);
         }
 
@@ -493,6 +544,75 @@ namespace Simulation
             if (id == SpikeInputAdapter.UiDedicatedSpike) return SpikeStyle;
             if (id == SpikeInputAdapter.UiSlide) return SlideStyle;
             return SelectorStyle;
+        }
+
+        internal static Sprite CreateVolleyJumpSprite(int resolution = 128)
+        {
+            if (cachedVolleyJumpSprite != null) return cachedVolleyJumpSprite;
+            var tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
+            {
+                name = "V3VolleyJumpIcon",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[resolution * resolution];
+            float scale = resolution / 128f;
+            float aa = 0.95f * scale;
+
+            static float DistSeg(Vector2 p, Vector2 a, Vector2 b)
+            {
+                Vector2 ab = b - a;
+                float lenSq = ab.sqrMagnitude;
+                if (lenSq <= 1e-6f) return Vector2.Distance(p, a);
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+                return Vector2.Distance(p, a + ab * t);
+            }
+
+            // Sleek anime sports vertical boost badge: court launch ring + twin ascending power chevrons!
+            Vector2 c1Tip = new Vector2(64f, 106f) * scale;
+            Vector2 c1L = new Vector2(36f, 76f) * scale;
+            Vector2 c1R = new Vector2(92f, 76f) * scale;
+
+            Vector2 c2Tip = new Vector2(64f, 78f) * scale;
+            Vector2 c2L = new Vector2(40f, 52f) * scale;
+            Vector2 c2R = new Vector2(88f, 52f) * scale;
+
+            Vector2 shaftA = new Vector2(64f, 30f) * scale;
+            Vector2 shaftB = new Vector2(64f, 92f) * scale;
+            Vector2 ringC = new Vector2(64f, 24f) * scale;
+
+            for (int y = 0; y < resolution; y++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float dChev1 = 4.6f * scale - Mathf.Min(DistSeg(p, c1Tip, c1L), DistSeg(p, c1Tip, c1R));
+                    float dChev2 = 3.8f * scale - Mathf.Min(DistSeg(p, c2Tip, c2L), DistSeg(p, c2Tip, c2R));
+                    float dShaft = 3.2f * scale - DistSeg(p, shaftA, shaftB);
+
+                    // Perspective ground launch ellipse
+                    float ex = (p.x - ringC.x) / (34f * scale);
+                    float ey = (p.y - ringC.y) / (9.5f * scale);
+                    float eR = Mathf.Sqrt(ex * ex + ey * ey);
+                    float dRing = (0.14f - Mathf.Abs(eR - 0.88f)) * (16f * scale);
+
+                    float a1 = Mathf.Clamp01((dChev1 + aa) / (2f * aa));
+                    float a2 = Mathf.Clamp01((dChev2 + aa) / (2f * aa)) * 0.85f;
+                    float aS = Mathf.Clamp01((dShaft + aa) / (2f * aa)) * 0.72f;
+                    float aR = Mathf.Clamp01((dRing + aa) / (2f * aa)) * 0.82f;
+                    float alpha = Mathf.Max(Mathf.Max(a1, a2), Mathf.Max(aS, aR));
+
+                    pixels[y * resolution + x] = alpha <= 0.004f
+                        ? new Color32(0, 0, 0, 0)
+                        : new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            cachedVolleyJumpSprite = Sprite.Create(tex, new Rect(0f, 0f, resolution, resolution), new Vector2(0.5f, 0.5f), resolution);
+            cachedVolleyJumpSprite.name = tex.name;
+            return cachedVolleyJumpSprite;
         }
 
         internal static Sprite CreateVolleySlideSprite(int resolution = 128)
@@ -825,21 +945,14 @@ namespace Simulation
             label.transform.SetSiblingIndex(1);
             label.font = LabelFont();
             label.fontStyle = FontStyle.Bold;
-            label.fontSize = id == 4 ? 28 : 22;
+            label.fontSize = id == 4 ? 22 : 17;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 14;
-            label.resizeTextMaxSize = id == 4 ? 28 : 22;
+            label.resizeTextMinSize = 11;
+            label.resizeTextMaxSize = id == 4 ? 22 : 17;
             label.alignment = TextAnchor.MiddleCenter;
             label.color = LabelColor;
             label.raycastTarget = false;
-            if (id == SpikeInputAdapter.UiBump) label.text = "BUMP";
-            else if (id == SpikeInputAdapter.UiServe) label.text = ServeButtonLabel;
-            else if (id == SpikeInputAdapter.UiJump) label.text = "JUMP";
-            else if (id == SpikeInputAdapter.UiSpikeLight) label.text = "Light";
-            else if (id == SpikeInputAdapter.UiSpikeMedium) label.text = "Medium";
-            else if (id == SpikeInputAdapter.UiSpikeStrong) label.text = "Strong";
-            else if (id == SpikeInputAdapter.UiDedicatedSpike) label.text = "Medium";
-            else if (id == SpikeInputAdapter.UiSlide) label.text = "SLIDE";
+            label.text = GetLocalizedButtonLabel(id, false);
         }
 
         internal static void BuildOrCacheCooldownWidgets(UIButtonInputTest button, int id, out Image overlayImage, out Text timerText)
@@ -1043,6 +1156,7 @@ namespace Simulation
             public Outline outline;
             public Image overlayImage;
             public Text timerText;
+            public Text mainLabel;
             public int lastTenths;
         }
 
@@ -1066,6 +1180,12 @@ namespace Simulation
         private bool selectorSubscribed;
         private SpikeAction? hoveredOption;
         private readonly UIButtonInputTest[] options = new UIButtonInputTest[3];
+        private UIButtonInputTest bumpButton;
+        private Text bumpLabel;
+        private UIButtonInputTest slideButton;
+        private Text slideLabel;
+        private readonly Text[] optionLabels = new Text[3];
+        private Spike.Meta.SpikeSettingsService subscribedLangService;
         private readonly CooldownButtonSlot[] cooldownSlots = new CooldownButtonSlot[TrackedButtonCount];
         private int configuredSlotCount;
         private SimulationDataTable table;
@@ -1124,6 +1244,11 @@ namespace Simulation
             options[0] = FindById(allButtons, SpikeInputAdapter.UiSpikeLight);
             options[1] = FindById(allButtons, SpikeInputAdapter.UiSpikeMedium);
             options[2] = FindById(allButtons, SpikeInputAdapter.UiSpikeStrong);
+            for (int i = 0; i < 3; i++) optionLabels[i] = P02ActionButtonBootstrap.FindMainLabel(options[i]);
+            bumpButton = FindById(allButtons, SpikeInputAdapter.UiBump);
+            bumpLabel = P02ActionButtonBootstrap.FindMainLabel(bumpButton);
+            slideButton = FindById(allButtons, SpikeInputAdapter.UiSlide);
+            slideLabel = P02ActionButtonBootstrap.FindMainLabel(slideButton);
 
             configuredSlotCount = 0;
             primaryOverlayImage = null;
@@ -1152,6 +1277,7 @@ namespace Simulation
                     outline = btn.GetComponent<Outline>(),
                     overlayImage = overlay,
                     timerText = timer,
+                    mainLabel = P02ActionButtonBootstrap.FindMainLabel(btn),
                     lastTenths = -1
                 };
             }
@@ -1230,7 +1356,14 @@ namespace Simulation
                 adapter.OnActiveDedicatedSpikeActionChanged += OnActiveDedicatedSpikeChanged;
             }
             UIButtonInputTest.LayoutEditModeChanged += OnLayoutEditModeChanged;
+            subscribedLangService = Spike.Meta.SpikeSettingsService.Instance;
+            if (subscribedLangService != null)
+            {
+                subscribedLangService.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedLangService.OnLanguageChanged += HandleLanguageChanged;
+            }
             selectorSubscribed = true;
+            RefreshAllLocalizedCaptions();
         }
 
         private void UnsubscribeSelector()
@@ -1243,7 +1376,29 @@ namespace Simulation
                 adapter.OnActiveDedicatedSpikeActionChanged -= OnActiveDedicatedSpikeChanged;
             }
             UIButtonInputTest.LayoutEditModeChanged -= OnLayoutEditModeChanged;
+            if (subscribedLangService != null)
+            {
+                subscribedLangService.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedLangService = null;
+            }
             selectorSubscribed = false;
+        }
+
+        private void HandleLanguageChanged(string _)
+        {
+            RefreshAllLocalizedCaptions();
+        }
+
+        private void RefreshAllLocalizedCaptions()
+        {
+            UpdatePrimaryLabel();
+            UpdateDedicatedSpikeLabel();
+            if (serveLabel != null) serveLabel.text = P02ActionButtonBootstrap.GetLocalizedButtonLabel(SpikeInputAdapter.UiServe, false);
+            if (bumpLabel != null) bumpLabel.text = P02ActionButtonBootstrap.GetLocalizedButtonLabel(SpikeInputAdapter.UiBump, false);
+            if (slideLabel != null) slideLabel.text = P02ActionButtonBootstrap.GetLocalizedButtonLabel(SpikeInputAdapter.UiSlide, false);
+            if (optionLabels[0] != null) optionLabels[0].text = P02ActionButtonBootstrap.GetSpikeActionDisplayName(SpikeAction.SpikeLight);
+            if (optionLabels[1] != null) optionLabels[1].text = P02ActionButtonBootstrap.GetSpikeActionDisplayName(SpikeAction.SpikeMedium);
+            if (optionLabels[2] != null) optionLabels[2].text = P02ActionButtonBootstrap.GetSpikeActionDisplayName(SpikeAction.SpikeStrong);
         }
 
         private void UnbindTable()
@@ -1309,15 +1464,28 @@ namespace Simulation
             UpdateDedicatedSpikeAvailabilityVisual(spikeAvailable, force);
 
             if (serveButton == null) return;
-            if (!force && serveAvailable == lastServeAvailable) return;
+            bool inTestInjection = SpikeInputAdapter.IsAnyInjectionExclusiveActive;
+            bool hideServeDuringRally = !serveAvailable && !UIButtonInputTest.IsLayoutEditMode && !inTestInjection;
+            if (!force && serveAvailable == lastServeAvailable)
+            {
+                // Still ensure raycast/alpha matches contextual rally hide state
+                if (serveImage != null && hideServeDuringRally && serveImage.color.a > 0.001f) force = true;
+                if (!force) return;
+            }
             lastServeAvailable = serveAvailable;
 
-            float alpha = serveAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+            float alpha = serveAvailable ? 1f : (hideServeDuringRally ? 0f : P02ActionButtonBootstrap.ServeUnavailableAlpha);
             if (serveImage != null)
             {
                 Color baseCol = StandardReadyColor;
                 baseCol.a *= alpha;
                 serveImage.color = baseCol;
+                serveImage.raycastTarget = !hideServeDuringRally;
+            }
+            Outline serveOutline = serveButton.GetComponent<Outline>();
+            if (serveOutline != null)
+            {
+                serveOutline.enabled = !hideServeDuringRally;
             }
             if (serveIconImage != null)
             {
@@ -1336,10 +1504,27 @@ namespace Simulation
         private void UpdateDedicatedSpikeAvailabilityVisual(bool spikeAvailable, bool force)
         {
             if (dedicatedSpike == null) return;
-            if (!force && spikeAvailable == lastDedicatedSpikeAvailable) return;
+            bool hideSpikeDuringPreServe = !spikeAvailable && !UIButtonInputTest.IsLayoutEditMode && !SpikeInputAdapter.IsAnyInjectionExclusiveActive;
+            if (!force && spikeAvailable == lastDedicatedSpikeAvailable)
+            {
+                Image dsBgCheck = dedicatedSpike.GetComponent<Image>();
+                if (dsBgCheck != null && hideSpikeDuringPreServe && dsBgCheck.color.a > 0.001f) force = true;
+                if (!force) return;
+            }
             lastDedicatedSpikeAvailable = spikeAvailable;
 
-            float alpha = spikeAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+            float alpha = spikeAvailable ? 1f : (hideSpikeDuringPreServe ? 0f : P02ActionButtonBootstrap.ServeUnavailableAlpha);
+            Image dsBg = dedicatedSpike.GetComponent<Image>();
+            if (dsBg != null)
+            {
+                dsBg.raycastTarget = !hideSpikeDuringPreServe;
+                if (hideSpikeDuringPreServe) dsBg.color = new Color(0f, 0f, 0f, 0f);
+            }
+            Outline dsOutline = dedicatedSpike.GetComponent<Outline>();
+            if (dsOutline != null)
+            {
+                dsOutline.enabled = !hideSpikeDuringPreServe;
+            }
             SpikeAction displayedAction = adapter != null
                 ? (adapter.HoveredSpikeOption ?? adapter.ActiveDedicatedSpikeAction)
                 : SpikeAction.SpikeMedium;
@@ -1362,7 +1547,7 @@ namespace Simulation
         {
             if (primary == null) return;
             bool spike = adapter != null && adapter.PrimaryIsSpike;
-            if (primaryLabel != null) primaryLabel.text = spike ? "SPIKE" : "JUMP";
+            if (primaryLabel != null) primaryLabel.text = P02ActionButtonBootstrap.GetLocalizedButtonLabel(SpikeInputAdapter.UiJump, spike);
             Sprite activeSprite = spike ? spikeSprite : jumpSprite;
             if (primaryImage != null) primaryImage.sprite = activeSprite;
             if (primaryOverlayImage != null) primaryOverlayImage.sprite = activeSprite;
@@ -1375,17 +1560,23 @@ namespace Simulation
 
         private void UpdateDedicatedSpikeLabel()
         {
+            bool fanOpen = adapter != null && adapter.SelectorOpen && !UIButtonInputTest.IsLayoutEditMode;
             SpikeAction displayedAction = adapter != null
                 ? (adapter.HoveredSpikeOption ?? adapter.ActiveDedicatedSpikeAction)
                 : SpikeAction.SpikeMedium;
             if (dedicatedSpikeLabel != null)
             {
-                dedicatedSpikeLabel.text = P02ActionButtonBootstrap.GetSpikeActionDisplayName(displayedAction);
+                // While the 3-way Spike Fan (NHẸ / VỪA / MẠNH) is open, show "CHỌN / SELECT" on the held center anchor
+                // so two identical "VỪA" / "MEDIUM" labels never appear simultaneously!
+                dedicatedSpikeLabel.text = fanOpen
+                    ? Spike.Meta.SpikeLocalization.Tr("CHỌN", "SELECT")
+                    : P02ActionButtonBootstrap.GetSpikeActionDisplayName(displayedAction);
             }
             if (dedicatedSpikeIconImage != null)
             {
+                bool hidePreServe = !lastDedicatedSpikeAvailable && !UIButtonInputTest.IsLayoutEditMode && !SpikeInputAdapter.IsAnyInjectionExclusiveActive;
                 dedicatedSpikeIconImage.sprite = P02ActionButtonBootstrap.GetSpikeActionIconSprite(displayedAction);
-                float alpha = lastDedicatedSpikeAvailable ? 1f : P02ActionButtonBootstrap.ServeUnavailableAlpha;
+                float alpha = lastDedicatedSpikeAvailable ? 1f : (hidePreServe ? 0f : P02ActionButtonBootstrap.ServeUnavailableAlpha);
                 Color iconCol = P02ActionButtonBootstrap.GetSpikeActionIconTint(displayedAction);
                 iconCol.a *= alpha;
                 dedicatedSpikeIconImage.color = iconCol;
@@ -1423,7 +1614,8 @@ namespace Simulation
 
                 if (slot.timerText != null)
                 {
-                    if (onCooldown && remainSec > CooldownVisibleThresholdSec)
+                    bool showTimer = onCooldown && remainSec > CooldownVisibleThresholdSec;
+                    if (showTimer)
                     {
                         int tenths = Mathf.Clamp(Mathf.CeilToInt(remainSec * 10f), 1, MaxCachedTenths);
                         if (slot.lastTenths != tenths)
@@ -1437,6 +1629,10 @@ namespace Simulation
                     {
                         slot.timerText.enabled = false;
                         slot.lastTenths = -1;
+                    }
+                    if (slot.mainLabel != null && slot.mainLabel.enabled == showTimer)
+                    {
+                        slot.mainLabel.enabled = !showTimer;
                     }
                 }
 
@@ -1465,10 +1661,18 @@ namespace Simulation
                     }
                     else if (slot.buttonId == SpikeInputAdapter.UiDedicatedSpike && !lastDedicatedSpikeAvailable)
                     {
-                        targetColor = ResetLockedSpikeDimColor;
+                        bool hidePreServe = !UIButtonInputTest.IsLayoutEditMode && !SpikeInputAdapter.IsAnyInjectionExclusiveActive;
+                        targetColor = hidePreServe ? new Color(0f, 0f, 0f, 0f) : ResetLockedSpikeDimColor;
+                        slot.baseImage.raycastTarget = !hidePreServe;
+                        if (slot.outline != null) slot.outline.enabled = !hidePreServe;
                     }
                     else
                     {
+                        if (slot.buttonId == SpikeInputAdapter.UiDedicatedSpike)
+                        {
+                            slot.baseImage.raycastTarget = true;
+                            if (slot.outline != null && !slot.outline.enabled) slot.outline.enabled = true;
+                        }
                         targetColor = onCooldown ? CooldownDimColor : StandardReadyColor;
                     }
 
@@ -1487,6 +1691,7 @@ namespace Simulation
             {
                 if (options[i] != null) options[i].gameObject.SetActive(effectiveVisible);
             }
+            UpdateDedicatedSpikeLabel();
             UpdateServeAvailabilityVisual(force: true);
             RefreshCooldownAndHoverVisuals();
         }
