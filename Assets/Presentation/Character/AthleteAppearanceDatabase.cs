@@ -7,13 +7,16 @@ namespace Presentation.Character
     public struct AthleteAppearanceProfile
     {
         public string characterId;
+        public string archetypeKey;      // "athlete_ss_thanh", "athlete_ss_ngoc", ..., "athlete_d_rookie"
+        public bool isBespokeHero;       // true for flagship #99 Cao Minh Thanh & #01 Emperor Ryuji bespoke 3-expression sets
+        public bool hasCaptainUnderline;
         public string displayName;
         public string jerseyNumberText;
         public string rarity;
         public string classCode;
 
-        public int hairStyleIndex;       // 0..8 matching AnimeRig/hair_0..hair_8
-        public string hairAccentSprite;  // optional non-tinted overlay: hair_1_accent, hair_6_accent, hair_8_accent
+        public int hairStyleIndex;
+        public string hairAccentSprite;
         public bool hasPonytail;
         public bool hasWristband;
 
@@ -36,6 +39,74 @@ namespace Presentation.Character
         private static readonly Color SkinLight = new Color32(252, 220, 196, 255);
         private static readonly Color SkinWarm = new Color32(248, 212, 184, 255);
         private static readonly Color SkinTan = new Color32(236, 196, 166, 255);
+
+        private struct UniformKitPalette
+        {
+            public Color32 jerseyPrimary;
+            public Color32 jerseyAccent;
+            public Color32 shortsPrimary;
+            public Color32 shortsAccent;
+            public Color32 kneePad;
+            public Color32 shoeAccent;
+            public Color32 numberColor;
+            public Color32 vfxColor;
+
+            public UniformKitPalette(
+                Color32 jPrim, Color32 jAcc, Color32 sPrim, Color32 sAcc,
+                Color32 kPad, Color32 shoe, Color32 num, Color32 vfx)
+            {
+                jerseyPrimary = jPrim;
+                jerseyAccent = jAcc;
+                shortsPrimary = sPrim;
+                shortsAccent = sAcc;
+                kneePad = kPad;
+                shoeAccent = shoe;
+                numberColor = num;
+                vfxColor = vfx;
+            }
+        }
+
+        // 12 distinct collegiate & pro volleyball uniform kits so all 36 roster athletes have rich visual identity on court
+        private static readonly UniformKitPalette[] RosterTeamKits =
+        {
+            // 0: Royal Cobalt & Sun Gold
+            new UniformKitPalette(new Color32(36, 92, 190, 255), new Color32(242, 186, 58, 255), new Color32(26, 40, 74, 255), new Color32(242, 186, 58, 255), new Color32(238, 242, 248, 255), new Color32(46, 112, 218, 255), new Color32(252, 248, 236, 255), new Color32(82, 174, 255, 255)),
+            // 1: Forest Emerald & Crisp Ivory
+            new UniformKitPalette(new Color32(24, 116, 82, 255), new Color32(238, 246, 242, 255), new Color32(26, 44, 40, 255), new Color32(58, 196, 134, 255), new Color32(28, 36, 40, 255), new Color32(48, 184, 126, 255), new Color32(248, 252, 250, 255), new Color32(64, 228, 158, 255)),
+            // 2: Pearl White & Sakura Magenta
+            new UniformKitPalette(new Color32(244, 245, 250, 255), new Color32(198, 42, 92, 255), new Color32(34, 36, 48, 255), new Color32(218, 56, 108, 255), new Color32(34, 36, 48, 255), new Color32(198, 42, 92, 255), new Color32(164, 28, 72, 255), new Color32(255, 88, 154, 255)),
+            // 3: Deep Amethyst & Silver
+            new UniformKitPalette(new Color32(96, 62, 168, 255), new Color32(226, 230, 244, 255), new Color32(38, 34, 58, 255), new Color32(154, 118, 232, 255), new Color32(96, 62, 168, 255), new Color32(144, 104, 224, 255), new Color32(250, 248, 255, 255), new Color32(180, 124, 255, 255)),
+            // 4: Pacific Teal & Deep Navy
+            new UniformKitPalette(new Color32(26, 122, 146, 255), new Color32(242, 202, 86, 255), new Color32(24, 38, 56, 255), new Color32(66, 208, 226, 255), new Color32(26, 38, 56, 255), new Color32(52, 188, 212, 255), new Color32(250, 252, 254, 255), new Color32(68, 224, 240, 255)),
+            // 5: Sunburst Tangerine & Charcoal
+            new UniformKitPalette(new Color32(218, 96, 34, 255), new Color32(28, 34, 48, 255), new Color32(28, 34, 48, 255), new Color32(244, 142, 54, 255), new Color32(30, 36, 48, 255), new Color32(226, 106, 38, 255), new Color32(254, 250, 242, 255), new Color32(255, 146, 56, 255)),
+            // 6: Sky Horizon & Slate
+            new UniformKitPalette(new Color32(74, 148, 208, 255), new Color32(240, 246, 252, 255), new Color32(46, 62, 84, 255), new Color32(108, 184, 242, 255), new Color32(54, 68, 86, 255), new Color32(74, 148, 208, 255), new Color32(252, 254, 255, 255), new Color32(112, 206, 255, 255)),
+            // 7: Obsidian Stealth & Electric Cyan
+            new UniformKitPalette(new Color32(34, 40, 54, 255), new Color32(58, 206, 232, 255), new Color32(26, 30, 42, 255), new Color32(58, 206, 232, 255), new Color32(32, 38, 50, 255), new Color32(58, 206, 232, 255), new Color32(84, 226, 248, 255), new Color32(72, 232, 255, 255)),
+            // 8: Ivory Gold & Burgundy Wine
+            new UniformKitPalette(new Color32(244, 240, 232, 255), new Color32(138, 30, 52, 255), new Color32(86, 24, 38, 255), new Color32(232, 184, 78, 255), new Color32(86, 24, 38, 255), new Color32(138, 30, 52, 255), new Color32(118, 24, 44, 255), new Color32(238, 76, 98, 255)),
+            // 9: Navy Storm & Volt Lime
+            new UniformKitPalette(new Color32(30, 48, 92, 255), new Color32(168, 228, 64, 255), new Color32(24, 36, 68, 255), new Color32(168, 228, 64, 255), new Color32(236, 242, 246, 255), new Color32(142, 208, 52, 255), new Color32(246, 252, 236, 255), new Color32(178, 242, 74, 255)),
+            // 10: Scarlet Blaze & Pure White
+            new UniformKitPalette(new Color32(196, 40, 46, 255), new Color32(246, 248, 252, 255), new Color32(238, 242, 248, 255), new Color32(196, 40, 46, 255), new Color32(34, 38, 48, 255), new Color32(196, 40, 46, 255), new Color32(252, 252, 254, 255), new Color32(255, 92, 84, 255)),
+            // 11: Glacier White & Royal Indigo
+            new UniformKitPalette(new Color32(238, 244, 252, 255), new Color32(46, 84, 172, 255), new Color32(38, 68, 142, 255), new Color32(238, 244, 252, 255), new Color32(34, 42, 62, 255), new Color32(56, 102, 198, 255), new Color32(32, 62, 132, 255), new Color32(88, 158, 255, 255))
+        };
+
+        private static readonly string[] PvpRivalArchetypePool =
+        {
+            "athlete_ss_ngoc", "athlete_s_shinji", "athlete_s_akira",
+            "athlete_a_mb", "athlete_a_ws", "athlete_a_se", "athlete_b_ws", "athlete_c_mb"
+        };
+
+        private static readonly string[] StageBossArchetypeRoster =
+        {
+            "athlete_d_rookie", "athlete_a_se", "athlete_c_mb", "athlete_a_mb",
+            "athlete_b_ws", "athlete_a_ws", "athlete_s_shinji", "athlete_s_akira",
+            "athlete_ss_ngoc", "athlete_ss_nam", "athlete_s_ryuji"
+        };
 
         public static AthleteAppearanceProfile ResolveForActiveMatch(bool isOpponent)
         {
@@ -87,14 +158,20 @@ namespace Presentation.Character
                 if (SpikeMetaSession.Mode == MetaMatchMode.PvP && SpikeMetaSession.PvpRival != null)
                 {
                     PvpRivalData rv = SpikeMetaSession.PvpRival;
-                    return BuildFromMetadata(
+                    int rivalPoolIdx = ResolvePvpRivalPoolIndex(baseData, rv);
+                    string arch = PvpRivalArchetypePool[((rivalPoolIdx % PvpRivalArchetypePool.Length) + PvpRivalArchetypePool.Length) % PvpRivalArchetypePool.Length];
+                    AthleteAppearanceProfile pvpProf = BuildPreset(
+                        arch,
                         rv.id,
                         rv.name,
                         rv.DisplayClassCode,
                         rv.rarity,
                         rv.jerseyNumber,
                         186,
-                        true);
+                        isBespoke: false);
+                    int rSeed = StablePositiveHash(rv.id) + Mathf.Max(0, rv.jerseyNumber);
+                    ApplyIndividualRosterFlair(ref pvpProf, rSeed, isOpponent: true);
+                    return pvpProf;
                 }
 
                 if (!string.IsNullOrEmpty(SpikeMetaSession.StageId) && baseData != null)
@@ -108,25 +185,51 @@ namespace Presentation.Character
 
                 if (SpikeMetaSession.Mode != MetaMatchMode.None)
                 {
+                    int oppJ = SpikeMetaSession.OpponentJerseyNumber > 0 ? SpikeMetaSession.OpponentJerseyNumber : 1;
+                    bool defaultRyuji = oppJ == 1 || oppJ == 88 ||
+                                        (SpikeMetaSession.OpponentName != null &&
+                                         SpikeMetaSession.OpponentName.IndexOf("ryuji", StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (defaultRyuji)
+                    {
+                        return BuildPreset("athlete_s_ryuji", "stage_11_ryuji", SpikeMetaSession.OpponentName ?? "EMPEROR RYUJI", "WS", "SS", 1, 190, isBespoke: true);
+                    }
                     return BuildFromMetadata(
                         "opp_" + (SpikeMetaSession.OpponentName ?? "rival"),
                         SpikeMetaSession.OpponentName,
                         SpikeMetaSession.OpponentClass,
                         SpikeMetaSession.OpponentRarity,
-                        SpikeMetaSession.OpponentJerseyNumber > 0 ? SpikeMetaSession.OpponentJerseyNumber : 88,
+                        oppJ,
                         188,
                         true);
                 }
 
-                return BuildPreset("athlete_ss_ngoc", "opp_default", "RIVAL", "MB", "SS", 88, 190);
+                // Default exhibition / New Scene opponent -> flagship #1_ Emperor Ryuji
+                return BuildPreset("athlete_s_ryuji", "opp_default_ryuji", "EMPEROR RYUJI", "WS", "SS", 1, 190, isBespoke: true);
             }
+        }
+
+        public static int ResolvePvpRivalPoolIndex(BaseDataRoot baseData, PvpRivalData rival)
+        {
+            if (rival == null) return 0;
+            if (baseData?.pvpRivals != null)
+            {
+                for (int i = 0; i < baseData.pvpRivals.Count; i++)
+                {
+                    PvpRivalData item = baseData.pvpRivals[i];
+                    if (item != null && string.Equals(item.id, rival.id, StringComparison.Ordinal))
+                    {
+                        return i;
+                    }
+                }
+            }
+            return StablePositiveHash(rival.id);
         }
 
         public static AthleteAppearanceProfile BuildFromCharacterData(CharacterBaseData ch)
         {
             if (ch == null)
             {
-                return BuildPreset("athlete_ss_thanh", "char_ss_cao_minh_thanh", "CAO MINH THÀNH", "WS", "SS", 99, 180);
+                return BuildPreset("athlete_ss_thanh", "char_ss_cao_minh_thanh", "CAO MINH THÀNH", "WS", "SS", 99, 180, isBespoke: true);
             }
             return BuildFromMetadata(
                 ch.id,
@@ -138,17 +241,16 @@ namespace Presentation.Character
                 false);
         }
 
-        private static AthleteAppearanceProfile BuildFromStageBoss(StageBaseData stg)
+        public static AthleteAppearanceProfile BuildFromStageBoss(StageBaseData stg)
         {
-            string[] bossRoster =
+            if (stg == null)
             {
-                "athlete_d_rookie", "athlete_a_se", "athlete_c_mb", "athlete_a_mb",
-                "athlete_b_ws", "athlete_a_ws", "athlete_s_shinji", "athlete_s_akira",
-                "athlete_ss_ngoc", "athlete_ss_nam", "athlete_s_ryuji"
-            };
-            int idx = Mathf.Max(0, stg.stageNumber - 1) % bossRoster.Length;
-            string arch = bossRoster[idx];
+                return BuildPreset("athlete_s_ryuji", "stage_11", "EMPEROR RYUJI", "WS", "SS", 1, 190, isBespoke: true);
+            }
+            int idx = Mathf.Max(0, stg.stageNumber - 1) % StageBossArchetypeRoster.Length;
+            string arch = StageBossArchetypeRoster[idx];
             int hCm = string.Equals(stg.DisplayOpponentClassCode, "MB", StringComparison.OrdinalIgnoreCase) ? 193 : 185;
+            bool isRyujiBoss = arch == "athlete_s_ryuji";
             return BuildPreset(
                 arch,
                 stg.id,
@@ -156,7 +258,40 @@ namespace Presentation.Character
                 stg.DisplayOpponentClassCode,
                 stg.opponentRarity,
                 stg.opponentJerseyNumber,
-                hCm);
+                hCm,
+                isBespoke: isRyujiBoss);
+        }
+
+        /// <summary>
+        /// Exact 1:1 archetype resolution matching SpikeMetaVisualFactory.ResolveOverhaulAthleteId
+        /// (identical FNV-1a StablePositiveHash + jerseyNumber seed) so UI portrait, scoreboard headshot,
+        /// and on-court V3 athlete head ALWAYS depict the exact same character!
+        /// </summary>
+        public static string ResolveUnifiedArchetypeKey(string charId, string classCode, string rarity, int jerseyNumber)
+        {
+            string id = (charId ?? string.Empty).ToLowerInvariant();
+            if (id.Contains("cao_minh_thanh")) return "athlete_ss_thanh";
+            if (id.Contains("tran_duc_ngoc")) return "athlete_ss_ngoc";
+            if (id.Contains("do_duy_nam")) return "athlete_ss_nam";
+            if (id.Contains("ryuji")) return "athlete_s_ryuji";
+            if (id.Contains("shinji")) return "athlete_s_shinji";
+            if (id.Contains("akira")) return "athlete_s_akira";
+
+            int seedHash = StablePositiveHash(charId) + Mathf.Max(0, jerseyNumber);
+            string cls = string.IsNullOrWhiteSpace(classCode) ? "WS" : classCode.Trim().ToUpperInvariant();
+            string rar = string.IsNullOrWhiteSpace(rarity) ? "D" : rarity.Trim().ToUpperInvariant();
+
+            if (rar.StartsWith("D", StringComparison.Ordinal))
+                return (Math.Abs(seedHash) % 2 == 0) ? "athlete_d_rookie" : "athlete_b_ws";
+            if (rar.StartsWith("C", StringComparison.Ordinal))
+            {
+                if (cls == "MB") return "athlete_c_mb";
+                if (cls == "SE") return "athlete_a_se";
+                return (Math.Abs(seedHash) % 2 == 0) ? "athlete_b_ws" : "athlete_d_rookie";
+            }
+            if (cls == "MB") return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_mb" : "athlete_s_shinji";
+            if (cls == "SE") return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_se" : "athlete_s_akira";
+            return (Math.Abs(seedHash) % 2 == 0) ? "athlete_a_ws" : "athlete_b_ws";
         }
 
         public static AthleteAppearanceProfile BuildFromMetadata(
@@ -171,34 +306,19 @@ namespace Presentation.Character
             string id = (charId ?? string.Empty).ToLowerInvariant();
             string cls = string.IsNullOrWhiteSpace(classCode) ? "WS" : classCode.Trim().ToUpperInvariant();
             string rar = string.IsNullOrWhiteSpace(rarity) ? "C" : rarity.Trim().ToUpperInvariant();
-            int seed = StableHash(id) + Mathf.Max(0, jerseyNumber) * 17;
 
-            string arch;
-            if (id.Contains("cao_minh_thanh")) arch = "athlete_ss_thanh";
-            else if (id.Contains("tran_duc_ngoc")) arch = "athlete_ss_ngoc";
-            else if (id.Contains("do_duy_nam")) arch = "athlete_ss_nam";
-            else if (id.Contains("ryuji")) arch = "athlete_s_ryuji";
-            else if (id.Contains("shinji")) arch = "athlete_s_shinji";
-            else if (id.Contains("akira")) arch = "athlete_s_akira";
-            else if (rar.StartsWith("D", StringComparison.Ordinal))
-                arch = (seed % 2 == 0) ? "athlete_d_rookie" : "athlete_b_ws";
-            else if (rar.StartsWith("C", StringComparison.Ordinal))
-            {
-                if (cls == "MB") arch = "athlete_c_mb";
-                else if (cls == "SE") arch = "athlete_a_se";
-                else arch = (seed % 2 == 0) ? "athlete_b_ws" : "athlete_d_rookie";
-            }
-            else if (cls == "MB") arch = (seed % 2 == 0) ? "athlete_a_mb" : "athlete_s_shinji";
-            else if (cls == "SE") arch = (seed % 2 == 0) ? "athlete_a_se" : "athlete_s_akira";
-            else arch = (seed % 2 == 0) ? "athlete_a_ws" : "athlete_b_ws";
+            string arch = ResolveUnifiedArchetypeKey(charId, cls, rar, jerseyNumber);
+            bool isBespoke = (arch == "athlete_ss_thanh" && (id.Contains("cao_minh_thanh") || string.IsNullOrEmpty(id))) ||
+                             (arch == "athlete_s_ryuji" && id.Contains("ryuji"));
 
-            AthleteAppearanceProfile p = BuildPreset(arch, charId, displayName, cls, rar, jerseyNumber, heightCm);
+            AthleteAppearanceProfile p = BuildPreset(arch, charId, displayName, cls, rar, jerseyNumber, heightCm, isBespoke);
 
             bool isSignature = id.Contains("cao_minh_thanh") || id.Contains("tran_duc_ngoc") ||
                                id.Contains("do_duy_nam") || id.Contains("ryuji") ||
                                id.Contains("shinji") || id.Contains("akira");
             if (!isSignature && !string.IsNullOrEmpty(charId))
             {
+                int seed = StablePositiveHash(charId) + Mathf.Max(0, jerseyNumber) * 7;
                 ApplyIndividualRosterFlair(ref p, seed, isOpponent);
             }
 
@@ -212,14 +332,18 @@ namespace Presentation.Character
             string cls,
             string rar,
             int jerseyNumber,
-            int heightCm)
+            int heightCm,
+            bool isBespoke)
         {
             float clampedCm = Mathf.Clamp(heightCm <= 0 ? 182 : heightCm, 152, 200);
-            float hScale = Mathf.Lerp(0.93f, 1.08f, Mathf.InverseLerp(158f, 198f, clampedCm));
+            float hScale = Mathf.Lerp(0.94f, 1.08f, Mathf.InverseLerp(160f, 198f, clampedCm));
 
             var p = new AthleteAppearanceProfile
             {
                 characterId = charId ?? arch,
+                archetypeKey = arch,
+                isBespokeHero = isBespoke,
+                hasCaptainUnderline = arch == "athlete_s_ryuji" && (jerseyNumber == 1 || jerseyNumber == 88),
                 displayName = displayName ?? "ATHLETE",
                 jerseyNumberText = Mathf.Clamp(jerseyNumber, 0, 99).ToString("00"),
                 rarity = rar ?? "C",
@@ -237,13 +361,14 @@ namespace Presentation.Character
             {
                 case "athlete_ss_thanh":
                     p.hairStyleIndex = 0;
+                    p.hasWristband = false;
                     p.hairColor = new Color32(34, 34, 46, 255);
                     p.jerseyPrimary = new Color32(174, 34, 44, 255);
                     p.jerseyAccent = new Color32(230, 180, 76, 255);
                     p.shortsPrimary = new Color32(34, 38, 52, 255);
                     p.shortsAccent = new Color32(230, 180, 76, 255);
                     p.kneePadColor = new Color32(32, 36, 46, 255);
-                    p.shoeAccent = new Color32(230, 180, 76, 255);
+                    p.shoeAccent = new Color32(196, 42, 48, 255);
                     p.signatureVfxColor = new Color32(255, 86, 74, 255);
                     break;
 
@@ -301,6 +426,7 @@ namespace Presentation.Character
                 case "athlete_s_akira":
                     p.hairStyleIndex = 5;
                     p.skinColor = SkinLight;
+                    p.hasWristband = false;
                     p.hairColor = new Color32(216, 224, 236, 255);
                     p.jerseyPrimary = new Color32(244, 248, 252, 255);
                     p.jerseyAccent = new Color32(52, 184, 204, 255);
@@ -316,6 +442,7 @@ namespace Presentation.Character
                     p.hairStyleIndex = 6;
                     p.hairAccentSprite = "hair_6_accent";
                     p.hasPonytail = true;
+                    p.hasWristband = false;
                     p.skinColor = SkinLight;
                     p.hairColor = new Color32(86, 56, 46, 255);
                     p.jerseyPrimary = new Color32(246, 246, 250, 255);
@@ -346,7 +473,7 @@ namespace Presentation.Character
                     p.skinColor = SkinLight;
                     p.hairColor = new Color32(32, 46, 62, 255);
                     p.jerseyPrimary = new Color32(28, 112, 136, 255);
-                    p.jerseyAccent = new Color32(24, 38, 58, 255);
+                    p.jerseyAccent = new Color32(238, 246, 250, 255);
                     p.shortsPrimary = new Color32(26, 38, 58, 255);
                     p.shortsAccent = new Color32(62, 204, 222, 255);
                     p.kneePadColor = new Color32(26, 38, 58, 255);
@@ -357,6 +484,7 @@ namespace Presentation.Character
                 case "athlete_b_ws":
                     p.hairStyleIndex = 8;
                     p.hairAccentSprite = "hair_8_accent";
+                    p.hasWristband = false;
                     p.hairColor = new Color32(124, 82, 54, 255);
                     p.jerseyPrimary = new Color32(38, 96, 192, 255);
                     p.jerseyAccent = new Color32(236, 178, 58, 255);
@@ -382,12 +510,13 @@ namespace Presentation.Character
                 case "athlete_d_rookie":
                 default:
                     p.hairStyleIndex = 0;
+                    p.hasWristband = false;
                     p.hairColor = new Color32(128, 86, 54, 255);
                     p.jerseyPrimary = new Color32(76, 152, 208, 255);
-                    p.jerseyAccent = new Color32(94, 106, 122, 255);
-                    p.shortsPrimary = new Color32(84, 96, 112, 255);
+                    p.jerseyAccent = new Color32(236, 242, 248, 255);
+                    p.shortsPrimary = new Color32(54, 66, 82, 255);
                     p.shortsAccent = new Color32(236, 242, 248, 255);
-                    p.kneePadColor = new Color32(74, 84, 98, 255);
+                    p.kneePadColor = new Color32(54, 66, 82, 255);
                     p.shoeAccent = new Color32(76, 152, 208, 255);
                     p.signatureVfxColor = new Color32(110, 204, 255, 255);
                     break;
@@ -398,45 +527,48 @@ namespace Presentation.Character
 
         private static void ApplyIndividualRosterFlair(ref AthleteAppearanceProfile p, int seed, bool isOpponent)
         {
-            Color[] hairPalette =
+            int kitIdx = Math.Abs(seed) % RosterTeamKits.Length;
+            // On 1 out of 3 athletes keep the archetype's iconic portrait uniform colors; on the other 2/3 assign
+            // a distinct collegiate/pro team kit so all 36 roster characters feel individually recognizable on court!
+            if ((Math.Abs(seed) % 3) != 0 || isOpponent)
             {
-                new Color32(34, 38, 48, 255),
-                new Color32(92, 60, 42, 255),
-                new Color32(138, 92, 54, 255),
-                new Color32(46, 62, 104, 255),
-                new Color32(168, 56, 52, 255),
-                new Color32(204, 168, 88, 255),
-                new Color32(192, 204, 218, 255),
-                new Color32(54, 82, 76, 255)
-            };
-
-            int variant = Math.Abs(seed) % 8;
-            p.hairColor = Color.Lerp(p.hairColor, hairPalette[variant], 0.45f);
-            p.hasWristband = (seed % 3) != 0;
-
-            if (isOpponent)
-            {
-                p.jerseyAccent = Color.Lerp(p.jerseyAccent, new Color32(236, 84, 72, 255), 0.25f);
+                UniformKitPalette kit = RosterTeamKits[kitIdx];
+                p.jerseyPrimary = kit.jerseyPrimary;
+                p.jerseyAccent = kit.jerseyAccent;
+                p.shortsPrimary = kit.shortsPrimary;
+                p.shortsAccent = kit.shortsAccent;
+                p.kneePadColor = kit.kneePad;
+                p.shoeAccent = kit.shoeAccent;
+                p.jerseyNumberColor = kit.numberColor;
+                p.signatureVfxColor = kit.vfxColor;
             }
-            else if ((seed % 5) == 0)
+
+            p.hasWristband = (Math.Abs(seed) % 2) == 0;
+            EnsureReadableJerseyNumberContrast(ref p);
+        }
+
+        private static void EnsureReadableJerseyNumberContrast(ref AthleteAppearanceProfile p)
+        {
+            float jLum = 0.299f * p.jerseyPrimary.r + 0.587f * p.jerseyPrimary.g + 0.114f * p.jerseyPrimary.b;
+            float nLum = 0.299f * p.jerseyNumberColor.r + 0.587f * p.jerseyNumberColor.g + 0.114f * p.jerseyNumberColor.b;
+            if (Mathf.Abs(jLum - nLum) < 0.36f)
             {
-                p.jerseyAccent = Color.Lerp(p.jerseyAccent, new Color32(246, 196, 74, 255), 0.28f);
+                p.jerseyNumberColor = jLum > 0.60f
+                    ? (Color)new Color32(26, 38, 66, 255)
+                    : (Color)new Color32(252, 250, 244, 255);
             }
         }
 
-        private static int StableHash(string s)
+        private static int StablePositiveHash(string text)
         {
-            if (string.IsNullOrEmpty(s)) return 0;
-            unchecked
+            if (string.IsNullOrEmpty(text)) return 0;
+            uint h = 2166136261u;
+            for (int i = 0; i < text.Length; i++)
             {
-                int h = 23;
-                for (int i = 0; i < s.Length; i++)
-                {
-                    h = h * 31 + s[i];
-                }
-                return Math.Abs(h);
+                h ^= text[i];
+                h *= 16777619u;
             }
+            return (int)(h & 0x7FFFFFFFu);
         }
     }
 }
-

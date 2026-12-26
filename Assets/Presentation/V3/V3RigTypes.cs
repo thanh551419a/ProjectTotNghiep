@@ -58,26 +58,26 @@ namespace Presentation.V3
 
         public const float UnscaledStandingHeight = 4.74f;
 
-        // Studio Z-sorting offsets (relative to character baseSort: Opponent=910, Player=960)
-        // Pelvis (+2) bridges FrontThigh (+1) & BackThigh (-12) under Torso (+3) so leg splits never notch!
-        public const int SortBackThigh = -12;
-        public const int SortBackShin = -11;
-        public const int SortBackShoe = -10;
-        public const int SortBackUArm = -7;
-        public const int SortBackHand = -6;
-        public const int SortBackFArm = -5;
-        public const int SortFrontThigh = 1;
-        public const int SortPelvis = 2;
-        public const int SortTorso = 3;
-        public const int SortJerseyNum = 4;
-        public const int SortFrontShin = 5;
-        public const int SortFrontShoe = 6;
-        public const int SortHead = 7;
-        public const int SortFrontUArm = 8;
-        public const int SortFrontHand = 9;
-        public const int SortFrontFArm = 10;
-        public const int SortActionVfxBack = -15;
-        public const int SortActionVfxFront = 14;
+        // Studio Z-sorting offsets (relative to character baseSort: Opponent=900, Player=960)
+        // Spaced so every multi-layer tint overlay (+1/+2) has a unique deterministic sortingOrder with zero ties!
+        public const int SortActionVfxBack = -28;
+        public const int SortBackThigh = -24;       // +1 shorts primary (-23), +2 shorts accent (-22)
+        public const int SortBackShin = -20;        // +1 kneepad (-19)
+        public const int SortBackShoe = -16;        // +1 shoe accent (-15)
+        public const int SortBackUArm = -12;
+        public const int SortBackHand = -10;
+        public const int SortBackFArm = -8;         // +1 wristband (-7)
+        public const int SortFrontThigh = 2;        // +1 shorts primary (3), +2 shorts accent (4)
+        public const int SortPelvis = 6;
+        public const int SortTorso = 8;             // +1 torso accent (9)
+        public const int SortJerseyNum = 10;
+        public const int SortFrontShin = 12;        // +1 kneepad (13)
+        public const int SortFrontShoe = 15;        // +1 shoe accent (16)
+        public const int SortHead = 18;
+        public const int SortFrontUArm = 20;
+        public const int SortFrontHand = 22;
+        public const int SortFrontFArm = 24;        // +1 wristband (25)
+        public const int SortActionVfxFront = 28;
     }
 
     public struct V3SkeletalPose

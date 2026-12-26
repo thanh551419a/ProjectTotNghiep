@@ -1253,6 +1253,11 @@ namespace Spike.UI.Meta
 
         private static Sprite ResolveV3CloseUpHeadshot(Sprite portraitFallback, string defaultKey)
         {
+            if (portraitFallback != null && !string.IsNullOrEmpty(portraitFallback.name) &&
+                portraitFallback.name.StartsWith("headshot_", StringComparison.OrdinalIgnoreCase))
+            {
+                return portraitFallback;
+            }
             string stem = portraitFallback != null && !string.IsNullOrEmpty(portraitFallback.name)
                 ? portraitFallback.name
                 : defaultKey;
@@ -1282,16 +1287,20 @@ namespace Spike.UI.Meta
                 try { svc.EnsureInitialized(); baseData = svc.BaseData; } catch { baseData = null; }
             }
 
-            // Player Close-Up Headshot & Jersey Pill
+            // Player Close-Up Headshot & Jersey Pill (100% unified with pApp.archetypeKey!)
             Sprite pPort = null;
-            if (baseData != null)
+            if (!string.IsNullOrEmpty(pApp.archetypeKey))
+            {
+                pPort = Resources.Load<Sprite>("V3/Portraits/headshot_" + pApp.archetypeKey);
+            }
+            if (pPort == null && baseData != null)
             {
                 CharacterBaseData ch = !string.IsNullOrEmpty(SpikeMetaSession.PlayerCharacterId)
                     ? baseData.GetCharacter(SpikeMetaSession.PlayerCharacterId)
                     : svc?.GetEquippedBaseCharacter();
                 pPort = SpikeMetaVisualFactory.ResolveCharacterVisualProfile(baseData, ch).portraitSprite;
             }
-            Sprite pHeadshot = ResolveV3CloseUpHeadshot(pPort, "athlete_ss_thanh");
+            Sprite pHeadshot = ResolveV3CloseUpHeadshot(pPort, !string.IsNullOrEmpty(pApp.archetypeKey) ? pApp.archetypeKey : "athlete_ss_thanh");
             if (v3PlayerPortraitImg != null && pHeadshot != null) v3PlayerPortraitImg.sprite = pHeadshot;
             if (v3PlayerJerseyTagTxt != null)
             {
@@ -1299,12 +1308,20 @@ namespace Spike.UI.Meta
                 v3PlayerJerseyTagTxt.text = "#" + j;
             }
 
-            // Opponent Close-Up Headshot & Jersey Pill
+            // Opponent Close-Up Headshot & Jersey Pill (100% unified with oApp.archetypeKey!)
             Sprite oPort = null;
             string oJersey = !string.IsNullOrEmpty(oApp.jerseyNumberText) ? oApp.jerseyNumberText : "01";
+            if (!string.IsNullOrEmpty(oApp.archetypeKey))
+            {
+                oPort = Resources.Load<Sprite>("V3/Portraits/headshot_" + oApp.archetypeKey);
+            }
             if (!isTutorial && SpikeMetaSession.Mode == MetaMatchMode.PvP && SpikeMetaSession.PvpRival != null)
             {
-                oPort = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, SpikeMetaSession.PvpRival, 0).portraitSprite;
+                if (oPort == null)
+                {
+                    int rIdx = Presentation.Character.AthleteAppearanceDatabase.ResolvePvpRivalPoolIndex(baseData, SpikeMetaSession.PvpRival);
+                    oPort = SpikeMetaVisualFactory.ResolvePvpRivalVisualProfile(baseData, SpikeMetaSession.PvpRival, rIdx).portraitSprite;
+                }
                 oJersey = SpikeMetaSession.PvpRival.jerseyNumber.ToString("00");
             }
             else if (baseData != null && !string.IsNullOrEmpty(SpikeMetaSession.StageId))
@@ -1312,7 +1329,7 @@ namespace Spike.UI.Meta
                 StageBaseData stg = baseData.GetStage(SpikeMetaSession.StageId);
                 if (stg != null)
                 {
-                    oPort = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(baseData, stg).portraitSprite;
+                    if (oPort == null) oPort = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(baseData, stg).portraitSprite;
                     oJersey = stg.opponentJerseyNumber.ToString("00");
                 }
             }

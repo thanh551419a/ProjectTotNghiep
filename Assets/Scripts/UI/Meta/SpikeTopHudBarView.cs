@@ -309,6 +309,13 @@ namespace Spike.UI.Meta
             if (sceneTitleText != null && !string.IsNullOrEmpty(configuredTitle))
             {
                 sceneTitleText.text = SpikeLocalization.LocalizeSceneTitle(configuredTitle);
+                sceneTitleText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                sceneTitleText.resizeTextForBestFit = false;
+                if (titlePlaqueRoot != null && titlePlaqueRoot.transform is RectTransform titleBoxRt)
+                {
+                    float prefTitleW = Mathf.Ceil(sceneTitleText.preferredWidth) + 34f;
+                    titleBoxRt.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(168f, prefTitleW), 168f, 340f), titleBoxRt.sizeDelta.y);
+                }
             }
             if (backButtonLabelText != null)
             {
@@ -319,15 +326,20 @@ namespace Spike.UI.Meta
                 string localizedBack = string.IsNullOrWhiteSpace(rawDest)
                     ? SpikeLocalization.HomeLabel
                     : SpikeLocalization.LocalizeSceneTitle(rawDest);
-                backButtonLabelText.text = $"     {localizedBack}";
+                backButtonLabelText.text = localizedBack;
                 backButtonLabelText.alignment = TextAnchor.MiddleLeft;
-                backButtonLabelText.resizeTextForBestFit = true;
-                backButtonLabelText.resizeTextMinSize = 14;
-                backButtonLabelText.resizeTextMaxSize = 20;
+                backButtonLabelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                backButtonLabelText.resizeTextForBestFit = false;
                 RectTransform blRt = backButtonLabelText.rectTransform;
-                if (blRt != null && blRt.offsetMin.x < 26f)
+                if (blRt != null)
                 {
-                    blRt.offsetMin = new Vector2(28f, blRt.offsetMin.y);
+                    blRt.offsetMin = new Vector2(46f, blRt.offsetMin.y);
+                    blRt.offsetMax = new Vector2(-14f, blRt.offsetMax.y);
+                }
+                if (backButton != null && backButton.transform is RectTransform backBoxRt)
+                {
+                    float prefBackW = Mathf.Ceil(backButtonLabelText.preferredWidth) + 64f;
+                    backBoxRt.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(144f, prefBackW), 144f, 252f), backBoxRt.sizeDelta.y);
                 }
                 if (titlePlaqueRoot != null && backButton != null && titlePlaqueRoot.transform is RectTransform tpRt && backButton.transform is RectTransform bbRt)
                 {
@@ -338,11 +350,11 @@ namespace Spike.UI.Meta
                         float bbRightInTpParent = tpParent.InverseTransformPoint(bbRightWorld).x;
                         Vector3 tpLeftWorld = tpRt.TransformPoint(new Vector3(tpRt.rect.xMin, 0f, 0f));
                         float tpLeftInTpParent = tpParent.InverseTransformPoint(tpLeftWorld).x;
-                        float requiredGap = 24f;
-                        float deficit = (bbRightInTpParent + requiredGap) - tpLeftInTpParent;
-                        if (deficit > 0.5f)
+                        const float desiredGap = 14f;
+                        float deltaX = (bbRightInTpParent + desiredGap) - tpLeftInTpParent;
+                        if (Mathf.Abs(deltaX) > 0.5f)
                         {
-                            tpRt.anchoredPosition = new Vector2(tpRt.anchoredPosition.x + deficit, tpRt.anchoredPosition.y);
+                            tpRt.anchoredPosition = new Vector2(tpRt.anchoredPosition.x + deltaX, tpRt.anchoredPosition.y);
                         }
                     }
                 }
@@ -621,7 +633,10 @@ namespace Spike.UI.Meta
                 int req = Mathf.Max(1, service.GetAccountExpRequiredForNextLevel());
                 float ratio = Mathf.Clamp01(p.accountExp / (float)req);
                 accountLvBadgeText.text = p.accountLevel.ToString("00");
-                if (accountLvLabelText != null) accountLvLabelText.text = $"LV.{p.accountLevel:00}";
+                if (accountLvLabelText != null)
+                {
+                    accountLvLabelText.text = SpikeLocalization.Tr($"CẤP {p.accountLevel:00}", $"LV.{p.accountLevel:00}");
+                }
                 if (accountExpDetailText != null) accountExpDetailText.text = $"{p.accountExp}/{req}";
                 if (accountLvRingFill != null) accountLvRingFill.fillAmount = Mathf.Max(0.12f, ratio);
                 if (accountExpBarFill != null) accountExpBarFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.06f, ratio), 1f);

@@ -55,6 +55,16 @@ namespace Presentation.V3
         private static Sprite sHandOpen;
         private static Sprite sHandFist;
         private static Sprite sHandBump;
+        private static Sprite sTorsoPrimary;
+        private static Sprite sTorsoAccent;
+        private static Sprite sThighShortsPrimary;
+        private static Sprite sThighShortsAccent;
+        private static Sprite sShinBase;
+        private static Sprite sKneepadOverlay;
+        private static Sprite sShoeBase;
+        private static Sprite sShoeAccent;
+        private static Sprite sWristbandOverlay;
+        private static readonly Dictionary<string, Sprite> sArchetypeHeads = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
         private static Sprite sVfxSlash;
         private static Sprite sVfxBurst;
         private static Sprite sVfxDust;
@@ -77,6 +87,7 @@ namespace Presentation.V3
         private static void ResetStatics()
         {
             ActiveAnimators.Clear();
+            sArchetypeHeads.Clear();
             sAssetsLoaded = false;
             SceneManager.sceneLoaded -= OnSceneLoaded;
         }
@@ -128,6 +139,20 @@ namespace Presentation.V3
             }
         }
 
+        public static void RefreshAllActiveAppearancesFromSession()
+        {
+            for (int i = ActiveAnimators.Count - 1; i >= 0; i--)
+            {
+                V3AthleteAnimator anim = ActiveAnimators[i];
+                if (anim == null)
+                {
+                    ActiveAnimators.RemoveAt(i);
+                    continue;
+                }
+                anim.RefreshAppearanceFromSession();
+            }
+        }
+
         private static void EnsureAssetsLoaded()
         {
             if (sAssetsLoaded && sPlayer99 != null && sPlayer99.torso != null) return;
@@ -144,6 +169,30 @@ namespace Presentation.V3
             sHandFist = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "shared_hand_fist");
             sHandBump = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "shared_hand_bump");
 
+            sTorsoPrimary = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_torso_primary");
+            sTorsoAccent = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_torso_accent");
+            sThighShortsPrimary = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_thigh_shorts_primary");
+            sThighShortsAccent = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_thigh_shorts_accent");
+            sShinBase = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_shin_base");
+            sKneepadOverlay = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_kneepad_overlay");
+            sShoeBase = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_shoe_base");
+            sShoeAccent = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_shoe_accent");
+            sWristbandOverlay = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_wristband_overlay");
+
+            sArchetypeHeads.Clear();
+            RegisterArchetypeHead("athlete_ss_thanh", sPlayer99.headNeutral);
+            RegisterArchetypeHead("athlete_s_ryuji", sRival01.headNeutral);
+            RegisterArchetypeHead("athlete_ss_ngoc", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_ss_ngoc"));
+            RegisterArchetypeHead("athlete_ss_nam", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_ss_nam"));
+            RegisterArchetypeHead("athlete_s_shinji", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_s_shinji"));
+            RegisterArchetypeHead("athlete_s_akira", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_s_akira"));
+            RegisterArchetypeHead("athlete_a_ws", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_a_ws"));
+            RegisterArchetypeHead("athlete_a_mb", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_a_mb"));
+            RegisterArchetypeHead("athlete_a_se", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_a_se"));
+            RegisterArchetypeHead("athlete_b_ws", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_b_ws"));
+            RegisterArchetypeHead("athlete_c_mb", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_c_mb"));
+            RegisterArchetypeHead("athlete_d_rookie", Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_head_d_rookie"));
+
             sVfxSlash = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "vfx_slash_arc");
             sVfxBurst = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "vfx_impact_burst");
             sVfxDust = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "vfx_court_dust");
@@ -155,6 +204,14 @@ namespace Presentation.V3
             sCaptainBar = Resources.Load<Sprite>(V3RigMetrics.ResourcesPrefix + "v3_captain_bar");
 
             EnsureProceduralFloorSprites();
+        }
+
+        private static void RegisterArchetypeHead(string key, Sprite sp)
+        {
+            if (!string.IsNullOrEmpty(key) && sp != null)
+            {
+                sArchetypeHeads[key] = sp;
+            }
         }
 
         private static RigSpriteSet LoadCharacterSet(string prefix)
@@ -246,12 +303,12 @@ namespace Presentation.V3
         private SpriteRenderer legacyRootSr;
         private Animator legacyAnimator;
         private CharacterAnimationBinder legacyBinder;
-        private AthleteRigVisualController legacyV2Rig;
         private SimulationDataTable boundTable;
 
         private bool isOpponent;
         private uint entityId;
         private RigSpriteSet activeSprites;
+        private AthleteAppearanceProfile activeProfile;
         private float heightScale = 1.0f;
 
         // Skeletal hierarchy transforms
@@ -277,11 +334,11 @@ namespace Presentation.V3
         private Transform fUArmTr, fFArmTr, fHandTr;
 
         // SpriteRenderers
-        private SpriteRenderer pelvisSr, torsoSr, headSr;
-        private SpriteRenderer bThighSr, bShinSr, bShoeSr;
-        private SpriteRenderer fThighSr, fShinSr, fShoeSr;
-        private SpriteRenderer bUArmSr, bFArmSr, bHandSr;
-        private SpriteRenderer fUArmSr, fFArmSr, fHandSr;
+        private SpriteRenderer pelvisSr, torsoSr, torsoAccentSr, headSr;
+        private SpriteRenderer bThighSr, bThighShortsPrimSr, bThighShortsAccSr, bShinSr, bKneepadSr, bShoeSr, bShoeAccSr;
+        private SpriteRenderer fThighSr, fThighShortsPrimSr, fThighShortsAccSr, fShinSr, fKneepadSr, fShoeSr, fShoeAccSr;
+        private SpriteRenderer bUArmSr, bFArmSr, bWristbandSr, bHandSr;
+        private SpriteRenderer fUArmSr, fFArmSr, fWristbandSr, fHandSr;
 
         // Action VFX nodes
         private Transform slashTr, burstTr, dustTr, jumpRingTr;
@@ -374,6 +431,9 @@ namespace Presentation.V3
         // Diagnostic & Runtime Acceptance Test Readbacks
         public bool IsOpponent => isOpponent;
         public uint EntityId => entityId;
+        public AthleteAppearanceProfile ActiveAppearanceProfile => activeProfile;
+        public string ActiveArchetypeKey => activeProfile.archetypeKey;
+        public string ActiveJerseyNumber => jerseyNumberStr;
         public string ActiveActionName { get; private set; } = "IdleReady";
         public bool IsGroundedNow => isGroundedNow;
         public bool IsNetBlockActive => !isGroundedNow && activeJumpIsNetBlock && activeOneShot == OneShotAction.None;
@@ -399,7 +459,6 @@ namespace Presentation.V3
             legacyRootSr = GetComponent<SpriteRenderer>();
             legacyAnimator = GetComponent<Animator>();
             legacyBinder = GetComponent<CharacterAnimationBinder>();
-            legacyV2Rig = GetComponent<AthleteRigVisualController>();
 
             isOpponent = (entityReader != null && entityReader.EntityId == SimulationDataTable.ENTITY_OPPONENT_1) ||
                          (characterView != null && characterView.Id == 3) ||
@@ -408,39 +467,72 @@ namespace Presentation.V3
             facingSign = isOpponent ? -1f : 1f;
             prevFacingSign = facingSign;
 
-            activeSprites = isOpponent ? sRival01 : sPlayer99;
-            AthleteAppearanceProfile profile = AthleteAppearanceDatabase.ResolveForActiveMatch(isOpponent);
-            heightScale = Mathf.Clamp(profile.heightScale, 0.94f, 1.08f);
-            if (isOpponent)
+            SuppressLegacyPresentationSystems();
+            RefreshAppearanceFromSession();
+            BindDataTable();
+        }
+
+        public void RefreshAppearanceFromSession()
+        {
+            EnsureAssetsLoaded();
+            ApplyAppearanceProfile(AthleteAppearanceDatabase.ResolveForActiveMatch(isOpponent));
+        }
+
+        public void ApplyAppearanceProfile(AthleteAppearanceProfile profile)
+        {
+            EnsureAssetsLoaded();
+            activeProfile = profile;
+            heightScale = Mathf.Clamp(profile.heightScale > 0.1f ? profile.heightScale : 1.0f, 0.93f, 1.08f);
+
+            if (profile.isBespokeHero)
             {
-                // Flagship opponent #1_ Emperor Ryuji wears single-digit captain "1_" matching portrait!
-                bool isRyuji = profile.characterId != null &&
-                               (profile.characterId.IndexOf("ryuji", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                profile.characterId.IndexOf("stage_11", StringComparison.OrdinalIgnoreCase) >= 0);
-                if (isRyuji || profile.jerseyNumberText == "01" || profile.jerseyNumberText == "88" || string.IsNullOrEmpty(profile.jerseyNumberText))
+                bool ryuji = string.Equals(profile.archetypeKey, "athlete_s_ryuji", StringComparison.OrdinalIgnoreCase);
+                activeSprites = ryuji ? sRival01 : sPlayer99;
+                if (ryuji)
                 {
                     jerseyNumberStr = "1";
                     hasCaptainUnderline = true;
+                    jerseyNumberColor = new Color32(28, 44, 78, 255);
                 }
                 else
                 {
-                    jerseyNumberStr = profile.jerseyNumberText.TrimStart('0');
-                    if (string.IsNullOrEmpty(jerseyNumberStr)) jerseyNumberStr = "0";
+                    jerseyNumberStr = !string.IsNullOrEmpty(profile.jerseyNumberText) ? profile.jerseyNumberText : "99";
                     hasCaptainUnderline = false;
+                    jerseyNumberColor = Color.white;
                 }
-                jerseyNumberColor = new Color32(28, 44, 78, 255);
-                if (Mathf.Approximately(heightScale, 1.0f)) heightScale = 1.03f;
             }
             else
             {
-                jerseyNumberStr = !string.IsNullOrEmpty(profile.jerseyNumberText) ? profile.jerseyNumberText : "99";
-                hasCaptainUnderline = false;
-                jerseyNumberColor = Color.white;
+                Sprite archHead = null;
+                if (!string.IsNullOrEmpty(profile.archetypeKey))
+                {
+                    sArchetypeHeads.TryGetValue(profile.archetypeKey, out archHead);
+                }
+                if (archHead == null)
+                {
+                    archHead = isOpponent ? sRival01.headNeutral : sPlayer99.headNeutral;
+                }
+
+                activeSprites = new RigSpriteSet
+                {
+                    torso = sTorsoPrimary != null ? sTorsoPrimary : sPlayer99.torso,
+                    headNeutral = archHead,
+                    headFocused = archHead,
+                    headFierce = archHead,
+                    forearm = sPlayer99.forearm != null ? sPlayer99.forearm : sFArm,
+                    shin = sShinBase != null ? sShinBase : sRival01.shin,
+                    shoe = sShoeBase != null ? sShoeBase : sRival01.shoe
+                };
+
+                string rawJ = !string.IsNullOrEmpty(profile.jerseyNumberText) ? profile.jerseyNumberText.Trim() : (isOpponent ? "08" : "10");
+                string trimmed = rawJ.TrimStart('0');
+                jerseyNumberStr = string.IsNullOrEmpty(trimmed) ? "00" : (rawJ.Length == 2 && rawJ[0] == '0' && trimmed.Length == 1 ? trimmed : rawJ);
+                hasCaptainUnderline = profile.hasCaptainUnderline && jerseyNumberStr.Length == 1;
+                jerseyNumberColor = profile.jerseyNumberColor.a > 0.1f ? profile.jerseyNumberColor : Color.white;
             }
 
-            SuppressLegacyPresentationSystems();
             BuildIllustratedHierarchy();
-            BindDataTable();
+            poseInitialized = false;
         }
 
         private void OnEnable()
@@ -498,12 +590,6 @@ namespace Presentation.V3
 
         private void SuppressLegacyPresentationSystems()
         {
-            // Disable v2 geometric rig if present (Safe Replacement: leaves file/assets untouched on disk)
-            if (legacyV2Rig == null) legacyV2Rig = GetComponent<AthleteRigVisualController>();
-            if (legacyV2Rig != null && legacyV2Rig.enabled)
-            {
-                legacyV2Rig.enabled = false;
-            }
             Transform oldV2Root = transform.Find("VolleyAceAnimeSkeletonRig");
             if (oldV2Root != null)
             {
@@ -545,7 +631,8 @@ namespace Presentation.V3
             }
 
             int sortLayerId = legacyRootSr != null ? legacyRootSr.sortingLayerID : 0;
-            int baseSort = isOpponent ? 910 : 960;
+            int baseSort = isOpponent ? 900 : 960;
+            bool customTint = !activeProfile.isBespokeHero;
 
             rigRoot = CreateNode(V3RigMetrics.RigRootObjectName, transform, Vector3.zero);
 
@@ -560,31 +647,77 @@ namespace Presentation.V3
 
             // Pelvis (root of articulated body)
             pelvisTr = CreateNode("Pelvis", facingPivot, new Vector3(0f, V3RigMetrics.StandingHipY, 0f));
-            pelvisSr = AddRenderer(pelvisTr, sPelvis, sortLayerId, baseSort + V3RigMetrics.SortPelvis, Color.white);
+            Color pelvisCol = customTint ? activeProfile.shortsPrimary : Color.white;
+            pelvisSr = AddRenderer(pelvisTr, sPelvis, sortLayerId, baseSort + V3RigMetrics.SortPelvis, pelvisCol);
 
             // Back Leg (hip -> knee -> ankle, shaded 0.83x for crisp 2.5D limb separation)
             bThighTr = CreateNode("BackThigh", pelvisTr, new Vector3(V3RigMetrics.BackHipOffsetX, V3RigMetrics.HipJointOffsetY, 0f));
             bThighSr = AddRenderer(bThighTr, sThigh, sortLayerId, baseSort + V3RigMetrics.SortBackThigh, BackLimbShade);
+            if (customTint && sThighShortsPrimary != null)
+            {
+                Transform bShPrimTr = CreateNode("BackShortsPrimary", bThighTr, Vector3.zero);
+                bThighShortsPrimSr = AddRenderer(bShPrimTr, sThighShortsPrimary, sortLayerId, baseSort + V3RigMetrics.SortBackThigh + 1, MultiplyTint(activeProfile.shortsPrimary, BackLimbShade));
+                if (sThighShortsAccent != null)
+                {
+                    Transform bShAccTr = CreateNode("BackShortsAccent", bThighTr, Vector3.zero);
+                    bThighShortsAccSr = AddRenderer(bShAccTr, sThighShortsAccent, sortLayerId, baseSort + V3RigMetrics.SortBackThigh + 2, MultiplyTint(activeProfile.shortsAccent, BackLimbShade));
+                }
+            }
 
             bShinTr = CreateNode("BackShin", bThighTr, new Vector3(0f, -V3RigMetrics.ThighLen, 0f));
             bShinSr = AddRenderer(bShinTr, activeSprites.shin, sortLayerId, baseSort + V3RigMetrics.SortBackShin, BackLimbShade);
+            if (customTint && sKneepadOverlay != null)
+            {
+                Transform bKpTr = CreateNode("BackKneepad", bShinTr, Vector3.zero);
+                bKneepadSr = AddRenderer(bKpTr, sKneepadOverlay, sortLayerId, baseSort + V3RigMetrics.SortBackShin + 1, MultiplyTint(activeProfile.kneePadColor, BackLimbShade));
+            }
 
             bShoeTr = CreateNode("BackShoe", bShinTr, new Vector3(0f, -V3RigMetrics.ShinLen, 0f));
             bShoeSr = AddRenderer(bShoeTr, activeSprites.shoe, sortLayerId, baseSort + V3RigMetrics.SortBackShoe, BackLimbShade);
+            if (customTint && sShoeAccent != null)
+            {
+                Transform bShAccTr = CreateNode("BackShoeAccent", bShoeTr, Vector3.zero);
+                bShoeAccSr = AddRenderer(bShAccTr, sShoeAccent, sortLayerId, baseSort + V3RigMetrics.SortBackShoe + 1, MultiplyTint(activeProfile.shoeAccent, BackLimbShade));
+            }
 
             // Front Leg (FrontThigh sorts UNDER untucked Torso jersey hem; FrontShin/Shoe sort ABOVE Torso!)
             fThighTr = CreateNode("FrontThigh", pelvisTr, new Vector3(V3RigMetrics.FrontHipOffsetX, V3RigMetrics.HipJointOffsetY, 0f));
             fThighSr = AddRenderer(fThighTr, sThigh, sortLayerId, baseSort + V3RigMetrics.SortFrontThigh, Color.white);
+            if (customTint && sThighShortsPrimary != null)
+            {
+                Transform fShPrimTr = CreateNode("FrontShortsPrimary", fThighTr, Vector3.zero);
+                fThighShortsPrimSr = AddRenderer(fShPrimTr, sThighShortsPrimary, sortLayerId, baseSort + V3RigMetrics.SortFrontThigh + 1, activeProfile.shortsPrimary);
+                if (sThighShortsAccent != null)
+                {
+                    Transform fShAccTr = CreateNode("FrontShortsAccent", fThighTr, Vector3.zero);
+                    fThighShortsAccSr = AddRenderer(fShAccTr, sThighShortsAccent, sortLayerId, baseSort + V3RigMetrics.SortFrontThigh + 2, activeProfile.shortsAccent);
+                }
+            }
 
             fShinTr = CreateNode("FrontShin", fThighTr, new Vector3(0f, -V3RigMetrics.ThighLen, 0f));
             fShinSr = AddRenderer(fShinTr, activeSprites.shin, sortLayerId, baseSort + V3RigMetrics.SortFrontShin, Color.white);
+            if (customTint && sKneepadOverlay != null)
+            {
+                Transform fKpTr = CreateNode("FrontKneepad", fShinTr, Vector3.zero);
+                fKneepadSr = AddRenderer(fKpTr, sKneepadOverlay, sortLayerId, baseSort + V3RigMetrics.SortFrontShin + 1, activeProfile.kneePadColor);
+            }
 
             fShoeTr = CreateNode("FrontShoe", fShinTr, new Vector3(0f, -V3RigMetrics.ShinLen, 0f));
             fShoeSr = AddRenderer(fShoeTr, activeSprites.shoe, sortLayerId, baseSort + V3RigMetrics.SortFrontShoe, Color.white);
+            if (customTint && sShoeAccent != null)
+            {
+                Transform fShAccTr = CreateNode("FrontShoeAccent", fShoeTr, Vector3.zero);
+                fShoeAccSr = AddRenderer(fShAccTr, sShoeAccent, sortLayerId, baseSort + V3RigMetrics.SortFrontShoe + 1, activeProfile.shoeAccent);
+            }
 
-            // Torso (child of Pelvis) + Un-mirrored Dynamic Chest Jersey Numerals (tight athletic kerning + captain bar)!
+            // Torso (child of Pelvis) + Accent Trim Overlay + Un-mirrored Dynamic Chest Jersey Numerals!
             torsoTr = CreateNode("Torso", pelvisTr, new Vector3(0f, V3RigMetrics.TorsoOffsetFromPelvisY, 0f));
-            torsoSr = AddRenderer(torsoTr, activeSprites.torso, sortLayerId, baseSort + V3RigMetrics.SortTorso, Color.white);
+            torsoSr = AddRenderer(torsoTr, activeSprites.torso, sortLayerId, baseSort + V3RigMetrics.SortTorso, customTint ? activeProfile.jerseyPrimary : Color.white);
+            if (customTint && sTorsoAccent != null)
+            {
+                Transform tAccTr = CreateNode("TorsoAccent", torsoTr, Vector3.zero);
+                torsoAccentSr = AddRenderer(tAccTr, sTorsoAccent, sortLayerId, baseSort + V3RigMetrics.SortTorso + 1, activeProfile.jerseyAccent);
+            }
 
             jerseyNumPivotTr = CreateNode("JerseyNumber", torsoTr, new Vector3(0.185f, 0.72f, 0f));
             string numStr = string.IsNullOrEmpty(jerseyNumberStr) ? "99" : jerseyNumberStr.Trim();
@@ -609,13 +742,18 @@ namespace Presentation.V3
                 digitOnesSr = AddRenderer(dOnesTr, sJerseyDigits[d1], sortLayerId, baseSort + V3RigMetrics.SortJerseyNum, jerseyNumberColor);
             }
 
-            // Back Arm (anatomical far-clavicle height; bespoke forearm sprite!)
+            // Back Arm + optional Wristband overlay
             Sprite activeFarm = activeSprites.forearm != null ? activeSprites.forearm : sFArm;
             bUArmTr = CreateNode("BackUpperArm", torsoTr, new Vector3(V3RigMetrics.BackShoulderOffsetX, V3RigMetrics.BackShoulderY, 0f));
             bUArmSr = AddRenderer(bUArmTr, sUArm, sortLayerId, baseSort + V3RigMetrics.SortBackUArm, BackLimbShade);
 
             bFArmTr = CreateNode("BackForearm", bUArmTr, new Vector3(0f, -V3RigMetrics.UArmLen, 0f));
             bFArmSr = AddRenderer(bFArmTr, activeFarm, sortLayerId, baseSort + V3RigMetrics.SortBackFArm, BackLimbShade);
+            if (customTint && activeProfile.hasWristband && sWristbandOverlay != null)
+            {
+                Transform bWbTr = CreateNode("BackWristband", bFArmTr, Vector3.zero);
+                bWristbandSr = AddRenderer(bWbTr, sWristbandOverlay, sortLayerId, baseSort + V3RigMetrics.SortBackFArm + 1, MultiplyTint(activeProfile.jerseyAccent, BackLimbShade));
+            }
 
             bHandTr = CreateNode("BackHand", bFArmTr, new Vector3(0f, -V3RigMetrics.FArmLen, 0f));
             bHandSr = AddRenderer(bHandTr, sHandOpen, sortLayerId, baseSort + V3RigMetrics.SortBackHand, BackLimbShade);
@@ -624,12 +762,17 @@ namespace Presentation.V3
             headTr = CreateNode("Head", torsoTr, new Vector3(V3RigMetrics.TorsoNeckOffsetX, V3RigMetrics.TorsoNeckOffsetY, 0f));
             headSr = AddRenderer(headTr, activeSprites.headNeutral, sortLayerId, baseSort + V3RigMetrics.SortHead, Color.white);
 
-            // Front Arm (concentric side-profile deltoid socket; bespoke forearm sprite!)
+            // Front Arm + optional Wristband overlay
             fUArmTr = CreateNode("FrontUpperArm", torsoTr, new Vector3(V3RigMetrics.FrontShoulderOffsetX, V3RigMetrics.TorsoShoulderY, 0f));
             fUArmSr = AddRenderer(fUArmTr, sUArm, sortLayerId, baseSort + V3RigMetrics.SortFrontUArm, Color.white);
 
             fFArmTr = CreateNode("FrontForearm", fUArmTr, new Vector3(0f, -V3RigMetrics.UArmLen, 0f));
             fFArmSr = AddRenderer(fFArmTr, activeFarm, sortLayerId, baseSort + V3RigMetrics.SortFrontFArm, Color.white);
+            if (customTint && activeProfile.hasWristband && sWristbandOverlay != null)
+            {
+                Transform fWbTr = CreateNode("FrontWristband", fFArmTr, Vector3.zero);
+                fWristbandSr = AddRenderer(fWbTr, sWristbandOverlay, sortLayerId, baseSort + V3RigMetrics.SortFrontFArm + 1, activeProfile.jerseyAccent);
+            }
 
             fHandTr = CreateNode("FrontHand", fFArmTr, new Vector3(0f, -V3RigMetrics.FArmLen, 0f));
             fHandSr = AddRenderer(fHandTr, sHandOpen, sortLayerId, baseSort + V3RigMetrics.SortFrontHand, Color.white);
@@ -662,6 +805,11 @@ namespace Presentation.V3
             tr.localRotation = Quaternion.identity;
             tr.localScale = Vector3.one;
             return tr;
+        }
+
+        private static Color MultiplyTint(Color a, Color b)
+        {
+            return new Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a);
         }
 
         private static SpriteRenderer AddRenderer(Transform tr, Sprite sp, int sortLayerId, int sortOrder, Color col)
@@ -1352,8 +1500,9 @@ namespace Presentation.V3
             {
                 showSlash = true;
                 float u = (t01 - 0.36f) / 0.40f;
-                Color col = tier == 3 ? Color.Lerp(SlashCrimson, SlashGold, 0.32f)
-                          : (tier == 1 ? SlashCyan : SlashGold);
+                Color sigCol = activeProfile.signatureVfxColor.a > 0.1f ? activeProfile.signatureVfxColor : SlashGold;
+                Color col = tier == 3 ? Color.Lerp(sigCol, SlashGold, 0.28f)
+                          : (tier == 1 ? SlashCyan : Color.Lerp(SlashGold, sigCol, 0.55f));
                 col.a = Mathf.Sin(u * Mathf.PI) * (tier == 3 ? 0.95f : 0.84f);
                 slashSr.enabled = true;
                 slashSr.color = col;

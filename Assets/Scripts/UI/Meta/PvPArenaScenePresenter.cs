@@ -545,7 +545,9 @@ namespace Spike.UI.Meta
                 if (p1MetaText != null)
                 {
                     string p1Role = SpikeLocalization.LocalizeClassFullLabel(p1Profile.classCode, p1Profile.classFullLabel);
-                    p1MetaText.text = $"{p1Role}  ·  LV.{p1Owned.level:00}  ·  <color=#E5A93C>OVR {p1Owned.Overall}</color>";
+                    string lvWord = SpikeLocalization.Tr($"CẤP {p1Owned.level:00}", $"LV.{p1Owned.level:00}");
+                    string ovrWord = SpikeLocalization.Tr("TỔNG", "OVR");
+                    p1MetaText.text = $"{p1Role}  ·  {lvWord}  ·  <color=#E5A93C>{ovrWord} {p1Owned.Overall}</color>";
                     p1MetaText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     p1MetaText.verticalOverflow = VerticalWrapMode.Truncate;
                     p1MetaText.resizeTextForBestFit = true;
@@ -564,10 +566,10 @@ namespace Spike.UI.Meta
             int pSpd = p1Owned != null ? p1Owned.speed : 115;
             int pJmp = p1Owned != null ? p1Owned.jump : 120;
 
-            h2hAtk.BindHiddenRival("ATK", pAtk);
-            h2hDef.BindHiddenRival("DEF", pDef);
-            h2hSpd.BindHiddenRival("SPD", pSpd);
-            h2hJmp.BindHiddenRival("JMP", pJmp);
+            h2hAtk.BindHiddenRival(SpikeLocalization.Tr("CÔNG", "ATK"), pAtk);
+            h2hDef.BindHiddenRival(SpikeLocalization.Tr("THỦ", "DEF"), pDef);
+            h2hSpd.BindHiddenRival(SpikeLocalization.Tr("TỐC", "SPD"), pSpd);
+            h2hJmp.BindHiddenRival(SpikeLocalization.Tr("NHẢY", "JMP"), pJmp);
 
             bool controlsLocked = IsMatchmakingLocked;
 
@@ -633,7 +635,7 @@ namespace Spike.UI.Meta
                     $"{potWord} <color=#E5A93C>{(selectedStake * 2):N0}</color>",
                     string.Empty,
                     iconSizePx: 22f,
-                    gapPx: 5f,
+                    gapPx: 12f,
                     showDiamond: true);
             }
             if (balanceStatusText != null)
@@ -701,12 +703,22 @@ namespace Spike.UI.Meta
 
         private void ApplyHiddenUnknownRivalPresentation(SpikeMetaDataService svc)
         {
-            // Mystery silhouette stage rig: zero candidate pose, zero rarity color, zero jersey number
+            // Dramatic backlit studio-anime Mystery Challenger sprite: zero candidate identity/number leak, high-craft rim-lit silhouette
             if (rightRivalRig.characterImage != null)
             {
-                rightRivalRig.characterImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite("idle");
-                rightRivalRig.characterImage.color = new Color(0.06f, 0.07f, 0.10f, 0.95f);
-                rightRivalRig.characterImage.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+                Sprite mysterySp = Resources.Load<Sprite>("V3/Portraits/v3_pvp_mystery_challenger");
+                if (mysterySp != null)
+                {
+                    rightRivalRig.characterImage.sprite = mysterySp;
+                    rightRivalRig.characterImage.color = Color.white;
+                    rightRivalRig.characterImage.rectTransform.localScale = Vector3.one;
+                }
+                else
+                {
+                    rightRivalRig.characterImage.sprite = SpikeMetaVisualFactory.GetCharacterPoseSprite("idle");
+                    rightRivalRig.characterImage.color = new Color(0.06f, 0.07f, 0.10f, 0.95f);
+                    rightRivalRig.characterImage.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+                }
             }
             if (rightRivalRig.radialHalo != null)
             {
@@ -745,7 +757,7 @@ namespace Spike.UI.Meta
 
             if (p2MetaText != null)
             {
-                p2MetaText.text = SpikeLocalization.Tr("ẨN TRƯỚC KHI GHÉP TRẬN  ·  OVR ???", "HIDDEN UNTIL MATCHMAKING  ·  OVR ???");
+                p2MetaText.text = SpikeLocalization.Tr("ẨN TRƯỚC KHI GHÉP TRẬN  ·  TỔNG ???", "HIDDEN UNTIL MATCHMAKING  ·  OVR ???");
                 p2MetaText.color = SpikeMetaVisualFactory.TextMuted;
                 p2MetaText.horizontalOverflow = HorizontalWrapMode.Wrap;
                 p2MetaText.verticalOverflow = VerticalWrapMode.Truncate;
