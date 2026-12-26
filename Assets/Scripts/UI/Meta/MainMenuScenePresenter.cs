@@ -220,7 +220,10 @@ namespace Spike.UI.Meta
                 }
                 if (featuredPosterSubText != null)
                 {
-                    featuredPosterSubText.text = $"{featProfile.classCode} · {featProfile.jerseyTag} · {SpikeLocalization.ScoutLinkLabel}";
+                    string featRole = SpikeLocalization.IsEnglish
+                        ? featProfile.classCode
+                        : SpikeLocalization.LocalizeClassFullLabel(featProfile.classCode, featProfile.classCode);
+                    featuredPosterSubText.text = $"{featRole} · {featProfile.jerseyTag} · {SpikeLocalization.ScoutLinkLabel}";
                     featuredPosterSubText.alignment = TextAnchor.MiddleLeft;
                     featuredPosterSubText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     featuredPosterSubText.verticalOverflow = VerticalWrapMode.Truncate;
@@ -283,22 +286,31 @@ namespace Spike.UI.Meta
                 }
                 if (equippedMetaSubText != null)
                 {
-                    string localizedClass = SpikeLocalization.LocalizeClassFullLabel(eqProfile.classCode, eqProfile.classFullLabel);
-                    equippedMetaSubText.text = $"{localizedClass}  ·  {eqProfile.jerseyTag}  ·  LV.{eqOwned.level:00}  ·  <color=#E5A93C>OVR {eqOwned.Overall}</color>";
+                    string conciseEnRole = string.Equals(eqProfile.classCode, "MB", StringComparison.OrdinalIgnoreCase)
+                        ? "MIDDLE BLOCKER"
+                        : (string.Equals(eqProfile.classCode, "Se", StringComparison.OrdinalIgnoreCase) ? "SETTER" : "WING SPIKER");
+                    string localizedClass = SpikeLocalization.IsEnglish
+                        ? conciseEnRole
+                        : SpikeLocalization.LocalizeClassFullLabel(eqProfile.classCode, conciseEnRole);
+                    string lvStr = SpikeLocalization.Tr($"CẤP {eqOwned.level:00}", $"LV.{eqOwned.level:00}");
+                    string ovrStr = SpikeLocalization.Tr($"TỔNG {eqOwned.Overall}", $"OVR {eqOwned.Overall}");
+                    equippedMetaSubText.text = $"{localizedClass} · {eqProfile.jerseyTag} · {lvStr} · <color=#E5A93C>{ovrStr}</color>";
                     equippedMetaSubText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     equippedMetaSubText.verticalOverflow = VerticalWrapMode.Truncate;
                     equippedMetaSubText.resizeTextForBestFit = true;
-                    equippedMetaSubText.resizeTextMinSize = 14;
-                    equippedMetaSubText.resizeTextMaxSize = 23;
+                    equippedMetaSubText.resizeTextMinSize = 12;
+                    equippedMetaSubText.resizeTextMaxSize = 20;
                     RectTransform subRt = equippedMetaSubText.rectTransform;
-                    if (subRt.offsetMax.x > -64f)
+                    if (subRt.offsetMax.x > -52f)
                     {
-                        subRt.offsetMax = new Vector2(-64f, subRt.offsetMax.y);
+                        subRt.offsetMax = new Vector2(-52f, subRt.offsetMax.y);
                     }
                 }
                 if (equippedStatsText != null)
                 {
-                    equippedStatsText.text = $"ATK {eqOwned.attack}  DEF {eqOwned.defense}  SPD {eqOwned.speed}  JMP {eqOwned.jump}";
+                    equippedStatsText.text = SpikeLocalization.IsEnglish
+                        ? $"ATK {eqOwned.attack}  DEF {eqOwned.defense}  SPD {eqOwned.speed}  JMP {eqOwned.jump}"
+                        : $"CÔNG {eqOwned.attack}  THỦ {eqOwned.defense}  TỐC {eqOwned.speed}  NHẢY {eqOwned.jump}";
                 }
             }
 

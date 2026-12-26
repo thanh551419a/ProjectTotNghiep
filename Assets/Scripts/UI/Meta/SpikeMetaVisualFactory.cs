@@ -2099,10 +2099,17 @@ namespace Spike.UI.Meta
 
             int roleOrdinal = ResolveCatalogRoleOrdinal(baseData, ch);
             int idHash = StablePositiveHash(ch.id) + Mathf.Max(0, ch.jerseyNumber);
-            string athleteId = ResolveOverhaulAthleteId(ch.id, classCode, ch.rarity, idHash + (slotSalt >= 0 ? slotSalt : 0));
+            Presentation.Character.AthleteAppearanceProfile app =
+                Presentation.Character.AthleteAppearanceDatabase.BuildFromCharacterData(ch);
+            string athleteId = !string.IsNullOrEmpty(app.archetypeKey)
+                ? app.archetypeKey
+                : ResolveOverhaulAthleteId(ch.id, classCode, ch.rarity, idHash);
 
-            Sprite fullSp = LoadOverhaulFullBody(athleteId);
-            Sprite portSp = LoadOverhaulPortrait(athleteId);
+            Sprite fullSp = (!string.IsNullOrEmpty(ch.id) ? Resources.Load<Sprite>("V3/RosterArt/FullBody/" + ch.id) : null)
+                            ?? LoadOverhaulFullBody(athleteId);
+            Sprite portSp = (!string.IsNullOrEmpty(ch.id) ? Resources.Load<Sprite>("V3/RosterArt/Portraits/" + ch.id) : null)
+                            ?? LoadOverhaulPortrait(athleteId);
+            _ = slotSalt;
             Color roleBaseAccent = string.Equals(classCode, "MB", StringComparison.OrdinalIgnoreCase)
                 ? MbRoleAccents[(roleOrdinal + idHash) % MbRoleAccents.Length]
                 : (string.Equals(classCode, "Se", StringComparison.OrdinalIgnoreCase)
@@ -2139,7 +2146,7 @@ namespace Spike.UI.Meta
                 spriteAtmosphereTint = Color.white,
                 classCode = classCode,
                 classFullLabel = fullRole,
-                jerseyTag = $"#{ch.jerseyNumber:00}",
+                jerseyTag = $"#{app.jerseyNumberText}",
                 mirrorX = false,
                 poseScale = scale,
                 hasBakedFloorShadow = false
@@ -2151,34 +2158,35 @@ namespace Spike.UI.Meta
             Spike.Meta.StageBaseData stg)
         {
             int stgNum = stg != null ? Mathf.Max(1, stg.stageNumber) : 1;
-            string[] bossRoster = {
-                "athlete_d_rookie", "athlete_a_se", "athlete_c_mb", "athlete_a_mb",
-                "athlete_b_ws", "athlete_a_ws", "athlete_s_shinji", "athlete_s_akira",
-                "athlete_ss_ngoc", "athlete_ss_nam", "athlete_s_ryuji"
-            };
-            string athleteId = bossRoster[(stgNum - 1) % bossRoster.Length];
+            Presentation.Character.AthleteAppearanceProfile app =
+                Presentation.Character.AthleteAppearanceDatabase.BuildFromStageBoss(stg);
+            string athleteId = !string.IsNullOrEmpty(app.archetypeKey) ? app.archetypeKey : "athlete_s_ryuji";
             string classCode = stg != null && !string.IsNullOrWhiteSpace(stg.DisplayOpponentClassCode)
                 ? stg.DisplayOpponentClassCode
                 : "WS";
             Color rarCol = ResolveRarityColor(baseData, stg?.opponentRarity);
             Color stageHue = StageBossAuraPalette[(stgNum - 1) % StageBossAuraPalette.Length];
             Color blended = Color.Lerp(stageHue, rarCol, 0.35f);
+            Sprite fullSp = (stg != null && !string.IsNullOrEmpty(stg.id) ? Resources.Load<Sprite>("V3/RosterArt/FullBody/" + stg.id) : null)
+                            ?? LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent");
+            Sprite portSp = (stg != null && !string.IsNullOrEmpty(stg.id) ? Resources.Load<Sprite>("V3/RosterArt/Portraits/" + stg.id) : null)
+                            ?? LoadOverhaulPortrait(athleteId) ?? GetCharacterHeadPortraitSprite("opponent");
 
             return new CharacterVisualProfile
             {
                 id = stg?.id ?? $"stage_{stgNum:00}",
                 poseKey = athleteId,
                 portraitKey = athleteId,
-                fullPoseSprite = LoadOverhaulFullBody(athleteId) ?? GetCharacterPoseSprite("opponent"),
-                portraitSprite = LoadOverhaulPortrait(athleteId) ?? GetCharacterHeadPortraitSprite("opponent"),
+                fullPoseSprite = fullSp,
+                portraitSprite = portSp,
                 rarityColor = rarCol,
                 spotlightAuraColor = new Color(blended.r, blended.g, blended.b, 0.32f),
                 skylightTint = new Color(blended.r, blended.g, blended.b, 0.18f),
                 spriteAtmosphereTint = Color.white,
                 classCode = classCode,
                 classFullLabel = FormatRoleCallout(classCode),
-                jerseyTag = stg != null ? $"#{stg.opponentJerseyNumber:00}" : $"#{stgNum:00}",
-                mirrorX = true,
+                jerseyTag = $"#{app.jerseyNumberText}",
+                mirrorX = false,
                 poseScale = 1f,
                 hasBakedFloorShadow = false
             };
@@ -2190,7 +2198,7 @@ namespace Spike.UI.Meta
             int rivalIndex)
         {
             string[] rivalPool = {
-                "athlete_ss_ngoc", "athlete_s_shinji", "athlete_s_akira",
+                "athlete_d_rookie", "athlete_s_shinji", "athlete_s_akira",
                 "athlete_a_mb", "athlete_a_ws", "athlete_a_se", "athlete_b_ws", "athlete_c_mb"
             };
             int idx = ((rivalIndex % rivalPool.Length) + rivalPool.Length) % rivalPool.Length;
@@ -2201,6 +2209,8 @@ namespace Spike.UI.Meta
             Color rarCol = ResolveRarityColor(baseData, rival?.rarity);
             Color rivalHue = PvpRivalAuraPalette[idx % PvpRivalAuraPalette.Length];
             Color blended = Color.Lerp(rivalHue, rarCol, 0.32f);
+            string jNum = Presentation.Character.AthleteAppearanceDatabase.FormatJerseyDisplayNumber(
+                rival != null ? rival.jerseyNumber : (idx + 1));
 
             return new CharacterVisualProfile
             {
@@ -2215,8 +2225,8 @@ namespace Spike.UI.Meta
                 spriteAtmosphereTint = Color.white,
                 classCode = classCode,
                 classFullLabel = FormatRoleCallout(classCode),
-                jerseyTag = rival != null ? $"#{rival.jerseyNumber:00}" : $"#{idx + 1:00}",
-                mirrorX = true,
+                jerseyTag = $"#{jNum}",
+                mirrorX = false,
                 poseScale = 1f,
                 hasBakedFloorShadow = false
             };

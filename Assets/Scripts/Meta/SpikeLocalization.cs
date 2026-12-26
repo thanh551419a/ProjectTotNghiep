@@ -226,12 +226,30 @@ namespace Spike.Meta
             }
 
             string clean = rawName.Trim();
+            string upper = clean.ToUpperInvariant();
+
+            // Always restore proper UTF-8 Vietnamese diacritics for Vietnamese national roster & PvP rival names in both VI and EN
+            switch (upper)
+            {
+                case "PHAN CONG DUC": return "PHAN CÔNG ĐỨC";
+                case "TRINH DUY PHUC": return "TRỊNH DUY PHÚC";
+                case "HUYNH TRUNG TRUC": return "HUỲNH TRUNG TRỰC";
+                case "TRUONG THE KHAI": return "TRƯƠNG THẾ KHẢI";
+                case "TRAN MINH DUC": return "TRẦN MINH ĐỨC";
+                case "GIANG VAN DUC": return "GIANG VĂN ĐỨC";
+                case "PHAM QUOC DU": return "PHẠM QUỐC DƯ";
+                case "TU THANH THUAN": return "TỪ THANH THUẬN";
+                case "DINH VAN DUY": return "ĐINH VĂN DUY";
+                case "TRAN DUY TUYEN": return "TRẦN DUY TUYẾN";
+                case "NGUYEN VAN QUOC DUY": return "NGUYỄN VĂN QUỐC DUY";
+                case "NGUYEN NGOC THUAN": return "NGUYỄN NGỌC THUẬN";
+            }
+
             if (IsEnglish)
             {
                 return clean;
             }
 
-            string upper = clean.ToUpperInvariant();
             switch (upper)
             {
                 case "EMPEROR RYUJI":
@@ -250,6 +268,12 @@ namespace Spike.Meta
                     return "CHUYỀN HAI ĐƯỜNG PHỐ";
                 case "ROOKIE BLOCKER":
                     return "TÂN BINH CHẮN BÓNG";
+                case "COACH TANAKA":
+                    return "HLV TANAKA";
+                case "SETTER BOT":
+                    return "MÁY CHUYỀN HAI";
+                case "BLOCKER BOT":
+                    return "MÁY CHẮN BÓNG";
                 case "TUTORIAL BOT":
                 case "COACH BOT":
                 case "TUTORIAL":

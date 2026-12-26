@@ -179,7 +179,7 @@ namespace Simulation
         private const float Stage1BallStrongSimY = 412f;
         private const float Stage1GhostBehindBallOffsetSimPx = 50f;
         private const float Stage1WideCamWorldX = -0.15f;
-        private const float Stage1WideCamWorldY = 3.96f;
+        private const float Stage1WideCamWorldY = 0.85f;
         private const float Stage1WideCamOrtho = 6.90f;
 
         // Stage 2 (Màn 3: Stationary Net Jump-Spike & 5 Backcourt Sweet-Spot Sets with Locked Camera)
@@ -189,9 +189,9 @@ namespace Simulation
         private const float Stage2TutorialJumpStat = 155f;
         private const float Stage2JumpStatDenominator = 200f;
         private const float Stage2BaseMaxLiftPx = 240f;
-        private const float Stage2NetCamWorldX = -2.10f;
-        private const float Stage2NetCamWorldY = 3.35f;
-        private const float Stage2NetCamOrtho = 6.10f;
+        private const float Stage2NetCamWorldX = -1.75f;
+        private const float Stage2NetCamWorldY = 0.78f;
+        private const float Stage2NetCamOrtho = 6.60f;
         private const float Stage2PhaseAPlayerStartSimX = 1120f;
         private const float Stage2PhaseABallSimX = 1275f;
         private const float Stage2PhaseATakeoffRingSimX = 1220f;
@@ -262,77 +262,77 @@ namespace Simulation
         // Default prompt & feedback strings (baked into Scene Text objects by SpikeDedicatedCourtScenesBuilder)
         public const string TitleStage0Phase0 = "MÀN 1/3 • PHA 1/3 — ĐỠ BÓNG CƠ BẢN (100% THỂ LỰC)";
         public const string TitleStage0Phase1 = "MÀN 1/3 • PHA 2/3 — CẢNH BÁO THỂ LỰC THẤP & VỠ BÓNG";
-        public const string TitleStage0Phase2 = "MÀN 1/3 • PHA 3/3 — CỨU BÓNG XA BẰNG SLIDE (0% VỠ BÓNG)";
+        public const string TitleStage0Phase2 = "MÀN 1/3 • PHA 3/3 — CỨU BÓNG XA BẰNG TRƯỢT (0% VỠ BÓNG)";
 
         public const string InstrStage0Phase0 =
-            "MÀN 1/3 — ĐỠ BÓNG CƠ BẢN: Di chuyển đón bóng và GIỮ nút BUMP (hoặc phím S / J / K) để vào tư thế thủ đỡ bóng bay từ sân đối phương sang.";
+            "MÀN 1/3 — ĐỠ BÓNG CƠ BẢN: Di chuyển đón bóng và GIỮ nút ĐỠ BÓNG để vào tư thế thủ đỡ bóng bay từ sân đối phương sang.";
         public const string InstrStage0Phase1 =
-            "CẢNH BÁO THỂ LỰC THẤP (<65%): Khi thể lực giảm, TỐC ĐỘ CHẠY giảm (tới -35%), ĐỘ NHẢY giảm (tới -25%), và thể lực càng thấp XÁC SUẤT VỠ BÓNG văng ra ngoài khi giữ BUMP càng cao! Hãy thử di chuyển & giữ BUMP đỡ 2 cú đập mạnh khi đang kiệt sức.";
+            "CẢNH BÁO THỂ LỰC THẤP (<65%): Khi thể lực giảm, tốc độ chạy và độ nhảy giảm, thể lực càng thấp xác suất vỡ bóng văng ra ngoài khi giữ ĐỠ BÓNG càng cao! Hãy thử giữ ĐỠ BÓNG đỡ 2 cú đập khi đang kiệt sức.";
         public const string InstrStage0Phase2 =
-            "CỨU BÓNG BẰNG SLIDE (Phím E): Khi thể lực cạn hoặc bóng rơi xa, hãy hướng di chuyển về phía bóng và bấm SLIDE! Slide lướt nhanh, tốn 0 thể lực và 0% bị vỡ bóng.";
+            "CỨU BÓNG BẰNG TRƯỢT: Khi thể lực cạn hoặc bóng rơi xa, hãy hướng di chuyển về phía bóng và bấm TRƯỢT! Trượt lướt nhanh, tốn 0 thể lực và 0% bị vỡ bóng.";
 
-        public const string TitleStage1Phase0 = "MÀN 2/3 • PHA 1/3 — QUỸ ĐẠO BỎ NHỎ (SPIKE LIGHT)";
-        public const string TitleStage1Phase1 = "MÀN 2/3 • PHA 2/3 — QUỸ ĐẠO CHỦ LỰC (SPIKE MEDIUM)";
-        public const string TitleStage1Phase2 = "MÀN 2/3 • PHA 3/3 — QUỸ ĐẠO CẮM GẮT (SPIKE STRONG)";
+        public const string TitleStage1Phase0 = "MÀN 2/3 • PHA 1/3 — QUỸ ĐẠO BỎ NHỎ (ĐẬP NHẸ)";
+        public const string TitleStage1Phase1 = "MÀN 2/3 • PHA 2/3 — QUỸ ĐẠO CHỦ LỰC (ĐẬP VỪA)";
+        public const string TitleStage1Phase2 = "MÀN 2/3 • PHA 3/3 — QUỸ ĐẠO CẮM GẮT (ĐẬP MẠNH)";
 
         public const string InstrStage1Phase0Select =
-            "MÀN 2/3 — QUỸ ĐẠO SPIKE LIGHT (1/3): Giữ nút SPIKE (0.22s) rồi kéo sang LIGHT (hoặc nhấn thẳng phím Z). Sau đó đi bộ lại gần quả bóng đang đứng yên ở dưới thấp và đánh để xem quỹ đạo bỏ nhỏ!";
+            "MÀN 2/3 — ĐẬP NHẸ (1/3): Giữ nút ĐẬP (0.22s) rồi kéo sang NHẸ. Sau đó đi bộ lại gần quả bóng đang đứng yên ở dưới thấp và đánh để xem quỹ đạo bỏ nhỏ!";
         public const string InstrStage1Phase0Ready =
-            "Đã chọn SPIKE L! Hãy đi bộ lại sát quả bóng đang đứng yên phía trước và bấm SPIKE L (hoặc phím Z)!";
+            "Đã chọn NHẸ! Hãy đi bộ lại sát quả bóng đang đứng yên phía trước và bấm NHẸ!";
         public const string InstrStage1Phase1Select =
-            "MÀN 2/3 — QUỸ ĐẠO SPIKE MEDIUM (2/3): Giữ nút SPIKE (0.22s) rồi kéo sang MED (hoặc nhấn phím X). Đi bộ lại gần quả bóng đang đứng yên ở dưới thấp và đánh để xem quỹ đạo chủ lực!";
+            "MÀN 2/3 — ĐẬP VỪA (2/3): Giữ nút ĐẬP (0.22s) rồi kéo sang VỪA. Đi bộ lại gần quả bóng đang đứng yên ở dưới thấp và đánh để xem quỹ đạo chủ lực!";
         public const string InstrStage1Phase1Ready =
-            "Đã chọn SPIKE M! Hãy đi bộ lại sát quả bóng đang đứng yên phía trước và bấm SPIKE M (hoặc phím X)!";
+            "Đã chọn VỪA! Hãy đi bộ lại sát quả bóng đang đứng yên phía trước và bấm VỪA!";
         public const string InstrStage1Phase2Select =
-            "MÀN 2/3 — QUỸ ĐẠO SPIKE STRONG (3/3): Giữ nút SPIKE (0.22s) rồi kéo sang STRONG (hoặc nhấn phím C). Đi bộ lại gần quả bóng đang đứng yên ở dưới thấp và đánh để xem quỹ đạo uy lực cực đại!";
+            "MÀN 2/3 — ĐẬP MẠNH (3/3): Giữ nút ĐẬP (0.22s) rồi kéo sang MẠNH. Đi bộ lại gần quả bóng đang đứng yên ở dưới thấp và đánh để xem quỹ đạo uy lực cực đại!";
         public const string InstrStage1Phase2Ready =
-            "Đã chọn SPIKE S! Hãy đi bộ lại sát quả bóng đang đứng yên phía trước và bấm SPIKE S (hoặc phím C)!";
+            "Đã chọn MẠNH! Hãy đi bộ lại sát quả bóng đang đứng yên phía trước và bấm MẠNH!";
 
         public const string TitleStage2Phase0 = "MÀN 3/3 • PHA 1/2 — NHẢY ĐẬP BÓNG TREO SÁT LƯỚI (CAMERA CỐ ĐỊNH)";
         public const string TitleStage2Phase1 = "MÀN 3/3 • PHA 2/2 — 5 QUẢ BÓNG TỪ PHÍA SAU & VÒNG TRÒN ĐIỂM NGỌT";
 
         public const string InstrStage2Phase0 =
-            "MÀN 3/3 (PHA 1) — NHẢY ĐẬP SÁT LƯỚI (Camera Cố Định): Bóng được treo đứng yên trên cao gần lưới. Hãy đứng trước bóng, bấm JUMP để bật nhảy và khi lên gần đỉnh nhảy (>=80%) bấm SPIKE để đập bóng cắm qua lưới! (3 quả)";
+            "MÀN 3/3 (PHA 1) — NHẢY ĐẬP SÁT LƯỚI (Camera Cố Định): Bóng được treo đứng yên trên cao gần lưới. Hãy đứng trước bóng, bấm NHẢY để bật nhảy và khi lên gần đỉnh nhảy (>=80%) bấm ĐẬP để đập bóng cắm qua lưới! (3 quả)";
         public const string InstrStage2Phase1 =
-            "MÀN 3/3 (PHA 2) — ĐẬP 5 QUẢ BÓNG TỪ PHÍA SAU & VÒNG TRÒN ĐIỂM NGỌT: Quan sát vòng tròn vàng thu nhỏ dần trên cao! Bấm JUMP khi vòng ngoài thu chạm vòng nét đứt để bật nhảy đúng nhịp, rồi bấm SPIKE ngay khi bóng vào tâm vòng tròn!";
+            "MÀN 3/3 (PHA 2) — ĐẬP 5 QUẢ BÓNG TỪ PHÍA SAU & VÒNG TRÒN ĐIỂM NGỌT: Quan sát vòng tròn vàng thu nhỏ dần trên cao! Bấm NHẢY khi vòng ngoài thu chạm vòng nét đứt để bật nhảy đúng nhịp, rồi bấm ĐẬP ngay khi bóng vào tâm vòng tròn!";
 
         public const string TitleCompleted = "🏆 HOÀN THÀNH KHÓA HUẤN LUYỆN 3 MÀN!";
         public const string InstrCompleted =
-            "Chúc mừng! Bạn đã nắm vững Đỡ bóng & Quản lý Thể lực / Slide, 3 Quỹ đạo Spike Light / Medium / Strong, và Nhảy đập Điểm Ngọt trên lưới!";
+            "Chúc mừng! Bạn đã nắm vững Đỡ bóng & Quản lý Thể lực / Trượt, 3 Quỹ đạo Đập Nhẹ / Vừa / Mạnh, và Nhảy đập Điểm Ngọt trên lưới!";
 
         // Pre-allocated fallback feedback strings
         public const string FeedbackStage0CleanBump = "✓ Đỡ bóng chuẩn xác! Khi thể lực đầy, bóng dựng cao rất ổn định.";
-        public const string FeedbackStage0HoldBumpTip = "Bạn cứ giữ chặt nút BUMP liên tục để đón bóng nhé!";
-        public const string FeedbackStage0MissedFloor = "Bóng đã chạm sàn — hệ thống phát lại quả này để bạn giữ BUMP đón bóng nhé!";
+        public const string FeedbackStage0HoldBumpTip = "Bạn cứ giữ chặt nút ĐỠ BÓNG liên tục để đón bóng nhé!";
+        public const string FeedbackStage0MissedFloor = "Bóng đã chạm sàn — hệ thống phát lại quả này để bạn giữ ĐỠ BÓNG đón bóng nhé!";
         public const string FeedbackStage0Shanked = "⚡ BÓNG ĐÃ BỊ VỠ VĂNG RA BIÊN DO THỂ LỰC THẤP!";
         public const string FeedbackStage0LowStamHeld = "Đỡ được nhưng rất nguy hiểm khi thể lực thấp!";
-        public const string FeedbackStage0SlideSuccess = "✓ SLIDE cứu bóng thành công! Lướt nhanh, tốn 0 thể lực và 0% bị vỡ bóng.";
-        public const string FeedbackStage0NeedSlide = "Hãy hướng di chuyển về phía bóng và bấm nút SLIDE (phím E) để bay người cứu bóng nhé!";
+        public const string FeedbackStage0SlideSuccess = "✓ TRƯỢT cứu bóng thành công! Lướt nhanh, tốn 0 thể lực và 0% bị vỡ bóng.";
+        public const string FeedbackStage0NeedSlide = "Hãy hướng di chuyển về phía bóng và bấm nút TRƯỢT để bay người cứu bóng nhé!";
 
         public const string FeedbackStage1LightSuccess =
-            "✓ SPIKE LIGHT: Quỹ đạo vồng cao nhẹ, tốc độ chậm, bóng rơi sát ngay sau lưới — dùng để bỏ nhỏ (feint) lừa hàng chắn hoặc xử lý an toàn khi đứng thấp/xa lưới!";
+            "✓ ĐẬP NHẸ: Quỹ đạo vồng cao nhẹ, tốc độ chậm, bóng rơi sát ngay sau lưới — dùng để bỏ nhỏ lừa hàng chắn hoặc xử lý an toàn khi đứng thấp/xa lưới!";
         public const string FeedbackStage1MediumSuccess =
-            "✓ SPIKE MEDIUM: Quỹ đạo cân bằng hoàn hảo giữa tốc độ và độ vồng, bay sâu ổn định về cuối sân đối phương — đòn tấn công chủ lực an toàn nhất!";
+            "✓ ĐẬP VỪA: Quỹ đạo cân bằng hoàn hảo giữa tốc độ và độ vồng, bay sâu ổn định về cuối sân đối phương — đòn tấn công chủ lực an toàn nhất!";
         public const string FeedbackStage1StrongSuccess =
-            "✓ SPIKE STRONG: Quỹ đạo thẳng căng, tốc độ cực đại cắm gắt xuống sân! Cực kỳ uy lực khi đập trên đỉnh nhảy gần lưới (nếu đứng quá thấp/xa sẽ dễ vướng lưới hoặc bay ra ngoài).";
+            "✓ ĐẬP MẠNH: Quỹ đạo thẳng căng, tốc độ cực đại cắm gắt xuống sân! Cực kỳ uy lực khi đập trên đỉnh nhảy gần lưới (nếu đứng quá thấp/xa sẽ dễ vướng lưới hoặc bay ra ngoài).";
 
         public const string FeedbackStage1RetryLight =
-            "Hãy chuyển đúng chế độ SPIKE LIGHT (giữ-kéo nút SPIKE hoặc phím Z) rồi đánh lại quả bóng đứng yên nhé!";
+            "Hãy chuyển đúng chế độ NHẸ (giữ-kéo nút ĐẬP) rồi đánh lại quả bóng đứng yên nhé!";
         public const string FeedbackStage1RetryMedium =
-            "Hãy chuyển đúng chế độ SPIKE MEDIUM (giữ-kéo nút SPIKE hoặc phím X) rồi đánh lại quả bóng đứng yên nhé!";
+            "Hãy chuyển đúng chế độ VỪA (giữ-kéo nút ĐẬP) rồi đánh lại quả bóng đứng yên nhé!";
         public const string FeedbackStage1RetryStrong =
-            "Hãy chuyển đúng chế độ SPIKE STRONG (giữ-kéo nút SPIKE hoặc phím C) rồi đánh lại quả bóng đứng yên nhé!";
+            "Hãy chuyển đúng chế độ MẠNH (giữ-kéo nút ĐẬP) rồi đánh lại quả bóng đứng yên nhé!";
 
         public const string FeedbackStage2NetSmashSuccess =
             "✓ Nhảy đập trên cao qua lưới thành công! Bóng lập tức treo lại trên lưới với camera giữ yên để bạn luyện nhịp.";
         public const string FeedbackStage2NeedJumpSpike =
-            "Hãy bấm JUMP bật nhảy lên cao (>=80% đỉnh nhảy) rồi bấm SPIKE để đập bóng cắm qua lưới nhé!";
+            "Hãy bấm NHẢY bật nhảy lên cao (>=80% đỉnh nhảy) rồi bấm ĐẬP để đập bóng cắm qua lưới nhé!";
         public const string FeedbackStage2HitNetRetry =
-            "Bóng chưa vượt qua lưới — hãy lùi nhẹ trước bóng một chút, bật JUMP lên cao rồi đập SPIKE qua lưới!";
+            "Bóng chưa vượt qua lưới — hãy lùi nhẹ trước bóng một chút, bật NHẢY lên cao rồi đập qua lưới!";
         public const string FeedbackStage2SweetSpotSuccess =
-            "✓ Đập Điểm Ngọt qua lưới tuyệt đẹp! Nhịp JUMP theo vòng nét đứt & SPIKE ở tâm vòng vàng rất chuẩn.";
+            "✓ Đập Điểm Ngọt qua lưới tuyệt đẹp! Nhịp NHẢY theo vòng nét đứt & ĐẬP ở tâm vòng vàng rất chuẩn.";
         public const string FeedbackStage2SweetSpotRetry =
-            "Quan sát vòng tròn vàng thu nhỏ trên cao: bấm JUMP khi vòng ngoài chạm vòng nét đứt, rồi bấm SPIKE đưa bóng qua lưới nhé!";
+            "Quan sát vòng tròn vàng thu nhỏ trên cao: bấm NHẢY khi vòng ngoài chạm vòng nét đứt, rồi bấm ĐẬP đưa bóng qua lưới nhé!";
 
         // English (EN) runtime fallback strings
         public const string TitleStage0Phase0En = "STAGE 1/3 • PHASE 1/3 — BASIC RECEIVE (100% STAMINA)";
@@ -863,23 +863,31 @@ namespace Simulation
             FinishPrePhaseIntroAndLaunchRep0();
         }
 
+        private static int ResolvePhaseTargetHighlightControlId(int stageIndex, int phaseIndex)
+        {
+            if (stageIndex == 0)
+            {
+                return phaseIndex >= 2 ? SpikeInputAdapter.UiSlide : SpikeInputAdapter.UiBump;
+            }
+            if (stageIndex == 1)
+            {
+                return SpikeInputAdapter.UiDedicatedSpike;
+            }
+            return SpikeInputAdapter.UiJump;
+        }
+
         private void SyncTutorialSkillButtonFocusMask()
         {
-            if (!IsActive || IsTutorialCompleted || activeIntroState != PrePhaseIntroState.None || activeHighlightControlId <= 0)
+            if (!IsActive || IsTutorialCompleted)
             {
-                if (activeIntroState != PrePhaseIntroState.None)
-                {
-                    // Intro overlay dims all action buttons via root group; clear per-button mask until drill begins
-                    ApplyTutorialAllowedMaskToControllers(ActionButtonLayoutController.AllTutorialButtonsAllowedMask);
-                }
-                else if (!IsActive || IsTutorialCompleted)
-                {
-                    ClearTutorialSkillButtonFocusMask();
-                }
+                ClearTutorialSkillButtonFocusMask();
                 return;
             }
 
-            int allowedMask = ComputeAllowedButtonMaskForHighlight(activeHighlightControlId, CurrentStageIndex);
+            int highlightId = activeHighlightControlId > 0
+                ? activeHighlightControlId
+                : ResolvePhaseTargetHighlightControlId(CurrentStageIndex, CurrentPhaseIndex);
+            int allowedMask = ComputeAllowedButtonMaskForHighlight(highlightId, CurrentStageIndex);
             ApplyTutorialAllowedMaskToControllers(allowedMask);
         }
 
@@ -2129,7 +2137,8 @@ namespace Simulation
             activeIntroPhaseIndex = phaseIndex;
             waitingPostSuccessAdvance = false;
             waitingRetryRespawn = false;
-            activeHighlightControlId = NoHighlightControlId;
+            activeHighlightControlId = ResolvePhaseTargetHighlightControlId(CurrentStageIndex, phaseIndex);
+            SyncTutorialSkillButtonFocusMask();
             SetContextualPrompt(TutorialActionPromptKind.None, TutorialWorldKeyTagKind.None, Vector3.zero);
             HideAllPhaseIntroPanels();
 
@@ -3034,6 +3043,9 @@ namespace Simulation
 
         private void SyncTutorialActionButtonsDimming(bool shouldDim)
         {
+            // Do NOT apply partial SpikeActionButtons root dimming (which missed scene-level Action_4 Bump and left
+            // Bump glowing bright green during Stage 2 Spike & Stage 3 Jump+Spike lessons). Instead, keep root alpha
+            // at 1.0 and let SetTutorialAllowedButtonMask highlight ONLY the taught button(s) while blocking raycasts during intro!
             if (!shouldDim && cachedActionButtonsDimGroup == null)
             {
                 wasActionButtonsDimmedByIntro = false;
@@ -3058,7 +3070,7 @@ namespace Simulation
 
             bool touchControlsEnabled = SpikeSettingsService.Instance?.Current == null ||
                                         SpikeSettingsService.Instance.Current.useTouchControls;
-            float targetAlpha = !touchControlsEnabled ? 0f : (shouldDim ? 0.25f : 1f);
+            float targetAlpha = !touchControlsEnabled ? 0f : 1f;
             bool targetInteractive = touchControlsEnabled && !shouldDim;
 
             if (shouldDim == wasActionButtonsDimmedByIntro &&

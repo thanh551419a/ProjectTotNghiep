@@ -678,7 +678,9 @@ namespace Spike.UI.Meta
             bool[] canRemove = { preview.canRemoveAttackStep, preview.canRemoveDefenseStep, preview.canRemoveSpeedStep, preview.canRemoveJumpStep };
             int[] nextStepGolds = { preview.nextAtkStepGold, preview.nextDefStepGold, preview.nextSpdStepGold, preview.nextJmpStepGold };
             int[] nextStepExps = { preview.nextAtkStepExp, preview.nextDefStepExp, preview.nextSpdStepExp, preview.nextJmpStepExp };
-            string[] statLabels = { "ATK", "DEF", "SPD", "JMP" };
+            string[] statLabels = SpikeLocalization.IsEnglish
+                ? new[] { "ATK", "DEF", "SPD", "JMP" }
+                : new[] { "CÔNG", "THỦ", "TỐC", "NHẢY" };
 
             int curStatSum = curStats[0] + curStats[1] + curStats[2] + curStats[3];
             int curOvr = owned != null ? owned.Overall : selectedBase.BaseOverall;
@@ -692,9 +694,11 @@ namespace Spike.UI.Meta
                 bioOvrBadgeText.resizeTextForBestFit = true;
                 bioOvrBadgeText.resizeTextMinSize = 16;
                 bioOvrBadgeText.resizeTextMaxSize = 24;
+                string lvPrefix = SpikeLocalization.Tr("CẤP ", "LV.");
+                string ovrPrefix = SpikeLocalization.Tr("TỔNG", "OVR");
                 bioOvrBadgeText.text = hasDraftChanges
-                    ? $"LV.{lv:00} -> {preview.projectedLevel:00}  |  OVR <color=#FCFAF5>{curOvr}</color> <color=#F2B84B>-> {projOvr}</color>"
-                    : $"LV.{lv:00}  |  <color=#F0B64C>OVR {curOvr}</color>";
+                    ? $"{lvPrefix}{lv:00} -> {preview.projectedLevel:00}  |  {ovrPrefix} <color=#FCFAF5>{curOvr}</color> <color=#F2B84B>-> {projOvr}</color>"
+                    : $"{lvPrefix}{lv:00}  |  <color=#F0B64C>{ovrPrefix} {curOvr}</color>";
             }
 
             int maxBarScale = Mathf.Max(215, Mathf.Max(Mathf.Max(caps[0], caps[1]), Mathf.Max(caps[2], caps[3])));
@@ -727,7 +731,26 @@ namespace Spike.UI.Meta
 
             EnsureUpgradeResourceBarAndButtonLayout();
 
-            if (resetStepsBtn != null) resetStepsBtn.interactable = hasDraftChanges;
+            if (resetStepsBtn != null)
+            {
+                resetStepsBtn.interactable = hasDraftChanges;
+                Text rstLbl = resetStepsBtn.GetComponentInChildren<Text>(true);
+                if (rstLbl != null)
+                {
+                    rstLbl.text = SpikeLocalization.Tr("ĐẶT LẠI", "RESET");
+                    rstLbl.resizeTextForBestFit = true;
+                    rstLbl.resizeTextMinSize = 15;
+                    rstLbl.resizeTextMaxSize = 23;
+                }
+            }
+            if (btBonusCloseBtn != null)
+            {
+                Text btCloseLbl = btBonusCloseBtn.GetComponentInChildren<Text>(true);
+                if (btCloseLbl != null)
+                {
+                    btCloseLbl.text = SpikeLocalization.Tr("XONG", "DONE");
+                }
+            }
             if (upgradeCostPreviewText != null)
             {
                 upgradeCostPreviewText.supportRichText = true;
@@ -813,7 +836,8 @@ namespace Spike.UI.Meta
             }
             if (btTierText != null)
             {
-                btTierText.text = $"BT <color=#FF7824>+{curBt}</color> / {maxBt}";
+                string btWord = SpikeLocalization.Tr("ĐỘT PHÁ", "BT");
+                btTierText.text = $"{btWord} <color=#FF7824>+{curBt}</color> / {maxBt}";
             }
             if (btPips != null)
             {
@@ -837,7 +861,7 @@ namespace Spike.UI.Meta
             if (breakthroughBtnLabel != null)
             {
                 breakthroughBtnLabel.text = curBt >= maxBt
-                    ? "MAX +5"
+                    ? SpikeLocalization.Tr("TỐI ĐA +5", "MAX +5")
                     : (canBt
                         ? SpikeLocalization.Tr($"ĐỘT PHÁ +{curBt + 1}", $"BREAKTHROUGH +{curBt + 1}")
                         : SpikeLocalization.Tr("TÌM ĐÁ ›", "GET STONE ›"));
@@ -946,9 +970,11 @@ namespace Spike.UI.Meta
                     out UpgradePreviewResult summary))
             {
                 SpikeSharedModalsPresenter.Instance?.ShowResourceWarning(
-                    "NEED GOLD / EXP",
-                    $"{summary.blockReason}\nPlay PvE Campaign to earn Gold & EXP!",
-                    "PLAY PVE",
+                    SpikeLocalization.Tr("THIẾU VÀNG / EXP", "NEED GOLD / EXP"),
+                    SpikeLocalization.Tr(
+                        $"{summary.blockReason}\nChơi Chiến dịch PvE để nhận Vàng & EXP!",
+                        $"{summary.blockReason}\nPlay PvE Campaign to earn Gold & EXP!"),
+                    SpikeLocalization.Tr("CHƠI PVE", "PLAY PVE"),
                     () => router?.OpenPvECampaign());
                 return;
             }
@@ -1064,9 +1090,11 @@ namespace Spike.UI.Meta
             if (!svc.TryBreakthroughCharacter(selectedCharacterId, out BreakthroughResult btRes))
             {
                 SpikeSharedModalsPresenter.Instance?.ShowResourceWarning(
-                    "STONE NEEDED",
-                    $"{btRes.errorMessage}\nFuse 3 → 1 stones in Bag or Scout duplicates!",
-                    "OPEN BAG",
+                    SpikeLocalization.Tr("CẦN ĐÁ ĐỘT PHÁ", "STONE NEEDED"),
+                    SpikeLocalization.Tr(
+                        $"{btRes.errorMessage}\nGhép 3 → 1 đá trong Kho Đá hoặc Chiêu mộ cầu thủ trùng!",
+                        $"{btRes.errorMessage}\nFuse 3 → 1 stones in Bag or Scout duplicates!"),
+                    SpikeLocalization.Tr("MỞ KHO ĐÁ", "OPEN BAG"),
                     () => router?.OpenInventoryVault());
                 return;
             }
@@ -1074,12 +1102,12 @@ namespace Spike.UI.Meta
             SpikeMetaAudioController.PlaySfx(MetaUiSfxKind.Breakthrough);
             if (btBonusModalRoot != null)
             {
-                if (btBonusTitleText != null) btBonusTitleText.text = $"BREAKTHROUGH +{btRes.newTier}!";
+                if (btBonusTitleText != null) btBonusTitleText.text = SpikeLocalization.Tr($"ĐỘT PHÁ +{btRes.newTier}!", $"BREAKTHROUGH +{btRes.newTier}!");
                 if (btBonusStatsText != null)
                 {
-                    btBonusStatsText.text =
-                        $"ATK <color=#FF7824>+{btRes.addedAttack}</color>   ·   DEF <color=#FF7824>+{btRes.addedDefense}</color>\n" +
-                        $"SPD <color=#FF7824>+{btRes.addedSpeed}</color>   ·   JMP <color=#FF7824>+{btRes.addedJump}</color>";
+                    btBonusStatsText.text = SpikeLocalization.IsEnglish
+                        ? $"ATK <color=#FF7824>+{btRes.addedAttack}</color>   ·   DEF <color=#FF7824>+{btRes.addedDefense}</color>\nSPD <color=#FF7824>+{btRes.addedSpeed}</color>   ·   JMP <color=#FF7824>+{btRes.addedJump}</color>"
+                        : $"CÔNG <color=#FF7824>+{btRes.addedAttack}</color>   ·   THỦ <color=#FF7824>+{btRes.addedDefense}</color>\nTỐC <color=#FF7824>+{btRes.addedSpeed}</color>   ·   NHẢY <color=#FF7824>+{btRes.addedJump}</color>";
                 }
                 btBonusModalRoot.SetAsLastSibling();
                 btBonusModalRoot.gameObject.SetActive(true);

@@ -591,6 +591,13 @@ namespace Simulation
             }
         }
 
+        private bool HasPreservedTrapezoidConfigForScene()
+        {
+            string sceneName = gameObject.scene.name;
+            return sceneName == "GameplayStage" || sceneName == "TutorialStage1" ||
+                   sceneName == "TutorialStage2" || sceneName == "TutorialStage3";
+        }
+
         private void EnsureInitializedRespectingSceneEdits()
         {
 #if UNITY_EDITOR
@@ -600,7 +607,7 @@ namespace Simulation
             }
 #endif
             TryAutoLinkExternalStageBackground();
-            if (preserveSceneTransforms && HasExistingCourtLineChildren())
+            if (preserveSceneTransforms && HasPreservedTrapezoidConfigForScene() && HasExistingCourtLineChildren())
             {
                 RehydrateExistingHierarchy();
                 return;
@@ -984,7 +991,7 @@ namespace Simulation
         public void EnsureArenaBackgroundOverscan()
         {
             TryAutoLinkExternalStageBackground();
-            if (preserveSceneTransforms && HasExistingCourtLineChildren())
+            if (preserveSceneTransforms && HasPreservedTrapezoidConfigForScene() && HasExistingCourtLineChildren())
             {
                 RehydrateExistingHierarchy();
                 return;
@@ -1241,7 +1248,9 @@ namespace Simulation
 
         private Sprite ResolveArenaBackgroundSprite()
         {
-            if (arenaBackgroundSprite != null && arenaBackgroundSprite.texture != null)
+            if (arenaBackgroundSprite != null &&
+                arenaBackgroundSprite.texture != null &&
+                arenaBackgroundSprite.name.IndexOf("volleyball-full-court-no-lines", System.StringComparison.OrdinalIgnoreCase) < 0)
             {
                 return arenaBackgroundSprite;
             }

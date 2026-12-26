@@ -97,7 +97,7 @@ namespace Presentation.Character
 
         private static readonly string[] PvpRivalArchetypePool =
         {
-            "athlete_ss_ngoc", "athlete_s_shinji", "athlete_s_akira",
+            "athlete_d_rookie", "athlete_s_shinji", "athlete_s_akira",
             "athlete_a_mb", "athlete_a_ws", "athlete_a_se", "athlete_b_ws", "athlete_c_mb"
         };
 
@@ -105,8 +105,14 @@ namespace Presentation.Character
         {
             "athlete_d_rookie", "athlete_a_se", "athlete_c_mb", "athlete_a_mb",
             "athlete_b_ws", "athlete_a_ws", "athlete_s_shinji", "athlete_s_akira",
-            "athlete_ss_ngoc", "athlete_ss_nam", "athlete_s_ryuji"
+            "athlete_a_mb", "athlete_c_mb", "athlete_s_ryuji"
         };
+
+        public static string FormatJerseyDisplayNumber(int jerseyNumber)
+        {
+            int clamped = Mathf.Clamp(jerseyNumber, 0, 99);
+            return clamped == 0 ? "00" : clamped.ToString();
+        }
 
         public static AthleteAppearanceProfile ResolveForActiveMatch(bool isOpponent)
         {
@@ -251,7 +257,7 @@ namespace Presentation.Character
             string arch = StageBossArchetypeRoster[idx];
             int hCm = string.Equals(stg.DisplayOpponentClassCode, "MB", StringComparison.OrdinalIgnoreCase) ? 193 : 185;
             bool isRyujiBoss = arch == "athlete_s_ryuji";
-            return BuildPreset(
+            AthleteAppearanceProfile bossProf = BuildPreset(
                 arch,
                 stg.id,
                 stg.opponentName,
@@ -260,6 +266,12 @@ namespace Presentation.Character
                 stg.opponentJerseyNumber,
                 hCm,
                 isBespoke: isRyujiBoss);
+            if (!isRyujiBoss)
+            {
+                int bossSeed = StablePositiveHash(stg.id) + Mathf.Max(0, stg.opponentJerseyNumber) * 11;
+                ApplyIndividualRosterFlair(ref bossProf, bossSeed, isOpponent: true);
+            }
+            return bossProf;
         }
 
         /// <summary>
@@ -345,7 +357,7 @@ namespace Presentation.Character
                 isBespokeHero = isBespoke,
                 hasCaptainUnderline = arch == "athlete_s_ryuji" && (jerseyNumber == 1 || jerseyNumber == 88),
                 displayName = displayName ?? "ATHLETE",
-                jerseyNumberText = Mathf.Clamp(jerseyNumber, 0, 99).ToString("00"),
+                jerseyNumberText = FormatJerseyDisplayNumber(jerseyNumber),
                 rarity = rar ?? "C",
                 classCode = cls ?? "WS",
                 skinColor = SkinWarm,

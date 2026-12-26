@@ -56,7 +56,66 @@ namespace Spike.Meta
             {
                 return !string.IsNullOrEmpty(englishText) ? englishText : (vietnameseText ?? string.Empty);
             }
-            return !string.IsNullOrEmpty(vietnameseText) ? vietnameseText : (englishText ?? string.Empty);
+            string rawVi = !string.IsNullOrEmpty(vietnameseText) ? vietnameseText : (englishText ?? string.Empty);
+            return NormalizeVietnameseTutorialTerminology(rawVi);
+        }
+
+        private static string NormalizeVietnameseTutorialTerminology(string vi)
+        {
+            if (string.IsNullOrEmpty(vi))
+            {
+                return string.Empty;
+            }
+
+            // Fast exit when no mixed English control keywords appear in scene-baked Vietnamese tutorial strings
+            if (vi.IndexOf("BUMP", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("SLIDE", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("Slide", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("SPIKE", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("Spike", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("JUMP", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("Jump", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("LIGHT", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("MED", StringComparison.Ordinal) < 0 &&
+                vi.IndexOf("STRONG", StringComparison.Ordinal) < 0)
+            {
+                return vi;
+            }
+
+            return vi
+                .Replace("(JUMP + SPIKE)", "(NHẢY + ĐẬP)")
+                .Replace("SPIKE LIGHT", "ĐẬP NHẸ")
+                .Replace("Spike Light", "Đập Nhẹ")
+                .Replace("SPIKE MEDIUM", "ĐẬP VỪA")
+                .Replace("Spike Medium", "Đập Vừa")
+                .Replace("SPIKE STRONG", "ĐẬP MẠNH")
+                .Replace("Spike Strong", "Đập Mạnh")
+                .Replace("Net Jump Spike", "Nhảy Đập Sát Lưới")
+                .Replace("[SPIKE!]", "[ĐẬP!]")
+                .Replace("[SPIKE]", "[ĐẬP]")
+                .Replace("nút SPIKE", "nút ĐẬP (VỪA)")
+                .Replace("bấm SPIKE", "bấm ĐẬP")
+                .Replace("BẤM SPIKE", "BẤM ĐẬP")
+                .Replace("rồi SPIKE", "rồi ĐẬP")
+                .Replace("sang LIGHT", "sang NHẸ")
+                .Replace("sang MED", "sang VỪA")
+                .Replace("sang STRONG", "sang MẠNH")
+                .Replace("[BUMP]", "[ĐỠ BÓNG]")
+                .Replace("(BUMP)", "(ĐỠ BÓNG)")
+                .Replace("nút BUMP", "nút ĐỠ BÓNG")
+                .Replace("GIỮ BUMP", "GIỮ ĐỠ BÓNG")
+                .Replace("đỡ BUMP", "đỡ bóng")
+                .Replace("giữ BUMP", "giữ ĐỠ BÓNG")
+                .Replace("[SLIDE]", "[TRƯỢT]")
+                .Replace("(SLIDE)", "(TRƯỢT)")
+                .Replace("bấm SLIDE", "bấm TRƯỢT")
+                .Replace("BẤM SLIDE", "BẤM TRƯỢT")
+                .Replace("Lướt Slide", "Lướt Trượt")
+                .Replace("[JUMP]", "[NHẢY]")
+                .Replace("bấm JUMP", "bấm NHẢY")
+                .Replace("BẤM JUMP", "BẤM NHẢY")
+                .Replace("3 Quỹ đạo Spike", "3 Quỹ đạo Đập bóng")
+                .Replace("& Slide", "& Trượt");
         }
 
         public void RefreshNow()

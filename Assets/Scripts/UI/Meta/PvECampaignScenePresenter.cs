@@ -298,7 +298,7 @@ namespace Spike.UI.Meta
                 }
                 if (tile.titleText != null)
                 {
-                    tile.titleText.text = unlocked ? stg.opponentName : "???";
+                    tile.titleText.text = unlocked ? SpikeLocalization.LocalizeAthleteDisplayName(stg.opponentName) : "???";
                     tile.titleText.alignment = unlocked ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
                     tile.titleText.color = unlocked ? SpikeMetaVisualFactory.TextPrimary : new Color32(128, 136, 148, 255);
                 }
@@ -802,7 +802,7 @@ namespace Spike.UI.Meta
                 oppPositionText.text = $"{localizedBossRole}  ·  {bossProfile.jerseyTag}";
                 oppPositionText.color = Color.Lerp(stageAura, SpikeMetaVisualFactory.TextPrimary, 0.28f);
             }
-            if (oppNameText != null) oppNameText.text = stg.opponentName;
+            if (oppNameText != null) oppNameText.text = SpikeLocalization.LocalizeAthleteDisplayName(stg.opponentName);
             EnsureBossSymbolicRingLabels();
             if (oppSymbolicPoolRing.mainValueText != null)
             {
@@ -940,11 +940,12 @@ namespace Spike.UI.Meta
                 CharacterVisualProfile bossProfile = SpikeMetaVisualFactory.ResolveStageBossVisualProfile(svc.BaseData, stg);
                 int symbolicBt = Mathf.Clamp((stg.stageNumber - 1) * 5 / 7, 0, 5);
                 int heightCm = 176 + ((stg.stageNumber * 3 + stg.opponentJerseyNumber) % 21);
-                if (modalOppTitleText != null) modalOppTitleText.text = $"{stg.opponentName}  [{stg.opponentRarity}]";
+                if (modalOppTitleText != null) modalOppTitleText.text = $"{SpikeLocalization.LocalizeAthleteDisplayName(stg.opponentName)}  [{stg.opponentRarity}]";
                 if (modalOppSubText != null)
                 {
                     string localizedRole = SpikeLocalization.LocalizeClassFullLabel(bossProfile.classCode, bossProfile.classFullLabel);
-                    modalOppSubText.text = $"{localizedRole}  ·  {bossProfile.jerseyTag}  ·  {heightCm} CM  ·  BT +{symbolicBt}";
+                    string btWord = SpikeLocalization.Tr("ĐỘT PHÁ", "BT");
+                    modalOppSubText.text = $"{localizedRole}  ·  {bossProfile.jerseyTag}  ·  {heightCm} CM  ·  {btWord} +{symbolicBt}";
                 }
                 modalAtkBar.Bind(stg.opponentAttack, 200);
                 modalDefBar.Bind(stg.opponentDefense, 200);

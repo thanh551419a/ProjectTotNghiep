@@ -103,7 +103,19 @@ namespace Spike.UI.Meta
                 if (stars[i] == null) continue;
                 bool filled = i < clamped;
                 stars[i].sprite = SpikeMetaVisualFactory.GetFiniTactileIconSprite(filled ? MetaIconKind.StarFilled : MetaIconKind.StarEmpty);
-                stars[i].color = filled ? Color.white : new Color(0.85f, 0.88f, 0.92f, 0.72f);
+                stars[i].color = filled ? new Color32(255, 224, 118, 255) : new Color(0.68f, 0.72f, 0.80f, 0.54f);
+                Shadow glow = stars[i].GetComponent<Shadow>();
+                if (filled)
+                {
+                    if (glow == null) glow = stars[i].gameObject.AddComponent<Shadow>();
+                    glow.enabled = true;
+                    glow.effectColor = new Color(1.00f, 0.72f, 0.18f, 0.48f);
+                    glow.effectDistance = new Vector2(0f, -1.5f);
+                }
+                else if (glow != null)
+                {
+                    glow.enabled = false;
+                }
             }
         }
     }
@@ -235,16 +247,17 @@ namespace Spike.UI.Meta
             if (valueText != null)
             {
                 bool isMaxed = projectedVal >= maxCap && maxCap > 0;
+                string maxWord = SpikeLocalization.Tr("TỐI ĐA", "MAX");
                 if (cleanPending > 0)
                 {
                     valueText.text = isMaxed
-                        ? $"<color=#FFE28A>MAX (+{cleanPending})</color> <color=#8A919B>/ {maxCap}</color>"
+                        ? $"<color=#FFE28A>{maxWord} (+{cleanPending})</color> <color=#8A919B>/ {maxCap}</color>"
                         : $"{currentVal} <color=#F2B84B>+{cleanPending}</color> <color=#8A919B>/ {maxCap}</color>";
                 }
                 else if (compareBaseline.HasValue)
                 {
                     int diff = currentVal - compareBaseline.Value;
-                    string head = isMaxed ? "<color=#F0B64C>MAX</color>" : currentVal.ToString();
+                    string head = isMaxed ? $"<color=#F0B64C>{maxWord}</color>" : currentVal.ToString();
                     if (diff > 0) valueText.text = $"{head} <color=#52C97A>(+{diff})</color> <color=#8A919B>/ {maxCap}</color>";
                     else if (diff < 0) valueText.text = $"{head} <color=#CE4E3E>({diff})</color> <color=#8A919B>/ {maxCap}</color>";
                     else valueText.text = $"{head} <color=#8A919B>/ {maxCap}</color>";
@@ -252,7 +265,7 @@ namespace Spike.UI.Meta
                 else
                 {
                     valueText.text = isMaxed
-                        ? $"<color=#F0B64C>MAX</color> <color=#8A919B>/ {maxCap}</color>"
+                        ? $"<color=#F0B64C>{maxWord}</color> <color=#8A919B>/ {maxCap}</color>"
                         : $"{currentVal} <color=#8A919B>/ {maxCap}</color>";
                 }
             }
@@ -402,8 +415,9 @@ namespace Spike.UI.Meta
                 nameText.rectTransform.offsetMin = Vector2.zero;
                 nameText.rectTransform.offsetMax = Vector2.zero;
 
+                string btShort = SpikeLocalization.Tr("ĐP", "BT");
                 nameText.text = btBonus > 0
-                    ? $"{statShortName}  <color=#FF7824>+{btBonus} BT</color>"
+                    ? $"{statShortName}  <color=#FF7824>+{btBonus} {btShort}</color>"
                     : statShortName;
             }
 
@@ -430,10 +444,11 @@ namespace Spike.UI.Meta
                 valueText.rectTransform.offsetMin = Vector2.zero;
                 valueText.rectTransform.offsetMax = new Vector2(-rightSteppersReserve, 0f);
 
+                string maxWord = SpikeLocalization.Tr("TỐI ĐA", "MAX");
                 if (pendingDeltaPoints > 0)
                 {
                     valueText.text = isStatAtMax
-                        ? $"<color=#FFE28A>MAX (+{pendingDeltaPoints})</color> <color=#8A919B>/ {effectiveCap}</color>"
+                        ? $"<color=#FFE28A>{maxWord} (+{pendingDeltaPoints})</color> <color=#8A919B>/ {effectiveCap}</color>"
                         : $"{projectedTotal} <color=#FFE28A>(+{pendingDeltaPoints})</color> <color=#8A919B>/ {effectiveCap}</color>";
                 }
                 else if (pendingDeltaPoints < 0)
@@ -443,7 +458,7 @@ namespace Spike.UI.Meta
                 else if (isStatAtMax)
                 {
                     string maxColorHex = btBonus > 0 ? "#FF7824" : "#F0B64C";
-                    valueText.text = $"<color={maxColorHex}>MAX</color> <color=#8A919B>/ {effectiveCap}</color>";
+                    valueText.text = $"<color={maxColorHex}>{maxWord}</color> <color=#8A919B>/ {effectiveCap}</color>";
                 }
                 else
                 {

@@ -524,9 +524,16 @@ namespace Presentation.V3
                     shoe = sShoeBase != null ? sShoeBase : sRival01.shoe
                 };
 
-                string rawJ = !string.IsNullOrEmpty(profile.jerseyNumberText) ? profile.jerseyNumberText.Trim() : (isOpponent ? "08" : "10");
-                string trimmed = rawJ.TrimStart('0');
-                jerseyNumberStr = string.IsNullOrEmpty(trimmed) ? "00" : (rawJ.Length == 2 && rawJ[0] == '0' && trimmed.Length == 1 ? trimmed : rawJ);
+                string rawJ = !string.IsNullOrEmpty(profile.jerseyNumberText) ? profile.jerseyNumberText.Trim() : (isOpponent ? "8" : "10");
+                if (rawJ == "0" || rawJ == "00")
+                {
+                    jerseyNumberStr = "00";
+                }
+                else
+                {
+                    string trimmed = rawJ.TrimStart('0');
+                    jerseyNumberStr = string.IsNullOrEmpty(trimmed) ? "00" : trimmed;
+                }
                 hasCaptainUnderline = profile.hasCaptainUnderline && jerseyNumberStr.Length == 1;
                 jerseyNumberColor = profile.jerseyNumberColor.a > 0.1f ? profile.jerseyNumberColor : Color.white;
             }

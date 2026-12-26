@@ -545,7 +545,9 @@ namespace Spike.UI.Meta
 
             if (claimed.claimed && headerSubtitleText != null)
             {
-                headerSubtitleText.text = $"DAY {claimed.cycleDayNumber:00} / {SpikeMetaDataService.DailyGiftResetCycleDays}  ·  CLAIMED (+1,000 ◆  +10,000 G  +10,000 EXP)";
+                headerSubtitleText.text = SpikeLocalization.Tr(
+                    $"NGÀY {claimed.cycleDayNumber:00} / {SpikeMetaDataService.DailyGiftResetCycleDays}  ·  ĐÃ NHẬN (+1,000 ◆  +10,000 VÀNG  +10,000 EXP)",
+                    $"DAY {claimed.cycleDayNumber:00} / {SpikeMetaDataService.DailyGiftResetCycleDays}  ·  CLAIMED (+1,000 ◆  +10,000 G  +10,000 EXP)");
             }
 
             UpdateClaimButtonState(false);

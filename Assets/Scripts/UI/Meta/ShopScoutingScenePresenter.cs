@@ -120,6 +120,7 @@ namespace Spike.UI.Meta
         private bool showingPoolTab;
         private int featuredCharacterIndex;
         private SpikeMetaDataService subscribedService;
+        private SpikeSettingsService subscribedSettings;
         private bool tenCardMotionCached;
         private readonly RectTransform[] cachedTenCardRects = new RectTransform[10];
         private readonly CanvasGroup[] cachedTenCardCanvasGroups = new CanvasGroup[10];
@@ -211,6 +212,12 @@ namespace Spike.UI.Meta
             subscribedService.EnsureInitialized();
             subscribedService.OnPlayerDataChanged -= Refresh;
             subscribedService.OnPlayerDataChanged += Refresh;
+            subscribedSettings = SpikeSettingsService.Instance;
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings.OnLanguageChanged += HandleLanguageChanged;
+            }
 
             if (infoModalRoot != null) infoModalRoot.gameObject.SetActive(false);
             if (singleResultRoot != null) singleResultRoot.gameObject.SetActive(false);
@@ -236,12 +243,19 @@ namespace Spike.UI.Meta
         private void OnDisable()
         {
             SpikeSceneRouter.UnregisterEscapeHandler(this);
+            if (subscribedSettings != null)
+            {
+                subscribedSettings.OnLanguageChanged -= HandleLanguageChanged;
+                subscribedSettings = null;
+            }
             if (subscribedService != null)
             {
                 subscribedService.OnPlayerDataChanged -= Refresh;
                 subscribedService = null;
             }
         }
+
+        private void HandleLanguageChanged(string _) => Refresh();
 
         public bool TryHandleEscape()
         {
@@ -352,7 +366,8 @@ namespace Spike.UI.Meta
                     string statusPill = featOwned != null
                         ? $"<color=#2EE59D>{ownedTxt}</color>"
                         : $"<color=#F5B335>{newTxt}</color>";
-                    featuredStatusText.text = $"{featProfile.classFullLabel}  ·  {feat.HeightCm} CM  ·  {statusPill}";
+                    string locFeatClass = SpikeLocalization.LocalizeClassFullLabel(featProfile.classCode, featProfile.classFullLabel);
+                    featuredStatusText.text = $"{locFeatClass}  ·  {feat.HeightCm} CM  ·  {statusPill}";
                     featuredStatusText.resizeTextForBestFit = true;
                     featuredStatusText.resizeTextMinSize = 14;
                     featuredStatusText.resizeTextMaxSize = 20;
@@ -369,7 +384,9 @@ namespace Spike.UI.Meta
                     int def = featOwned != null ? featOwned.defense : feat.baseDefense;
                     int spd = featOwned != null ? featOwned.speed : feat.baseSpeed;
                     int jmp = featOwned != null ? featOwned.jump : feat.baseJump;
-                    featuredStatsSummaryText.text = $"ATK <color=#FCFAF5>{atk}</color>   DEF <color=#FCFAF5>{def}</color>   SPD <color=#FCFAF5>{spd}</color>   JMP <color=#FCFAF5>{jmp}</color>";
+                    featuredStatsSummaryText.text = SpikeLocalization.IsEnglish
+                        ? $"ATK <color=#FCFAF5>{atk}</color>   DEF <color=#FCFAF5>{def}</color>   SPD <color=#FCFAF5>{spd}</color>   JMP <color=#FCFAF5>{jmp}</color>"
+                        : $"CÔNG <color=#FCFAF5>{atk}</color>   THỦ <color=#FCFAF5>{def}</color>   TỐC <color=#FCFAF5>{spd}</color>   NHẢY <color=#FCFAF5>{jmp}</color>";
                     RectTransform stRt = featuredStatsSummaryText.rectTransform;
                     stRt.anchorMin = new Vector2(0.11f, 0.04f);
                     stRt.anchorMax = new Vector2(0.97f, 0.26f);
@@ -380,6 +397,25 @@ namespace Spike.UI.Meta
             }
 
             // 3. Bind Right Compact Recruitment Dock (Zero electric cyan!)
+            Transform dockTf = openStoneVaultBtn != null
+                ? openStoneVaultBtn.transform.parent
+                : (scoutOneBtn != null ? scoutOneBtn.transform.parent : null);
+            if (dockTf != null)
+            {
+                Transform bannerTitleTf = dockTf.Find("BannerTitle");
+                if (bannerTitleTf != null)
+                {
+                    Text bannerHdrTxt = bannerTitleTf.GetComponent<Text>();
+                    if (bannerHdrTxt != null)
+                    {
+                        bannerHdrTxt.text = SpikeLocalization.Tr("CHIÊU MỘ CẦU THỦ", "SCOUT PLAYERS");
+                        bannerHdrTxt.resizeTextForBestFit = true;
+                        bannerHdrTxt.resizeTextMinSize = 20;
+                        bannerHdrTxt.resizeTextMaxSize = 32;
+                    }
+                }
+            }
+
             int totalStones = SpikeTopHudBarView.CountOwnedStones(svc);
             if (stoneVaultCountLabel != null)
             {
@@ -398,6 +434,57 @@ namespace Spike.UI.Meta
                 SpikeMetaVisualFactory.BindTextWithInlineDiamond(scoutTenLabel, $"×10   {cost10:N0}", string.Empty, iconSizePx: 26f, gapPx: 6f, showDiamond: true);
             }
 
+            if (singleCloseBtn != null)
+            {
+                Text sCloseLbl = singleCloseBtn.GetComponentInChildren<Text>(true);
+                if (sCloseLbl != null) sCloseLbl.text = SpikeLocalization.Tr("XONG", "DONE");
+            }
+            if (singleAgainBtn != null)
+            {
+                Text sAgainLbl = singleAgainBtn.GetComponentInChildren<Text>(true);
+                if (sAgainLbl != null)
+                {
+                    SpikeMetaVisualFactory.BindTextWithInlineDiamond(
+                        sAgainLbl,
+                        SpikeLocalization.Tr($"TIẾP ×1 ({cost1:N0}", $"×1 AGAIN ({cost1:N0}"),
+                        ")",
+                        iconSizePx: 24f,
+                        gapPx: 5f,
+                        showDiamond: true);
+                }
+            }
+            if (tenCloseBtn != null)
+            {
+                Text tCloseLbl = tenCloseBtn.GetComponentInChildren<Text>(true);
+                if (tCloseLbl != null) tCloseLbl.text = SpikeLocalization.Tr("XONG", "DONE");
+            }
+            if (tenAgainBtn != null)
+            {
+                Text tAgainLbl = tenAgainBtn.GetComponentInChildren<Text>(true);
+                if (tAgainLbl != null)
+                {
+                    SpikeMetaVisualFactory.BindTextWithInlineDiamond(
+                        tAgainLbl,
+                        SpikeLocalization.Tr($"TIẾP ×10 ({cost10:N0}", $"×10 AGAIN ({cost10:N0}"),
+                        ")",
+                        iconSizePx: 24f,
+                        gapPx: 5f,
+                        showDiamond: true);
+                }
+            }
+            if (tenSummaryText != null && tenSummaryText.transform.parent != null)
+            {
+                Transform tenHdrTf = tenSummaryText.transform.parent.Find("Header");
+                if (tenHdrTf != null)
+                {
+                    Text tenHdrTxt = tenHdrTf.GetComponent<Text>();
+                    if (tenHdrTxt != null)
+                    {
+                        tenHdrTxt.text = SpikeLocalization.Tr("KẾT QUẢ CHIÊU MỘ ×10", "10× SCOUT RESULTS");
+                    }
+                }
+            }
+
             // 4. Bind Rates & Pool Info Modal Tabs
             if (oddsPaneRoot != null) oddsPaneRoot.SetActive(!showingPoolTab);
             if (poolPaneRoot != null) poolPaneRoot.SetActive(showingPoolTab);
@@ -405,7 +492,18 @@ namespace Spike.UI.Meta
             ApplyModalTabVisual(tabPoolBg, showingPoolTab);
 
             List<RarityTierConfig> rarities = svc.BaseData.rarityConfigs;
-            EnsureDynamicOddsAndPoolCapacity(rarities != null ? rarities.Count : 0, charCount);
+            int rarCount = rarities != null ? rarities.Count : 0;
+            if (tabOddsBtn != null)
+            {
+                Text oddsTabLbl = tabOddsBtn.GetComponentInChildren<Text>(true);
+                if (oddsTabLbl != null) oddsTabLbl.text = SpikeLocalization.Tr($"TỶ LỆ ({rarCount})", $"RATES ({rarCount})");
+            }
+            if (tabPoolBtn != null)
+            {
+                Text poolTabLbl = tabPoolBtn.GetComponentInChildren<Text>(true);
+                if (poolTabLbl != null) poolTabLbl.text = SpikeLocalization.Tr($"DANH SÁCH ({charCount})", $"POOL ({charCount})");
+            }
+            EnsureDynamicOddsAndPoolCapacity(rarCount, charCount);
             if (rarities != null)
             {
                 for (int i = 0; i < oddsRows.Length; i++)
@@ -457,7 +555,14 @@ namespace Spike.UI.Meta
                 if (poolCards[i].nameText != null) poolCards[i].nameText.text = cb.name;
                 if (poolCards[i].statusText != null)
                 {
-                    poolCards[i].statusText.text = $"{cb.DisplayClassCode} #{cb.jerseyNumber:00} · {(owned ? "OWNED" : "NEW")}";
+                    string roleTag = SpikeLocalization.IsEnglish
+                        ? cb.DisplayClassCode
+                        : SpikeLocalization.LocalizeClassFullLabel(cb.DisplayClassCode, cb.DisplayClassCode);
+                    string ownTag = owned
+                        ? SpikeLocalization.Tr("ĐÃ SỞ HỮU", "OWNED")
+                        : SpikeLocalization.Tr("MỚI", "NEW");
+                    string jNumTxt = Presentation.Character.AthleteAppearanceDatabase.FormatJerseyDisplayNumber(cb.jerseyNumber);
+                    poolCards[i].statusText.text = $"{roleTag} #{jNumTxt} · {ownTag}";
                     poolCards[i].statusText.color = owned ? SpikeMetaVisualFactory.Emerald : SpikeMetaVisualFactory.Gold;
                 }
                 if (poolCards[i].background != null)
@@ -731,9 +836,11 @@ namespace Spike.UI.Meta
             if (!res.success)
             {
                 SpikeSharedModalsPresenter.Instance?.ShowResourceWarning(
-                    "NEED DIAMONDS",
-                    $"{res.errorMessage}\nWin 3★ PvE stages (+1 ◆) to earn Diamonds!",
-                    "PLAY PVE",
+                    SpikeLocalization.Tr("THIẾU KIM CƯƠNG", "NEED DIAMONDS"),
+                    SpikeLocalization.Tr(
+                        $"{res.errorMessage}\nĐạt 3★ các màn PvE (+1 ◆) để nhận Kim Cương!",
+                        $"{res.errorMessage}\nWin 3★ PvE stages (+1 ◆) to earn Diamonds!"),
+                    SpikeLocalization.Tr("CHƠI PVE", "PLAY PVE"),
                     () => router?.OpenPvECampaign());
                 return;
             }
@@ -761,7 +868,11 @@ namespace Spike.UI.Meta
                 {
                     singleResultPoseImage.sprite = singleProfile.fullPoseSprite;
                     singleResultPoseImage.color = singleProfile.spriteAtmosphereTint;
-                    singleResultPoseImage.rectTransform.localScale = new Vector3(singleProfile.mirrorX ? -1f : 1f, 1f, 1f);
+                    RectTransform poseRt = singleResultPoseImage.rectTransform;
+                    poseRt.anchorMin = new Vector2(0.5f, 0.61f);
+                    poseRt.anchorMax = new Vector2(0.5f, 0.61f);
+                    poseRt.sizeDelta = new Vector2(304f, 320f);
+                    poseRt.localScale = new Vector3(singleProfile.mirrorX ? -1f : 1f, 1f, 1f);
                     singleAuraImg = SpikeMetaVisualFactory.EnsureBacklitPortraitAura(
                         singleResultPoseImage,
                         isHighRarity ? highAuraCol : singleProfile.spotlightAuraColor,
@@ -770,16 +881,17 @@ namespace Spike.UI.Meta
                 singleResultRarityBadge.Bind(svc.BaseData, res.characterBase.rarity);
                 if (singleResultTitleText != null)
                 {
-                    singleResultTitleText.text = $"{res.characterBase.name.ToUpperInvariant()}  ·  {singleProfile.classFullLabel}  ·  {singleProfile.jerseyTag}";
+                    string locSingleRole = SpikeLocalization.LocalizeClassFullLabel(singleProfile.classCode, singleProfile.classFullLabel);
+                    singleResultTitleText.text = $"{res.characterBase.name.ToUpperInvariant()}  ·  {locSingleRole}  ·  {singleProfile.jerseyTag}";
                 }
                 if (singleResultOutcomeText != null)
                 {
                     if (!res.isDuplicate)
-                        singleResultOutcomeText.text = "<color=#E5A93C>★ NEW PLAYER UNLOCKED</color>";
+                        singleResultOutcomeText.text = SpikeLocalization.Tr("<color=#E5A93C>★ MỞ KHÓA CẦU THỦ MỚI</color>", "<color=#E5A93C>★ NEW PLAYER UNLOCKED</color>");
                     else if (res.overflowConverted)
-                        singleResultOutcomeText.text = $"<color=#E5A93C>+{res.overflowGoldAwarded}G  ·  +{res.overflowExpAwarded} EXP</color>";
+                        singleResultOutcomeText.text = SpikeLocalization.Tr($"<color=#E5A93C>+{res.overflowGoldAwarded} VÀNG  ·  +{res.overflowExpAwarded} EXP</color>", $"<color=#E5A93C>+{res.overflowGoldAwarded}G  ·  +{res.overflowExpAwarded} EXP</color>");
                     else
-                        singleResultOutcomeText.text = $"<color=#6AA688>+1 RANK {res.characterBase.rarity} STONE</color>";
+                        singleResultOutcomeText.text = SpikeLocalization.Tr($"<color=#6AA688>+1 ĐÁ HẠNG {res.characterBase.rarity}</color>", $"<color=#6AA688>+1 RANK {res.characterBase.rarity} STONE</color>");
                 }
                 singleResultRoot.SetAsLastSibling();
                 singleResultRoot.gameObject.SetActive(true);
@@ -825,9 +937,11 @@ namespace Spike.UI.Meta
             if (!batch.success)
             {
                 SpikeSharedModalsPresenter.Instance?.ShowResourceWarning(
-                    "NEED 10 ◆",
-                    $"{batch.errorMessage}\nWin 3★ PvE stages (+1 ◆) to earn Diamonds!",
-                    "PLAY PVE",
+                    SpikeLocalization.Tr("CẦN 10 ◆", "NEED 10 ◆"),
+                    SpikeLocalization.Tr(
+                        $"{batch.errorMessage}\nĐạt 3★ các màn PvE (+1 ◆) để nhận Kim Cương!",
+                        $"{batch.errorMessage}\nWin 3★ PvE stages (+1 ◆) to earn Diamonds!"),
+                    SpikeLocalization.Tr("CHƠI PVE", "PLAY PVE"),
                     () => router?.OpenPvECampaign());
                 return;
             }
@@ -917,7 +1031,10 @@ namespace Spike.UI.Meta
                         }
                         if (tenPullCards[i].outcomeTagText != null)
                         {
-                            tenPullCards[i].outcomeTagText.text = $"NEW · {cardProfile.classCode}";
+                            string locRole = SpikeLocalization.IsEnglish
+                                ? cardProfile.classCode
+                                : SpikeLocalization.LocalizeClassFullLabel(cardProfile.classCode, cardProfile.classCode);
+                            tenPullCards[i].outcomeTagText.text = SpikeLocalization.Tr($"MỚI · {locRole}", $"NEW · {cardProfile.classCode}");
                             tenPullCards[i].outcomeTagText.color = new Color32(24, 18, 10, 255);
                         }
                     }
@@ -943,7 +1060,7 @@ namespace Spike.UI.Meta
                         }
                         if (tenPullCards[i].outcomeTagText != null)
                         {
-                            tenPullCards[i].outcomeTagText.text = "+1 STONE";
+                            tenPullCards[i].outcomeTagText.text = SpikeLocalization.Tr("+1 ĐÁ", "+1 STONE");
                             tenPullCards[i].outcomeTagText.color = new Color32(18, 20, 24, 255);
                         }
                     }
@@ -981,12 +1098,15 @@ namespace Spike.UI.Meta
 
                 if (tenSummaryText != null)
                 {
+                    string summaryPrefix = SpikeLocalization.IsEnglish
+                        ? $"NEW <color=#E5A93C>{batch.newCharactersCount}</color>   ·   STONES <color=#6AA688>+{batch.duplicateStonesCount}</color>   ·   LEFT <color=#FCFAF5>{batch.remainingDiamonds:N0}</color>"
+                        : $"MỚI <color=#E5A93C>{batch.newCharactersCount}</color>   ·   ĐÁ <color=#6AA688>+{batch.duplicateStonesCount}</color>   ·   CÒN <color=#FCFAF5>{batch.remainingDiamonds:N0}</color>";
                     SpikeMetaVisualFactory.BindTextWithInlineDiamond(
                         tenSummaryText,
-                        $"NEW <color=#E5A93C>{batch.newCharactersCount}</color>   ·   STONES <color=#6AA688>+{batch.duplicateStonesCount}</color>   ·   LEFT <color=#FCFAF5>{batch.remainingDiamonds:N0}</color>",
+                        summaryPrefix,
                         string.Empty,
                         iconSizePx: 22f,
-                        gapPx: 5f,
+                        gapPx: 8f,
                         showDiamond: true);
                 }
                 tenRevealGate = StartCoroutine(WaitForTenCardsVisible());

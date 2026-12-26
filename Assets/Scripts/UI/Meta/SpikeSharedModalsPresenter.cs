@@ -279,6 +279,24 @@ namespace Spike.UI.Meta
         internal static void NormalizeAudioSliderHandle(Slider sld)
         {
             if (sld == null || sld.handleRect == null) return;
+            // Slim background track & fill area (10px height) so the 28x28 circular drag handle has crisp tactile relief!
+            Transform bgTr = sld.transform.Find("Background");
+            if (bgTr is RectTransform bgRt)
+            {
+                bgRt.anchorMin = new Vector2(0f, 0.5f);
+                bgRt.anchorMax = new Vector2(1f, 0.5f);
+                bgRt.pivot = new Vector2(0.5f, 0.5f);
+                bgRt.anchoredPosition = Vector2.zero;
+                bgRt.sizeDelta = new Vector2(0f, 10f);
+            }
+            if (sld.fillRect != null && sld.fillRect.parent is RectTransform fillAreaRt && fillAreaRt != sld.transform)
+            {
+                fillAreaRt.anchorMin = new Vector2(0f, 0.5f);
+                fillAreaRt.anchorMax = new Vector2(1f, 0.5f);
+                fillAreaRt.pivot = new Vector2(0.5f, 0.5f);
+                fillAreaRt.anchoredPosition = Vector2.zero;
+                fillAreaRt.sizeDelta = new Vector2(-12f, 10f);
+            }
             RectTransform hRt = sld.handleRect;
             RectTransform areaRt = hRt.parent as RectTransform;
             if (areaRt != null && areaRt != sld.transform)
@@ -706,6 +724,16 @@ namespace Spike.UI.Meta
                              string.Equals(clean, "ĐIỀU KHIỂN", StringComparison.OrdinalIgnoreCase))
                     {
                         t.text = SpikeLocalization.Tr("ĐIỀU KHIỂN", "INPUT");
+                    }
+                    else if (string.Equals(clean, "BGM", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(clean, "NHẠC NỀN", StringComparison.OrdinalIgnoreCase))
+                    {
+                        t.text = SpikeLocalization.Tr("NHẠC NỀN", "BGM");
+                    }
+                    else if (string.Equals(clean, "SFX", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(clean, "HIỆU ỨNG ÂM", StringComparison.OrdinalIgnoreCase))
+                    {
+                        t.text = SpikeLocalization.Tr("HIỆU ỨNG ÂM", "SFX");
                     }
                 }
             }
@@ -1572,13 +1600,13 @@ namespace Spike.UI.Meta
             {
                 levelUpTitleText.text = SpikeLocalization.IsEnglish
                     ? $"LEVEL UP! LV.{newLevel:00}"
-                    : $"LÊN CẤP! LV.{newLevel:00}";
+                    : $"LÊN CẤP! CẤP {newLevel:00}";
             }
             if (levelUpBodyText != null)
             {
                 levelUpBodyText.text = SpikeLocalization.IsEnglish
                     ? $"Coach Account reached <color=#F0B64C>LV.{newLevel}</color>!\nReward: <color=#E5A93C>+{diamondsEarned} ◆</color>"
-                    : $"Tài khoản HLV đạt <color=#F0B64C>LV.{newLevel}</color>!\nPhần thưởng: <color=#E5A93C>+{diamondsEarned} ◆</color>";
+                    : $"Tài khoản HLV đạt <color=#F0B64C>CẤP {newLevel}</color>!\nPhần thưởng: <color=#E5A93C>+{diamondsEarned} ◆</color>";
             }
             if (levelUpContinueBtn != null)
             {

@@ -355,8 +355,40 @@ namespace Spike.UI.Meta
                 vaultSummaryText.text = $"{stLbl} <color=#FCFAF5>{totalOwnedStones}</color>";
             }
 
+            RefreshLocalizedLaneHeaders();
             RefreshEmptyFilterStateBanner(matchingFilterCount);
             BindSelectedStoneInspector(svc, cachedInventory[selectedSlotIndex]);
+        }
+
+        private void RefreshLocalizedLaneHeaders()
+        {
+            Transform lanesParent = ResolveLeftLanesContainer();
+            if (lanesParent == null) return;
+
+            string topTierCode = (cachedInventory != null && cachedInventory.Count > 0 && !string.IsNullOrEmpty(cachedInventory[0].rarity))
+                ? cachedInventory[0].rarity
+                : "SS";
+
+            Text[] laneTexts = lanesParent.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < laneTexts.Length; i++)
+            {
+                Text t = laneTexts[i];
+                if (t == null || !t.gameObject.name.StartsWith("Hdr_", StringComparison.Ordinal)) continue;
+
+                string n = t.gameObject.name;
+                if (n.IndexOf("ELITE", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    t.text = SpikeLocalization.Tr($"CAO CẤP  ({topTierCode} – A-)", $"ELITE  ({topTierCode} – A-)");
+                }
+                else if (n.IndexOf("PRO", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    t.text = SpikeLocalization.Tr("CHUYÊN NGHIỆP  (B+ – C+)", "PRO  (B+ – C+)");
+                }
+                else if (n.IndexOf("CORE", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    t.text = SpikeLocalization.Tr("CƠ BẢN  (C – D-)", "CORE  (C – D-)");
+                }
+            }
         }
 
         private void EnsureStoneSlotCapacity(int neededCount)
@@ -489,8 +521,8 @@ namespace Spike.UI.Meta
             if (emptyFilterBannerText != null)
             {
                 emptyFilterBannerText.text = filterMode == 1
-                    ? EmptyOwnedFilterMessage
-                    : EmptyCraftableFilterMessage;
+                    ? SpikeLocalization.Tr("Chưa có Đá Đột Phá — hãy chiêu mộ cầu thủ để nhận đá!", EmptyOwnedFilterMessage)
+                    : SpikeLocalization.Tr("Cần ít nhất 3 viên đá cùng hạng (D- đến A+) để ghép 3 → 1.", EmptyCraftableFilterMessage);
             }
             emptyFilterBannerRoot.SetAsLastSibling();
             emptyFilterBannerRoot.gameObject.SetActive(true);
@@ -675,7 +707,18 @@ namespace Spike.UI.Meta
 
             if (fusionMinusBtn != null) fusionMinusBtn.interactable = canFuse && selectedBatchCount > 1;
             if (fusionPlusBtn != null) fusionPlusBtn.interactable = canFuse && selectedBatchCount < maxBatches;
-            if (fusionMaxBtn != null) fusionMaxBtn.interactable = canFuse && maxBatches > 1;
+            if (fusionMaxBtn != null)
+            {
+                fusionMaxBtn.interactable = canFuse && maxBatches > 1;
+                Text maxLbl = fusionMaxBtn.GetComponentInChildren<Text>(true);
+                if (maxLbl != null)
+                {
+                    maxLbl.text = SpikeLocalization.Tr("TỐI ĐA", "MAX");
+                    maxLbl.resizeTextForBestFit = true;
+                    maxLbl.resizeTextMinSize = 14;
+                    maxLbl.resizeTextMaxSize = 22;
+                }
+            }
 
             if (executeFusionBtn != null) executeFusionBtn.interactable = canFuse;
             if (executeFusionBg != null)
@@ -718,7 +761,9 @@ namespace Spike.UI.Meta
                 if (compatibleRows[r].nameText != null) compatibleRows[r].nameText.text = ch.name;
                 if (compatibleRows[r].statusText != null)
                 {
-                    compatibleRows[r].statusText.text = chOwned != null ? $"<color=#E5A93C>BT +{chOwned.breakthroughTier} ›</color>" : "<color=#8A919B>LOCKED</color>";
+                    compatibleRows[r].statusText.text = chOwned != null
+                        ? SpikeLocalization.Tr($"<color=#E5A93C>ĐP +{chOwned.breakthroughTier} ›</color>", $"<color=#E5A93C>BT +{chOwned.breakthroughTier} ›</color>")
+                        : $"<color=#8A919B>{SpikeLocalization.LockedLabel}</color>";
                 }
             }
         }

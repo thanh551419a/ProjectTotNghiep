@@ -217,13 +217,30 @@ namespace Spike.UI.Meta
 
                 int lv = owned != null ? owned.level : 1;
                 int ovr = owned != null ? owned.Overall : cb.BaseOverall;
+                string lvTag = SpikeLocalization.Tr($"CẤP {lv:00}", $"LV.{lv:00}");
+                string ovrTag = SpikeLocalization.Tr($"TỔNG {ovr}", $"OVR {ovr}");
+                string roleShort = SpikeLocalization.IsEnglish
+                    ? cardProfile.classCode
+                    : SpikeLocalization.LocalizeClassFullLabel(cardProfile.classCode, cardProfile.classCode);
+                if (card.positionTagText != null)
+                {
+                    card.positionTagText.text = isEq
+                        ? $"★ {roleShort} {cardProfile.jerseyTag}"
+                        : $"{roleShort} {cardProfile.jerseyTag}";
+                    card.positionTagText.alignment = TextAnchor.MiddleLeft;
+                    card.positionTagText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    card.positionTagText.verticalOverflow = VerticalWrapMode.Truncate;
+                    card.positionTagText.resizeTextForBestFit = true;
+                    card.positionTagText.resizeTextMinSize = 11;
+                    card.positionTagText.resizeTextMaxSize = 19;
+                }
                 if (card.subTagText != null && card.subTagText.gameObject.activeSelf)
                 {
-                    card.subTagText.text = $"{cardProfile.classCode} · LV.{lv:00}";
+                    card.subTagText.text = $"{roleShort} · {lvTag}";
                 }
                 if (card.ovrText != null && card.ovrText.gameObject.activeSelf)
                 {
-                    card.ovrText.text = $"LV.{lv:00}  ·  <color=#F0B64C>OVR {ovr}</color>";
+                    card.ovrText.text = $"{lvTag}  ·  <color=#F0B64C>{ovrTag}</color>";
                 }
 
                 if (card.nameText != null)
@@ -405,13 +422,16 @@ namespace Spike.UI.Meta
             if (card.positionTagText != null)
             {
                 RectTransform posRt = card.positionTagText.rectTransform;
-                posRt.anchorMin = new Vector2(0f, 0.78f);
-                posRt.anchorMax = new Vector2(0.68f, 1f);
-                posRt.offsetMin = new Vector2(66f, 0f);
-                posRt.offsetMax = new Vector2(0f, -16f);
+                posRt.anchorMin = new Vector2(0f, 0.83f);
+                posRt.anchorMax = new Vector2(0.62f, 0.96f);
+                posRt.offsetMin = new Vector2(62f, 0f);
+                posRt.offsetMax = new Vector2(-6f, 0f);
+                card.positionTagText.alignment = TextAnchor.MiddleLeft;
+                card.positionTagText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                card.positionTagText.verticalOverflow = VerticalWrapMode.Truncate;
                 card.positionTagText.resizeTextForBestFit = true;
-                card.positionTagText.resizeTextMinSize = 17;
-                card.positionTagText.resizeTextMaxSize = 26;
+                card.positionTagText.resizeTextMinSize = 11;
+                card.positionTagText.resizeTextMaxSize = 19;
             }
 
             if (card.ovrText == null)
