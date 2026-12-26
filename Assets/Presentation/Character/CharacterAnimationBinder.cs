@@ -325,6 +325,7 @@ namespace Presentation.Character
 
         public static void ResetAllActiveVisualStatesImmediate()
         {
+            Presentation.V3.V3AthleteAnimator.ResetAllActiveVisualStatesImmediate();
             for (int i = ActiveBinders.Count - 1; i >= 0; i--)
             {
                 CharacterAnimationBinder binder = ActiveBinders[i];

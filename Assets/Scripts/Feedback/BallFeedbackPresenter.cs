@@ -3595,6 +3595,7 @@ namespace Presentation.Feedback
 
         private void EmitMissedSpikeCue(in SimulationEntityRecord character)
         {
+            if (Presentation.V3.V3AthleteAnimator.HasActiveWorldIndicators) return;
             if (whiffParticles == null) return;
             float sign = character.facingDirection >= 0 ? 1f : -1f;
             Vector3 hand = SimulationEntityReader.AnchorWorld(character);
@@ -8839,6 +8840,19 @@ namespace Presentation.Feedback
             }
 
             Material matToUse = softPuffParticleMaterial != null ? softPuffParticleMaterial : feedbackMaterial;
+            if (softPuffParticleMaterial != null)
+            {
+                if (impactParticles != null)
+                {
+                    var impR = impactParticles.GetComponent<ParticleSystemRenderer>();
+                    if (impR != null) impR.sharedMaterial = softPuffParticleMaterial;
+                }
+                if (whiffParticles != null)
+                {
+                    var whfR = whiffParticles.GetComponent<ParticleSystemRenderer>();
+                    if (whfR != null) whfR.sharedMaterial = softPuffParticleMaterial;
+                }
+            }
 
             if (courtDustParticles == null)
             {
