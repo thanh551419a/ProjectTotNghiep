@@ -6345,7 +6345,7 @@ namespace Presentation.Feedback
                 {
                     baseCenter = new Vector2(
                         Mathf.Clamp(screenPt.x, screenW * 0.25f, screenW * 0.75f),
-                        Mathf.Clamp(screenH - screenPt.y, screenH * 0.13f, screenH * 0.30f));
+                        Mathf.Clamp((screenH - screenPt.y) + 46f * uiScale, screenH * 0.25f, screenH * 0.36f));
                 }
             }
 
