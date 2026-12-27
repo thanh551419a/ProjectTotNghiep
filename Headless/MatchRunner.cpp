@@ -68,6 +68,12 @@ struct Options
     float rightStats[4]    = {180.0f, 100.0f, 100.0f, 100.0f};
     bool randomStats       = false;  // rút ngẫu nhiên chỉ số mỗi trận (theo seed trận)
     bool keepSlowMo        = false;  // mặc định TẮT slow-mo: không phí tick, không có frame đứng hình
+#ifdef SPIKE_BATCH_RUNNER
+    int batch     = 16;     // --batch: số trận chạy xen kẽ trong một game-loop
+    int quantum   = 64;     // --quantum: số tick mỗi trận tiến trong một vòng lặp
+    bool noLog    = false;  // --no-log: chỉ cần tỉ số (đo đấu)
+    float reality = 1.0f;   // --reality: multiplierReality; game thật = 2.0 (meta_config.json)
+#endif
 };
 
 // Tên bên trái trong dòng kết quả (selfplay.py chỉ in lại dòng TONG, không phân tích chữ).
@@ -170,6 +176,16 @@ bool Parse(int argc, char** argv, Options& o)
             o.leftModel = argv[++i];
         else if (a == "--keep-slowmo")
             o.keepSlowMo = true;
+#ifdef SPIKE_BATCH_RUNNER
+        else if (a == "--batch" && hasValue)
+            o.batch = std::max(1, std::atoi(argv[++i]));
+        else if (a == "--quantum" && hasValue)
+            o.quantum = std::max(1, std::atoi(argv[++i]));
+        else if (a == "--no-log")
+            o.noLog = true;
+        else if (a == "--reality" && hasValue)
+            o.reality = static_cast<float>(std::atof(argv[++i]));
+#endif
         else if (a == "--expert-quick-min-margin" && hasValue)
         {
             o.hasQuickMin    = true;
@@ -283,6 +299,9 @@ MatchResult PlayMatch(SimulationRuntime& rt, const Options& o, const std::string
     logger.EndMatch();
     return r;
 }
+#ifdef SPIKE_BATCH_RUNNER
+#include "BatchLoop.inl"
+#endif
 }  // namespace
 
 int main(int argc, char** argv)
@@ -387,6 +406,9 @@ int main(int argc, char** argv)
         mode.modelJumpThreshold = o.modelJumpThresh;
     if (o.expertFarDist >= 0.0f)
         mode.expertFarDist = o.expertFarDist;
+#ifdef SPIKE_BATCH_RUNNER
+    return RunBatch(o);
+#endif
     SimulationRuntime runtime;
     if (!runtime.Initialize(nullptr))
     {
