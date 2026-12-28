@@ -6,7 +6,9 @@ namespace Presentation.V3
     {
         Neutral = 0,
         Focused = 1,
-        Fierce = 2
+        Fierce = 2,
+        Joy = 3,
+        Defeat = 4
     }
 
     public enum V3HandMode
@@ -74,6 +76,7 @@ namespace Presentation.V3
         public const int SortFrontShin = 12;        // +1 kneepad (13)
         public const int SortFrontShoe = 15;        // +1 shoe accent (16)
         public const int SortHead = 18;
+        public const int SortFaceExprOverlay = 19;
         public const int SortFrontUArm = 20;
         public const int SortFrontHand = 22;
         public const int SortFrontFArm = 24;        // +1 wristband (25)
@@ -85,16 +88,21 @@ namespace Presentation.V3
         public float hipX;
         public float hipY;          // additive vertical offset relative to StandingHipY (when airborne/run/slide)
         public float pelvisZ;       // world-facing Z deg (negative = forward lean, positive = backward arch)
-        public float torsoZ;        // world-facing Z deg
-        public float headZ;         // relative to torsoZ
+        public float torsoZ;        // lower-torso world-facing Z deg
+        public float thoraxZ;       // additive upper-thoracic spine bend deg (+ = C-bow arch, - = C-crunch pike)
+        public float headZ;         // relative to upper torso
+        public float clavicleLift;      // dynamic shoulder socket elevation (0..0.18u)
+        public float clavicleProtract;  // dynamic shoulder forward reach (-0.05..0.10u)
 
         public float fThighZ;       // world-facing Z deg (positive = swing leg forward/right)
         public float fShinZ;        // relative to fThighZ (negative = knee bend backward)
         public float fFootZ;        // relative to shin
+        public float fToeZ;         // forefoot MTP rocker flexion deg
 
         public float bThighZ;
         public float bShinZ;
         public float bFootZ;
+        public float bToeZ;
 
         public float fUArmZ;        // world-facing Z deg (positive = swing arm forward & overhead)
         public float fFArmZ;        // relative to fUArmZ (positive = bend elbow forward/up)
@@ -151,13 +159,18 @@ namespace Presentation.V3
                 hipY = Mathf.Lerp(a.hipY, b.hipY, t),
                 pelvisZ = LerpAngleFast(a.pelvisZ, b.pelvisZ, t),
                 torsoZ = LerpAngleFast(a.torsoZ, b.torsoZ, t),
+                thoraxZ = LerpAngleFast(a.thoraxZ, b.thoraxZ, t),
                 headZ = LerpAngleFast(a.headZ, b.headZ, t),
+                clavicleLift = Mathf.Lerp(a.clavicleLift, b.clavicleLift, t),
+                clavicleProtract = Mathf.Lerp(a.clavicleProtract, b.clavicleProtract, t),
                 fThighZ = LerpAngleFast(a.fThighZ, b.fThighZ, t),
                 fShinZ = LerpAngleFast(a.fShinZ, b.fShinZ, t),
                 fFootZ = LerpAngleFast(a.fFootZ, b.fFootZ, t),
+                fToeZ = LerpAngleFast(a.fToeZ, b.fToeZ, t),
                 bThighZ = LerpAngleFast(a.bThighZ, b.bThighZ, t),
                 bShinZ = LerpAngleFast(a.bShinZ, b.bShinZ, t),
                 bFootZ = LerpAngleFast(a.bFootZ, b.bFootZ, t),
+                bToeZ = LerpAngleFast(a.bToeZ, b.bToeZ, t),
                 fUArmZ = LerpAngleFast(a.fUArmZ, b.fUArmZ, t),
                 fFArmZ = LerpAngleFast(a.fFArmZ, b.fFArmZ, t),
                 fHandZ = LerpAngleFast(a.fHandZ, b.fHandZ, t),

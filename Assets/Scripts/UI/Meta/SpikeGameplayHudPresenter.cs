@@ -585,6 +585,21 @@ namespace Spike.UI.Meta
             {
                 utilityBarRoot.gameObject.SetActive(!hideForCustomLayout);
             }
+            if (utilityBarRoot != null && !hideForCustomLayout)
+            {
+                CanvasGroup utilCg = utilityBarRoot.GetComponent<CanvasGroup>();
+                if (utilCg == null) utilCg = utilityBarRoot.gameObject.AddComponent<CanvasGroup>();
+                bool ballHighInCorner = false;
+                if (!isPausedNow && boundTable != null && boundTable.IsInitialized &&
+                    boundTable.TryGetEntity(SimulationDataTable.ENTITY_BALL, out SimulationEntityRecord bRecHud) &&
+                    Camera.main != null)
+                {
+                    Vector3 vp = Camera.main.WorldToViewportPoint(SimulationEntityReader.AnchorWorld(bRecHud));
+                    ballHighInCorner = vp.z > 0f && vp.y > 0.78f && (vp.x < 0.26f || vp.x > 0.74f);
+                }
+                float targetUtilAlpha = ballHighInCorner ? 0.30f : 1.0f;
+                utilCg.alpha = Mathf.Lerp(utilCg.alpha, targetUtilAlpha, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+            }
 
             bool shouldShowPause = mgr.IsPaused && !mgr.IsTutorialActive && !mgr.IsMetaResultActive && !hideForCustomLayout;
             if (shouldShowPause != wasPausedLastFrame)

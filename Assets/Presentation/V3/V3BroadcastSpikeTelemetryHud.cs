@@ -205,8 +205,9 @@ namespace Presentation.V3
                 cardRect.gameObject.SetActive(true);
             }
 
-            // Stack cleanly below pointBannerRoot (-182px) when a spike scores a point, or (-124px) during live flight!
-            float wantY = deadBallPointBannerActive ? -182f : -124f;
+            bool tutorialBannerActive = FindAnyObjectByType<Simulation.SpikeInteractiveTutorialDirector>(FindObjectsInactive.Exclude) != null;
+            // Stack cleanly below pointBannerRoot / tutorialBanner (-196px) when active, or (-124px) during standard live flight!
+            float wantY = (deadBallPointBannerActive || tutorialBannerActive) ? -196f : -124f;
             if (Mathf.Abs(cardRect.anchoredPosition.y - wantY) > 0.5f)
             {
                 cardRect.anchoredPosition = new Vector2(0f, wantY);

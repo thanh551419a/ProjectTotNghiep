@@ -61,10 +61,13 @@ namespace Presentation.CameraSystem
         [Min(0f)]
         [SerializeField] private float spikeImpactShakeWorld = 0.14f;
         [Header("Spike Contact 1-Beat Camera Punch")]
-        [Tooltip("Maximum world-meter displacement of the subtle 1-beat directional camera punch on spike contact (~0.105m = 8.4 Sim px).")]
-        [SerializeField, Range(0f, 0.35f)] private float spikeHitPunchMaxAmplitudeMeters = 0.035f;
+        [Tooltip("Maximum world-meter displacement of the subtle 1-beat directional camera punch on spike contact (~0.175m).")]
+        [SerializeField, Range(0f, 0.35f)] private float spikeHitPunchMaxAmplitudeMeters = 0.175f;
         [Tooltip("Duration in seconds of the 1-beat directional camera punch on spike contact.")]
-        [SerializeField, Range(0.016f, 0.30f)] private float spikeHitPunchDurationSeconds = 0.033f;
+        [SerializeField, Range(0.016f, 0.30f)] private float spikeHitPunchDurationSeconds = 0.095f;
+        [SerializeField, HideInInspector] private bool v35CameraPunchAndFramingMigrated = false;
+        [Tooltip("Use V3.5 candidate ~6.90m rally framing scale (1.125x) while keeping false available to restore 1.174x (7.20m) baseline.")]
+        [SerializeField] private bool useCandidate690mRallyFraming = true;
         [Tooltip("Fallback directional Z-roll tilt amplitude (degrees) during ground-impact shake when no external tilt presenter is active (+deg right side, -deg left side).")]
         [Range(0f, 16f)]
         [SerializeField] private float fallbackImpactShakeTiltDegrees = DefaultFallbackImpactShakeTiltDegrees;
@@ -215,6 +218,7 @@ namespace Presentation.CameraSystem
         private const int VCamInactiveBallZoomPriority = 5;
         private const float DefaultAutoFitViewScale = 0.585659f;
         private const float DefaultCourtFramingScale = 1.174f;
+        private const float Candidate690mCourtFramingScale = 1.125f;
         private const float LegacyAutoFitViewScaleHalf = 0.50f;
         private const float LegacyAutoFitViewScaleMid = 0.625f;
         private const float LegacyAutoFitViewScaleThreeQuarter = 0.75f;
@@ -527,9 +531,29 @@ namespace Presentation.CameraSystem
             {
                 autoFitViewScale = DefaultAutoFitViewScale;
             }
+            if (!v35CameraPunchAndFramingMigrated)
+            {
+                if (spikeHitPunchMaxAmplitudeMeters < 0.08f)
+                {
+                    spikeHitPunchMaxAmplitudeMeters = 0.175f;
+                }
+                if (spikeHitPunchDurationSeconds < 0.06f)
+                {
+                    spikeHitPunchDurationSeconds = 0.095f;
+                }
+                enableSpecialVerticalFollow = true;
+                if (verticalFollowWeight < 0.55f) verticalFollowWeight = 0.68f;
+                if (specialBallHeightOffset < 1.75f) specialBallHeightOffset = 1.85f;
+                if (specialBoomJumpElevation < 1.50f) specialBoomJumpElevation = 1.55f;
+                v35CameraPunchAndFramingMigrated = true;
+            }
             if (courtFramingScale < 0.80f)
             {
-                courtFramingScale = DefaultCourtFramingScale;
+                courtFramingScale = useCandidate690mRallyFraming ? Candidate690mCourtFramingScale : DefaultCourtFramingScale;
+            }
+            else if (useCandidate690mRallyFraming && Mathf.Abs(courtFramingScale - DefaultCourtFramingScale) < 0.005f)
+            {
+                courtFramingScale = Candidate690mCourtFramingScale;
             }
             if (autoFitCourt &&
                 (Mathf.Abs(targetOrthographicSize - LegacyCourtVCamOrthoSize) < 0.02f ||
@@ -871,7 +895,7 @@ namespace Presentation.CameraSystem
         /// </summary>
         public void TriggerSpikeHitScreenPunch(Vector2 worldDirection, float intensity01 = 1.0f)
         {
-            if (isFixedCameraOverrideActive || spikeHitPunchMaxAmplitudeMeters <= 0.0001f)
+            if (spikeHitPunchMaxAmplitudeMeters <= 0.0001f)
             {
                 ClearSpikeHitScreenPunch();
                 return;
@@ -879,7 +903,7 @@ namespace Presentation.CameraSystem
 
             float sqrMag = worldDirection.sqrMagnitude;
             Vector2 dir = sqrMag > 1e-6f ? (worldDirection / Mathf.Sqrt(sqrMag)) : Vector2.right;
-            float clampedIntensity = Mathf.Clamp(intensity01, 0.15f, 1.35f);
+            float clampedIntensity = Mathf.Clamp(intensity01, 0.15f, 1.35f) * (isFixedCameraOverrideActive ? 0.52f : 1.0f);
 
             spikeHitPunchDir = dir;
             spikeHitPunchAmplitude = spikeHitPunchMaxAmplitudeMeters * clampedIntensity;
@@ -1401,7 +1425,7 @@ namespace Presentation.CameraSystem
             Vector3 renderedFinalPos = finalPosition;
             Vector3 renderedCourtVCamPos = courtVCamSyncPos;
             Vector3 renderedBallVCamPos = ballVCamSyncPos;
-            if (spikeHitPunchActive && !suppressSpikeHitPunchApply && !isFixedCameraOverrideActive)
+            if (spikeHitPunchActive && !suppressSpikeHitPunchApply)
             {
                 renderedFinalPos = ClampCenterToRotatedBounds(finalPosition + currentSpikeHitPunchOffset, rotHalfW, rotHalfH, bgBounds);
                 renderedCourtVCamPos = ClampCenterToRotatedBounds(courtVCamSyncPos + currentSpikeHitPunchOffset, rotHalfW, rotHalfH, bgBounds);

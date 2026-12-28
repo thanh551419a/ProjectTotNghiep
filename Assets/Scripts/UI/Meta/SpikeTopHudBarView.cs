@@ -338,8 +338,8 @@ namespace Spike.UI.Meta
                 }
                 if (backButton != null && backButton.transform is RectTransform backBoxRt)
                 {
-                    float prefBackW = Mathf.Ceil(backButtonLabelText.preferredWidth) + 64f;
-                    backBoxRt.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(144f, prefBackW), 144f, 252f), backBoxRt.sizeDelta.y);
+                    float prefBackW = Mathf.Ceil(backButtonLabelText.preferredWidth) + 68f;
+                    backBoxRt.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(144f, prefBackW), 144f, 356f), backBoxRt.sizeDelta.y);
                 }
                 if (titlePlaqueRoot != null && backButton != null && titlePlaqueRoot.transform is RectTransform tpRt && backButton.transform is RectTransform bbRt)
                 {

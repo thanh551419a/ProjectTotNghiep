@@ -116,6 +116,39 @@ namespace Simulation
         private void OnDestroy()
         {
             ReleaseLoadedBuiltInSpriteIfUnused(null);
+            EvictInactiveBuiltInStageSprites(null);
+        }
+
+        private static void EvictInactiveBuiltInStageSprites(Sprite keepSprite)
+        {
+            bool evictedAny = false;
+            if (BuiltInStageSpriteCache.Count > 0)
+            {
+                var keysToRemove = new System.Collections.Generic.List<string>(BuiltInStageSpriteCache.Count);
+                foreach (var kv in BuiltInStageSpriteCache)
+                {
+                    if (kv.Value == null || !ReferenceEquals(kv.Value, keepSprite))
+                    {
+                        keysToRemove.Add(kv.Key);
+                        evictedAny = true;
+                    }
+                }
+                for (int i = 0; i < keysToRemove.Count; i++)
+                {
+                    BuiltInStageSpriteCache.Remove(keysToRemove[i]);
+                }
+            }
+
+            if (cachedOverhaulChampionshipSprite != null && !ReferenceEquals(cachedOverhaulChampionshipSprite, keepSprite))
+            {
+                cachedOverhaulChampionshipSprite = null;
+                evictedAny = true;
+            }
+
+            if (evictedAny && Application.isPlaying)
+            {
+                Resources.UnloadUnusedAssets();
+            }
         }
 
         private void ReleaseLoadedBuiltInSpriteIfUnused(Sprite newActiveSprite)
@@ -151,6 +184,7 @@ namespace Simulation
                 if (TryLoadBuiltInStageBackgroundSprite(activeStageId, out Sprite builtInStageSprite, out string resolvedStageKey))
                 {
                     ReleaseLoadedBuiltInSpriteIfUnused(builtInStageSprite);
+                    EvictInactiveBuiltInStageSprites(builtInStageSprite);
                     loadedBuiltInResourceSprite = builtInStageSprite;
                     LastResolvedStageKey = resolvedStageKey;
                     ApplyBackgroundSprite(builtInStageSprite, Color.white);
@@ -185,6 +219,19 @@ namespace Simulation
                 {
                     LastResolvedStageKey = pvpEnvEntry.stageOrEnvironmentKey ?? SpikeMetaSession.Environment;
                     ApplyBackgroundSprite(pvpEnvEntry.backgroundSprite, NormalizeTint(pvpEnvEntry.tint));
+                    return;
+                }
+
+                ReleaseLoadedBuiltInSpriteIfUnused(null);
+                if (cachedOverhaulChampionshipSprite == null)
+                {
+                    cachedOverhaulChampionshipSprite = Resources.Load<Sprite>("Overhaul/Arenas/arena_championship_main");
+                }
+                if (cachedOverhaulChampionshipSprite != null)
+                {
+                    EvictInactiveBuiltInStageSprites(cachedOverhaulChampionshipSprite);
+                    LastResolvedStageKey = "PvP_Championship";
+                    ApplyBackgroundSprite(cachedOverhaulChampionshipSprite, Color.white);
                     return;
                 }
             }

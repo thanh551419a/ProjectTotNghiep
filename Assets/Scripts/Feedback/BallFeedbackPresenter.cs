@@ -20,10 +20,18 @@ namespace Presentation.Feedback
         public const string IronSphereSpriteName = "P03_MedievalIronSphereSprite";
         public static BallFeedbackPresenter Instance { get; private set; }
 
+        private static AudioClip sCachedStereoArenaBgmClip;
+        private static readonly AudioClip[] sSneakerSqueakClips = new AudioClip[4];
+        private static float[] sFastArenaSineLut;
+        private const int FastArenaSineLutSize = 4096;
+        private const int FastArenaSineLutMask = FastArenaSineLutSize - 1;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticInstanceOnDomainReload()
         {
             Instance = null;
+            sCachedStereoArenaBgmClip = null;
+            for (int i = 0; i < sSneakerSqueakClips.Length; i++) sSneakerSqueakClips[i] = null;
         }
 
         // Verified against MyGame/Source/Config/Match/MatchRuleConfig.h. Used only to avoid
@@ -81,7 +89,7 @@ namespace Presentation.Feedback
         private const int ActiveSingleBoomRingCount = 1;
         private const float GroundEllipseAspectY = 0.36f;
         public const float GroundTiltBaseAngleDeg = 1.5f;
-        public const float GroundTiltBaseSpeedKmh = 40.0f;
+        public const float GroundTiltBaseSpeedKmh = 96.0f;
         private const float LegacyGroundTiltBaseSpeedKmhThreshold = 95.0f;
         public const float DefaultMaxGroundTiltAngleDeg = 2.5f;
         private const float MinGroundTiltMaxAngleDeg = 0.5f;
@@ -203,7 +211,7 @@ namespace Presentation.Feedback
         public const float DefaultHandSmokeRingEndScale = 1.95f;
         public const float DefaultFlightSonicRingDistance1Units = 2.10f;
         public const float DefaultFlightSonicRingDistance2Units = 5.00f;
-        private const float DefaultFlightSonicRingMinSpeedKmh = 45.0f;
+        private const float DefaultFlightSonicRingMinSpeedKmh = 108.0f;
         private const float LegacyFlightSonicRingMinSpeedKmhThreshold = 115.0f;
         private const bool DefaultEnableSecondFlightSonicRing = false;
         public const float DefaultFlightSonicRingDurationSeconds = 0.40f;
@@ -674,6 +682,10 @@ namespace Presentation.Feedback
         private bool deadBallWasAirborneAboveFloor;
         private int deadBallSecondaryBounceCount;
         private int prevSlowMoFramesRemaining;
+        private float currentBallSpinAngleDeg;
+        private float bgmSidechainDuckTimer;
+        private int sneakerSqueakCursor;
+        private float lastSneakerSqueakUnscaledTime = -10f;
 
         private struct ImpactSmokePuffEntry
         {
@@ -1216,6 +1228,80 @@ namespace Presentation.Feedback
             return false;
         }
 
+        public static float GetCurrentBallSpinAngleDeg()
+        {
+            return Instance != null ? Instance.currentBallSpinAngleDeg : 0f;
+        }
+
+        public void NotifyCharacterFootwearFoley(int foleyKind, float worldX, float intensity01 = 0.85f)
+        {
+            _ = foleyKind;
+            _ = worldX;
+            if (!Application.isPlaying || !enableSfx || sfxMasterVolume <= 0.0001f) return;
+            float now = Time.unscaledTime;
+            if (now - lastSneakerSqueakUnscaledTime < 0.085f) return;
+            lastSneakerSqueakUnscaledTime = now;
+
+            EnsureSneakerSqueakVariantClips();
+            AudioClip clip = sSneakerSqueakClips[sneakerSqueakCursor & 3];
+            sneakerSqueakCursor++;
+            if (clip != null)
+            {
+                float gain = Mathf.Clamp01(intensity01) * landVolume * 0.78f;
+                PlayPolyphonicSfx(clip, gain, 1.0f, allowPitchVariation: true);
+            }
+        }
+
+        private static void EnsureFastArenaSineLut()
+        {
+            if (sFastArenaSineLut != null && sFastArenaSineLut.Length == FastArenaSineLutSize) return;
+            sFastArenaSineLut = new float[FastArenaSineLutSize];
+            for (int i = 0; i < FastArenaSineLutSize; i++)
+            {
+                sFastArenaSineLut[i] = Mathf.Sin((i / (float)FastArenaSineLutSize) * Mathf.PI * 2f);
+            }
+        }
+
+        private static float FastArenaSin01(float phase01)
+        {
+            int idx = ((int)(phase01 * FastArenaSineLutSize)) & FastArenaSineLutMask;
+            return sFastArenaSineLut[idx];
+        }
+
+        private static void EnsureSneakerSqueakVariantClips()
+        {
+            if (sSneakerSqueakClips[0] != null) return;
+            EnsureFastArenaSineLut();
+            const int sr = 44100;
+            float[] baseFreqs = { 2580f, 2840f, 2410f, 3020f };
+            float[] durations = { 0.072f, 0.064f, 0.082f, 0.058f };
+            for (int v = 0; v < 4; v++)
+            {
+                int len = Mathf.CeilToInt(durations[v] * sr);
+                var buf = new float[len];
+                float p1 = 0f, p2 = 0f;
+                float invSr = 1f / sr;
+                var rng = new System.Random(4400 + v * 97);
+                float lp = 0f;
+                for (int i = 0; i < len; i++)
+                {
+                    float u = i / (float)Mathf.Max(1, len - 1);
+                    float env = Mathf.Sin(u * Mathf.PI) * Mathf.Exp(-u * 2.4f);
+                    float f = baseFreqs[v] * (1f + 0.16f * Mathf.Sin(u * Mathf.PI * 1.5f) - 0.10f * u);
+                    p1 += f * invSr; if (p1 >= 1f) p1 -= 1f;
+                    p2 += (f * 2.03f) * invSr; if (p2 >= 1f) p2 -= 1f;
+                    float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                    lp += (n - lp) * 0.22f;
+                    float stickSlip = FastArenaSin01(p1) * 0.66f + FastArenaSin01(p2) * 0.22f + (n - lp) * 0.18f;
+                    buf[i] = Mathf.Clamp(stickSlip * env * 0.55f, -0.75f, 0.75f);
+                }
+                AudioClip c = AudioClip.Create("V35_HardwoodSneakerSqueak_" + v, len, 1, sr, false);
+                c.hideFlags = HideFlags.HideAndDontSave;
+                c.SetData(buf, 0);
+                sSneakerSqueakClips[v] = c;
+            }
+        }
+
         private void TriggerBallSquashStretch(Vector2 peakScale, float rotationDeg, float durationSeconds)
         {
             if (durationSeconds <= 0.0001f)
@@ -1640,7 +1726,11 @@ namespace Presentation.Feedback
             DestroyOwned(guardBreakShankClip);
             DestroyOwned(spikeWhiffWhooshClip);
             DestroyOwned(slowMoDropClip);
-            DestroyOwned(arenaBgmClip);
+            if (arenaBgmClip != null && !ReferenceEquals(arenaBgmClip, sCachedStereoArenaBgmClip))
+            {
+                DestroyOwned(arenaBgmClip);
+            }
+            arenaBgmClip = null;
             DestroyOwned(feedbackMaterial);
             DestroyOwned(strikeSpriteMaterial);
             DestroyOwned(handCoreStarburstSprite);
@@ -1822,6 +1912,55 @@ namespace Presentation.Feedback
             if (!didTickAdvanceThisFrame && activeFlightOrBounce && !timeScaleZeroPaused)
             {
                 scaledTimeSinceLastSimTick += Time.deltaTime;
+            }
+
+            // Advance continuous action-appropriate visual ball spin & BGM sidechain ducking
+            if (!timeScaleZeroPaused && hasPreviousBall)
+            {
+                bool slowMoNow = boundTable != null && boundTable.SlowMoFramesRemaining > 0;
+                float spinDt = renderFrameDt * (slowMoNow ? 0.17f : 1.0f);
+                float dirSign = lastActiveSignedBallSpeed >= 0f ? 1f : -1f;
+                if (previousBall.stateFrame == 0)
+                {
+                    currentBallSpinAngleDeg = Mathf.LerpAngle(currentBallSpinAngleDeg, 0f, 1f - Mathf.Exp(-10f * renderFrameDt));
+                }
+                else if (previousBall.stateFrame > 0)
+                {
+                    float rollVxMetersPerSec = (previousBall.ballSpeed * SimTicksPerSecond) / CourtGeometry.PixelsPerMeter;
+                    float rollDegPerSec = -(rollVxMetersPerSec / 0.18f) * Mathf.Rad2Deg * 0.65f;
+                    currentBallSpinAngleDeg = Mathf.Repeat(currentBallSpinAngleDeg + rollDegPerSec * spinDt, 360f);
+                }
+                else if (activeSpikeTier == 3)
+                {
+                    currentBallSpinAngleDeg = Mathf.Repeat(currentBallSpinAngleDeg - dirSign * 1360f * spinDt, 360f);
+                }
+                else if (activeSpikeTier == 2)
+                {
+                    currentBallSpinAngleDeg = Mathf.Repeat(currentBallSpinAngleDeg - dirSign * 880f * spinDt, 360f);
+                }
+                else if (activeSpikeTier == 1)
+                {
+                    currentBallSpinAngleDeg = Mathf.Repeat(currentBallSpinAngleDeg - dirSign * 440f * spinDt, 360f);
+                }
+                else if (isHighSpeedServeFlight || previousBall.lastAct == ServeActionStatusId)
+                {
+                    // Float-serve knuckle wobble: low oscillating spin distinct from topspin spikes!
+                    float knuckleDegPerSec = Mathf.Sin(Time.time * 8.5f) * 62f;
+                    currentBallSpinAngleDeg = Mathf.Repeat(currentBallSpinAngleDeg + knuckleDegPerSec * spinDt, 360f);
+                }
+                else
+                {
+                    // Forearm bump / overhead finger set: gentle backspin
+                    currentBallSpinAngleDeg = Mathf.Repeat(currentBallSpinAngleDeg + dirSign * 210f * spinDt, 360f);
+                }
+            }
+
+            if (bgmSidechainDuckTimer > 0f && bgmAudioSource != null && !bgmAudioSource.mute)
+            {
+                bgmSidechainDuckTimer = Mathf.Max(0f, bgmSidechainDuckTimer - Time.unscaledDeltaTime);
+                float duckT = bgmSidechainDuckTimer / 0.26f;
+                float duckGain = Mathf.Lerp(1.0f, 0.62f, Mathf.Clamp01(duckT));
+                bgmAudioSource.volume = Mathf.Clamp01(arenaBgmVolume) * ArenaBgmMasterGain * duckGain;
             }
 
             bool inActiveSlowMoWindow = activeFlightOrBounce &&
@@ -2373,10 +2512,15 @@ namespace Presentation.Feedback
                     {
                         EmitMatchVictoryConfetti();
                     }
-                    AudioClip resultClip = playerVictory ? matchVictoryClip : matchDefeatClip;
-                    if (PlayPolyphonicSfx(resultClip, matchEndFanfareVolume, 1.0f, allowPitchVariation: false))
+                    // In PvE / PvP / Tutorial sessions, SpikeGameplayHudPresenter plays the single authoritative match-end fanfare!
+                    // Only emit fallback fanfare here in standalone exhibition tests (MetaMatchMode.None) so zero double-fanfare occurs.
+                    if (Spike.Meta.SpikeMetaSession.Mode == Spike.Meta.MetaMatchMode.None)
                     {
-                        MatchEndSoundCount++;
+                        AudioClip resultClip = playerVictory ? matchVictoryClip : matchDefeatClip;
+                        if (PlayPolyphonicSfx(resultClip, matchEndFanfareVolume, 1.0f, allowPitchVariation: false))
+                        {
+                            MatchEndSoundCount++;
+                        }
                     }
                 }
             }
@@ -3139,9 +3283,13 @@ namespace Presentation.Feedback
                 return;
             }
 
-            // Direct synchronous trail width in C++ Sim speed units modulated cleanly by 3-tier Spike sensory scale:
-            // trailWidth = ComputeSpikeTrailWidth(simSpeed) * GetSpikeTierTrailWidthMultiplier(activeSpikeTier)
-            float computedWidth = ComputeTieredSpikeTrailWidth(simSpeed, activeSpikeTier);
+            // Direct synchronous trail width in C++ Sim speed units modulated cleanly by 3-tier Spike sensory scale,
+            // capped to <= 1.04x ball diameter (0.372m on 0.36m ball) so the ribbon never swallows the ball silhouette!
+            float rawComputedWidth = ComputeTieredSpikeTrailWidth(simSpeed, activeSpikeTier);
+            float maxReadableCap = activeSpikeTier >= 3 ? 0.372f
+                                 : (activeSpikeTier == 2 ? 0.285f
+                                 : (activeSpikeTier == 1 ? 0.200f : 0.145f));
+            float computedWidth = Mathf.Min(rawComputedWidth, maxReadableCap);
             targetTrailWidth = computedWidth;
             if (ball.stateFrame == -1 || currentRenderedTrailWidth <= 0.0001f || computedWidth > currentRenderedTrailWidth)
             {
@@ -3174,6 +3322,10 @@ namespace Presentation.Feedback
             }
 
             float activeTrailTime = Mathf.Min(MaxActiveRallyTrailTime, baseTrailTime + pausedTrailLifetimeExtension);
+            if (ball.stateFrame > 0)
+            {
+                activeTrailTime = Mathf.Min(activeTrailTime, 0.16f);
+            }
             trail.time = isTimeScalePausedInFlight ? PausedTrailHoldSeconds : activeTrailTime;
 
             // The SimulationEntityReader owns the rendered transform; this observer never writes it.
@@ -3236,6 +3388,10 @@ namespace Presentation.Feedback
             {
                 float flashScaleMul = activeSpikeTier >= 3 ? 1.00f : 0.65f;
                 TriggerAnimeImpactFlash(burstPos + initialFlashDir * 0.06f, spikeStretchAngleDeg, flashScaleMul);
+                if (activeSpikeTier >= 3)
+                {
+                    bgmSidechainDuckTimer = 0.26f;
+                }
             }
 
             if (spikeLaserBeam != null)
@@ -3381,13 +3537,21 @@ namespace Presentation.Feedback
             deadBallWasAirborneAboveFloor = false;
             deadBallSecondaryBounceCount = 0;
 
-            // A compact floor cue follows each authoritative ball landing.
+            // Auto-migrate legacy serialized low thresholds so weak hits never trigger supersonic rings or stadium tilt
+            if (flightSonicRingMinSpeedKmh < 85f) flightSonicRingMinSpeedKmh = DefaultFlightSonicRingMinSpeedKmh;
+            if (groundTiltBaseSpeedKmh < 80f) groundTiltBaseSpeedKmh = GroundTiltBaseSpeedKmh;
+
+            float speedKmhEst = LastSpikeDisplayedPathSpeedKmh > 0.01f
+                ? LastSpikeDisplayedPathSpeedKmh
+                : Mathf.Abs(ball.ballSpeed) * SimPxPerTickToKmh;
+            float floorIntensity01 = Mathf.Clamp01((speedKmhEst - 38f) / 82f);
+
+            // Scale floor shockwave radius proportionally to impact velocity (subtle dust ring on 25 km/h tips vs full 3.6m boom on 120 km/h spikes!)
             bool isJumpSpikeOrSpikeLanding = activeSpikeTier > 0 || hadSlowMoDuringCurrentFlight;
-            Vector2 floorPeakSquash = isJumpSpikeOrSpikeLanding
-                ? new Vector2(1.26f, 0.76f)
-                : new Vector2(1.12f, 0.89f);
+            Vector2 floorPeakSquash = Vector2.Lerp(new Vector2(1.08f, 0.93f), new Vector2(1.26f, 0.76f), floorIntensity01);
             TriggerBallSquashStretch(floorPeakSquash, 0f, FloorBallSquashDurationSeconds);
-            activeGroundSonicMaxRadius = Mathf.Max(groundSonicWaveMaxRadius, jumpSpikeGroundSonicWaveMaxRadius);
+            float fullMaxRadius = Mathf.Max(groundSonicWaveMaxRadius, jumpSpikeGroundSonicWaveMaxRadius);
+            activeGroundSonicMaxRadius = Mathf.Lerp(0.82f, fullMaxRadius, isJumpSpikeOrSpikeLanding ? Mathf.Max(0.35f, floorIntensity01) : floorIntensity01 * 0.55f);
             groundSonicWaveTimer = groundSonicWaveDuration;
             groundCrossRingTimer = groundSonicWaveDuration;
             groundExplosionTimer = groundSonicWaveDuration;
@@ -3504,7 +3668,8 @@ namespace Presentation.Feedback
                 }
             }
 
-            bool soundPlayed = PlayOneShot(groundClip, groundImpactVolume);
+            float scaledFloorGain = groundImpactVolume * Mathf.Lerp(0.42f, 1.0f, Mathf.Clamp01((LastGroundTiltImpactSpeedKmh - 32f) / 88f));
+            bool soundPlayed = PlayOneShot(groundClip, scaledFloorGain);
             GroundImpactEventCount++;
             if (soundPlayed) GroundImpactSoundCount++;
             LastGroundImpactTick = tick;
@@ -3687,106 +3852,146 @@ namespace Presentation.Feedback
 
             if (arenaBgmClip == null)
             {
-                // High-Tempo 152 BPM Arcade Sports Electronic/Rock Driving BGM ("nhac nen dang nhip do cao"):
-                // 32 beats (8 bars) at 152 BPM (beatPeriod = 0.394737s, sixteenthPeriod = 0.098684s -> duration = 12.6316s),
-                // with 45ms raised-cosine wrap-around crossfade so samples[0] and samples[N-1] join seamlessly with zero click!
-                const int sampleRate = 22050;
-                const float bpm = 152.0f;
-                const float beatPeriod = 60.0f / bpm;
-                const float eighthPeriod = beatPeriod * 0.5f;
-                const float sixteenthPeriod = beatPeriod * 0.25f;
-                const float duration = beatPeriod * 32.0f;
-                int count = Mathf.CeilToInt(duration * sampleRate);
-                int crossfadeSamples = Mathf.Clamp(Mathf.RoundToInt(ArenaBgmCrossfadeSeconds * sampleRate), 64, count / 8);
-                int searchWindow = 256;
-                int rawLen = count + crossfadeSamples + searchWindow + 4;
-                var rawSamples = new float[rawLen];
-                var samples = new float[count];
-                // Driving minor-key anime sports progression: E2 -> C2 -> D2 -> B1 (2 bars each)
-                float[] bassRoots = { 82.41f, 65.41f, 73.42f, 61.74f };
-                // High-energy 32-step eighth-note synth rock lead riff in E minor
-                float[] leadNotes =
+                if (sCachedStereoArenaBgmClip == null)
                 {
-                    329.63f, 392.00f, 493.88f, 659.25f, 587.33f, 493.88f, 392.00f, 493.88f,
-                    261.63f, 329.63f, 392.00f, 523.25f, 493.88f, 392.00f, 329.63f, 392.00f,
-                    293.66f, 369.99f, 440.00f, 587.33f, 523.25f, 440.00f, 369.99f, 440.00f,
-                    246.94f, 311.13f, 369.99f, 493.88f, 587.33f, 493.88f, 392.00f, 369.99f
-                };
-                var hihatRng = new System.Random(1520);
-                float hatLp = 0f;
-                for (int i = 0; i < rawLen; i++)
-                {
-                    float t = i / (float)sampleRate;
-                    int bar = ((int)(t / (beatPeriod * 8.0f))) & 3;
-                    int beatIndex = (int)(t / beatPeriod);
-                    int eighthIndex = (int)(t / eighthPeriod) & 31;
-                    int sixteenthIndex = (int)(t / sixteenthPeriod);
-                    float beatLocal = Mathf.Repeat(t, beatPeriod);
-                    float eighthLocal = Mathf.Repeat(t, eighthPeriod);
-                    float sixteenthLocal = Mathf.Repeat(t, sixteenthPeriod);
+                    EnsureFastArenaSineLut();
+                    // V3.5 Studio 44.1 kHz Stereo 4-Section Progressive Sports Arena BGM + Gymnasium Crowd Bed:
+                    // 160 beats (40 bars) at 152 BPM = 63.1579s seamless stereo loop (100% original procedural provenance!).
+                    // Section A (Bars 0..9): Focused Rally Pulse & Stereo Crowd Murmur
+                    // Section B (Bars 10..19): Driving 16th-Note Octave Bass & Crispy Backbeat
+                    // Section C (Bars 20..27): Mid-Match Tension Arpeggio Breakdown (kick breath, wide stereo pad)
+                    // Section D (Bars 28..39): Full Championship Chorus Anthem + Octave Harmony Lead
+                    const int sampleRate = 44100;
+                    const float bpm = 152.0f;
+                    const float beatPeriod = 60.0f / bpm;
+                    const float eighthPeriod = beatPeriod * 0.5f;
+                    const float sixteenthPeriod = beatPeriod * 0.25f;
+                    const float duration = beatPeriod * 160.0f; // 63.1579 seconds!
+                    int frames = Mathf.CeilToInt(duration * sampleRate);
+                    int crossfadeFrames = Mathf.Clamp(Mathf.RoundToInt(ArenaBgmCrossfadeSeconds * sampleRate), 256, 4096);
+                    int rawFrames = frames + crossfadeFrames + 8;
+                    var rawStereo = new float[rawFrames * 2];
 
-                    // 1. High-impact 152 BPM four-on-the-floor kick drum
-                    float kickEnv = Mathf.Exp(-beatLocal * 22f);
-                    float kickFreq = Mathf.Lerp(150f, 48f, Mathf.Clamp01(beatLocal * 18f));
-                    float kick = Mathf.Sin(2f * Mathf.PI * kickFreq * beatLocal) * kickEnv * 0.54f;
-
-                    // 2. Snappy backbeat snare & driving 16th-note hi-hat groove
-                    float noise = (float)(hihatRng.NextDouble() * 2.0 - 1.0);
-                    hatLp += (noise - hatLp) * 0.45f;
-                    float snareTone = Mathf.Sin(2f * Mathf.PI * 195f * beatLocal) * Mathf.Exp(-beatLocal * 30f) * 0.16f;
-                    float snare = (beatIndex % 2 == 1) ? (hatLp * Mathf.Exp(-beatLocal * 25f) * 0.25f + snareTone) : 0f;
-                    float hatAccent = (sixteenthIndex % 2 == 1) ? 0.14f : 0.07f;
-                    float hat = hatLp * Mathf.Exp(-sixteenthLocal * 56f) * hatAccent;
-
-                    // 3. Fast 16th-note rolling octave bassline
-                    float bassMul = (sixteenthIndex % 4 == 2) ? 2.0f : ((sixteenthIndex % 4 == 3) ? 1.5f : 1.0f);
-                    float bassHz = bassRoots[bar] * bassMul;
-                    float bassEnv = Mathf.Exp(-sixteenthLocal * 10.5f);
-                    float bass = (Mathf.Sin(2f * Mathf.PI * bassHz * t) +
-                                  0.52f * Mathf.Sin(2f * Mathf.PI * (bassHz * 2f) * t)) * bassEnv * 0.36f;
-
-                    // 4. High-tempo saw/pulse synth lead melody + power chord fifth
-                    float leadHz = leadNotes[eighthIndex];
-                    float fifthHz = leadHz * 1.4983f;
-                    float leadEnv = Mathf.Exp(-eighthLocal * 6.8f);
-                    float lead = (Mathf.Sin(2f * Mathf.PI * leadHz * t) +
-                                  0.42f * Mathf.Sin(2f * Mathf.PI * (leadHz * 2f) * t) +
-                                  0.26f * Mathf.Sin(2f * Mathf.PI * fifthHz * t)) * leadEnv * 0.28f;
-
-                    rawSamples[i] = Mathf.Clamp((kick + snare + hat + bass + lead) * 0.72f, -MaxProceduralClipPeak, MaxProceduralClipPeak);
-                }
-
-                // Pick loop anchor offset right after the 45ms lead-in where adjacent sample step is minimal
-                int anchorOffset = crossfadeSamples;
-                float bestSeamDelta = float.MaxValue;
-                for (int cand = crossfadeSamples; cand <= crossfadeSamples + searchWindow; cand++)
-                {
-                    float delta = Mathf.Abs(rawSamples[cand] - rawSamples[cand - 1]);
-                    if (delta < bestSeamDelta)
+                    float[] bassRoots = { 82.41f, 65.41f, 73.42f, 61.74f, 82.41f, 98.00f, 73.42f, 110.00f };
+                    float[] leadSectionB =
                     {
-                        bestSeamDelta = delta;
-                        anchorOffset = cand;
+                        329.63f, 392.00f, 493.88f, 587.33f, 493.88f, 392.00f, 329.63f, 392.00f,
+                        261.63f, 329.63f, 392.00f, 523.25f, 493.88f, 392.00f, 329.63f, 293.66f,
+                        293.66f, 369.99f, 440.00f, 587.33f, 523.25f, 440.00f, 369.99f, 440.00f,
+                        246.94f, 329.63f, 392.00f, 493.88f, 587.33f, 493.88f, 392.00f, 369.99f
+                    };
+                    float[] leadSectionD =
+                    {
+                        659.25f, 587.33f, 493.88f, 659.25f, 783.99f, 659.25f, 587.33f, 493.88f,
+                        523.25f, 659.25f, 783.99f, 880.00f, 783.99f, 659.25f, 523.25f, 493.88f,
+                        587.33f, 659.25f, 739.99f, 880.00f, 783.99f, 659.25f, 587.33f, 493.88f,
+                        493.88f, 587.33f, 659.25f, 783.99f, 880.00f, 783.99f, 659.25f, 587.33f
+                    };
+
+                    uint rng = 0x1520BEEFu;
+                    float hatLp = 0f, crowdLpL = 0f, crowdLpR = 0f;
+                    float invSr = 1f / sampleRate;
+
+                    for (int i = 0; i < rawFrames; i++)
+                    {
+                        float t = i * invSr;
+                        int beatIndex = (int)(t / beatPeriod);
+                        int barIndex = (beatIndex >> 2) % 40;
+                        int section = barIndex < 10 ? 0 : (barIndex < 20 ? 1 : (barIndex < 28 ? 2 : 3));
+                        int chordSlot = (barIndex >> 1) & 7;
+                        int eighthIndex = ((int)(t / eighthPeriod)) & 31;
+                        int sixteenthIndex = (int)(t / sixteenthPeriod);
+                        float beatLocal = t - beatIndex * beatPeriod;
+                        float eighthLocal = t - ((int)(t / eighthPeriod)) * eighthPeriod;
+                        float sixteenthLocal = t - sixteenthIndex * sixteenthPeriod;
+
+                        // Fast xorshift noise for percussion & stereo gymnasium crowd bed
+                        rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                        float n1 = ((rng & 0xFFFFu) / 32768f) - 1f;
+                        float n2 = (((rng >> 16) & 0xFFFFu) / 32768f) - 1f;
+                        hatLp += (n1 - hatLp) * 0.34f;
+                        crowdLpL += (n1 - crowdLpL) * 0.018f;
+                        crowdLpR += (n2 - crowdLpR) * 0.018f;
+                        float crowdSwell = 0.032f + 0.016f * FastArenaSin01(t * 0.08f);
+
+                        // 1. Kick & Snare (Section C breakdown drops kick on odd bars for dynamic breath!)
+                        float kick = 0f;
+                        if (section != 2 || (barIndex & 1) == 0 && (beatIndex & 3) == 0)
+                        {
+                            float kickEnv = Mathf.Exp(-beatLocal * 21f);
+                            float kickFreq = Mathf.Lerp(144f, 48f, Mathf.Clamp01(beatLocal * 17f));
+                            kick = FastArenaSin01(kickFreq * beatLocal) * kickEnv * (section == 3 ? 0.50f : 0.42f);
+                        }
+
+                        float snare = 0f;
+                        if (section != 0 && (beatIndex & 1) == 1 && section != 2)
+                        {
+                            float snEnv = Mathf.Exp(-beatLocal * 26f);
+                            snare = ((n1 - hatLp) * 0.22f + FastArenaSin01(192f * beatLocal) * 0.14f) * snEnv;
+                        }
+
+                        float hatGain = section == 0 ? 0.045f : (section == 3 ? 0.095f : 0.070f);
+                        float hat = (n1 - hatLp) * Mathf.Exp(-sixteenthLocal * 58f) * ((sixteenthIndex & 1) == 1 ? hatGain : hatGain * 0.5f);
+
+                        // 2. Rolling Octave Bassline
+                        float bassRoot = bassRoots[chordSlot];
+                        float bassMul = (section == 2) ? 1.0f : ((sixteenthIndex & 3) == 2 ? 2.0f : ((sixteenthIndex & 3) == 3 ? 1.5f : 1.0f));
+                        float bassHz = bassRoot * bassMul;
+                        float bassEnv = section == 2 ? 0.65f : Mathf.Exp(-sixteenthLocal * 10.2f);
+                        float bass = (FastArenaSin01(bassHz * t) + 0.38f * FastArenaSin01(bassHz * 2f * t)) * bassEnv * 0.30f;
+
+                        // 3. Stereo Warm Pad + Section-Evolving Lead Melody
+                        float padHz = bassRoot * 4f;
+                        float padL = (FastArenaSin01(padHz * t) + 0.5f * FastArenaSin01(padHz * 1.498f * t)) * 0.09f;
+                        float padR = (FastArenaSin01(padHz * t + 0.12f) + 0.5f * FastArenaSin01(padHz * 1.498f * t + 0.21f)) * 0.09f;
+
+                        float leadL = 0f, leadR = 0f;
+                        if (section == 1 || section == 3)
+                        {
+                            float leadHz = section == 3 ? leadSectionD[eighthIndex] : leadSectionB[eighthIndex];
+                            float lEnv = Mathf.Exp(-eighthLocal * (section == 3 ? 5.4f : 7.0f));
+                            float lCore = (FastArenaSin01(leadHz * t) + 0.34f * FastArenaSin01(leadHz * 2f * t)) * lEnv * (section == 3 ? 0.22f : 0.17f);
+                            float pan = 0.5f + 0.24f * FastArenaSin01(t * 0.35f);
+                            leadL = lCore * (1.2f - pan * 0.4f);
+                            leadR = lCore * (0.8f + pan * 0.4f);
+                        }
+                        else if (section == 2)
+                        {
+                            // Tension breakdown crystalline arpeggio
+                            float arpHz = leadSectionB[(sixteenthIndex * 3) & 31] * 1.0f;
+                            float aEnv = Mathf.Exp(-sixteenthLocal * 14f);
+                            float arp = FastArenaSin01(arpHz * t) * aEnv * 0.14f;
+                            leadL = (sixteenthIndex & 1) == 0 ? arp : arp * 0.45f;
+                            leadR = (sixteenthIndex & 1) == 1 ? arp : arp * 0.45f;
+                        }
+
+                        float center = kick + snare + bass;
+                        float outL = (center + hat * 0.85f + padL + leadL + crowdLpL * crowdSwell) * 0.68f;
+                        float outR = (center + hat * 1.15f + padR + leadR + crowdLpR * crowdSwell) * 0.68f;
+                        rawStereo[i * 2] = Mathf.Clamp(outL, -MaxProceduralClipPeak, MaxProceduralClipPeak);
+                        rawStereo[i * 2 + 1] = Mathf.Clamp(outR, -MaxProceduralClipPeak, MaxProceduralClipPeak);
                     }
-                }
 
-                int steadyCount = count - crossfadeSamples;
-                for (int n = 0; n < steadyCount; n++)
-                {
-                    samples[n] = rawSamples[anchorOffset + n];
-                }
+                    var finalStereo = new float[frames * 2];
+                    int steadyFrames = frames - crossfadeFrames;
+                    int anchor = crossfadeFrames;
+                    Array.Copy(rawStereo, anchor * 2, finalStereo, 0, steadyFrames * 2);
+                    for (int k = 0; k < crossfadeFrames; k++)
+                    {
+                        float u = (k + 1) / (float)(crossfadeFrames + 1);
+                        float w = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * u);
+                        int tailIdx = (anchor + steadyFrames + k) * 2;
+                        int headIdx = (anchor - crossfadeFrames + k) * 2;
+                        int dstIdx = (steadyFrames + k) * 2;
+                        finalStereo[dstIdx] = Mathf.Clamp((1f - w) * rawStereo[tailIdx] + w * rawStereo[headIdx], -MaxProceduralClipPeak, MaxProceduralClipPeak);
+                        finalStereo[dstIdx + 1] = Mathf.Clamp((1f - w) * rawStereo[tailIdx + 1] + w * rawStereo[headIdx + 1], -MaxProceduralClipPeak, MaxProceduralClipPeak);
+                    }
 
-                // 45ms raised-cosine wrap-around crossfade blending end-of-loop continuation into pre-anchor lead-in
-                for (int k = 0; k < crossfadeSamples; k++)
-                {
-                    float u = (k + 1) / (float)(crossfadeSamples + 1);
-                    float w = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * u);
-                    float tailCont = rawSamples[anchorOffset + steadyCount + k];
-                    float headLeadIn = rawSamples[anchorOffset - crossfadeSamples + k];
-                    samples[steadyCount + k] = Mathf.Clamp((1f - w) * tailCont + w * headLeadIn, -MaxProceduralClipPeak, MaxProceduralClipPeak);
+                    sCachedStereoArenaBgmClip = AudioClip.Create("P04_ChampionshipStereoArenaBgm", frames, 2, sampleRate, false);
+                    sCachedStereoArenaBgmClip.hideFlags = HideFlags.HideAndDontSave;
+                    sCachedStereoArenaBgmClip.SetData(finalStereo, 0);
                 }
-
-                arenaBgmClip = AudioClip.Create("P04_MedievalArenaAmbience", count, 1, sampleRate, false);
-                arenaBgmClip.SetData(samples, 0);
+                arenaBgmClip = sCachedStereoArenaBgmClip;
             }
             bgmAudioSource.clip = arenaBgmClip;
             ApplyBgmAudioSettings();

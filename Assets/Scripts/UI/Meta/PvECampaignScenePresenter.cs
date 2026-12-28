@@ -947,6 +947,10 @@ namespace Spike.UI.Meta
                     string btWord = SpikeLocalization.Tr("ĐỘT PHÁ", "BT");
                     modalOppSubText.text = $"{localizedRole}  ·  {bossProfile.jerseyTag}  ·  {heightCm} CM  ·  {btWord} +{symbolicBt}";
                 }
+                if (modalAtkBar.nameText != null) modalAtkBar.nameText.text = SpikeLocalization.LocalizeStatShortLabel(0);
+                if (modalDefBar.nameText != null) modalDefBar.nameText.text = SpikeLocalization.LocalizeStatShortLabel(1);
+                if (modalSpdBar.nameText != null) modalSpdBar.nameText.text = SpikeLocalization.LocalizeStatShortLabel(2);
+                if (modalJmpBar.nameText != null) modalJmpBar.nameText.text = SpikeLocalization.LocalizeStatShortLabel(3);
                 modalAtkBar.Bind(stg.opponentAttack, 200);
                 modalDefBar.Bind(stg.opponentDefense, 200);
                 modalSpdBar.Bind(stg.opponentSpeed, 200);

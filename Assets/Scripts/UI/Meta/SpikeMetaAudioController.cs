@@ -62,11 +62,11 @@ namespace Spike.UI.Meta
         private const float MaxProceduralWaveformPeak = 0.85f;
         private const float UiPitchVariationRange = 0.03f;
 
-        private const int BgmSampleRate = 22050;
-        private const int BgmBeatsTotal = 32; // 8 bars of 4/4 at 90 BPM = 21.3333s
-        private const int BgmSamplesPerBeat = 14700; // Exact: 22050 * (60 / 90) = 14700
-        private const int BgmTotalSamples = BgmBeatsTotal * BgmSamplesPerBeat; // 470,400 samples
-        private const int BgmFilterWarmupSamples = 2048;
+        private const int BgmSampleRate = 44100;
+        private const int BgmBeatsTotal = 96; // 24 bars of 4/4 at 90 BPM = 64.0000s 3-section progressive lounge BGM!
+        private const int BgmSamplesPerBeat = 29400; // Exact: 44100 * (60 / 90) = 29400
+        private const int BgmTotalSamples = BgmBeatsTotal * BgmSamplesPerBeat; // 2,822,400 frames
+        private const int BgmFilterWarmupSamples = 4096;
 
         private const int SfxSampleRate = 44100;
 
@@ -932,78 +932,78 @@ namespace Spike.UI.Meta
             int[] cMaj7OverG = new int[] { 55, 59, 60, 64, 67 };// G3 B3 C4 E4 G4
             int[] g9SusTurn = new int[] { 53, 57, 60, 62, 67 }; // F3 A3 C4 D4 G4 -> resolves smoothly to Fmaj9
 
-            // 1. Rolled Electric Piano Rhodes Chords
-            AddRhodesChord(mix, 0.00f, 5.45f, fMaj9, 0.165f);
-            AddRhodesChord(mix, 5.50f, 2.45f, fMaj9Comp, 0.105f);
-
-            AddRhodesChord(mix, 8.00f, 5.45f, eMin7, 0.160f);
-            AddRhodesChord(mix, 13.50f, 2.45f, eMin7Comp, 0.102f);
-
-            AddRhodesChord(mix, 16.00f, 5.45f, dMin9, 0.165f);
-            AddRhodesChord(mix, 21.50f, 2.45f, dMin9Comp, 0.105f);
-
-            AddRhodesChord(mix, 24.00f, 4.45f, cMaj7OverG, 0.160f);
-            AddRhodesChord(mix, 28.50f, 3.85f, g9SusTurn, 0.122f); // Wraps gently across barline into Bar 1
-
-            // 2. Warm Sine Sub-Bass on Beats 1 and 3-and
-            AddSubBassNote(mix, 0.00f, 2.25f, 41, 0.22f);  // F2
-            AddSubBassNote(mix, 2.50f, 1.35f, 41, 0.17f);
-            AddSubBassNote(mix, 4.00f, 2.25f, 41, 0.21f);
-            AddSubBassNote(mix, 6.50f, 1.35f, 48, 0.15f);  // C3
-
-            AddSubBassNote(mix, 8.00f, 2.25f, 40, 0.22f);  // E2
-            AddSubBassNote(mix, 10.50f, 1.35f, 40, 0.17f);
-            AddSubBassNote(mix, 12.00f, 2.25f, 40, 0.21f);
-            AddSubBassNote(mix, 14.50f, 1.35f, 43, 0.15f); // G2
-
-            AddSubBassNote(mix, 16.00f, 2.25f, 38, 0.23f); // D2
-            AddSubBassNote(mix, 18.50f, 1.35f, 38, 0.17f);
-            AddSubBassNote(mix, 20.00f, 2.25f, 38, 0.21f);
-            AddSubBassNote(mix, 22.50f, 1.35f, 45, 0.15f); // A2
-
-            AddSubBassNote(mix, 24.00f, 2.25f, 43, 0.21f); // G2
-            AddSubBassNote(mix, 26.50f, 1.35f, 43, 0.16f);
-            AddSubBassNote(mix, 28.00f, 2.25f, 36, 0.22f); // C2
-            AddSubBassNote(mix, 30.50f, 1.40f, 43, 0.17f); // G2 -> F2
-
-            // 3. Airy Pentatonic Rhodes Bell Top Melody (with generous breathing room)
-            AddAiryBellNote(mix, 1.50f, 1.15f, 76, 0.088f);  // E5
-            AddAiryBellNote(mix, 2.50f, 1.15f, 79, 0.082f);  // G5
-            AddAiryBellNote(mix, 3.50f, 2.40f, 72, 0.094f);  // C5
-
-            AddAiryBellNote(mix, 10.00f, 1.45f, 74, 0.085f); // D5
-            AddAiryBellNote(mix, 11.50f, 1.10f, 76, 0.080f); // E5
-            AddAiryBellNote(mix, 12.50f, 2.60f, 71, 0.090f); // B4
-
-            AddAiryBellNote(mix, 17.50f, 1.10f, 72, 0.084f); // C5
-            AddAiryBellNote(mix, 18.50f, 1.10f, 74, 0.086f); // D5
-            AddAiryBellNote(mix, 19.50f, 1.45f, 76, 0.090f); // E5
-            AddAiryBellNote(mix, 21.00f, 2.60f, 69, 0.092f); // A4
-
-            AddAiryBellNote(mix, 25.50f, 1.45f, 76, 0.086f); // E5
-            AddAiryBellNote(mix, 27.00f, 1.85f, 74, 0.084f); // D5
-            AddAiryBellNote(mix, 29.00f, 2.60f, 72, 0.092f); // C5
-
-            // 4. Whisper-Soft Brushed Shaker & Mellow Lo-Fi Pulse
-            for (int bar = 0; bar < 8; bar++)
+            // 1..4. Build 3 evolving 8-bar sections (Section A: Warm Rhodes & Sub, Section B: Full Groove + Bell Melody, Section C: Airy Upper-Octave Variation)
+            for (int sec = 0; sec < 3; sec++)
             {
-                float barBeat = bar * 4.0f;
-                AddSoftLoFiPulseKick(mix, barBeat + 0.00f, 0.095f);
-                AddSoftLoFiPulseKick(mix, barBeat + 2.50f, 0.075f);
+                float off = sec * 32.0f;
+                float rhodesGain = sec == 2 ? 0.145f : 0.165f;
+                AddRhodesChord(mix, off + 0.00f, 5.45f, fMaj9, rhodesGain);
+                AddRhodesChord(mix, off + 5.50f, 2.45f, fMaj9Comp, 0.105f);
+                AddRhodesChord(mix, off + 8.00f, 5.45f, eMin7, rhodesGain * 0.97f);
+                AddRhodesChord(mix, off + 13.50f, 2.45f, eMin7Comp, 0.102f);
+                AddRhodesChord(mix, off + 16.00f, 5.45f, dMin9, rhodesGain);
+                AddRhodesChord(mix, off + 21.50f, 2.45f, dMin9Comp, 0.105f);
+                AddRhodesChord(mix, off + 24.00f, 4.45f, cMaj7OverG, rhodesGain * 0.97f);
+                AddRhodesChord(mix, off + 28.50f, 3.85f, g9SusTurn, 0.122f);
 
-                for (int eighth = 0; eighth < 8; eighth++)
+                AddSubBassNote(mix, off + 0.00f, 2.25f, 41, 0.22f);
+                AddSubBassNote(mix, off + 2.50f, 1.35f, 41, 0.17f);
+                AddSubBassNote(mix, off + 4.00f, 2.25f, 41, 0.21f);
+                AddSubBassNote(mix, off + 6.50f, 1.35f, 48, 0.15f);
+                AddSubBassNote(mix, off + 8.00f, 2.25f, 40, 0.22f);
+                AddSubBassNote(mix, off + 10.50f, 1.35f, 40, 0.17f);
+                AddSubBassNote(mix, off + 12.00f, 2.25f, 40, 0.21f);
+                AddSubBassNote(mix, off + 14.50f, 1.35f, 43, 0.15f);
+                AddSubBassNote(mix, off + 16.00f, 2.25f, 38, 0.23f);
+                AddSubBassNote(mix, off + 18.50f, 1.35f, 38, 0.17f);
+                AddSubBassNote(mix, off + 20.00f, 2.25f, 38, 0.21f);
+                AddSubBassNote(mix, off + 22.50f, 1.35f, 45, 0.15f);
+                AddSubBassNote(mix, off + 24.00f, 2.25f, 43, 0.21f);
+                AddSubBassNote(mix, off + 26.50f, 1.35f, 43, 0.16f);
+                AddSubBassNote(mix, off + 28.00f, 2.25f, 36, 0.22f);
+                AddSubBassNote(mix, off + 30.50f, 1.40f, 43, 0.17f);
+
+                if (sec >= 1)
                 {
-                    bool isOffBeat = (eighth & 1) == 1;
-                    float swingOffset = isOffBeat ? 0.035f : 0f;
-                    float shakerGain = isOffBeat ? 0.024f : ((eighth % 4 == 2) ? 0.030f : 0.015f);
-                    AddBrushedShaker(mix, barBeat + eighth * 0.5f + swingOffset, shakerGain, 1900 + bar * 17 + eighth);
+                    int oct = sec == 2 ? 2 : 0; // Gentle melodic variation on 3rd pass
+                    AddAiryBellNote(mix, off + 1.50f, 1.15f, 76, 0.088f);
+                    AddAiryBellNote(mix, off + 2.50f, 1.15f, 79, 0.082f);
+                    AddAiryBellNote(mix, off + 3.50f, 2.40f, 72 + oct, 0.094f);
+                    AddAiryBellNote(mix, off + 10.00f, 1.45f, 74, 0.085f);
+                    AddAiryBellNote(mix, off + 11.50f, 1.10f, 76, 0.080f);
+                    AddAiryBellNote(mix, off + 12.50f, 2.60f, 71, 0.090f);
+                    AddAiryBellNote(mix, off + 17.50f, 1.10f, 72, 0.084f);
+                    AddAiryBellNote(mix, off + 18.50f, 1.10f, 74, 0.086f);
+                    AddAiryBellNote(mix, off + 19.50f, 1.45f, 76, 0.090f);
+                    AddAiryBellNote(mix, off + 21.00f, 2.60f, 69, 0.092f);
+                    AddAiryBellNote(mix, off + 25.50f, 1.45f, 76, 0.086f);
+                    AddAiryBellNote(mix, off + 27.00f, 1.85f, 74, 0.084f);
+                    AddAiryBellNote(mix, off + 29.00f, 2.60f, 72, 0.092f);
+                }
+
+                for (int bar = 0; bar < 8; bar++)
+                {
+                    float barBeat = off + bar * 4.0f;
+                    if (sec != 2 || (bar & 1) == 0)
+                    {
+                        AddSoftLoFiPulseKick(mix, barBeat + 0.00f, 0.095f);
+                        AddSoftLoFiPulseKick(mix, barBeat + 2.50f, 0.075f);
+                    }
+                    for (int eighth = 0; eighth < 8; eighth++)
+                    {
+                        bool isOffBeat = (eighth & 1) == 1;
+                        float swingOffset = isOffBeat ? 0.035f : 0f;
+                        float shakerGain = (isOffBeat ? 0.024f : ((eighth % 4 == 2) ? 0.030f : 0.015f)) * (sec == 0 ? 0.72f : 1.0f);
+                        AddBrushedShaker(mix, barBeat + eighth * 0.5f + swingOffset, shakerGain, 1900 + sec * 313 + bar * 17 + eighth);
+                    }
                 }
             }
 
-            // 5. Periodic Tremolo + Warm One-Pole Tape Low-Pass Filter (with wrap-around warmup for zero seam click)
+            // 5. Stereo Auto-Pan Tremolo + Warm Tape Low-Pass Filter + Haas Stereo Width (44.1 kHz, 2-Channel Stereo!)
             float lp = 0f;
-            const float lpAlpha = 0.38f; // Smooth ~2.6 kHz warm lo-fi rolloff
-            const float tremoloCycles = 64f; // Exact integer cycles across BgmTotalSamples
+            const float lpAlpha = 0.24f; // Smooth ~3.2 kHz warm lo-fi rolloff at 44.1 kHz
+            const float tremoloCycles = 192f; // Exact integer cycles across 64s
+            const int haasDelaySamples = 520; // ~11.8ms warm stereo room spread
 
             for (int w = BgmTotalSamples - BgmFilterWarmupSamples; w < BgmTotalSamples; w++)
             {
@@ -1011,18 +1011,29 @@ namespace Spike.UI.Meta
                 lp += (mix[w] * trem - lp) * lpAlpha;
             }
 
-            float[] finalSamples = new float[BgmTotalSamples];
+            float[] monoFiltered = new float[BgmTotalSamples];
             for (int i = 0; i < BgmTotalSamples; i++)
             {
                 float trem = 1f + 0.045f * FastSin01((i * tremoloCycles) / BgmTotalSamples);
                 lp += (mix[i] * trem - lp) * lpAlpha;
-                // Gentle warm tape saturation without clipping
                 float saturated = lp / (1f + 0.35f * Mathf.Abs(lp));
-                finalSamples[i] = Mathf.Clamp(saturated * 1.12f, -0.95f, 0.95f);
+                monoFiltered[i] = Mathf.Clamp(saturated * 1.12f, -0.92f, 0.92f);
             }
 
-            AudioClip clip = AudioClip.Create("SpikeMeta_SunsetGymLobbyBgm", BgmTotalSamples, 1, BgmSampleRate, false);
-            clip.SetData(finalSamples, 0);
+            float[] stereoSamples = new float[BgmTotalSamples * 2];
+            for (int i = 0; i < BgmTotalSamples; i++)
+            {
+                float panPhase = (i * 48f) / BgmTotalSamples;
+                float pan = 0.07f * FastSin01(panPhase);
+                int delayedIdx = i >= haasDelaySamples ? (i - haasDelaySamples) : (BgmTotalSamples + i - haasDelaySamples);
+                float dry = monoFiltered[i];
+                float side = (dry - monoFiltered[delayedIdx]) * 0.22f;
+                stereoSamples[i * 2] = Mathf.Clamp(dry * (1f - pan) + side, -0.95f, 0.95f);
+                stereoSamples[i * 2 + 1] = Mathf.Clamp(dry * (1f + pan) - side, -0.95f, 0.95f);
+            }
+
+            AudioClip clip = AudioClip.Create("SpikeMeta_SunsetGymLobbyBgm", BgmTotalSamples, 2, BgmSampleRate, false);
+            clip.SetData(stereoSamples, 0);
             return clip;
         }
 

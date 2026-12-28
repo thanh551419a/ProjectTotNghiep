@@ -729,6 +729,46 @@ namespace Spike.UI.Meta
                 }
             }
 
+            // V3.5 Explicit JMP = 170 Boom Jump Milestone Indicator on Jump Row (statRows[3])
+            if (statRows.Length > 3 && statRows[3].root != null)
+            {
+                int projectedJmp = curStats[3] + pendingSteps[3] * SpikeMetaDataService.UpgradeStepPoints;
+                bool boomUnlocked = projectedJmp >= 170;
+                Transform badgeTf = statRows[3].root.Find("BoomJump170MilestoneBadge");
+                Text badgeTxt;
+                if (badgeTf == null)
+                {
+                    badgeTxt = SpikeMetaVisualFactory.CreateText(
+                        "BoomJump170MilestoneBadge",
+                        statRows[3].root,
+                        string.Empty,
+                        14,
+                        FontStyle.Bold,
+                        SpikeMetaVisualFactory.GoldBright,
+                        TextAnchor.MiddleLeft,
+                        exactSize: true);
+                    RectTransform brt = badgeTxt.rectTransform;
+                    brt.anchorMin = new Vector2(0.14f, 0.56f);
+                    brt.anchorMax = new Vector2(0.58f, 0.98f);
+                    brt.offsetMin = Vector2.zero;
+                    brt.offsetMax = Vector2.zero;
+                    badgeTxt.raycastTarget = false;
+                }
+                else
+                {
+                    badgeTxt = badgeTf.GetComponent<Text>();
+                }
+                if (badgeTxt != null)
+                {
+                    badgeTxt.text = boomUnlocked
+                        ? SpikeLocalization.Tr("★ MỐC 170: BOOM JUMP ĐÃ MỞ", "★ 170: BOOM JUMP ACTIVE")
+                        : SpikeLocalization.Tr("MỐC 170: MỞ BOOM JUMP", "170 MILESTONE: BOOM JUMP");
+                    badgeTxt.color = boomUnlocked
+                        ? new Color32(84, 226, 255, 255)
+                        : new Color32(240, 198, 102, 225);
+                }
+            }
+
             EnsureUpgradeResourceBarAndButtonLayout();
 
             if (resetStepsBtn != null)

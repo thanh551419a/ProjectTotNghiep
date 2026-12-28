@@ -1263,6 +1263,13 @@ namespace Spike.UI.Meta
                         reelCells[i].root.gameObject.SetActive(false);
                     }
                 }
+                if (reelStripContent != null) reelStripContent.gameObject.SetActive(false);
+                if (centralSelectionFrame != null) centralSelectionFrame.gameObject.SetActive(false);
+            }
+            else
+            {
+                if (reelStripContent != null) reelStripContent.gameObject.SetActive(true);
+                if (centralSelectionFrame != null) centralSelectionFrame.gameObject.SetActive(true);
             }
 
             if (rivalSearchingPlaceholderRoot != null)
@@ -1551,7 +1558,9 @@ namespace Spike.UI.Meta
             loadingCanvasGroup.alpha = 0f;
 
             string resolvedCourtScene = SpikeMetaSession.ResolveLoadableCourtSceneName(lockedContext.TargetCourtSceneName);
-            loadingMatchupTitleText.text = $"{lockedContext.PlayerName.ToUpperInvariant()}   <color=#F0B64C>VS</color>   {lockedContext.OpponentName.ToUpperInvariant()}";
+            string locLoadP1 = SpikeLocalization.LocalizeAthleteDisplayName(lockedContext.PlayerName).ToUpperInvariant();
+            string locLoadP2 = SpikeLocalization.LocalizeAthleteDisplayName(lockedContext.OpponentName).ToUpperInvariant();
+            loadingMatchupTitleText.text = $"{locLoadP1}   <color=#F0B64C>VS</color>   {locLoadP2}";
 
             if (isPvp)
             {
@@ -1595,7 +1604,6 @@ namespace Spike.UI.Meta
             versusViewRoot.gameObject.SetActive(false);
 
             SpikeSceneTransitionCleaner.PurgeBeforeSceneOrMatchSwitch(unloadUnusedAssets: false, isInPlaceCourtSwitch: false);
-            yield return StartCoroutine(SpikeSceneSlideTransition.EnsureInstance().UnloadActiveContentScenesIntoSwapHostRoutine());
             activeSceneLoadOp = SpikeSceneSlideTransition.BeginPreloadAdditiveScene(resolvedCourtScene);
 
             float holdCap = Mathf.Clamp(timing.loadingReadyHoldCap, 0.72f, 0.85f);

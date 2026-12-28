@@ -36,9 +36,19 @@ namespace Presentation.Character
 
     public static class AthleteAppearanceDatabase
     {
+        private static readonly Color SkinPorcelain = new Color32(254, 228, 208, 255);
         private static readonly Color SkinLight = new Color32(252, 220, 196, 255);
         private static readonly Color SkinWarm = new Color32(248, 212, 184, 255);
-        private static readonly Color SkinTan = new Color32(236, 196, 166, 255);
+        private static readonly Color SkinGolden = new Color32(242, 204, 174, 255);
+        private static readonly Color SkinTan = new Color32(232, 190, 158, 255);
+        private static readonly Color[] RosterSkinTones =
+        {
+            new Color32(254, 228, 208, 255),
+            new Color32(252, 220, 196, 255),
+            new Color32(248, 212, 184, 255),
+            new Color32(242, 204, 174, 255),
+            new Color32(232, 190, 158, 255)
+        };
 
         private struct UniformKitPalette
         {
@@ -347,8 +357,8 @@ namespace Presentation.Character
             int heightCm,
             bool isBespoke)
         {
-            float clampedCm = Mathf.Clamp(heightCm <= 0 ? 182 : heightCm, 152, 200);
-            float hScale = Mathf.Lerp(0.94f, 1.08f, Mathf.InverseLerp(160f, 198f, clampedCm));
+            float clampedCm = Mathf.Clamp(heightCm <= 0 ? 182 : heightCm, 152, 202);
+            float hScale = Mathf.Lerp(0.92f, 1.10f, Mathf.InverseLerp(158f, 200f, clampedCm));
 
             var p = new AthleteAppearanceProfile
             {
@@ -539,10 +549,11 @@ namespace Presentation.Character
 
         private static void ApplyIndividualRosterFlair(ref AthleteAppearanceProfile p, int seed, bool isOpponent)
         {
-            int kitIdx = Math.Abs(seed) % RosterTeamKits.Length;
-            // On 1 out of 3 athletes keep the archetype's iconic portrait uniform colors; on the other 2/3 assign
-            // a distinct collegiate/pro team kit so all 36 roster characters feel individually recognizable on court!
-            if ((Math.Abs(seed) % 3) != 0 || isOpponent)
+            int absSeed = Math.Abs(seed);
+            int kitIdx = absSeed % RosterTeamKits.Length;
+            // Assign distinct collegiate/pro team kit + deterministic subtle hue/value shift so all 36 roster athletes
+            // and 11 stage bosses have individually recognizable kit, skin tone, and proportion identity on court!
+            if ((absSeed % 3) != 0 || isOpponent)
             {
                 UniformKitPalette kit = RosterTeamKits[kitIdx];
                 p.jerseyPrimary = kit.jerseyPrimary;
@@ -555,7 +566,20 @@ namespace Presentation.Character
                 p.signatureVfxColor = kit.vfxColor;
             }
 
-            p.hasWristband = (Math.Abs(seed) % 2) == 0;
+            // Deterministic micro-tint shift on jerseyPrimary so teammates/archetype peers never collide 100% identically
+            float shiftR = (((absSeed / 3) % 7) - 3) * 0.016f;
+            float shiftG = (((absSeed / 7) % 7) - 3) * 0.016f;
+            float shiftB = (((absSeed / 11) % 7) - 3) * 0.018f;
+            p.jerseyPrimary = new Color(
+                Mathf.Clamp01(p.jerseyPrimary.r + shiftR),
+                Mathf.Clamp01(p.jerseyPrimary.g + shiftG),
+                Mathf.Clamp01(p.jerseyPrimary.b + shiftB),
+                1f);
+
+            p.skinColor = RosterSkinTones[(absSeed / 5) % RosterSkinTones.Length];
+            float microHeight = (((absSeed / 13) % 5) - 2) * 0.008f;
+            p.heightScale = Mathf.Clamp(p.heightScale + microHeight, 0.91f, 1.10f);
+            p.hasWristband = (absSeed % 2) == 0;
             EnsureReadableJerseyNumberContrast(ref p);
         }
 

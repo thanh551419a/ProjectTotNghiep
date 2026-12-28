@@ -769,12 +769,12 @@ namespace Simulation
             }
             else
             {
-                if (transform.localRotation != Quaternion.identity)
-                {
-                    transform.localRotation = Quaternion.identity;
-                }
+                float spinDeg = BallFeedbackPresenter.GetCurrentBallSpinAngleDeg();
+                Quaternion spinRot = Mathf.Abs(spinDeg) > 0.001f ? Quaternion.Euler(0f, 0f, spinDeg) : Quaternion.identity;
+                transform.localRotation = spinRot;
                 transform.localScale = new Vector3(s, s, 1f);
-                transform.position = LastAnchorWorld - new Vector3(b.center.x * s, b.center.y * s, 0f);
+                Vector3 localSpriteCenterOffset = spinRot * new Vector3(b.center.x * s, b.center.y * s, 0f);
+                transform.position = LastAnchorWorld - localSpriteCenterOffset;
             }
 
             if (r.hasBallGameplayState)
@@ -783,7 +783,9 @@ namespace Simulation
                 bool belowFloor = r.posY < COURT_FLOOR_Y;
                 spriteRenderer.enabled = !(dead && belowFloor);
                 Color c = Color.white;
-                c.a = dead ? 0.45f : 1f;
+                // Keep ball 100% opaque during active 2-stage post-point floor bounces (ticks 1..41),
+                // fading smoothly only during the final reset tail (ticks 42..64)!
+                c.a = !dead ? 1f : (r.stateFrame < 42 ? 1f : Mathf.Lerp(1f, 0.38f, Mathf.Clamp01((r.stateFrame - 42) / 22f)));
                 spriteRenderer.color = c;
             }
         }

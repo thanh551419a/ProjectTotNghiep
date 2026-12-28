@@ -1093,8 +1093,9 @@ namespace Simulation
             float invScale = 1f / scaleFactor;
             float bobY = Mathf.Sin(Time.unscaledTime * WorldTagBobFrequency) * WorldTagBobAmplitudeCanvasPx;
 
+            float tagLiftCanvasPx = activeWorldTagKind == TutorialWorldKeyTagKind.Spike ? 94f : 72f;
             float canvasX = Mathf.Clamp(screenPt.x * invScale, 90f, (Screen.width * invScale) - 90f);
-            float canvasY = Mathf.Clamp(screenPt.y * invScale + bobY, 80f, (Screen.height * invScale) - 80f);
+            float canvasY = Mathf.Clamp(screenPt.y * invScale + tagLiftCanvasPx + bobY, 80f, (Screen.height * invScale) - 110f);
             tagRt.anchoredPosition = new Vector2(canvasX, canvasY);
         }
 
